@@ -73,6 +73,14 @@ MoMo_Tech_Alune/
 
 **Đồng bộ type FE ↔ BE:** FastAPI tự sinh OpenAPI. Chạy `python scripts/export_openapi.py` để ra `web/lib/openapi.json`, rồi chạy `npx openapi-typescript` để ra `web/lib/types.gen.ts`. Mỗi khi `schemas.py` đổi, PR đó phải kèm file type mới sinh.
 
+**Baseline đã có (24/11, nhánh `chore/kien/monorepo-baseline`):**
+- Khung thư mục như trên.
+- `schemas.py` đủ hợp đồng mục 3; `ml/service.py` (Protocol); `/api/health`.
+- Next.js 16 gọi health; `openapi.json` → `types.gen.ts`.
+- CI: ruff, pytest, eslint, typecheck, build, kiểm tra hợp đồng không lệch.
+
+Phần còn lại của KI-01 (fixtures, mock cho mọi endpoint), TU-01 (`service_stub.py`) và TA-01 (shadcn/ui, layout mobile) làm tiếp trên nền này.
+
 ---
 
 ## 3. Hợp đồng chung (chốt tối 23/11)
@@ -350,16 +358,19 @@ Ngày **27/11**: Kiên gửi câu hỏi làm rõ đề cho BTC (techday@mservice
 - Kiểm tra `web/lib/types.gen.ts` khớp với `openapi.json` (không lệch hợp đồng).
 
 ### 7.3 Biến môi trường (`.env.example`, **không commit `.env`**)
+Nguồn chính thức là [backend/.env.example](../backend/.env.example) và [web/.env.example](../web/.env.example). Sau answer.md, các biến đã đổi như sau: `DB_PATH` được thay bằng `DATABASE_URL` (SQLite khi dev, Postgres khi deploy); model LLM được khai báo qua chuỗi fallback `LLM_CHAIN`.
 ```
-ANTHROPIC_API_KEY=            # chỉ đặt trên server và máy local, không đưa vào web/
-LLM_MODEL_MAIN=claude-sonnet-5-5
-LLM_MODEL_FAST=claude-haiku-5-5
+# backend/.env
+DATABASE_URL=sqlite:///./data/dev.db     # deploy: postgresql+psycopg://...
+ALLOWED_ORIGINS=http://localhost:3000    # deploy: https://<vercel-domain>
+ML_IMPL=stub                             # stub | real
+LLM_CHAIN=template                       # vd: anthropic:claude-sonnet-5-5,openai:<model>,template
 LLM_DISABLED=0
-ML_IMPL=stub                  # stub | real
 DAILY_BUDGET_USD=5
-DB_PATH=data/alune.db
-ALLOWED_ORIGINS=https://<vercel-domain>
-NEXT_PUBLIC_API_URL=https://<backend-domain>
+ANTHROPIC_API_KEY=                       # chỉ đặt trên server và máy local, không đưa vào web/
+OPENAI_API_KEY=
+# web/.env.local
+NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 Chỉ Kiên giữ API key trên server. Nếu Tu hoặc Tài cần gọi LLM ở local thì dùng key riêng có hạn mức thấp.
 
