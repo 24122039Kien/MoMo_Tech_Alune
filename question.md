@@ -19,3 +19,4 @@ frontend: responsive, maybe have a chat bubble too, or press, do something to ca
 privacy is important, so prefer using postgre to sqlite ?, dont know yet
 search also some banks interest on the internet or momo interest when students have free money, and wanna save them later on. 
 
+find some repos on github that are similar to the idea of this project too, try to if we can learn anything 
