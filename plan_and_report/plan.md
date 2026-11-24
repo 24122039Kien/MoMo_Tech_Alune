@@ -1,6 +1,6 @@
 # PLAN — MoMo Tech Contest 2026 (team Alune)
 
-> Bản nháp v0 — 23/11/2026. Viết sau khi đọc: đề thi + thể lệ trên techday.momo.vn, chat nhóm, và 6 tài liệu HLBVN trong [Docs/](Docs/).
+> Bản nháp v0 — 23/11/2026. Viết sau khi đọc: đề thi + thể lệ trên techday.momo.vn, chat nhóm, và 6 tài liệu HLBVN trong [Docs/](../Docs/).
 > Còn **10 ngày** tới hạn nộp (23:59:59 **03/12/2026**).
 
 ---
