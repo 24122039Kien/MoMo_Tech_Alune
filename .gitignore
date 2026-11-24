@@ -1,0 +1,56 @@
+# ===== Cấu hình AI assistant cục bộ (không commit) =====
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+
+# ===== Secrets =====
+.env
+.env.*
+!.env.example
+kaggle.json
+*.pem
+*.key
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# ===== Node / Next.js (web/.gitignore có thêm chi tiết) =====
+node_modules/
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+
+# ===== Dữ liệu (dataset thô tải bằng script, không commit; xem plan_and_report/answer.md mục 1) =====
+backend/data/raw/
+backend/data/interim/
+backend/data/processed/
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+mlruns/
+
+# ===== Media nộp bài (nộp riêng, quá nặng cho git) =====
+*.mp4
+*.mov
+
+# ===== OS / editor =====
+.DS_Store
+Thumbs.db
+desktop.ini
+~$*
+.idea/
+.vscode/
