@@ -1,0 +1,60 @@
+# Alune
+
+Trợ lý tài chính AI cho sinh viên: dám nói "có", "chưa" hoặc "đừng", và luôn chứng minh vì sao. Dự án dự thi **MoMo Tech Contest 2026**.
+
+> Trạng thái: **baseline** (khung monorepo). README đầy đủ theo yêu cầu nộp bài sẽ được viết ở task KI-12, gồm: tài sản có sẵn, thư viện OSS, công cụ AI đã dùng và nguồn dữ liệu.
+
+## Cấu trúc
+
+```
+├── plan_and_report/   # plan, implementation plan, câu hỏi/trả lời của nhóm, quy ước git
+├── backend/           # FastAPI (Python 3.12): API, LLM, Scam Guard, ML (alune/ml)
+├── web/               # Next.js 16 + TypeScript + Tailwind
+├── notebooks/         # EDA, thử nghiệm ML (không deploy)
+├── submission/        # nguồn slide, guide, kịch bản video
+└── Docs/              # tài liệu tham khảo HLBVN (chỉ đọc)
+```
+
+Chi tiết xem [plan_and_report/implementation_plan.md](plan_and_report/implementation_plan.md).
+
+## Chạy local
+
+**Backend** (cần Python 3.12):
+
+```bash
+cd backend
+python -m venv .venv
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+pip install -c requirements-lock.txt -e ".[dev]"
+cp .env.example .env
+uvicorn alune.main:app --reload       # http://localhost:8000/api/health
+pytest -q && ruff check . && ruff format --check .
+```
+
+**Web** (cần Node.js 24 LTS):
+
+```bash
+cd web
+npm ci
+cp .env.example .env.local
+npm run dev                           # http://localhost:3000
+```
+
+## Đồng bộ hợp đồng API (backend → web)
+
+Sau khi sửa `backend/alune/schemas.py` hoặc thêm endpoint:
+
+```bash
+cd backend && python scripts/export_openapi.py   # ghi web/lib/openapi.json
+cd ../web && npm run gen:types                   # ghi web/lib/types.gen.ts
+```
+
+CI sẽ báo lỗi nếu hai file này không khớp với code.
+
+## Quy trình đóng góp
+
+Theo [plan_and_report/branch_git.md](plan_and_report/branch_git.md):
+- Nhánh đặt tên `<type>/<member>/<feature>`.
+- Commit theo dạng `type(scope): mô tả`.
+- Mở PR vào `main`, có reviewer.
+- **Không squash** khi merge.
