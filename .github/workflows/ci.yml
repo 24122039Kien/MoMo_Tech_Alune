@@ -5,6 +5,15 @@ on:
     branches: [main]
   pull_request:
 
+# A new commit on a pull request cancels the run of the previous one. Runs on main are
+# never cancelled, so the result of what gets deployed is always complete.
+concurrency:
+  group: ci-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -51,3 +60,32 @@ jobs:
           npm run gen:types
           git diff --exit-code -- lib/types.gen.ts
       - run: npm run build
+
+  # Tests install the dev tools too, so they cannot notice a runtime dependency that only
+  # the dev tools pull in. Starting the real image catches it, and the deploy uses this image.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the backend image (not pushed)
+        run: docker build -t alune-api:ci backend
+      - name: Start the image and wait for /api/health
+        run: |
+          docker run -d --name api -p 8000:8000 -e LLM_DISABLED=1 alune-api:ci
+          for i in $(seq 1 30); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/health)" = "200" ]; then
+              echo "healthy after ${i} attempt(s)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::The image did not become healthy"
+          docker logs api
+          exit 1
+      - name: The image runs as an unprivileged user
+        run: test "$(docker exec api id -u)" != "0"
+      - name: The smoke test passes on the running image
+        working-directory: backend
+        run: |
+          pip install httpx==0.28.1
+          python scripts/smoke_test.py --url http://127.0.0.1:8000 --steps health

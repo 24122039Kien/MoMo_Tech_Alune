@@ -1,0 +1,40 @@
+name: Security audit
+
+# Checks the pinned dependencies against public vulnerability databases.
+# Not a required check: an advisory published overnight must not block an unrelated
+# merge. No Dependabot on purpose: it opens upgrade PRs on its own, and a merge after
+# 03/12 would break rule 31.4.
+on:
+  pull_request:
+    paths:
+      - backend/requirements-lock.txt
+      - web/package-lock.json
+      - .github/workflows/security.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit==2.10.1
+      # The lock file is fully pinned, so it is audited as written
+      - run: pip-audit -r backend/requirements-lock.txt --no-deps --disable-pip
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm audit --audit-level=high
