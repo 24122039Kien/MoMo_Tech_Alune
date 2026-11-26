@@ -1,0 +1,45 @@
+# Providers and roles of the LLM gateway (implementation_plan.md 13.5).
+# NO KEYS HERE: each provider names the environment variables that hold its keys.
+# A provider with no key set is skipped. Every role must end with `template`.
+# Override one role without editing this file: LLM_ROLE_COMPOSER=openai:<model>,template
+
+providers:
+  anthropic:
+    # Anthropic's OpenAI-compatible endpoint: accepts only strict JSON schemas and
+    # recent Claude models refuse temperature
+    base_url: https://api.anthropic.com/v1
+    api_key_envs: [ANTHROPIC_API_KEY_1, ANTHROPIC_API_KEY_2]
+    structured_output: json_schema_strict
+    send_temperature: false
+  openai:
+    base_url: https://api.openai.com/v1
+    api_key_envs: [OPENAI_API_KEY_1, OPENAI_API_KEY_2]
+    structured_output: json_schema_strict
+  gemini:
+    base_url: https://generativelanguage.googleapis.com/v1beta/openai
+    api_key_envs: [GEMINI_API_KEY_1, GEMINI_API_KEY_2, GEMINI_API_KEY_3]
+    structured_output: json_schema
+  groq:
+    base_url: https://api.groq.com/openai/v1
+    api_key_envs: [GROQ_API_KEY_1]
+    structured_output: json_object
+  local:
+    # Ollama, for benchmarks only
+    base_url: http://localhost:11434/v1
+    requires_key: false
+    structured_output: json_object
+    timeout_s: 60
+
+roles:
+  router: [anthropic:claude-haiku-5-5, gemini:gemini-3.1-flash-lite, template]
+  subagent: [anthropic:claude-sonnet-5-5, gemini:gemini-3.1-flash-lite, template]
+  composer: [anthropic:claude-sonnet-5-5, gemini:gemini-3.1-flash-lite, template]
+  # Another provider than the composer first, to reduce self-preference
+  judge: [gemini:gemini-3.1-flash-lite, anthropic:claude-haiku-5-5, template]
+  scam: [anthropic:claude-haiku-5-5, gemini:gemini-3.1-flash-lite, template]
+
+# USD per 1M tokens. CHECK AGAINST THE OFFICIAL PRICE PAGES before relying on
+# DAILY_BUDGET_USD: a model without a price counts as free.
+pricing_usd_per_1m:
+  "anthropic:claude-sonnet-5-5": { in: 2.0, out: 10.0 }
+  "anthropic:claude-haiku-5-5": { in: 0.10, out: 0.50 }
