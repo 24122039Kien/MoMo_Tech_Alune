@@ -29,6 +29,14 @@ class Settings(BaseSettings):
     llm_retries: int = 3  # số lần thử cho lỗi quá tải / mạng, mỗi mắt xích
     llm_max_retry_wait_s: float = 8.0  # tổng thời gian chờ giữa các lần thử, mỗi request
 
+    # Agent graph (implementation_plan.md 13.2, 13.4)
+    orchestration_mode: Literal["single", "multi"] = "multi"
+    subagent_timeout_s: float = 10.0
+    turn_deadline_s: float = 25.0
+    max_concurrent_chats: int = 10
+    max_tool_rounds: int = 4
+    judge_online: bool = False  # chấm mỗi câu trả lời bằng judge (tốn thêm 1 lần gọi LLM)
+
     @property
     def cors_origins(self) -> list[str]:
         return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
