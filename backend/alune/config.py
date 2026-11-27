@@ -20,10 +20,14 @@ class Settings(BaseSettings):
     # "stub" cho tới khi ML thật sẵn sàng (implementation_plan.md mục 3.3).
     ml_impl: Literal["stub", "real"] = "stub"
 
-    # Chuỗi provider theo thứ tự fallback, luôn kết thúc bằng "template" (answer.md mục 4).
-    llm_chain: str = "template"
-    llm_disabled: bool = False
+    # LLM gateway (implementation_plan.md 13.5). Provider và chuỗi fallback theo role nằm
+    # trong alune/llm/llm_providers.yaml; key nằm trong env (*_API_KEY_1, *_API_KEY_2...).
+    llm_providers_file: str = ""  # trống = alune/llm/llm_providers.yaml
+    llm_disabled: bool = False  # true: mọi role trả template, không gọi mạng
     daily_budget_usd: float = 5.0
+    llm_timeout_s: float = 20.0  # cho mỗi lần gọi
+    llm_retries: int = 3  # số lần thử cho lỗi quá tải / mạng, mỗi mắt xích
+    llm_max_retry_wait_s: float = 8.0  # tổng thời gian chờ giữa các lần thử, mỗi request
 
     @property
     def cors_origins(self) -> list[str]:

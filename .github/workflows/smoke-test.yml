@@ -1,0 +1,35 @@
+name: Smoke test (deployed API)
+
+# Runs the demo flow against a deployed backend: health, personas, session, wallet, chat,
+# scam check, reset. Calls the real LLM, so it is manual and not a required check.
+# 04/12 to 11/12: the code must not change (rule 31.4), but running this is allowed.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "Backend root URL, e.g. https://alune-api.example"
+        required: true
+      steps:
+        description: "Steps (space separated)"
+        default: "health personas session wallet chat scam reset"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install httpx==0.28.1
+      - name: Smoke test
+        env:
+          URL: ${{ inputs.url }}
+          STEPS: ${{ inputs.steps }}
+        run: python scripts/smoke_test.py --url "$URL" --steps $STEPS

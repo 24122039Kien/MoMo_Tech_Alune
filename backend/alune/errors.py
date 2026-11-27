@@ -1,0 +1,83 @@
+"""
+Errors the API may answer with, in one shape: {"error": {"code", "message_vi", "request_id"}}.
+
+Rule: an unexpected exception never reaches the client as text. Its
+message can hold SQL, a file path, a provider's error that quotes the user's message, or
+an account number. The client gets a generic Vietnamese message and a request id; the
+full traceback goes to the server log under the same id.
+"""
+
+import logging
+import uuid
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+logger = logging.getLogger("alune.errors")
+
+
+class AluneError(Exception):
+    """An error we expect and can explain to the user."""
+
+    status_code = 400
+    code = "bad_request"
+
+    def __init__(self, message_vi: str, *, code: str | None = None, status_code: int | None = None):
+        super().__init__(message_vi)
+        self.message_vi = message_vi
+        if code:
+            self.code = code
+        if status_code:
+            self.status_code = status_code
+
+
+class NotFound(AluneError):
+    status_code = 404
+    code = "not_found"
+
+
+class Unauthorized(AluneError):
+    status_code = 401
+    code = "unauthorized"
+
+
+class TooManyRequests(AluneError):
+    status_code = 429
+    code = "too_many_requests"
+
+
+class ServiceBusy(AluneError):
+    """MAX_CONCURRENT_CHATS reached (implementation_plan.md 13.4)."""
+
+    status_code = 503
+    code = "busy"
+
+
+def _body(code: str, message_vi: str, request_id: str) -> dict:
+    return {"error": {"code": code, "message_vi": message_vi, "request_id": request_id}}
+
+
+def install_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(AluneError)
+    async def expected(request: Request, exc: AluneError) -> JSONResponse:
+        request_id = uuid.uuid4().hex[:12]
+        logger.info(
+            "api_error request_id=%s path=%s code=%s", request_id, request.url.path, exc.code
+        )
+        return JSONResponse(
+            status_code=exc.status_code, content=_body(exc.code, exc.message_vi, request_id)
+        )
+
+    @app.exception_handler(Exception)
+    async def unexpected(request: Request, exc: Exception) -> JSONResponse:
+        request_id = uuid.uuid4().hex[:12]
+        # The traceback stays on the server; never in the response
+        logger.exception("api_crash request_id=%s path=%s", request_id, request.url.path)
+        return JSONResponse(
+            status_code=500,
+            content=_body(
+                "internal_error",
+                "Có lỗi bất ngờ ở máy chủ. Bạn thử lại sau ít phút nhé.",
+                request_id,
+            ),
+        )
