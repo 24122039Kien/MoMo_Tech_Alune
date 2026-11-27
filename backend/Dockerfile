@@ -44,5 +44,9 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD python -c "import os,sys,urllib.request; sys.exit(0 if urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\",\"8000\")}/api/health', timeout=4).status == 200 else 1)"
 
-# Hosting platforms (Railway, Render) choose the port through $PORT
-CMD ["sh", "-c", "exec uvicorn alune.main:app --host 0.0.0.0 --port ${PORT}"]
+# Hosting platforms (Railway, Render) choose the port through $PORT.
+# Render Free (default):   WORKERS=1 — single worker, 0.1 vCPU shared
+# Render Starter ($7):     WORKERS=1 — 0.5 vCPU, semaphore handles concurrency
+# Render Standard ($25):   WORKERS=2 — 1 vCPU dedicated
+# Scale further:           horizontal via Render's "instances" slider (no code change)
+CMD ["sh", "-c", "exec uvicorn alune.main:app --host 0.0.0.0 --port ${PORT} --workers ${WORKERS:-1}"]

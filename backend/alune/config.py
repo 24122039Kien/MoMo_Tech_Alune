@@ -29,6 +29,16 @@ class Settings(BaseSettings):
     llm_retries: int = 3  # số lần thử cho lỗi quá tải / mạng, mỗi mắt xích
     llm_max_retry_wait_s: float = 8.0  # tổng thời gian chờ giữa các lần thử, mỗi request
 
+    # ── Concurrency & Rate Limit ───────────────────────────────────────────
+    # Render Free (0.1 vCPU chia sẻ): llm_concurrency=1
+    # Render Starter (0.5 vCPU):       llm_concurrency=3
+    # Render Standard (1 vCPU):         llm_concurrency=5
+    llm_concurrency: int = 3   # số request LLM đồng thời tối đa
+
+    # Render Free: 1 worker (uvicorn). Render Standard+: set qua CLI --workers.
+    # Env var này chỉ dùng để log / health response — uvicorn đọc --workers từ CLI.
+    workers: int = 1
+
     @property
     def cors_origins(self) -> list[str]:
         return [o.strip() for o in self.allowed_origins.split(",") if o.strip()]
