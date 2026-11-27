@@ -1,0 +1,31 @@
+#!/bin/sh
+# Kiểm tra commit message theo plan_and_report/branch_git.md và rule.md.
+# Cài một lần cho mỗi bản clone: git config core.hooksPath .githooks
+msg_file="$1"
+subject=$(grep -v '^#' "$msg_file" | sed -n '/[^[:space:]]/{p;q;}')
+
+fail() {
+  printf '✋ Commit bị chặn: %s\n' "$1" >&2
+  printf '   Dòng tiêu đề: "%s"\n' "$subject" >&2
+  printf '   Xem plan_and_report/rule.md mục 2.\n' >&2
+  exit 1
+}
+
+# Không có dòng ghi công cho công cụ AI (quy tắc nhóm).
+if grep -v '^#' "$msg_file" | grep -Eiq '^co-authored-by:.*(claude|anthropic|copilot|openai|chatgpt|gemini|cursor)|generated with .*(claude|copilot|chatgpt|cursor)'; then
+  fail "có dòng Co-authored-by hoặc \"Generated with\" của công cụ AI. Xóa dòng đó rồi commit lại."
+fi
+
+# Commit merge và revert do git tự sinh thì bỏ qua kiểm tra định dạng.
+case "$subject" in
+  "Merge "*|"Revert "*) exit 0 ;;
+esac
+
+if ! printf '%s' "$subject" | grep -Eq '^(feat|fix|refactor|perf|docs|test|chore|style|ci)(\([a-z0-9._/-]+\))?: [^ ].*$'; then
+  fail "tiêu đề phải có dạng type(scope): mô tả, ví dụ: feat(chat): add evidence chips"
+fi
+
+if [ "$(printf '%s' "$subject" | wc -m)" -gt 72 ]; then
+  fail "tiêu đề dài hơn 72 ký tự."
+fi
+exit 0
