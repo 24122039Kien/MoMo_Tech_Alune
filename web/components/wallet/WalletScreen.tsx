@@ -1,0 +1,333 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo } from "react";
+
+import { RecentTransactions } from "@/components/wallet/RecentTransactions";
+import { ErrorNote, SkeletonBlock } from "@/components/ui";
+import { loadTransactions, loadWallet } from "@/lib/data";
+import { formatVND, SIM_TODAY } from "@/lib/format";
+import { usePersona } from "@/lib/session";
+import { useResource } from "@/lib/useResource";
+import type { Transaction } from "@/lib/types";
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function trieuStr(amount: number): string {
+  const t = Math.abs(amount) / 1_000_000;
+  if (Number.isInteger(t)) return `${t} triệu`;
+  return `${parseFloat(t.toFixed(1))} triệu`;
+}
+
+function getMonth(iso: string) {
+  return iso.slice(0, 7); // "2026-11"
+}
+
+function computeStats(txs: Transaction[]) {
+  const thisMonth = SIM_TODAY.slice(0, 7);
+  const lastMonth = (() => {
+    const [y, m] = thisMonth.split("-").map(Number);
+    const lm = m === 1 ? 12 : m - 1;
+    const ly = m === 1 ? y - 1 : y;
+    return `${ly}-${String(lm).padStart(2, "0")}`;
+  })();
+
+  let income = 0;
+  let expense = 0;
+  let lastIncome = 0;
+  let lastExpense = 0;
+
+  for (const tx of txs) {
+    const mo = getMonth(tx.ts);
+    if (mo === thisMonth) {
+      if (tx.amount > 0) income += tx.amount;
+      else if (tx.category !== "piggy_in") expense += Math.abs(tx.amount);
+    } else if (mo === lastMonth) {
+      if (tx.amount > 0) lastIncome += tx.amount;
+      else if (tx.category !== "piggy_in") lastExpense += Math.abs(tx.amount);
+    }
+  }
+
+  const thisNet = income - expense;
+  const lastNet = lastIncome - lastExpense;
+  const momPct = lastNet !== 0 ? ((thisNet - lastNet) / Math.abs(lastNet)) * 100 : 0;
+
+  return { income, expense, momPct, budget: income || 12_000_000 };
+}
+
+// Mini inline bar chart — pure SVG, no library
+function MiniBarChart({ amounts, color }: { amounts: number[]; color: string }) {
+  const max = Math.max(...amounts, 1);
+  const w = 56;
+  const h = 28;
+  const barW = 6;
+  const gap = 3;
+  const total = amounts.length;
+  const startX = w - total * (barW + gap) + gap;
+
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden>
+      {amounts.map((v, i) => {
+        const barH = Math.max(2, (v / max) * (h - 2));
+        const x = startX + i * (barW + gap);
+        const y = h - barH;
+        const isLast = i === amounts.length - 1;
+        return (
+          <rect
+            key={i}
+            x={x}
+            y={y}
+            width={barW}
+            height={barH}
+            rx={2}
+            fill={isLast ? color : `${color}66`}
+          />
+        );
+      })}
+    </svg>
+  );
+}
+
+function weeklyBars(txs: Transaction[], positive: boolean): number[] {
+  const bars: number[] = Array(6).fill(0);
+  const today = new Date(`${SIM_TODAY}T00:00:00Z`);
+  for (const tx of txs) {
+    const isMatch = positive ? tx.amount > 0 : tx.amount < 0 && tx.category !== "piggy_in";
+    if (!isMatch) continue;
+    const d = new Date(`${tx.ts.slice(0, 10)}T00:00:00Z`);
+    const daysAgo = Math.floor((today.getTime() - d.getTime()) / 86_400_000);
+    const weekIdx = Math.floor(daysAgo / 7);
+    if (weekIdx >= 0 && weekIdx < 6) {
+      bars[5 - weekIdx] += Math.abs(tx.amount);
+    }
+  }
+  return bars;
+}
+
+// ---------------------------------------------------------------------------
+// Sub-components (light theme)
+// ---------------------------------------------------------------------------
+
+function TotalAssetsCard({
+  balance,
+  piggyTotal,
+  momPct,
+}: {
+  balance: number;
+  piggyTotal: number;
+  momPct: number;
+}) {
+  const total = balance + piggyTotal;
+  const sign = momPct >= 0 ? "+" : "";
+  return (
+    <div className="rounded-[20px] bg-white px-5 py-5 shadow-sm border border-hairline">
+      <p className="text-[13px] text-muted">Tổng tài sản của bạn 💗</p>
+      <p className="mt-1 font-display text-[32px] font-bold leading-tight text-ink">
+        {formatVND(total)}
+      </p>
+      <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-0.5 text-[12px] font-medium text-success">
+        {sign}{parseFloat(momPct.toFixed(1))}%
+        <span className="text-muted font-normal">So với tháng trước</span>
+      </span>
+    </div>
+  );
+}
+
+function SummaryCards({
+  income,
+  expense,
+  txs,
+}: {
+  income: number;
+  expense: number;
+  txs: Transaction[];
+}) {
+  const incBars = useMemo(() => weeklyBars(txs, true), [txs]);
+  const expBars = useMemo(() => weeklyBars(txs, false), [txs]);
+
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {/* Thu nhập */}
+      <Link
+        href="/analytics?tab=income"
+        className="block rounded-[16px] border border-hairline bg-white px-4 py-4 shadow-sm transition-transform active:scale-[0.98]"
+      >
+        <div className="mb-1 flex items-center justify-between gap-1">
+          <span className="flex items-center gap-1">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+              <path d="M3 11L8 5l5 6" stroke="#22a65a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="text-[12px] text-muted">Thu nhập</span>
+          </span>
+          <span className="text-[11px] font-medium text-rose-deep">Chi tiết ›</span>
+        </div>
+        <p className="text-[16px] font-bold text-ink">{trieuStr(income)}</p>
+        <div className="mt-2 flex justify-end">
+          <MiniBarChart amounts={incBars} color="#22a65a" />
+        </div>
+      </Link>
+
+      {/* Chi tiêu */}
+      <Link
+        href="/analytics?tab=expense"
+        className="block rounded-[16px] border border-hairline bg-white px-4 py-4 shadow-sm transition-transform active:scale-[0.98]"
+      >
+        <div className="mb-1 flex items-center justify-between gap-1">
+          <span className="flex items-center gap-1">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
+              <path d="M3 5l5 6 5-6" stroke="#c93b6b" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            <span className="text-[12px] text-muted">Chi tiêu</span>
+          </span>
+          <span className="text-[11px] font-medium text-rose-deep">Chi tiết ›</span>
+        </div>
+        <p className="text-[16px] font-bold text-ink">{trieuStr(expense)}</p>
+        <div className="mt-2 flex justify-end">
+          <MiniBarChart amounts={expBars} color="#c93b6b" />
+        </div>
+      </Link>
+    </div>
+  );
+}
+
+function SpendingProgress({ spent, budget }: { spent: number; budget: number }) {
+  const pct = budget > 0 ? Math.min((spent / budget) * 100, 100) : 0;
+  return (
+    <div className="rounded-[16px] bg-white px-5 py-5 shadow-sm border border-hairline">
+      <p className="text-[15px] font-semibold text-ink">Chi tiêu tháng này</p>
+      <div className="mt-3 flex items-center justify-between text-[12px]">
+        <span className="text-muted">Đã sử dụng {trieuStr(spent)}</span>
+        <span className="font-semibold text-rose-deep">{parseFloat(pct.toFixed(1))}%</span>
+      </div>
+      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-blush-100">
+        <div
+          className="h-full rounded-full bg-rose transition-all"
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <p className="mt-1.5 text-[11px] text-muted">Ngân sách {trieuStr(budget)}</p>
+    </div>
+  );
+}
+
+function AIBubble({ name }: { name: string }) {
+  return (
+    <div className="rounded-[16px] bg-blush-50 px-5 py-4 border border-rose/20">
+      <p className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold text-rose-deep">
+        <span>✨</span> Alune nhắn bạn
+      </p>
+      <p className="text-[13px] leading-relaxed text-ink">
+        Tháng này {name} đã tiết kiệm tốt hơn 12% rồi đó! Cố gắng duy trì nhé 🎀
+      </p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Main screen
+// ---------------------------------------------------------------------------
+
+export function WalletScreen() {
+  const session = usePersona();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (session.status === "none") router.replace("/");
+  }, [session.status, router]);
+
+  const userId = session.status === "ready" ? session.persona.user_id : null;
+  const wallet = useResource(userId, loadWallet);
+  const txs = useResource(userId, loadTransactions);
+
+  const stats = useMemo(
+    () => (txs.status === "ready" ? computeStats(txs.data) : null),
+    [txs],
+  );
+
+  const piggyTotal = useMemo(
+    () =>
+      wallet.status === "ready"
+        ? wallet.data.piggybanks.reduce((s, p) => s + p.saved_amount, 0)
+        : 0,
+    [wallet],
+  );
+
+  if (session.status !== "ready") {
+    return (
+      <div className="flex flex-col gap-4 px-5 pt-6" aria-busy="true">
+        <SkeletonBlock className="h-14" />
+        <SkeletonBlock className="h-48" />
+        <SkeletonBlock className="h-32" />
+      </div>
+    );
+  }
+
+  const { persona } = session;
+
+  return (
+    <div className="flex-1 overflow-y-auto bg-canvas pb-6">
+      {/* Header */}
+      <header className="flex items-center justify-between gap-4 px-5 pb-4 pt-6">
+        <div className="min-w-0">
+          <p className="text-[12px] text-muted">{persona.university}, năm {persona.study_year}</p>
+          <h1 className="font-display text-[26px] font-bold leading-tight text-ink">
+            Chào {persona.display_name} 👋
+          </h1>
+        </div>
+        <Link
+          href="/profile"
+          aria-label="Tài khoản cá nhân"
+          className="flex shrink-0 items-center gap-2 rounded-full border border-hairline bg-white py-1 pl-1 pr-3 shadow-sm"
+        >
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blush-100 font-bold text-[18px] text-rose-deep">
+            {persona.avatar}
+          </span>
+          <span className="text-[12px] font-semibold text-ink">Cá nhân</span>
+        </Link>
+      </header>
+
+      {/* Body */}
+      <div className="flex flex-col gap-3 px-4">
+        {/* Loading */}
+        {(wallet.status === "loading" || txs.status === "loading") && (
+          <div className="flex flex-col gap-3" aria-busy="true">
+            <SkeletonBlock className="h-28 rounded-[20px]" />
+            <SkeletonBlock className="h-24" />
+            <SkeletonBlock className="h-20" />
+          </div>
+        )}
+
+        {/* Error */}
+        {wallet.status === "error" && <ErrorNote />}
+
+        {/* Content */}
+        {wallet.status === "ready" && stats && (
+          <>
+            <TotalAssetsCard
+              balance={wallet.data.balance}
+              piggyTotal={piggyTotal}
+              momPct={stats.momPct}
+            />
+            <SummaryCards
+              income={stats.income}
+              expense={stats.expense}
+              txs={txs.status === "ready" ? txs.data : []}
+            />
+            <SpendingProgress spent={stats.expense} budget={stats.budget} />
+            <AIBubble name={persona.display_name} />
+          </>
+        )}
+
+        {/* Recent transactions */}
+        <RecentTransactions state={txs} />
+
+        <p className="text-center text-[11px] text-muted">
+          Dữ liệu mô phỏng · Không phải khoản vay thật
+        </p>
+      </div>
+    </div>
+  );
+}

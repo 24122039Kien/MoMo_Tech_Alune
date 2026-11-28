@@ -1,25 +1,60 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-be-vietnam-pro);
+  /* Nền và vùng */
+  --color-canvas: #fff8f9;
+  --color-blush-50: #fdebef;
+  --color-blush-100: #f9d9e1;
+  --color-blush-200: #f2bccb;
+
+  /* Hồng chính: chỉ dùng cho hành động và tab đang chọn */
+  --color-rose: #c93b6b;
+  --color-rose-deep: #a82d57;
+
+  /* Chữ */
+  --color-ink: #2b1722;
+  --color-body: #4a3640;
+  --color-muted: #7d6670;
+
+  /* Đường kẻ */
+  --color-hairline: #f0d9df;
+  --color-hairline-strong: #e4c2cd;
+
+  /* Mặt tối duy nhất (thẻ số dư) */
+  --color-plum: #2b1722;
+  --color-plum-elevated: #3b2330;
+
+  /* Trạng thái */
+  --color-success: #2e7d50;
+  --color-success-soft: #e2f3ea;
+  --color-warning: #8f5f0a;
+  --color-warning-soft: #fcf0d6;
+  --color-danger: #b8324a;
+
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: light;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-be-vietnam-pro), Arial, Helvetica, sans-serif;
+  background: var(--color-blush-100);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-rose);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }
