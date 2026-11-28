@@ -38,7 +38,6 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, as_compl
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 
 for d in (RAW_DIR, WORK, OUT):
     os.makedirs(d, exist_ok=True)

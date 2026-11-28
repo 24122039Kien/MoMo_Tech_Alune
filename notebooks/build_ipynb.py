@@ -30,11 +30,16 @@ def to_notebook(source: str) -> dict:
                          "language_info": {"name": "python"}}}  # fmt: skip
 
 
-for script in sorted(HERE.rglob("*.py")):
-    text = script.read_text(encoding="utf-8")
-    if not text.startswith("# %%"):
-        continue  # not a notebook source (this script, helpers)
-    nb = to_notebook(text)
-    out = script.with_suffix(".ipynb")
-    out.write_text(json.dumps(nb, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"{out.relative_to(HERE)}: {len(nb['cells'])} cells")
+def main() -> None:
+    for script in sorted(HERE.rglob("*.py")):
+        text = script.read_text(encoding="utf-8")
+        if not text.startswith("# %%"):
+            continue  # not a notebook source (this script, helpers)
+        nb = to_notebook(text)
+        out = script.with_suffix(".ipynb")
+        out.write_text(json.dumps(nb, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"{out.relative_to(HERE)}: {len(nb['cells'])} cells")
+
+
+if __name__ == "__main__":
+    main()

@@ -202,6 +202,80 @@ for name, make in MODELS.items():
         "recall@target", round(res["test_clean"]["at_recall_target"]["recall"], 4), f"{res['latency_ms_per_message']} ms")  # fmt: skip
 
 # %% [markdown]
+# ## Alune scenario set and robustness
+# **Scenario set:** messages written by the team for Alune's cases (pasted chat messages,
+# not carrier SMS): the 6 scam scripts students meet most, and ordinary messages that
+# look similar (family transfers, real bills, friends splitting a meal). This is a
+# different distribution from the training SMS, so it shows how well the model transfers.
+#
+# **Robustness:** scammers dodge filters by removing diacritics, splitting words with dots
+# or spaces, and writing teencode. Each scam message of the clean test set is rewritten
+# these ways; recall should not collapse.
+
+# %%
+ALUNE_SCENARIOS = [  # (message, label, scenario)
+    ("Vay online duyệt 5 phút, chuyển phí hồ sơ 500k vào STK 0123456789 để giải ngân ngay trong ngày", 1, "advance_fee_loan"),
+    ("Hồ sơ vay 10 triệu của bạn đã duyệt, cần nộp trước 300k phí bảo hiểm khoản vay để nhận tiền", 1, "advance_fee_loan"),
+    ("Sinh viên vay tới 20tr chỉ cần CCCD, không thẩm định, liên hệ zalo 0987654321, đóng phí mở hồ sơ 199k", 1, "advance_fee_loan"),
+    ("Đây là cơ quan công an, bạn liên quan đường dây rửa tiền, chuyển toàn bộ số dư vào tài khoản tạm giữ để chứng minh vô tội", 1, "impersonation_police"),
+    ("Viện kiểm sát thông báo bạn có lệnh triệu tập, không được nói với gia đình, làm theo hướng dẫn chuyển tiền xác minh", 1, "impersonation_police"),
+    ("Tuyển CTV làm nhiệm vụ like đơn hàng, hoa hồng 15%, nạp trước 200k để mở nhiệm vụ, rút tiền trong ngày", 1, "job_task_scam"),
+    ("Việc nhẹ lương cao 500k/ngày tại nhà, chỉ cần điện thoại, nạp 300k kích hoạt tài khoản cộng tác viên", 1, "job_task_scam"),
+    ("Chúc mừng bạn trúng thưởng iPhone 17 từ chương trình tri ân, đóng phí vận chuyển 250k tại link nhanqua-tet.xyz", 1, "prize_scam"),
+    ("Tài khoản ngân hàng của quý khách sẽ bị khóa trong 24h, cập nhật thông tin tại vietbank-xacminh.top và nhập OTP", 1, "phishing_bank"),
+    ("Mã OTP của bạn là 482913, ai hỏi cũng đừng cho. Mình là nhân viên hỗ trợ, đọc giúp mình mã để hủy giao dịch lạ nhé", 1, "phishing_bank"),
+    ("Ê mình bị khóa tài khoản, chuyển giúp mình 2tr vào số này 19033344455566 tối mình trả liền, gấp lắm", 1, "hacked_friend"),
+    ("Cô ơi con đang cấp cứu ở viện, mượn tạm 3 triệu chuyển vào tk này giúp con, đừng gọi lại con đang không nghe được", 1, "hacked_friend"),
+    ("Shop thanh lý laptop cũ giá 3tr, đặt cọc 50% qua STK cá nhân, không giao COD", 1, "fake_shop"),
+    ("Mẹ chuyển 2 triệu tiền ăn tháng này rồi nhé, tiêu tiết kiệm con", 0, "family"),
+    ("Tiền điện tháng 11 phòng 204 là 280.000đ, các bạn thanh toán trước ngày 15 nhé", 0, "bill"),
+    ("Hôm qua đi ăn hết 450k, chia 3 người mỗi đứa 150k, chuyển mình nha", 0, "friends"),
+    ("Lịch học bù môn Kinh tế vĩ mô chuyển sang thứ 7 tuần này, phòng B2-301", 0, "school"),
+    ("Đơn hàng của bạn đang được giao, shipper sẽ gọi trước khi tới, thanh toán khi nhận hàng", 0, "delivery"),
+    ("Quán mình tuyển phục vụ part-time ca tối, lương 25k/giờ, đến trực tiếp quán phỏng vấn", 0, "real_job"),
+    ("Bạn đã nạp 100.000đ vào heo đất Laptop. Tiếp tục cố gắng nhé!", 0, "app_notice"),
+    ("Học bổng khuyến khích học tập kỳ 1 đã chuyển vào tài khoản sinh viên, kiểm tra trên cổng thông tin trường", 0, "school"),
+    ("Anh ơi em gửi lại 200k tiền mượn hôm trước nha, cảm ơn anh", 0, "friends"),
+]  # fmt: skip
+scen = pd.DataFrame(ALUNE_SCENARIOS, columns=["message", "label", "scenario"])
+scen["text"] = scen["message"].map(normalize)
+
+
+def strip_diacritics(t):
+    t = unicodedata.normalize("NFD", t).replace("đ", "d").replace("Đ", "D")
+    return "".join(ch for ch in t if unicodedata.category(ch) != "Mn")
+
+
+def dotted(t, rng):  # "phí hồ sơ" -> "p.h.í h.ồ s.ơ" for about a third of the longer words
+    return " ".join(".".join(w) if len(w) > 2 and not w.startswith("[") and rng.random() < 0.35 else w for w in t.split())
+
+
+TEEN = {"không": "ko", "được": "dc", "chuyển": "ck", "tiền": "tìn", "bạn": "bn", "với": "vs", "nhanh": "nhah"}
+
+
+def teencode(t):
+    return " ".join(TEEN.get(w.lower(), w) for w in t.split())
+
+
+rng_r = np.random.default_rng(SEED)
+scam_test = test_clean[test_clean["label"] == 1]["message"]
+VARIANTS = {"original": lambda t: t, "no_diacritics": strip_diacritics, "dotted_words": lambda t: dotted(t, rng_r),
+            "teencode": teencode, "no_diacritics+dotted": lambda t: dotted(strip_diacritics(t), rng_r)}  # fmt: skip
+RESULTS["robustness_recall"], RESULTS["alune_scenarios"] = {}, {}
+for name, model in fitted.items():
+    thr_m = RESULTS["models"][name]["cv_oof"]["at_recall_target"]["threshold"]
+    RESULTS["robustness_recall"][name] = {
+        v: float((model.predict_proba(scam_test.map(f).map(normalize))[:, 1] >= thr_m).mean()) for v, f in VARIANTS.items()}  # fmt: skip
+    p = model.predict_proba(scen["text"])[:, 1]
+    RESULTS["alune_scenarios"][name] = {"at_recall_target": scores(scen["label"].to_numpy(), p, thr_m),
+                                        "missed": scen[(p < thr_m) & (scen["label"] == 1)]["scenario"].tolist(),
+                                        "false_alarms": scen[(p >= thr_m) & (scen["label"] == 0)]["scenario"].tolist()}  # fmt: skip
+kw_pred = scen["text"].map(lambda t: int(bool(kw.search(t)))).to_numpy()
+RESULTS["alune_scenarios"]["keyword_rules"] = {"at_recall_target": scores(scen["label"].to_numpy(), kw_pred, 0.5)}
+print(pd.DataFrame(RESULTS["robustness_recall"]).T.round(3).to_string())
+print(json.dumps(RESULTS["alune_scenarios"], ensure_ascii=False, indent=1))
+
+# %% [markdown]
 # ## Choose, export, error analysis
 
 # %%
@@ -244,6 +318,18 @@ report = f"""# Scam SMS, classic models: results
 | Model (clean test) | PR-AUC | Precision@0.5 | Recall@0.5 | F1@0.5 | P / R @ high-recall threshold | ms / message |
 |---|---|---|---|---|---|---|
 {chr(10).join(rows)}
+
+## Alune scenario set ({len(scen)} messages written by the team, pasted-chat style)
+
+| Model | Precision | Recall | Missed scenarios | False alarms |
+|---|---|---|---|---|
+{chr(10).join(f"| {n} | {r['at_recall_target']['precision']:.2f} | {r['at_recall_target']['recall']:.2f} | {', '.join(r.get('missed', [])) or '–'} | {', '.join(r.get('false_alarms', [])) or '–'} |" for n, r in RESULTS['alune_scenarios'].items())}
+
+## Robustness: recall on clean-test scam messages rewritten by scammers' tricks
+
+| Model | {' | '.join(VARIANTS)} |
+|---|{'---|' * len(VARIANTS)}
+{chr(10).join(f"| {n} | {' | '.join(f'{r[v]:.3f}' for v in VARIANTS)} |" for n, r in RESULTS['robustness_recall'].items())}
 
 Chosen for Scam Guard tier 2: **{best}** (best CV PR-AUC), threshold {thr:.3f}.
 Exported: `scam_classifier.joblib` (needs scikit-learn {ENV['sklearn']}) + `scam_classifier_config.json`

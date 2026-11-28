@@ -54,3 +54,6 @@ desktop.ini
 ~$*
 .idea/
 .vscode/
+
+# Kaggle run outputs downloaded by notebooks/kaggle_push.py
+notebooks/_runs/

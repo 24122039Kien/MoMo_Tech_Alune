@@ -190,25 +190,43 @@ PARAMS = {"objective": "binary", "metric": "auc", "learning_rate": 0.02, "num_le
           "lambda_l2": 1.0, "verbose": -1, "seed": SEED, "num_threads": os.cpu_count()}  # fmt: skip
 
 
-def lgbm(cols, name):
-    oof, iters = np.zeros(len(Xtr)), []
+# Credit risk cannot go down when the user pays late more often, or go up when they pay
+# a larger share of their bills: monotone constraints make the model obey that (standard
+# practice in credit scoring; it also makes explanations stable).
+MONOTONE = {"n_late_months": 1, "max_delay": 1, "recent_late": 1, "late_trend": 1, "n_no_pay": 1,
+            "pay_ratio_mean": -1, "pay_ratio_min": -1, "n_full_pay": -1}  # fmt: skip
+
+
+def lgbm(cols, name, monotone=False):
+    """5-fold CV. Test and app predictions = average of the 5 fold models, the same models
+    whose out-of-fold predictions fit the calibrator (no refit with a different size)."""
+    params = dict(PARAMS)
+    if monotone:
+        params["monotone_constraints"] = [MONOTONE.get(c, 0) for c in cols]
+        params["monotone_constraints_method"] = "advanced"
+    oof, iters, models = np.zeros(len(Xtr)), [], []
     for tr, va in folds:
-        m = lgb.train(PARAMS, lgb.Dataset(Xtr.loc[tr, cols], ytr[tr]), 5000,
+        m = lgb.train(params, lgb.Dataset(Xtr.loc[tr, cols], ytr[tr]), 5000,
                       valid_sets=[lgb.Dataset(Xtr.loc[va, cols], ytr[va])],
                       callbacks=[lgb.early_stopping(200, verbose=False)])  # fmt: skip
         oof[va] = m.predict(Xtr.loc[va, cols], num_iteration=m.best_iteration)
         iters.append(m.best_iteration)
-    model = lgb.train(PARAMS, lgb.Dataset(Xtr[cols], ytr), int(np.mean(iters) * 1.1))
+        models.append(m)
+    raw = np.mean([m.predict(Xte[cols], num_iteration=m.best_iteration) for m in models], axis=0)
     iso = IsotonicRegression(out_of_bounds="clip", y_min=1e-4, y_max=1 - 1e-4).fit(oof, ytr)
-    p = iso.predict(model.predict(Xte[cols]))
-    contrib = model.predict(Xte[cols], pred_contrib=True)[:, :-1]
+    p = iso.predict(raw)
+    contrib = np.mean([m.predict(Xte[cols], num_iteration=m.best_iteration, pred_contrib=True)[:, :-1]
+                       for m in models], axis=0)  # fmt: skip
     pd.DataFrame({"feature": cols, "mean_abs_contribution": np.abs(contrib).mean(0),
-                  "gain": model.feature_importance("gain")}).sort_values(
+                  "gain": np.mean([m.feature_importance("gain") for m in models], axis=0)}).sort_values(
         "mean_abs_contribution", ascending=False).to_csv(f"{OUT}/{name}_feature_importance.csv", index=False)  # fmt: skip
-    model.save_model(f"{OUT}/{name}.txt")
+    for k, m in enumerate(models):
+        m.save_model(f"{OUT}/{name}_fold{k}.txt", num_iteration=m.best_iteration)
     json.dump({"x": iso.X_thresholds_.tolist(), "y": iso.y_thresholds_.tolist()}, open(f"{OUT}/{name}_calibrator.json", "w"))
-    json.dump(cols, open(f"{OUT}/{name}_features.json", "w"))
-    RESULTS["models"][name] = {"features": len(cols), "fold_best_iterations": iters, "cv_oof": metrics(ytr, oof),
+    json.dump({"features": cols, "folds": len(models), "combine": "mean of raw fold predictions, then calibrator",
+               "monotone": params.get("monotone_constraints")}, open(f"{OUT}/{name}_features.json", "w"))  # fmt: skip
+    RESULTS["models"][name] = {"features": len(cols), "monotone": monotone, "fold_best_iterations": iters,
+                               "cv_oof": metrics(ytr, oof), "test_raw": metrics(yte, raw),
                                "test": metrics(yte, p), "test_auc_95ci": bootstrap_ci(yte, p)}  # fmt: skip
     PREDS[name] = p
     log(name, json.dumps(RESULTS["models"][name]["test"]))
@@ -217,7 +235,122 @@ def lgbm(cols, name):
 logreg(ALL, "logreg_all")
 logreg(PORTABLE, "logreg_portable")
 lgbm(ALL, "lgbm_all")
-lgbm(PORTABLE, "lgbm_portable")
+lgbm(PORTABLE, "lgbm_portable_free")
+lgbm(PORTABLE, "lgbm_portable", monotone=True)
+
+# %% [markdown]
+# ## Credit scorecard (bins → WoE → logistic → points)
+# The classic, fully transparent model of credit scoring and the source of Alune's
+# `scorecard_points`. Each portable feature is cut into quantile bins on the training
+# set; each bin gets its Weight of Evidence, WoE = ln(share of good / share of bad); a
+# logistic regression on the WoE values gives the weights; points are scaled so that
+# 600 points = odds 50:1 (good:bad) and every 20 points double the odds (PDO = 20).
+# Information Value (IV) ranks the features: < 0.02 useless, 0.1–0.3 medium, > 0.3 strong.
+
+# %%
+PDO, BASE_SCORE, BASE_ODDS, MAX_BINS = 20, 600, 50, 6
+
+
+def make_bins(x: pd.Series) -> np.ndarray:
+    edges = np.unique(np.nanquantile(x, np.linspace(0, 1, MAX_BINS + 1)))
+    return np.concatenate([[-np.inf], edges[1:-1], [np.inf]]) if len(edges) > 2 else np.array([-np.inf, np.inf])
+
+
+def bin_index(x: pd.Series, edges: np.ndarray) -> np.ndarray:
+    i = np.searchsorted(edges, x.to_numpy(), side="right") - 1
+    return np.where(x.isna().to_numpy(), len(edges) - 1, np.clip(i, 0, len(edges) - 2))  # last index = missing
+
+
+def woe_table(x: pd.Series, y: np.ndarray, edges: np.ndarray):
+    idx = bin_index(x, edges)
+    n_bins = len(edges)  # one extra slot for missing values
+    bad = np.bincount(idx, weights=y, minlength=n_bins) + 0.5
+    good = np.bincount(idx, weights=1 - y, minlength=n_bins) + 0.5
+    woe = np.log((good / good.sum()) / (bad / bad.sum()))
+    iv = float(np.sum((good / good.sum() - bad / bad.sum()) * woe))
+    return woe, iv
+
+
+cards = {}
+for c in PORTABLE:
+    edges = make_bins(Xtr[c])
+    woe, iv = woe_table(Xtr[c], ytr, edges)
+    cards[c] = {"edges": edges, "woe": woe, "iv": iv}
+
+
+def woe_frame(frame):
+    return pd.DataFrame({c: cards[c]["woe"][bin_index(frame[c], cards[c]["edges"])] for c in PORTABLE})
+
+
+Wtr, Wte = woe_frame(Xtr), woe_frame(Xte)
+oof = np.zeros(len(Xtr))
+for tr, va in folds:
+    oof[va] = LogisticRegression(max_iter=2000, C=1.0).fit(Wtr.iloc[tr], ytr[tr]).predict_proba(Wtr.iloc[va])[:, 1]
+sc = LogisticRegression(max_iter=2000, C=1.0).fit(Wtr, ytr)
+p_sc = sc.predict_proba(Wte)[:, 1]
+
+factor = PDO / np.log(2)
+offset = BASE_SCORE - factor * np.log(BASE_ODDS)
+b0, coefs = sc.intercept_[0], dict(zip(PORTABLE, sc.coef_[0], strict=True))
+rows = []
+for c in PORTABLE:  # points of a bin = what it adds to ln(odds good) * factor, intercept shared evenly
+    e = cards[c]["edges"]
+    labels = [f"[{e[i]:.3g}, {e[i + 1]:.3g})" for i in range(len(e) - 1)] + ["missing"]
+    for i, (label, w) in enumerate(zip(labels, cards[c]["woe"], strict=True)):
+        # score = offset + factor * ln(odds good) and ln(odds good) = -(b0 + sum coef * woe)
+        pts = -coefs[c] * w * factor + (offset - factor * b0) / len(PORTABLE)
+        rows.append({"feature": c, "bin": i, "range": label, "woe": float(w), "points": round(float(pts), 1),
+                     "iv": round(cards[c]["iv"], 4), "coef": float(coefs[c])})  # fmt: skip
+scorecard = pd.DataFrame(rows)
+scorecard.to_csv(f"{OUT}/scorecard.csv", index=False)
+json.dump({"pdo": PDO, "base_score": BASE_SCORE, "base_odds": BASE_ODDS,
+           "features": {c: {"edges": [None if np.isinf(v) else float(v) for v in cards[c]["edges"]],
+                            "points": scorecard[scorecard.feature == c]["points"].tolist()} for c in PORTABLE},
+           "note": "last points entry of each feature = missing value"}, open(f"{OUT}/scorecard.json", "w"), indent=1)  # fmt: skip
+
+
+def score_points(frame):
+    total = np.zeros(len(frame))
+    for c in PORTABLE:
+        pts = scorecard[scorecard.feature == c]["points"].to_numpy()
+        total += pts[bin_index(frame[c], cards[c]["edges"])]
+    return total
+
+
+pts_te = score_points(Xte)
+# points must rank exactly like the scorecard's probability (same model, linear scale)
+assert abs(roc_auc_score(yte, -pts_te) - roc_auc_score(yte, p_sc)) < 1e-3, "points do not match the model"
+RESULTS["models"]["scorecard_woe"] = {"features": len(PORTABLE), "cv_oof": metrics(ytr, oof), "test": metrics(yte, p_sc),
+                                      "test_auc_95ci": bootstrap_ci(yte, p_sc),
+                                      "information_value": {c: round(cards[c]["iv"], 4) for c in PORTABLE},
+                                      "points_test": {"min": float(pts_te.min()), "median": float(np.median(pts_te)),
+                                                      "max": float(pts_te.max())}}  # fmt: skip
+PREDS["scorecard_woe"] = p_sc
+log("scorecard", json.dumps(RESULTS["models"]["scorecard_woe"]["test"]), "IV", json.dumps(RESULTS["models"]["scorecard_woe"]["information_value"]))
+print(scorecard.to_string(index=False))
+
+# %% [markdown]
+# ## Is one model really better? Paired bootstrap of the AUC difference
+# Same resampled test clients for both models; the difference is significant when its
+# 95% interval excludes 0.
+
+# %%
+def paired_auc(a: str, b: str, n=BOOTSTRAP):
+    rng = np.random.default_rng(SEED)
+    diffs = []
+    for _ in range(n):
+        i = rng.integers(0, len(yte), len(yte))
+        diffs.append(roc_auc_score(yte[i], PREDS[a][i]) - roc_auc_score(yte[i], PREDS[b][i]))
+    diffs = np.array(diffs)
+    return {"a": a, "b": b, "auc_diff": float(roc_auc_score(yte, PREDS[a]) - roc_auc_score(yte, PREDS[b])),
+            "ci95": [float(np.percentile(diffs, 2.5)), float(np.percentile(diffs, 97.5))],
+            "p_one_sided": float(np.mean(diffs <= 0))}  # fmt: skip
+
+
+COMPARISONS = [("lgbm_all", "logreg_all"), ("lgbm_all", "lgbm_portable"), ("lgbm_portable", "scorecard_woe"),
+               ("lgbm_portable", "lgbm_portable_free"), ("lgbm_portable", "logreg_portable")]  # fmt: skip
+RESULTS["paired_comparisons"] = [paired_auc(a, b) for a, b in COMPARISONS]
+print(pd.DataFrame(RESULTS["paired_comparisons"]).to_string(index=False))
 
 # %% [markdown]
 # ## Fairness check (groups the model never saw)
@@ -277,6 +410,18 @@ report = f"""# Taiwan credit default: results
 | Model | Features | Test AUC [95% CI] | PR-AUC | KS | Brier |
 |---|---|---|---|---|---|
 {chr(10).join(rows)}
+
+- `lgbm_portable` has monotone constraints (risk never falls with more late months, never
+  rises with a larger share paid); `lgbm_portable_free` is the same without them.
+- `scorecard_woe`: quantile bins, WoE, logistic regression, points (600 = odds 50:1,
+  PDO 20). Table: `scorecard.csv`; Information Value per feature in `metrics.json`.
+- LightGBM test predictions = mean of the 5 fold models, then isotonic calibration.
+
+## Paired bootstrap of the AUC difference
+
+| A | B | AUC(A) − AUC(B) | 95% CI | p (A not better) |
+|---|---|---|---|---|
+{chr(10).join(f"| {c['a']} | {c['b']} | {c['auc_diff']:+.4f} | [{c['ci95'][0]:+.4f}, {c['ci95'][1]:+.4f}] | {c['p_one_sided']:.3f} |" for c in RESULTS['paired_comparisons'])}
 
 **Portable** = late months and share of each bill paid: what Alune computes from bill
 payments in a wallet. Limits: Taiwan 2005 credit card holders, not Vietnamese students.

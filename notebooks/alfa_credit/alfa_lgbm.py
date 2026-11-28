@@ -39,7 +39,6 @@ OUT = "/kaggle/working/output"
 
 # %%
 import json
-import math
 import os
 import platform
 import shutil
@@ -211,6 +210,22 @@ def featurize_arrays(v: np.ndarray, counts: np.ndarray) -> dict:
     flags = col("income_flag").astype(np.int64)
     for k in range(SHARE_FIELDS["income_flag"]):
         out[f"amnt_share_income_flag_{k}"] = gsum(amnt * (flags == k)) / safe_amnt
+
+    # where the money goes: amount share and mean amount per store category
+    cats = col("mcc_category").astype(np.int64)
+    for k in range(SHARE_FIELDS["mcc_category"]):
+        inside = cats == k
+        out[f"amnt_share_mcc_category_{k}"] = gsum(amnt * inside) / safe_amnt
+        n_k = gsum(inside.astype(float))
+        out[f"amnt_mean_mcc_category_{k}"] = gsum(amnt * inside) / np.where(n_k > 0, n_k, np.nan)
+    # recent spending against the usual level, per window
+    for w in WINDOWS:
+        inside = db <= w
+        n_w = gsum(inside.astype(float))
+        out[f"amnt_mean_{w}"] = gsum(amnt * inside) / np.where(n_w > 0, n_w, np.nan)
+        out[f"amnt_max_{w}"] = greduce(np.maximum, np.where(inside, amnt, -np.inf))
+        out[f"amnt_max_{w}"][~np.isfinite(out[f"amnt_max_{w}"])] = np.nan
+    out["amnt_mean_30_vs_all"] = out["amnt_mean_30"] / np.where(out["amnt_mean"] > 0, out["amnt_mean"], np.nan)
 
     out["tx_number_max"] = greduce(np.maximum, col("transaction_number"))
     # sanity: the app_id stored inside every transaction must be the row's app_id
@@ -428,7 +443,7 @@ BASE = {"objective": "binary", "metric": "auc", "learning_rate": 0.03, "num_leav
 
 def cv_lgbm(cols, params, folds_used, rounds=5000):
     oof = np.zeros(len(train))
-    iters = []
+    iters, models = [], []
     for tr, va in folds_used:
         dtr = lgb.Dataset(train.loc[tr, cols], y_tr[tr], categorical_feature=["product"] if "product" in cols else "auto")
         dva = lgb.Dataset(train.loc[va, cols], y_tr[va], reference=dtr)
@@ -436,7 +451,8 @@ def cv_lgbm(cols, params, folds_used, rounds=5000):
                       callbacks=[lgb.early_stopping(200, verbose=False)])  # fmt: skip
         oof[va] = m.predict(train.loc[va, cols], num_iteration=m.best_iteration)
         iters.append(m.best_iteration)
-    return oof, iters
+        models.append(m)
+    return oof, iters, models
 
 
 tuned = {}
@@ -453,7 +469,7 @@ if OPTUNA_TRIALS:
                       "feature_fraction": trial.suggest_float("feature_fraction", 0.4, 1.0),
                       "lambda_l2": trial.suggest_float("lambda_l2", 1e-3, 30, log=True),
                       "learning_rate": 0.05}  # fmt: skip
-            oof, _ = cv_lgbm(ALL, params, quick, rounds=3000)
+            oof, _, _ = cv_lgbm(ALL, params, quick, rounds=3000)
             idx = np.concatenate([va for _, va in quick])
             return roc_auc_score(y_tr[idx], oof[idx])
 
@@ -469,25 +485,28 @@ PARAMS = {**BASE, **tuned}
 
 
 def run_lgbm(cols, name):
-    oof, iters = cv_lgbm(cols, PARAMS, folds)
-    best = int(np.mean(iters) * 1.1)
-    dall = lgb.Dataset(train[cols], y_tr, categorical_feature=["product"] if "product" in cols else "auto")
-    model = lgb.train(PARAMS, dall, best)
-    p_te = model.predict(test[cols])
+    """Test and app predictions = mean of the 5 fold models, the same models whose
+    out-of-fold predictions fit the calibrator (a refit on all data would be a different
+    model than the one calibrated)."""
+    oof, iters, models = cv_lgbm(cols, PARAMS, folds)
+    p_te = np.mean([m.predict(test[cols], num_iteration=m.best_iteration) for m in models], axis=0)
     iso = IsotonicRegression(out_of_bounds="clip", y_min=1e-4, y_max=1 - 1e-4).fit(oof, y_tr)
     p_te_cal = iso.predict(p_te)
-    contrib = model.predict(test[cols], pred_contrib=True)[:, :-1]
+    contrib = np.mean([m.predict(test[cols], num_iteration=m.best_iteration, pred_contrib=True)[:, :-1]
+                       for m in models], axis=0)  # fmt: skip
     importance = pd.DataFrame({"feature": cols, "mean_abs_contribution": np.abs(contrib).mean(0),
-                               "gain": model.feature_importance("gain")}).sort_values(
+                               "gain": np.mean([m.feature_importance("gain") for m in models], axis=0)}).sort_values(
         "mean_abs_contribution", ascending=False)  # fmt: skip
     importance.to_csv(f"{OUT}/{name}_feature_importance.csv", index=False)
-    model.save_model(f"{OUT}/{name}.txt")
+    for k, m in enumerate(models):
+        m.save_model(f"{OUT}/{name}_fold{k}.txt", num_iteration=m.best_iteration)
     with open(f"{OUT}/{name}_calibrator.json", "w") as fh:  # loadable without sklearn
         json.dump({"x": iso.X_thresholds_.tolist(), "y": iso.y_thresholds_.tolist()}, fh)
     with open(f"{OUT}/{name}_features.json", "w") as fh:
-        json.dump(cols, fh)
+        json.dump({"features": cols, "folds": len(models),
+                   "combine": "mean of raw fold predictions, then calibrator"}, fh)  # fmt: skip
     RESULTS["models"][name] = {
-        "features": len(cols), "num_boost_round": best, "fold_best_iterations": iters,
+        "features": len(cols), "fold_best_iterations": iters,
         "cv_oof": metrics(y_tr, oof), "test_raw": metrics(y_te, p_te),
         "test": metrics(y_te, p_te_cal), "test_ci": bootstrap_ci(y_te, p_te_cal),
         "calibration_test": calibration_table(y_te, p_te_cal),
@@ -499,6 +518,33 @@ def run_lgbm(cols, name):
 
 gbm_oof, gbm_te = run_lgbm(ALL, "lgbm_all")
 gbm_port_oof, gbm_port_te = run_lgbm(PORT, "lgbm_portable")
+
+# %% [markdown]
+# ## Is one model really better? Paired bootstrap of the AUC difference
+# Same resampled test applications for both models; the difference is significant when
+# its 95% interval excludes 0.
+
+# %%
+TEST_PREDS = {"logreg_all": lr_te, "logreg_portable": lr_port_te, "lgbm_all": gbm_te, "lgbm_portable": gbm_port_te}
+
+
+def paired_auc(a, b, n=BOOTSTRAP):
+    rng = np.random.default_rng(SEED)
+    diffs = []
+    for _ in range(n):
+        i = rng.integers(0, len(y_te), len(y_te))
+        if y_te[i].min() == y_te[i].max():
+            continue
+        diffs.append(roc_auc_score(y_te[i], TEST_PREDS[a][i]) - roc_auc_score(y_te[i], TEST_PREDS[b][i]))
+    diffs = np.array(diffs)
+    return {"a": a, "b": b, "auc_diff": float(roc_auc_score(y_te, TEST_PREDS[a]) - roc_auc_score(y_te, TEST_PREDS[b])),
+            "ci95": [float(np.percentile(diffs, 2.5)), float(np.percentile(diffs, 97.5))],
+            "p_one_sided": float(np.mean(diffs <= 0))}  # fmt: skip
+
+
+RESULTS["paired_comparisons"] = [paired_auc(a, b) for a, b in [
+    ("lgbm_all", "logreg_all"), ("lgbm_all", "lgbm_portable"), ("lgbm_portable", "logreg_portable")]]  # fmt: skip
+print(pd.DataFrame(RESULTS["paired_comparisons"]).to_string(index=False))
 
 # %% [markdown]
 # ## Plots and report
@@ -577,6 +623,17 @@ report = f"""# Alfa credit default: results
 
 Base rate (PR-AUC of a random model): {y_te.mean():.4f}
 
+LightGBM test predictions = mean of the 5 fold models, then isotonic calibration.
+
+## Paired bootstrap of the AUC difference
+
+| A | B | AUC(A) − AUC(B) | 95% CI | p (A not better) |
+|---|---|---|---|---|
+{chr(10).join(f"| {c['a']} | {c['b']} | {c['auc_diff']:+.4f} | [{c['ci95'][0]:+.4f}, {c['ci95'][1]:+.4f}] | {c['p_one_sided']:.3f} |" for c in RESULTS['paired_comparisons'])}
+
+Possible optimism: the dataset has no client id, so one client with several applications
+could appear in both train and test.
+
 **Portable** = features Alune also computes from a wallet (timing, frequency,
 regularity). amnt_cv assumes the bank normalized amounts linearly.
 
@@ -596,8 +653,8 @@ print(report)
 # |---|---|
 # | `REPORT.md` | Results table for the slides |
 # | `metrics.json` | Every metric, confidence interval, calibration table, config, environment |
-# | `lgbm_portable.txt` + `_calibrator.json` + `_features.json` | **The model Alune loads** (LightGBM text, isotonic thresholds, feature order) |
-# | `lgbm_all.txt` + `_calibrator.json` + `_features.json` | Reference model with every feature |
+# | `lgbm_portable_fold{0..4}.txt` + `_calibrator.json` + `_features.json` | **The model Alune loads**: 5 fold models to average, isotonic thresholds, feature order |
+# | `lgbm_all_fold{0..4}.txt` + `_calibrator.json` + `_features.json` | Reference model with every feature |
 # | `*_feature_importance.csv`, `logreg_*_coefficients.csv` | What drives the predictions |
 # | `roc_pr.png`, `calibration.png`, `feature_contributions.png` | Plots for the slides |
 # | `test_predictions.parquet`, `oof_predictions.parquet`, `test_app_ids.csv` | Predictions, for the GRU comparison |
