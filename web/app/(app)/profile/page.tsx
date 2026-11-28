@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import {
-  createEmptyProfile,
   CURRENCY_OPTIONS,
   EXPENSE_CATEGORY_OPTIONS,
   GOAL_OPTIONS,
@@ -17,25 +16,17 @@ import {
   type UserProfile,
 } from "@/lib/profile";
 import { setPersonaId, usePersona } from "@/lib/session";
+import type { Persona } from "@/lib/types";
 
 export default function ProfilePage() {
   const session = usePersona();
   const router = useRouter();
-  const [editing, setEditing] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(false);
-  const [profile, setProfile] = useState<UserProfile>(() => createEmptyProfile());
-  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (session.status === "none") {
       router.replace("/");
-      return;
     }
-    if (session.status === "ready" && !loaded) {
-      setProfile(getUserProfile(session.persona.persona_id));
-      setLoaded(true);
-    }
-  }, [session, router, loaded]);
+  }, [session.status, router]);
 
   if (session.status !== "ready") {
     return (
@@ -45,7 +36,16 @@ export default function ProfilePage() {
     );
   }
 
-  const { persona } = session;
+  return <ProfileContent key={session.persona.persona_id} persona={session.persona} />;
+}
+
+function ProfileContent({ persona }: { persona: Persona }) {
+  const router = useRouter();
+  const [editing, setEditing] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [profile, setProfile] = useState<UserProfile>(() =>
+    getUserProfile(persona.persona_id),
+  );
 
   function toggleItem(
     field: "incomeSources" | "expenseCategories" | "goals",

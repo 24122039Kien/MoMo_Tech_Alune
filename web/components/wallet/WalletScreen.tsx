@@ -272,7 +272,11 @@ export function WalletScreen() {
       {/* Header */}
       <header className="flex items-center justify-between gap-4 px-5 pb-4 pt-6">
         <div className="min-w-0">
-          <p className="text-[12px] text-muted">{persona.university}, năm {persona.study_year}</p>
+          <p className="text-[12px] text-muted">
+            {persona.study_year > 0
+              ? `${persona.university}, năm ${persona.study_year}`
+              : persona.university}
+          </p>
           <h1 className="font-display text-[26px] font-bold leading-tight text-ink">
             Chào {persona.display_name} 👋
           </h1>

@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import {
-  createEmptyProfile,
   CURRENCY_OPTIONS,
   EXPENSE_CATEGORY_OPTIONS,
   GOAL_OPTIONS,
@@ -16,6 +15,7 @@ import {
   type UserProfile,
 } from "@/lib/profile";
 import { usePersona } from "@/lib/session";
+import type { Persona } from "@/lib/types";
 
 const STEP_TITLES = [
   "Thông tin cơ bản",
@@ -27,24 +27,12 @@ const STEP_TITLES = [
 export default function OnboardingPage() {
   const session = usePersona();
   const router = useRouter();
-  const [step, setStep] = useState(1);
-  const [profile, setProfile] = useState<UserProfile>(() => createEmptyProfile());
-  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     if (session.status === "none") {
       router.replace("/");
-      return;
     }
-    if (session.status === "ready" && !loaded) {
-      const existing = getUserProfile(session.persona.persona_id);
-      setProfile({
-        ...existing,
-        nickname: existing.nickname || session.persona.display_name,
-      });
-      setLoaded(true);
-    }
-  }, [session, router, loaded]);
+  }, [session.status, router]);
 
   if (session.status !== "ready") {
     return (
@@ -54,7 +42,21 @@ export default function OnboardingPage() {
     );
   }
 
-  const personaId = session.persona.persona_id;
+  return <OnboardingContent key={session.persona.persona_id} persona={session.persona} />;
+}
+
+function OnboardingContent({ persona }: { persona: Persona }) {
+  const router = useRouter();
+  const [step, setStep] = useState(1);
+  const [profile, setProfile] = useState<UserProfile>(() => {
+    const existing = getUserProfile(persona.persona_id);
+    return {
+      ...existing,
+      nickname: existing.nickname || persona.display_name,
+    };
+  });
+
+  const personaId = persona.persona_id;
 
   function toggleArrayItem(
     field: "incomeSources" | "expenseCategories" | "goals",

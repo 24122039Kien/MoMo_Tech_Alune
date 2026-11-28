@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { LogoMark } from "@/components/icons";
@@ -24,7 +23,6 @@ const DEFAULT_USERNAME: Record<string, string> = {
 type Mode = "login" | "register" | "reset";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [mode, setMode] = useState<Mode>("login");
 
   // Login state
