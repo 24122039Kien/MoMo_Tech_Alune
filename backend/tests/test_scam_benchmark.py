@@ -95,7 +95,9 @@ def test_sets_and_metrics_with_a_fake_llm(tmp_path):
     assert "| LLM `fake` |" in report and "sms_clean" in report
 
     again = asyncio.run(classify_all(gateway, messages, cache, ["fake:m", "template"], 2, None))
-    assert again == answers and len(gateway.calls) == len(set(messages))  # all from the cache
+    assert again == answers  # from the cache, except the unanswered message, asked again
+    assert len(gateway.calls) == len(set(messages)) + 1
+    assert gateway.calls[-1][1] == "TEMPLATE phí"
 
 
 def test_max_calls_limits_new_calls():

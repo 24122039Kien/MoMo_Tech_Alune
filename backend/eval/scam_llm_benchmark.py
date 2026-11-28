@@ -12,7 +12,10 @@ Test sets
 
 The LLM is called through the gateway, role `scam` (llm_providers.yaml), so the keys come
 from backend/.env and the provider can be switched with LLM_ROLE_SCAM=... Answers are
-cached in eval/.cache/scam_llm.json: a re-run only pays for new messages.
+cached in eval/.cache/scam_llm.json: a re-run only pays for new messages. A call that no
+model answered is not cached, so running again later (new daily quota) fills the gaps.
+New calls are spaced by --rpm to stay under a free tier's requests per minute. To measure
+one model, pin it: LLM_ROLE_SCAM=gemini:gemini-3.5-flash-lite
 
     cd backend
     python -m eval.scam_llm_benchmark --limit 40          # try on a few messages first
@@ -184,15 +187,24 @@ async def classify_all(
     chain: list[str],
     concurrency: int,
     max_calls: int | None,
+    rpm: float | None = None,
 ) -> dict:
     """{message: {"verdict": {...} | None, "latency_ms", "cost_usd", "provider"}}"""
     todo = [m for m in dict.fromkeys(messages) if cache_key(chain, m) not in cache]
     if max_calls is not None:
         todo = todo[:max_calls]
     sem = asyncio.Semaphore(concurrency)
+    interval = 60 / rpm if rpm else 0.0
+    next_start = time.monotonic()
+    unanswered: dict[str, dict] = {}  # this run only: asked again next time
 
     async def one(message: str) -> None:
+        nonlocal next_start
         async with sem:
+            if interval:
+                slot = max(next_start, time.monotonic())
+                next_start = slot + interval
+                await asyncio.sleep(max(0.0, slot - time.monotonic()))
             started = time.monotonic()
             result = await gateway.chat(
                 "scam",
@@ -207,7 +219,8 @@ async def classify_all(
                     operation="scam_benchmark",
                 ),
             )
-            cache[cache_key(chain, message)] = {
+            store = unanswered if result.is_template else cache
+            store[cache_key(chain, message)] = {
                 "verdict": result.parsed.model_dump()
                 if isinstance(result.parsed, Verdict)
                 else None,
@@ -219,7 +232,8 @@ async def classify_all(
             }
 
     await asyncio.gather(*(one(m) for m in todo))
-    return {m: cache[cache_key(chain, m)] for m in messages if cache_key(chain, m) in cache}
+    found = {**cache, **unanswered}
+    return {m: found[cache_key(chain, m)] for m in messages if cache_key(chain, m) in found}
 
 
 # ----- metrics ----- #
@@ -365,7 +379,7 @@ async def main_async(args) -> None:
     cache = json.loads(CACHE_FILE.read_text(encoding="utf-8")) if CACHE_FILE.exists() else {}
     try:
         answers = await classify_all(
-            gateway, messages, cache, chain, args.concurrency, args.max_calls
+            gateway, messages, cache, chain, args.concurrency, args.max_calls, args.rpm
         )
     finally:
         CACHE_FILE.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
@@ -406,6 +420,7 @@ def main() -> None:
         "--max-calls", type=int, help="at most N new LLM calls (cache hits are free)"
     )
     parser.add_argument("--concurrency", type=int, default=4)
+    parser.add_argument("--rpm", type=float, default=10, help="new calls per minute, 0 = no limit")
     asyncio.run(main_async(parser.parse_args()))
 
 
