@@ -1,5 +1,26 @@
-"""FastAPI entrypoint. Chạy: uvicorn alune.main:app --reload"""
+"""
+FastAPI entrypoint.
 
+Chạy local:
+  uvicorn alune.main:app --reload
+
+Chạy production (Render / Railway) — cấu hình trong render.yaml / Dockerfile:
+  uvicorn alune.main:app --host 0.0.0.0 --port $PORT --workers $WORKERS
+  Render Free:     WORKERS=1 (mặc định, 0.1 vCPU chia sẻ)
+  Render Starter:  WORKERS=1 (0.5 vCPU)
+  Render Standard: WORKERS=2 (1 vCPU)
+
+Kiến trúc chịu tải — xem docs/SCALING.md:
+  - Middleware: RequestID, RateLimit (in-process sliding window)
+  - Concurrency: LLM Semaphore (giới hạn request LLM đồng thời)
+  - Threadpool: CPU-bound ML (LightGBM, SHAP) không chặn event loop
+  - Cache: TTL in-memory cho demo persona (không cần Redis)
+  - Keepalive: self-ping để Render Free không bị cold start
+"""
+
+from __future__ import annotations
+
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -7,29 +28,57 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from alune import __version__
+from alune.concurrency import shutdown_cpu_pool
 from alune.config import get_settings
 from alune.errors import install_error_handlers
+from alune.keepalive import start_keepalive
 from alune.llm.providers.registry import get_gateway
+from alune.middleware import RateLimitMiddleware, RequestIDMiddleware
 from alune.routers import meta
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    # ── Startup ──────────────────────────────────────────────────────────────
+    # Keepalive: giữ Render Free sống, tắt tự động trên Render Starter+
+    _keepalive_task = start_keepalive()
+
     yield
-    # Close the providers' open connections, only if the gateway was ever built
+
+    # ── Shutdown ─────────────────────────────────────────────────────────────
+    if _keepalive_task is not None:
+        _keepalive_task.cancel()
+
+    # Đóng HTTP connections của LLM provider pool
     if get_gateway.cache_info().currsize:
         await get_gateway().aclose()
+
+    # Dừng CPU threadpool (LightGBM, SHAP)
+    shutdown_cpu_pool()
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title="Alune API", version=__version__, lifespan=lifespan)
+
+    # ── Middleware (thứ tự: ngoài → trong) ───────────────────────────────────
+    # 1. CORS — phải ở ngoài cùng để preflight trả đúng header
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    # 2. Rate Limit — đọc từ env để dễ điều chỉnh theo Render tier
+    app.add_middleware(
+        RateLimitMiddleware,
+        global_limit=int(os.environ.get("RATE_LIMIT_GLOBAL", "60")),
+        chat_limit=int(os.environ.get("RATE_LIMIT_CHAT", "10")),
+        window_s=float(os.environ.get("RATE_LIMIT_WINDOW", "60")),
+    )
+    # 3. Request ID — gán X-Request-ID cho mọi request (trace log)
+    app.add_middleware(RequestIDMiddleware)
+
     install_error_handlers(app)
     app.include_router(meta.router, prefix="/api")
     return app
