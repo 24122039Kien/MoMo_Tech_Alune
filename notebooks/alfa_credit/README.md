@@ -46,7 +46,7 @@ Both use the same train/test split (app_ids sorted, stratified, seed 42), so the
 ## Rebuild the .ipynb after editing the .py
 
 ```
-python notebooks/alfa_credit/build_ipynb.py
+python notebooks/build_ipynb.py
 ```
 
 The `.py` files are the source; the `.ipynb` files are generated from them.

@@ -1,0 +1,51 @@
+# KAGGLE RUNS: sổ theo dõi các notebook train model
+
+> Ai chạy notebook nào thì **ghi link, trạng thái và kết quả vào bảng dưới**, rồi gửi file zip output cho Tu.
+> Code gốc là file `.py`; file `.ipynb` để upload được sinh bằng `python notebooks/build_ipynb.py`.
+> Không bao giờ đưa API key, `kaggle.json` hay dữ liệu thô vào repo.
+
+## 1. Danh sách notebook
+
+| # | Notebook (file để upload) | Model | Dữ liệu (giấy phép) | Accelerator | Thời gian ước tính | Output zip | Người chạy | Link Kaggle | Trạng thái |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | `alfa_credit/alfa_lgbm.ipynb` | Logistic regression, LightGBM (đủ feature và bản portable) | Alfa Card Transactions (CC BY 4.0), 8,27 GB | None (CPU) | SMOKE 5–10 phút; full khoảng 1–2 giờ | `alune_alfa_output.zip` | Tu | https://www.kaggle.com/code/tranngocthanhtu/alfa-lgbm | Đã tạo, chờ SMOKE |
+| 2 | `alfa_credit/alfa_sequence.ipynb` | GRU + Transformer (mỗi model 1 GPU, chạy cùng lúc) | Alfa Card Transactions (CC BY 4.0) | **GPU T4 x2** | SMOKE 10 phút; full khoảng 2–3 giờ | `alune_alfa_sequence_output.zip` | Tu | https://www.kaggle.com/code/tranngocthanhtu/alfa-sequence | Đã tạo, chờ SMOKE |
+| 3 | `taiwan_credit/taiwan_credit.ipynb` | Logistic regression, LightGBM + kiểm tra công bằng (giới tính, tuổi, hôn nhân) | UCI Default of Credit Card Clients (CC BY 4.0), 5 MB | None (CPU) | 3–5 phút | `alune_taiwan_output.zip` | _(ai rảnh)_ | | Chưa chạy |
+| 4 | `scam_sms/scam_sms_classic.ipynb` | Rule, Naive Bayes, Logistic regression, Linear SVM (n-gram ký tự + từ) | Vietnamese SMS scam dataset (CC BY 4.0), 2.991 tin | None (CPU) | 2–5 phút | `alune_scam_classic_output.zip` | _(ai rảnh)_ | | Chưa chạy |
+| 5 | `scam_sms/scam_sms_phobert.ipynb` | PhoBERT fine-tune, so sánh fp32 và int8 | Vietnamese SMS scam dataset (CC BY 4.0) | **GPU T4 x2** (1 GPU cũng được) | 15–25 phút | `alune_scam_phobert_output.zip` | _(ai rảnh)_ | | Chưa chạy |
+
+**Chạy song song được:** notebook 1, 3, 4 dùng CPU, chạy cùng lúc không ảnh hưởng nhau. Notebook 2 và 5 dùng GPU và **chia chung quota GPU khoảng 30 giờ/tuần của mỗi tài khoản**. Nhờ **người khác chạy notebook 5 trên tài khoản của họ**, để không tốn quota của tài khoản chạy notebook 2.
+
+## 2. Cách chạy (giống nhau cho mọi notebook)
+
+1. Kaggle → **Create → New Notebook → File → Import Notebook**, chọn file `.ipynb` ở bảng trên (lấy từ repo, thư mục `notebooks/`).
+2. Thanh bên phải → **Settings**: **Internet On** (lần đầu phải xác minh số điện thoại), **Accelerator** đúng như cột trong bảng.
+3. Notebook 1 và 2 có `SMOKE = True` ở ô code đầu: chạy **Run All** một lần để thử (chỉ 2 file dữ liệu), đọc log, rồi đổi `SMOKE = False`.
+4. **Save Version → Save & Run All (Commit)**. Notebook chạy nền, có thể đóng tab.
+5. Chạy xong: mở version → tab **Output** → tải file **zip**.
+6. Ghi link và trạng thái vào bảng trên, dán bảng kết quả trong `REPORT.md` vào mục 3, gửi file zip cho Tu.
+7. Lỗi thì gửi **ô bị lỗi + vài dòng cuối của log** (`run_log.txt` hoặc output của ô đó).
+
+## 3. Kết quả (điền sau khi chạy)
+
+| # | Ngày chạy | Phiên bản Kaggle | Chỉ số chính | Ghi chú |
+|---|---|---|---|---|
+| 1 | | | Test AUC, PR-AUC của `lgbm_portable` | |
+| 2 | | | Test AUC của GRU / Transformer | |
+| 3 | | | Test AUC, bảng công bằng | |
+| 4 | | | F1, recall trên tập test đã bỏ tin trùng | |
+| 5 | | | F1 fp32 so với int8, kích thước, độ trễ | |
+
+## 4. Sau khi có output
+
+| Output | Đặt ở đâu trong repo | Dùng cho |
+|---|---|---|
+| `lgbm_portable.txt`, `_calibrator.json`, `_features.json` (notebook 1 hoặc 3) | `backend/alune/ml/artifacts/` | `MLToolbox`: chấm điểm trong app |
+| `scam_classifier.joblib`, `scam_classifier_config.json` (notebook 4) | `backend/alune/scam/artifacts/` | Scam Guard tầng 2 |
+| `REPORT.md`, ảnh `.png` | `plan_and_report/model_results/` | Slide, model card |
+| Model PhoBERT (notebook 5) | **Không đưa vào repo** (khoảng 540 MB) | Chỉ lên slide, trừ khi bản int8 đủ nhanh |
+
+## 5. Không làm trên Kaggle
+
+- **LLM (router, composer, judge, phân loại scam bằng LLM):** cần API key, không đưa key lên Kaggle. Chạy bằng `backend/eval/run_eval.py` trên máy có key.
+- **Home Credit:** điều khoản chỉ cho dùng dữ liệu cho chính cuộc thi đó (xem `decisions_2811.md`).

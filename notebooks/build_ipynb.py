@@ -1,6 +1,7 @@
-"""Turns the # %% scripts of this folder into .ipynb files to import on Kaggle.
+"""Turns every # %% script under notebooks/ into an .ipynb file to import on Kaggle.
 
-Run from the repo root:  python notebooks/alfa_credit/build_ipynb.py
+Run from the repo root:  python notebooks/build_ipynb.py
+The .py files are the source; never edit the generated .ipynb by hand.
 """
 
 import json
@@ -29,8 +30,11 @@ def to_notebook(source: str) -> dict:
                          "language_info": {"name": "python"}}}  # fmt: skip
 
 
-for script in sorted(HERE.glob("alfa_*.py")):
-    nb = to_notebook(script.read_text(encoding="utf-8"))
+for script in sorted(HERE.rglob("*.py")):
+    text = script.read_text(encoding="utf-8")
+    if not text.startswith("# %%"):
+        continue  # not a notebook source (this script, helpers)
+    nb = to_notebook(text)
     out = script.with_suffix(".ipynb")
     out.write_text(json.dumps(nb, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"{out.name}: {len(nb['cells'])} cells")
+    print(f"{out.relative_to(HERE)}: {len(nb['cells'])} cells")
