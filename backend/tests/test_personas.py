@@ -7,7 +7,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from alune.ml.datagen.personas import MONTHS, WINDOW, build, build_all
+from alune.ml.datagen.personas import MONTHS, SURVEY, WINDOW, build, build_all
 from alune.ml.datagen.personas import SPECS as PERSONA_SPECS
 from alune.ml.features.core import Bill, core_features
 from scripts.build_personas import OUT, render
@@ -134,3 +134,45 @@ def test_committed_json_is_up_to_date() -> None:
     assert json.loads(OUT.read_text(encoding="utf-8")) == json.loads(render()), (
         "backend/data/personas.json is out of date: python scripts/build_personas.py"
     )
+
+
+# ----- anchored to the public survey (alune/ml/datagen/personas.py SURVEY) ----- #
+
+
+def monthly(user_id: str) -> dict:
+    window = [t for t in DATA[user_id].transactions if (t.ts.year, t.ts.month) in WINDOW]
+    spend = [t for t in window if t.amount < 0 and t.category not in {"piggy_in", "piggy_out"}]
+    total = -sum(t.amount for t in spend) / len(WINDOW)
+    return {
+        "spend": total,
+        "food_share": -sum(t.amount for t in spend if t.category == "food") / len(WINDOW) / total,
+        "shopping": -sum(t.amount for t in spend if t.category == "shopping") / len(WINDOW),
+        "parttime": [t.amount for t in window if t.category == "income_parttime"],
+    }
+
+
+def test_an_earns_the_typical_part_time_income() -> None:
+    low, high = SURVEY["parttime_income_band"]
+    assert all(low <= amount <= high for amount in monthly("u_an")["parttime"])
+
+
+def test_shopping_sits_around_the_survey_average() -> None:
+    average = SURVEY["online_shopping_avg"]
+    assert monthly("u_an")["shopping"] < average
+    assert monthly("u_chi")["shopping"] < average
+    # Bình is the impulsive buyer: well above the average, but not absurdly
+    assert average * 1.5 <= monthly("u_binh")["shopping"] <= average * 2.5
+
+
+def test_food_is_the_largest_share_of_wallet_spending() -> None:
+    # Survey: about half of all spending (rent included). Rent does not pass through the
+    # wallet, so the food share of wallet spending is a little higher.
+    assert 0.55 <= monthly("u_an")["food_share"] <= 0.70
+    assert 0.55 <= monthly("u_chi")["food_share"] <= 0.70
+    assert 0.30 <= monthly("u_binh")["food_share"] < monthly("u_an")["food_share"]
+
+
+def test_wallet_spending_stays_below_total_spending() -> None:
+    # The wallet holds part of a student's spending: never more than the survey's total
+    for user_id in EXPECTED:
+        assert monthly(user_id)["spend"] < SURVEY["monthly_spend_total"]

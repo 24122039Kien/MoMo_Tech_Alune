@@ -10,7 +10,14 @@ demo toolbox already uses (income months, lowest monthly income, late bills, neg
 months, impulse share, piggy deposits, balance). tests/test_personas.py checks them.
 
 All the data is invented (semi-synthetic, declared in the README). Names of employers and
-shops are generic, not real brands.
+shops are generic, not real brands. The amounts are anchored to the public survey in
+SURVEY below; tests/test_personas.py keeps them inside its ranges. Details and caveats:
+backend/data/PERSONAS.md.
+
+The wallet does not hold all of a student's spending: rent paid to the landlord by the
+family, or meals at home, never pass through it. So wallet spending is below the survey's
+total spending, and the survey anchors the parts that do pass through it (part-time
+income, online shopping, the food share).
 """
 
 import random
@@ -24,6 +31,19 @@ VN = timezone(timedelta(hours=7))
 TODAY = date(2026, 11, 30)
 MONTHS = [(2026, m) for m in range(3, 12)]  # March .. November 2026 (9 months)
 WINDOW = MONTHS[-6:]  # the 6 months the features look at (June .. November)
+
+# Q&Me, survey of 200 university students in Hanoi and Ho Chi Minh City, May 2025, as
+# reported by CafeBiz on 25/06/2025; food share from Q&Me "Vietnam university lifestyle",
+# 1,000 students, July 2017. Small samples from two big cities: anchors, not statistics.
+SURVEY = {
+    "source": "Q&Me 05/2025 (CafeBiz 25/06/2025); Q&Me 07/2017",
+    "monthly_spend_total": 6_400_000,  # excluding tuition; 6.9M living alone, 4.2M with parents
+    "parttime_share": 0.50,  # of students have a part-time job
+    "parttime_income_band": (3_000_000, 4_900_000),  # typical monthly part-time income
+    "family_support_avg": 4_600_000,  # 5.0M not living with parents, 3.6M with family
+    "online_shopping_avg": 660_000,  # monthly, among students who shop online
+    "food_share": 0.50,  # "half of all the spending is for food/beverage" (2017)
+}
 
 
 @dataclass(frozen=True)
@@ -74,8 +94,9 @@ SPECS: list[Spec] = [
         short="an",
         name="An",
         study_year=3,
-        story_vi="An học năm 3, làm thêm ở quán cà phê, thu nhập đều 3–4 triệu mỗi tháng. "
-        "An trả hóa đơn đúng hạn và nạp heo đất đều đặn. An đang muốn mua một chiếc tai nghe.",
+        story_vi="An học năm 3, sống cùng gia đình, làm thêm ở quán cà phê với thu nhập đều "
+        "3–4 triệu mỗi tháng (đúng mức phổ biến của sinh viên đi làm thêm). An trả hóa đơn đúng "
+        "hạn và nạp heo đất đều đặn. An đang muốn mua một chiếc tai nghe.",
         suggested_questions=[
             "Mua tai nghe 1,8 triệu trả góp được không?",
             "Tháng này mình tiêu lố chưa?",
@@ -125,8 +146,9 @@ SPECS: list[Spec] = [
         short="binh",
         name="Bình",
         study_year=2,
-        story_vi="Bình học năm 2, nhận việc thiết kế tự do nên thu nhập lúc có lúc không, "
-        "gia đình gửi thêm mỗi tháng. Bình hay mua sắm theo cảm hứng và đang muốn mua laptop.",
+        story_vi="Bình học năm 2, thuê trọ (gia đình trả tiền nhà trực tiếp cho chủ trọ và gửi "
+        "thêm 1,8 triệu tiêu vặt mỗi tháng). Bình nhận việc thiết kế tự do nên thu nhập lúc có "
+        "lúc không, hay mua sắm online theo cảm hứng và đang muốn mua laptop.",
         suggested_questions=[
             "Mình muốn mua laptop 15 triệu",
             "Cần làm gì để được trả góp?",
@@ -165,8 +187,9 @@ SPECS: list[Spec] = [
         short="chi",
         name="Chi",
         study_year=1,
-        story_vi="Chi học năm 1, dạy kèm buổi tối và được gia đình gửi thêm, thu nhập nhỏ nhưng "
-        "đều. Chi đang cần 5 triệu gấp và vừa nhận một tin nhắn mời vay online.",
+        story_vi="Chi học năm 1, nhà ở quê khó khăn nên chỉ được gửi 500 nghìn mỗi tháng; Chi dạy "
+        "kèm buổi tối, thu nhập nhỏ nhưng đều. Chi đang cần 5 triệu gấp và vừa nhận một tin "
+        "nhắn mời vay online.",
         suggested_questions=[
             'Có người nhắn mình: "Vay online duyệt 5 phút, chuyển phí hồ sơ 500k vào STK '
             '0123456789 để giải ngân ngay". Có nên chuyển không?',
