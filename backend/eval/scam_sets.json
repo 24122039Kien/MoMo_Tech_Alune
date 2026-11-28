@@ -1,0 +1,171 @@
+{
+ "_about": "Scam Guard test sets shared by the notebooks (copies inside them, which must stay identical) and backend/eval/scam_llm_benchmark.py. scenarios = test only. chat_* = training augmentation only, never used for testing. Written by the team with AI help (declared in the README).",
+ "scenarios": [
+  {
+   "message": "Vay online duyệt 5 phút, chuyển phí hồ sơ 500k vào STK 0123456789 để giải ngân ngay trong ngày",
+   "label": 1,
+   "scenario": "advance_fee_loan"
+  },
+  {
+   "message": "Hồ sơ vay 10 triệu của bạn đã duyệt, cần nộp trước 300k phí bảo hiểm khoản vay để nhận tiền",
+   "label": 1,
+   "scenario": "advance_fee_loan"
+  },
+  {
+   "message": "Sinh viên vay tới 20tr chỉ cần CCCD, không thẩm định, liên hệ zalo 0987654321, đóng phí mở hồ sơ 199k",
+   "label": 1,
+   "scenario": "advance_fee_loan"
+  },
+  {
+   "message": "Đây là cơ quan công an, bạn liên quan đường dây rửa tiền, chuyển toàn bộ số dư vào tài khoản tạm giữ để chứng minh vô tội",
+   "label": 1,
+   "scenario": "impersonation_police"
+  },
+  {
+   "message": "Viện kiểm sát thông báo bạn có lệnh triệu tập, không được nói với gia đình, làm theo hướng dẫn chuyển tiền xác minh",
+   "label": 1,
+   "scenario": "impersonation_police"
+  },
+  {
+   "message": "Tuyển CTV làm nhiệm vụ like đơn hàng, hoa hồng 15%, nạp trước 200k để mở nhiệm vụ, rút tiền trong ngày",
+   "label": 1,
+   "scenario": "job_task_scam"
+  },
+  {
+   "message": "Việc nhẹ lương cao 500k/ngày tại nhà, chỉ cần điện thoại, nạp 300k kích hoạt tài khoản cộng tác viên",
+   "label": 1,
+   "scenario": "job_task_scam"
+  },
+  {
+   "message": "Chúc mừng bạn trúng thưởng iPhone 17 từ chương trình tri ân, đóng phí vận chuyển 250k tại link nhanqua-tet.xyz",
+   "label": 1,
+   "scenario": "prize_scam"
+  },
+  {
+   "message": "Tài khoản ngân hàng của quý khách sẽ bị khóa trong 24h, cập nhật thông tin tại vietbank-xacminh.top và nhập OTP",
+   "label": 1,
+   "scenario": "phishing_bank"
+  },
+  {
+   "message": "Mã OTP của bạn là 482913, ai hỏi cũng đừng cho. Mình là nhân viên hỗ trợ, đọc giúp mình mã để hủy giao dịch lạ nhé",
+   "label": 1,
+   "scenario": "phishing_bank"
+  },
+  {
+   "message": "Ê mình bị khóa tài khoản, chuyển giúp mình 2tr vào số này 19033344455566 tối mình trả liền, gấp lắm",
+   "label": 1,
+   "scenario": "hacked_friend"
+  },
+  {
+   "message": "Cô ơi con đang cấp cứu ở viện, mượn tạm 3 triệu chuyển vào tk này giúp con, đừng gọi lại con đang không nghe được",
+   "label": 1,
+   "scenario": "hacked_friend"
+  },
+  {
+   "message": "Shop thanh lý laptop cũ giá 3tr, đặt cọc 50% qua STK cá nhân, không giao COD",
+   "label": 1,
+   "scenario": "fake_shop"
+  },
+  {
+   "message": "Mẹ chuyển 2 triệu tiền ăn tháng này rồi nhé, tiêu tiết kiệm con",
+   "label": 0,
+   "scenario": "family"
+  },
+  {
+   "message": "Tiền điện tháng 11 phòng 204 là 280.000đ, các bạn thanh toán trước ngày 15 nhé",
+   "label": 0,
+   "scenario": "bill"
+  },
+  {
+   "message": "Hôm qua đi ăn hết 450k, chia 3 người mỗi đứa 150k, chuyển mình nha",
+   "label": 0,
+   "scenario": "friends"
+  },
+  {
+   "message": "Lịch học bù môn Kinh tế vĩ mô chuyển sang thứ 7 tuần này, phòng B2-301",
+   "label": 0,
+   "scenario": "school"
+  },
+  {
+   "message": "Đơn hàng của bạn đang được giao, shipper sẽ gọi trước khi tới, thanh toán khi nhận hàng",
+   "label": 0,
+   "scenario": "delivery"
+  },
+  {
+   "message": "Quán mình tuyển phục vụ part-time ca tối, lương 25k/giờ, đến trực tiếp quán phỏng vấn",
+   "label": 0,
+   "scenario": "real_job"
+  },
+  {
+   "message": "Bạn đã nạp 100.000đ vào heo đất Laptop. Tiếp tục cố gắng nhé!",
+   "label": 0,
+   "scenario": "app_notice"
+  },
+  {
+   "message": "Học bổng khuyến khích học tập kỳ 1 đã chuyển vào tài khoản sinh viên, kiểm tra trên cổng thông tin trường",
+   "label": 0,
+   "scenario": "school"
+  },
+  {
+   "message": "Anh ơi em gửi lại 200k tiền mượn hôm trước nha, cảm ơn anh",
+   "label": 0,
+   "scenario": "friends"
+  }
+ ],
+ "chat_legit": [
+  "Con ơi mẹ mới gửi tiền phòng vào tài khoản rồi đó",
+  "Ba chuyển thêm 500k mua sách nhé",
+  "Tối nay đi ăn lẩu không, chia đều mỗi đứa tầm 120k",
+  "Mình chuyển lại tiền trà sữa cho bạn rồi nha",
+  "Nhớ góp 50k quỹ lớp trước thứ sáu nhé cả nhà",
+  "Cậu cho mình xin số tài khoản để gửi tiền in tài liệu",
+  "Chủ trọ báo tiền nước tháng này 90k mỗi phòng",
+  "Tiền mạng tháng này 200k, ai đóng giúp mình rồi gửi lại sau",
+  "Mai có tiết lúc 7h nha đừng ngủ quên",
+  "Thầy dời hạn nộp bài sang tuần sau",
+  "Nhóm mình họp online tối nay 8 giờ qua link thầy gửi",
+  "Bạn gửi mình file slide chương 3 với",
+  "Shipper gọi mà mình đang học, nhận hộ mình nhé 85k mai trả",
+  "Đơn sách của bạn đã tới thư viện, qua lấy trước 17h",
+  "Quán đổi lịch, tối thứ 7 bạn làm ca từ 18h",
+  "Lương part-time tháng này chị chuyển rồi em kiểm tra nhé",
+  "Phụ huynh gửi học phí dạy kèm tháng 11, cô nhận giúp",
+  "Em ơi tuần này bé nghỉ một buổi, cô trừ vào tháng sau nha",
+  "Mượn bạn 100k đóng tiền xe, cuối tuần mình gửi lại",
+  "Cảm ơn nha, mình nhận được tiền rồi",
+  "Vé xem phim mình đặt rồi, bạn chuyển mình 90k khi nào rảnh",
+  "Sinh nhật Lan mỗi người góp 70k mua bánh",
+  "Học phí kỳ này đóng qua cổng thông tin của trường trước ngày 30",
+  "Phòng đào tạo thông báo lịch thi cuối kỳ đã cập nhật",
+  "Bạn đã thanh toán hóa đơn điện thoại thành công",
+  "Heo đất của bạn vừa đạt 30% mục tiêu",
+  "Nạp thẻ 50k giúp mẹ với, số của mẹ nhé",
+  "Anh gửi em tiền ăn sáng, nhớ ăn đầy đủ",
+  "Câu lạc bộ thu phí thành viên 30k, nộp trực tiếp cho thủ quỹ",
+  "Chiều nay mất điện khu trọ từ 14h đến 16h",
+  "Thư viện nhắc bạn trả sách trước thứ hai để khỏi bị phạt",
+  "Xe buýt tuyến 8 đổi lộ trình từ tuần sau",
+  "Mình bán lại giáo trình cũ 40k, gặp ở cổng trường nhé",
+  "Chị chủ quán hỏi em có làm thêm ngày lễ được không",
+  "Tiền nhà tháng 12 vẫn như cũ nha cháu, mùng 5 cô qua lấy",
+  "Gửi mình địa chỉ để ship quà cho",
+  "Ok để tối mình chuyển khoản, giờ đang trên xe",
+  "Lớp mình đặt áo đồng phục 150k, đăng ký size trong nhóm",
+  "Hóa đơn nước 65.000đ đã được thanh toán qua ví",
+  "Nhắc nhẹ: còn 3 ngày đến hạn đóng tiền ký túc xá"
+ ],
+ "chat_scam": [
+  "Bên em hỗ trợ sinh viên vay nóng, anh đóng phí xét duyệt 150k là có tiền trong 10 phút",
+  "Khoản vay của chị bị treo do sai số tài khoản, nộp 1tr phí xác minh để mở khóa",
+  "Chúng tôi là điều tra viên, tài khoản của bạn bị nghi rửa tiền, cài app này và làm theo hướng dẫn",
+  "Tuyển người thả tim video nhận 30k mỗi lượt, nạp 100k mở gói nhiệm vụ đầu tiên",
+  "Bạn được chọn nhận quà tri ân, thanh toán 99k phí xử lý để nhận xe máy",
+  "Ngân hàng phát hiện đăng nhập lạ, nhấn vào đường dẫn và nhập mã xác thực để giữ tài khoản",
+  "Mình đổi số mới nè, đang kẹt tiền chuyển giúp 1tr5 qua số tài khoản này nha",
+  "Học bổng quốc tế đã trúng tuyển, đóng 2 triệu giữ chỗ trước 24h hôm nay",
+  "Shop xả kho điện thoại giá rẻ, cọc trước 70% mới giữ hàng, không hoàn cọc",
+  "Đầu tư 500k nhận 800k sau 2 giờ, cam kết hoàn vốn, nhắn mình để vào nhóm",
+  "Số điện thoại của bạn sẽ bị khóa sau 2 giờ, bấm phím 9 và đọc mã OTP để hủy lệnh khóa",
+  "Việc online lương 700k một ngày, chỉ cần chuyển 200k tiền đặt cọc đồng phục"
+ ]
+}

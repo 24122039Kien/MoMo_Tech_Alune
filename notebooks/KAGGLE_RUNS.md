@@ -50,4 +50,5 @@
 ## 5. Không làm trên Kaggle
 
 - **LLM (router, composer, judge, phân loại scam bằng LLM):** cần API key, không đưa key lên Kaggle. Chạy bằng `backend/eval/run_eval.py` trên máy có key.
+- **So sánh LLM với model scam nhỏ:** `cd backend && python -m eval.scam_llm_benchmark --limit 40` để thử, bỏ `--limit` để chạy đủ (khoảng 700 lần gọi). Dùng đúng các tập test của notebook; báo cáo ở `backend/eval/reports/scam_llm_<label>.md`.
 - **Home Credit:** điều khoản chỉ cho dùng dữ liệu cho chính cuộc thi đó (xem `decisions_2811.md`).
