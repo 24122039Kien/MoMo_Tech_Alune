@@ -31,7 +31,7 @@ KAGGLE = str(Path(sys.executable).with_name("kaggle"))
 
 NOTEBOOKS = {  # name: (source, kernel slug, title, gpu)
     "alfa_lgbm": ("alfa_credit/alfa_lgbm.py", "alfa-lgbm", "alfa_lgbm", False),
-    "alfa_sequence": ("alfa_credit/alfa_sequence.py", "alfa-sequence", "alfa_sequence", True),
+    "alfa_sequence": ("alfa_credit/alfa_sequence.py", "alfa-sequence-new", "alfa_sequence", True),
     "taiwan": ("taiwan_credit/taiwan_credit.py", "alune-taiwan-credit", "Alune Taiwan credit", False),
     "scam_classic": ("scam_sms/scam_sms_classic.py", "alune-scam-sms-classic", "Alune scam SMS classic", False),
     "scam_phobert": ("scam_sms/scam_sms_phobert.py", "alune-scam-sms-phobert", "Alune scam SMS PhoBERT", True),
