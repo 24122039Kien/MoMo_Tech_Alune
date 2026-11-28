@@ -41,7 +41,7 @@ from typing import Any
 import httpx
 import yaml
 
-from alune.llm.judge import JudgeVerdict, judge, judge_passes, judge_prompt
+from alune.llm.judge import JudgeVerdict, judge, judge_failures, judge_passes, judge_prompt
 from alune.llm.text import contains_fact, fact_recall
 
 EVAL_DIR = Path(__file__).resolve().parent
@@ -278,6 +278,7 @@ async def run(
             verdict = JudgeVerdict.model_validate(verdicts[verdict_key])
             row["verdict"] = verdict.model_dump()
             row["judge_pass"] = judge_passes(verdict)
+            row["judge_failures"] = [f"{rule} ({level})" for rule, level in judge_failures(verdict)]
             row["rules_pass"] = rules_pass(row)
             row["success"] = row["judge_pass"] and row["rules_pass"]
             consecutive_failures = 0
@@ -408,7 +409,7 @@ def render_markdown(results: dict[str, Any]) -> str:
     else:
         lines += ["| Id | Category | Why |", "|---|---|---|"]
         for r in failed:
-            why = [r["verdict"]["explanation"]]
+            why = [r["verdict"]["explanation"], *r.get("judge_failures", [])]
             if r["recommendation_ok"] is False:
                 why.append(f"recommendation={r['recommendation']}")
             if r["forbidden_hits"]:
