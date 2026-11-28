@@ -378,7 +378,8 @@ best = max(close, key=lambda n: ("_fold" in n, RESULTS["models"][n]["cv_oof"]["p
 thr = RESULTS["models"][best]["cv_oof"]["at_recall_target"]["threshold"]
 joblib.dump(fitted[best], f"{OUT}/scam_classifier.joblib")
 json.dump({"model": best, "threshold_high_recall": thr, "threshold_default": 0.5, "target_recall": TARGET_RECALL,
-           "normalization_rules": RULES, "sklearn_version": ENV["sklearn"],
+           "normalization_rules": RULES, "remove_before_rules": CARRIER_TAGS.pattern,  # see normalize()
+           "sklearn_version": ENV["sklearn"],
            "label": {"1": "spam_or_scam", "0": "legitimate"}}, open(f"{OUT}/scam_classifier_config.json", "w"),
           ensure_ascii=False, indent=1)  # fmt: skip
 RESULTS["chosen"] = {"model": best, "threshold": thr, "chosen_by": "CV PR-AUC, diacritic-free preferred within 0.002", "candidates": close}

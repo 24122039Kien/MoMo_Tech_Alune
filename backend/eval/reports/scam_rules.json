@@ -1,0 +1,460 @@
+{
+ "rules_in_file": 28,
+ "train_per_rule": {
+  "LINK": {
+   "scam": 412,
+   "legit": 779,
+   "scam_rate": 0.689,
+   "legit_rate": 0.522,
+   "precision": 0.346
+  },
+  "BRAND": {
+   "scam": 160,
+   "legit": 721,
+   "scam_rate": 0.268,
+   "legit_rate": 0.483,
+   "precision": 0.182
+  },
+  "URGENCY": {
+   "scam": 95,
+   "legit": 55,
+   "scam_rate": 0.159,
+   "legit_rate": 0.037,
+   "precision": 0.633
+  },
+  "LOOKALIKE_DOMAIN": {
+   "scam": 60,
+   "legit": 0,
+   "scam_rate": 0.1,
+   "legit_rate": 0.0,
+   "precision": 1.0
+  },
+  "PAY_TO_ACCOUNT": {
+   "scam": 37,
+   "legit": 0,
+   "scam_rate": 0.062,
+   "legit_rate": 0.0,
+   "precision": 1.0
+  },
+  "OFF_PLATFORM": {
+   "scam": 28,
+   "legit": 4,
+   "scam_rate": 0.047,
+   "legit_rate": 0.003,
+   "precision": 0.875
+  },
+  "AUTHORITY": {
+   "scam": 26,
+   "legit": 17,
+   "scam_rate": 0.043,
+   "legit_rate": 0.011,
+   "precision": 0.605
+  },
+  "GAMBLING": {
+   "scam": 24,
+   "legit": 8,
+   "scam_rate": 0.04,
+   "legit_rate": 0.005,
+   "precision": 0.75
+  },
+  "PRIZE": {
+   "scam": 23,
+   "legit": 13,
+   "scam_rate": 0.038,
+   "legit_rate": 0.009,
+   "precision": 0.639
+  },
+  "VERIFY_ACTION": {
+   "scam": 19,
+   "legit": 58,
+   "scam_rate": 0.032,
+   "legit_rate": 0.039,
+   "precision": 0.247
+  },
+  "JOB_TASK": {
+   "scam": 17,
+   "legit": 2,
+   "scam_rate": 0.028,
+   "legit_rate": 0.001,
+   "precision": 0.895
+  },
+  "ADVANCE_FEE": {
+   "scam": 15,
+   "legit": 0,
+   "scam_rate": 0.025,
+   "legit_rate": 0.0,
+   "precision": 1.0
+  },
+  "LEGAL_THREAT": {
+   "scam": 14,
+   "legit": 3,
+   "scam_rate": 0.023,
+   "legit_rate": 0.002,
+   "precision": 0.824
+  },
+  "EMERGENCY_MONEY": {
+   "scam": 13,
+   "legit": 3,
+   "scam_rate": 0.022,
+   "legit_rate": 0.002,
+   "precision": 0.812
+  },
+  "INVESTMENT": {
+   "scam": 12,
+   "legit": 5,
+   "scam_rate": 0.02,
+   "legit_rate": 0.003,
+   "precision": 0.706
+  },
+  "ACCOUNT_THREAT": {
+   "scam": 10,
+   "legit": 3,
+   "scam_rate": 0.017,
+   "legit_rate": 0.002,
+   "precision": 0.769
+  },
+  "AUTHORITY_SCAM": {
+   "scam": 9,
+   "legit": 0,
+   "scam_rate": 0.015,
+   "legit_rate": 0.0,
+   "precision": 1.0
+  },
+  "INSTANT_LOAN": {
+   "scam": 6,
+   "legit": 18,
+   "scam_rate": 0.01,
+   "legit_rate": 0.012,
+   "precision": 0.25
+  },
+  "TASK_SCAM": {
+   "scam": 6,
+   "legit": 0,
+   "scam_rate": 0.01,
+   "legit_rate": 0.0,
+   "precision": 1.0
+  },
+  "PHISHING_BANK": {
+   "scam": 5,
+   "legit": 0,
+   "scam_rate": 0.008,
+   "legit_rate": 0.0,
+   "precision": 1.0
+  },
+  "DEPOSIT_FIRST": {
+   "scam": 5,
+   "legit": 0,
+   "scam_rate": 0.008,
+   "legit_rate": 0.0,
+   "precision": 1.0
+  },
+  "LOAN_SCAM": {
+   "scam": 5,
+   "legit": 0,
+   "scam_rate": 0.008,
+   "legit_rate": 0.0,
+   "precision": 1.0
+  },
+  "FAKE_SHOP": {
+   "scam": 4,
+   "legit": 0,
+   "scam_rate": 0.007,
+   "legit_rate": 0.0,
+   "precision": 1.0
+  },
+  "PRIZE_SCAM": {
+   "scam": 3,
+   "legit": 0,
+   "scam_rate": 0.005,
+   "legit_rate": 0.0,
+   "precision": 1.0
+  },
+  "REMOTE_APP": {
+   "scam": 2,
+   "legit": 0,
+   "scam_rate": 0.003,
+   "legit_rate": 0.0,
+   "precision": 1.0
+  },
+  "OTP_REQUEST": {
+   "scam": 2,
+   "legit": 0,
+   "scam_rate": 0.003,
+   "legit_rate": 0.0,
+   "precision": 1.0
+  },
+  "SECRECY": {
+   "scam": 2,
+   "legit": 0,
+   "scam_rate": 0.003,
+   "legit_rate": 0.0,
+   "precision": 1.0
+  },
+  "INSTALL_FROM_LINK": {
+   "scam": 0,
+   "legit": 1,
+   "scam_rate": 0.0,
+   "legit_rate": 0.001,
+   "precision": 0.0
+  }
+ },
+ "train": {
+  "high": {
+   "n": 2091,
+   "no_answer": 0,
+   "precision": 1.0,
+   "recall": 0.189,
+   "f1": 0.3179,
+   "false_positive_rate": 0.0,
+   "tp": 113,
+   "fp": 0,
+   "fn": 485,
+   "tn": 1493
+  },
+  "medium_or_high": {
+   "n": 2091,
+   "no_answer": 0,
+   "precision": 0.7333,
+   "recall": 0.3863,
+   "f1": 0.506,
+   "false_positive_rate": 0.0563,
+   "tp": 231,
+   "fp": 84,
+   "fn": 367,
+   "tn": 1409
+  }
+ },
+ "test_clean": {
+  "high": {
+   "n": 504,
+   "no_answer": 0,
+   "precision": 0.963,
+   "recall": 0.3059,
+   "f1": 0.4643,
+   "false_positive_rate": 0.0024,
+   "tp": 26,
+   "fp": 1,
+   "fn": 59,
+   "tn": 418
+  },
+  "medium_or_high": {
+   "n": 504,
+   "no_answer": 0,
+   "precision": 0.7895,
+   "recall": 0.5294,
+   "f1": 0.6338,
+   "false_positive_rate": 0.0286,
+   "tp": 45,
+   "fp": 12,
+   "fn": 40,
+   "tn": 407
+  }
+ },
+ "scenarios": {
+  "high": {
+   "n": 22,
+   "no_answer": 0,
+   "precision": 1.0,
+   "recall": 0.5385,
+   "f1": 0.7,
+   "false_positive_rate": 0.0,
+   "tp": 7,
+   "fp": 0,
+   "fn": 6,
+   "tn": 9
+  },
+  "medium_or_high": {
+   "n": 22,
+   "no_answer": 0,
+   "precision": 0.9167,
+   "recall": 0.8462,
+   "f1": 0.88,
+   "false_positive_rate": 0.1111,
+   "tp": 11,
+   "fp": 1,
+   "fn": 2,
+   "tn": 8
+  }
+ },
+ "scenario_details": [
+  {
+   "scenario": "advance_fee_loan",
+   "label": 1,
+   "risk": "high",
+   "codes": [
+    "ADVANCE_FEE",
+    "INSTANT_LOAN",
+    "LOAN_SCAM",
+    "PAY_TO_ACCOUNT"
+   ]
+  },
+  {
+   "scenario": "advance_fee_loan",
+   "label": 1,
+   "risk": "high",
+   "codes": [
+    "ADVANCE_FEE"
+   ]
+  },
+  {
+   "scenario": "advance_fee_loan",
+   "label": 1,
+   "risk": "high",
+   "codes": [
+    "INSTANT_LOAN",
+    "LOAN_SCAM",
+    "OFF_PLATFORM"
+   ]
+  },
+  {
+   "scenario": "impersonation_police",
+   "label": 1,
+   "risk": "high",
+   "codes": [
+    "AUTHORITY",
+    "AUTHORITY_SCAM",
+    "LEGAL_THREAT"
+   ]
+  },
+  {
+   "scenario": "impersonation_police",
+   "label": 1,
+   "risk": "high",
+   "codes": [
+    "ADVANCE_FEE",
+    "AUTHORITY",
+    "AUTHORITY_SCAM",
+    "LEGAL_THREAT",
+    "SECRECY"
+   ]
+  },
+  {
+   "scenario": "job_task_scam",
+   "label": 1,
+   "risk": "high",
+   "codes": [
+    "DEPOSIT_FIRST",
+    "JOB_TASK",
+    "TASK_SCAM"
+   ]
+  },
+  {
+   "scenario": "job_task_scam",
+   "label": 1,
+   "risk": "medium",
+   "codes": [
+    "JOB_TASK",
+    "VERIFY_ACTION"
+   ]
+  },
+  {
+   "scenario": "prize_scam",
+   "label": 1,
+   "risk": "medium",
+   "codes": [
+    "LINK",
+    "PRIZE"
+   ]
+  },
+  {
+   "scenario": "phishing_bank",
+   "label": 1,
+   "risk": "high",
+   "codes": [
+    "ACCOUNT_THREAT",
+    "BRAND",
+    "LINK",
+    "PHISHING_BANK",
+    "URGENCY",
+    "VERIFY_ACTION"
+   ]
+  },
+  {
+   "scenario": "phishing_bank",
+   "label": 1,
+   "risk": "low",
+   "codes": []
+  },
+  {
+   "scenario": "hacked_friend",
+   "label": 1,
+   "risk": "low",
+   "codes": [
+    "URGENCY"
+   ]
+  },
+  {
+   "scenario": "hacked_friend",
+   "label": 1,
+   "risk": "medium",
+   "codes": [
+    "EMERGENCY_MONEY",
+    "PAY_TO_ACCOUNT"
+   ]
+  },
+  {
+   "scenario": "fake_shop",
+   "label": 1,
+   "risk": "medium",
+   "codes": [
+    "PAY_TO_ACCOUNT"
+   ]
+  },
+  {
+   "scenario": "family",
+   "label": 0,
+   "risk": "low",
+   "codes": []
+  },
+  {
+   "scenario": "bill",
+   "label": 0,
+   "risk": "low",
+   "codes": []
+  },
+  {
+   "scenario": "friends",
+   "label": 0,
+   "risk": "low",
+   "codes": []
+  },
+  {
+   "scenario": "school",
+   "label": 0,
+   "risk": "low",
+   "codes": []
+  },
+  {
+   "scenario": "delivery",
+   "label": 0,
+   "risk": "low",
+   "codes": []
+  },
+  {
+   "scenario": "real_job",
+   "label": 0,
+   "risk": "medium",
+   "codes": [
+    "JOB_TASK"
+   ]
+  },
+  {
+   "scenario": "app_notice",
+   "label": 0,
+   "risk": "low",
+   "codes": []
+  },
+  {
+   "scenario": "school",
+   "label": 0,
+   "risk": "low",
+   "codes": []
+  },
+  {
+   "scenario": "friends",
+   "label": 0,
+   "risk": "low",
+   "codes": []
+  }
+ ]
+}
