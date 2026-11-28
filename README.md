@@ -66,8 +66,14 @@ CI sẽ báo lỗi nếu hai file này không khớp với code.
 
 ## Quy trình đóng góp
 
-Theo [plan_and_report/branch_git.md](plan_and_report/branch_git.md):
+Theo [plan_and_report/branch_git.md](plan_and_report/branch_git.md) và [plan_and_report/rule.md](plan_and_report/rule.md):
 - Nhánh đặt tên `<type>/<member>/<feature>`.
 - Commit theo dạng `type(scope): mô tả`.
-- Mở PR vào `main`, có reviewer.
+- Mở PR vào `main`, reviewer theo lịch xoay vòng trong rule.md mục 4.
 - **Không squash** khi merge.
+
+Sau khi clone, cài git hook một lần để kiểm tra tên nhánh và commit message:
+
+```bash
+git config core.hooksPath .githooks
+```

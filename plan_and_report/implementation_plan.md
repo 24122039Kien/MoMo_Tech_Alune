@@ -25,10 +25,7 @@
 
 Lý do chia như vậy: mỗi người sở hữu đúng ý tưởng mình đề xuất (Tu: chấm khả năng vay, Kiên: "proof", Tài: chống lừa đảo). Riêng phần UI của Scam Guard do Tài làm nên Tài vẫn định hình trải nghiệm đó. **Cả nhóm có thể đổi vai trong buổi chốt tối 23/11, chỉ cần sửa bảng này.**
 
-**Cặp review chéo** (người review mặc định cho PR, ngoài Mentor nếu có):
-- PR của Kiên → Tu review (Tu hiểu dữ liệu và tool trả về gì)
-- PR của Tu → Kiên review (Kiên là người gọi interface ML)
-- PR của Tài → Kiên review (Kiên kiểm tra việc gọi API)
+**Review chéo:** từ 26/11 áp dụng lịch **xoay vòng xuôi/ngược theo ngày** trong [rule.md](rule.md) mục 4, thay cho các cặp cố định trước đây (Kiên → Tu, Tu → Kiên, Tài → Kiên).
 
 ---
 
@@ -349,10 +346,10 @@ Ngày **27/11**: Kiên gửi câu hỏi làm rõ đề cho BTC (techday@mservice
 ### 7.1 Git (theo [branch_git.md](branch_git.md))
 - Nhánh `<type>/<member>/<feature>`, ví dụ `feat/tu/features`, `fix/tai/chat-scroll`.
 - Commit theo dạng `type(scope): mô tả`, commit nhỏ và có nghĩa. **Không có dòng co-authored by Claude.**
-- PR vào `main`: mô tả ngắn, ảnh chụp màn hình nếu là UI, gắn reviewer theo cặp ở mục 1 (thêm Mentor nếu có).
-- **Merge bằng "Create a merge commit" hoặc "Rebase and merge", không squash.** Lịch sử commit chi tiết từ 23/11 là bằng chứng sản phẩm được làm trong thời gian thi (Điều 12.5 và 31.1).
-- Bật branch protection cho `main`: cần 1 approve, CI phải xanh.
-- Review trong vòng **12 giờ**. Nếu PR chặn người khác thì review trong 2 giờ.
+- PR vào `main`: điền PR template, ảnh chụp màn hình nếu là UI, gắn reviewer theo lịch xoay vòng ở [rule.md](rule.md) mục 4.
+- **Tác giả merge bằng "Create a merge commit", không squash.** Lịch sử commit chi tiết từ 23/11 là bằng chứng sản phẩm được làm trong thời gian thi (Điều 12.5 và 31.1).
+- Bật branch protection cho `main`: cần 1 approve, CI phải xanh. Repo private cần GitHub Pro, xem rule.md Phụ lục A3.
+- Thời gian phản hồi review theo [rule.md](rule.md) mục 4.3.
 
 ### 7.2 CI (GitHub Actions, Kiên dựng cùng KI-01)
 - Backend: `ruff check`, `pytest` (unit + golden với `LLM_DISABLED=1`).
