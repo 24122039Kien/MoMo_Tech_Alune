@@ -112,13 +112,16 @@ X["util_mean"], X["util_max"], X["util_recent"] = util.mean(axis=1), util.max(ax
 X["bill_trend"] = (df["BILL_AMT1"] - df["BILL_AMT6"]) / limit
 X["paid_to_limit"] = df[PAID].sum(axis=1) / limit
 X["log_limit"] = np.log1p(df["LIMIT_BAL"])
-X["education"] = df["EDUCATION"]
+# EDA: codes 0, 5 and 6 are not in the data dictionary (465 clients): grouped with 4 "other"
+X["education"] = df["EDUCATION"].replace({0: 4, 5: 4, 6: 4})
 for c in PAY + BILL + PAID:
     X[c] = df[c]
 
 PROTECTED = ["SEX", "MARRIAGE", "AGE"]  # never given to the models
-# What an Alune wallet can also compute: late bills and how much of each bill was paid
-PORTABLE = ["n_late_months", "max_delay", "recent_late", "late_trend", "pay_ratio_mean",
+# What an Alune wallet can also compute: late bills and how much of each bill was paid.
+# EDA: max_delay and n_late_months have a Spearman correlation of 0.98, so max_delay is
+# left out of the portable set (it also needs months-late counts a wallet does not keep).
+PORTABLE = ["n_late_months", "recent_late", "late_trend", "pay_ratio_mean",
             "pay_ratio_min", "n_full_pay", "n_no_pay"]  # fmt: skip
 ALL = list(X.columns)
 y = df["flag"].to_numpy()

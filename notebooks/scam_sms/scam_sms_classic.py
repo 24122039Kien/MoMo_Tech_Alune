@@ -55,6 +55,11 @@ train = pd.read_csv(f"{BASE}/train.csv", encoding="utf-8-sig")
 test = pd.read_csv(f"{BASE}/test.csv", encoding="utf-8-sig")
 assert list(train.columns) == ["message", "label"] and list(test.columns) == ["message", "label"]
 train, test = train.dropna(), test.dropna()
+# EDA (plan_and_report/model_results/EDA.md): 547 messages are exact copies; duplicates in
+# the training folds make CV optimistic, so keep one copy of each training message
+before = len(train)
+train = train.drop_duplicates(subset="message").reset_index(drop=True)
+log("dropped exact duplicates in train:", before - len(train))
 log("train", train.shape, "scam rate", round(train["label"].mean(), 3), "| test", test.shape,
     "scam rate", round(test["label"].mean(), 3))  # fmt: skip
 
@@ -74,13 +79,22 @@ RULES = [  # (pattern, replacement), applied in order, case-insensitive
     (r"(?<!\d)\d{4,8}(?!\d)", " [NUMBER] "),
 ]  # fmt: skip
 COMPILED = [(re.compile(p, re.IGNORECASE), r) for p, r in RULES]
+# EDA: carrier prefixes such as [TB], (QC), [DATE] appear in 20-30% of legitimate messages
+# and almost never in scams. Alune receives chat messages without them, so they are a
+# shortcut that would not transfer: removed before training and before scoring.
+CARRIER_TAGS = re.compile(r"[\[(](?:TB|QC|TCQC|KM)[\])]|\[(?:DATE|TIME|POINT)\]", re.IGNORECASE)
 
 
 def normalize(text: str) -> str:
     text = unicodedata.normalize("NFC", str(text))
+    text = CARRIER_TAGS.sub(" ", text)
     for pattern, repl in COMPILED:
         text = pattern.sub(repl, text)
     return re.sub(r"\s+", " ", text).strip()
+
+
+# EDA: 70% of scams have diacritics but only 39% of legitimate messages, so a model can
+# learn "no diacritics = safe". The _fold models see every message without diacritics.
 
 
 examples = ["Vay online duyệt 5 phút, chuyển phí hồ sơ 500k vào STK 0123456789 để giải ngân",
@@ -135,10 +149,12 @@ KEYWORDS = r"phí hồ sơ|phi ho so|giải ngân|giai ngan|otp|mã xác thực|
            r"công an|tòa án|cập nhật thông tin|xác minh|\[url\]|vay nhanh|vay online|lãi suất 0"  # fmt: skip
 
 
-def char_word():
+def char_word(strip_accents=None):
     return FeatureUnion([
-        ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), min_df=2, sublinear_tf=True, max_features=200_000)),
-        ("word", TfidfVectorizer(analyzer="word", ngram_range=(1, 2), min_df=2, sublinear_tf=True, token_pattern=r"(?u)\[?\b\w+\b\]?")),
+        ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 5), min_df=2, sublinear_tf=True, max_features=200_000,
+                                 strip_accents=strip_accents)),
+        ("word", TfidfVectorizer(analyzer="word", ngram_range=(1, 2), min_df=2, sublinear_tf=True,
+                                 token_pattern=r"(?u)\[?\b\w+\b\]?", strip_accents=strip_accents)),
     ])  # fmt: skip
 
 
@@ -243,6 +259,11 @@ def strip_diacritics(t):
 
 for base in ["logreg_char_word", "linear_svm_char_word"]:
     MODELS[f"{base}_aug"] = MODELS[base]
+# the vectorizers drop diacritics themselves (strip_accents), so the saved model needs no
+# extra code in the app ("đ" is kept as it is)
+MODELS["logreg_char_word_fold"] = lambda: make_pipeline(
+    char_word(strip_accents="unicode"), LogisticRegression(C=8, max_iter=4000, class_weight="balanced"))  # fmt: skip
+MODELS["logreg_char_word_fold_aug"] = MODELS["logreg_char_word_fold"]
 
 # %%
 fitted = {}
