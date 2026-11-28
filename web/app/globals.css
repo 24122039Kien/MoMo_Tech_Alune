@@ -31,6 +31,30 @@
   --color-warning-soft: #fcf0d6;
   --color-danger: #b8324a;
 
+  /* Bí danh cho tên token của web/DESIGN.md, trỏ về bảng màu hiện tại (merge 28/11) */
+  --color-brand: #c93b6b;
+  --color-brand-strong: #a82d57;
+  --color-brand-pale: #fdebef;
+  --color-on-brand: #ffffff;
+  --color-canvas-soft: #fff8f9;
+  --color-line: #f0d9df;
+  --color-mute: #7d6670;
+  --color-info: #1d4ed8;
+  --color-info-bg: #eaf1fe;
+  --color-warning-bg: #fcf0d6;
+  --color-warning-line: #f5c451;
+  --color-danger-bg: #fdecea;
+  --color-on-danger: #ffffff;
+  --color-positive: #2e7d50;
+  --color-positive-bg: #e2f3ea;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 9999px;
+  --shadow-card: 0 1px 2px rgba(43, 23, 34, 0.06);
+  --shadow-sheet: 0 -8px 24px rgba(43, 23, 34, 0.12);
+
   --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
 }
@@ -43,6 +67,11 @@ body {
   background: var(--color-blush-100);
   color: var(--color-ink);
   font-family: var(--font-sans);
+}
+
+/* Money columns line up */
+.money {
+  font-variant-numeric: tabular-nums;
 }
 
 :focus-visible {

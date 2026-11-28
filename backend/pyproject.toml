@@ -28,8 +28,9 @@ dev = [
 include = ["alune*"]
 
 [tool.setuptools.package-data]
-# llm_providers.yaml must ship with the package (Docker installs it non-editable)
-alune = ["llm/*.yaml"]
+# llm_providers.yaml, the prompts and the scam rules must ship with the package (Docker
+# installs it non-editable)
+alune = ["llm/*.yaml", "llm/prompts/*.md", "scam/*.yaml"]
 
 [tool.ruff]
 line-length = 100

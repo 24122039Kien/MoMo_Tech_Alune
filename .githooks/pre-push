@@ -1,0 +1,44 @@
+#!/bin/sh
+# Chặn push thẳng lên main, kiểm tra tên nhánh và commit message của mọi commit sắp push.
+# Cài một lần cho mỗi bản clone: git config core.hooksPath .githooks
+hook_dir=$(dirname "$0")
+branch_re='^(feat|fix|docs|perf|test|refactor|chore)/(kien|tu|tai)/[a-z0-9][a-z0-9-]*$'
+status=0
+tmp=$(mktemp)
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac   # bỏ qua tag
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac          # đang xóa nhánh
+  branch=${remote_ref#refs/heads/}
+
+  if [ "$branch" = "main" ]; then
+    echo "✋ Không push thẳng lên main. Hãy mở Pull Request (rule.md mục 3)." >&2
+    status=1
+    continue
+  fi
+  if ! printf '%s' "$branch" | grep -Eq "$branch_re"; then
+    echo "✋ Tên nhánh '$branch' sai quy ước <type>/<member>/<feature>." >&2
+    echo "   type: feat fix docs perf test refactor chore · member: kien tu tai" >&2
+    echo "   Ví dụ: feat/tu/feature-store. Đổi tên: git branch -m <tên-mới>" >&2
+    status=1
+    continue
+  fi
+
+  case "$remote_sha" in
+    *[!0]*) range="$remote_sha..$local_sha" ;;
+    *) range="$local_sha --not --remotes=origin" ;;          # nhánh mới
+  esac
+  for c in $(git rev-list --no-merges $range); do
+    git log -1 --format=%B "$c" > "$tmp"
+    if ! sh "$hook_dir/commit-msg" "$tmp" 2>/dev/null; then
+      echo "✋ Commit $(git log -1 --format='%h %s' "$c") chưa đúng quy ước." >&2
+      status=1
+    fi
+  done
+done
+
+rm -f "$tmp"
+if [ $status -ne 0 ]; then
+  echo "   Sửa commit cuối: git commit --amend · sửa commit cũ hơn: hỏi nhóm trước khi viết lại lịch sử." >&2
+fi
+exit $status

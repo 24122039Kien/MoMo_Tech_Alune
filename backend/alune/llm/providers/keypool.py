@@ -4,11 +4,14 @@ Which key of a provider to use next, and when a provider should be left alone.
 Every key has its own state, so concurrent requests simply skip a key that is cooling
 down. A single shared "current key" would need care so that two requests failing on the
 same key do not rotate twice.
+
+Quota and rate limits are counted per model (Gemini: per project and model), so a key
+rests only for the model that hit the limit and a fallback to another model of the same
+provider can still use it. A refused key (AUTH) is off for every model.
 """
 
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
 
 from alune.llm.providers.failures import Failure, FailureKind
 
@@ -22,48 +25,45 @@ DEFAULT_RATE_LIMIT_COOLDOWN_S = 30.0
 QUOTA_COOLDOWN_S = 3600.0
 
 
-@dataclass
-class _KeyState:
-    available_at: float = 0.0
-    disabled: bool = False
-
-
 class KeyPool:
     def __init__(self, keys: list[str], clock: Clock = time.monotonic):
         self.keys = keys
-        self._state = [_KeyState() for _ in keys]
+        self._disabled: set[int] = set()
+        self._available_at: dict[tuple[int, str], float] = {}  # (key, model)
         self._next = 0
         self._clock = clock
 
-    def acquire(self) -> tuple[int, str] | None:
-        """The next usable key (round-robin), or None when every key is resting or off."""
+    def _usable(self, index: int, model: str, now: float) -> bool:
+        return index not in self._disabled and self._available_at.get((index, model), 0.0) <= now
+
+    def acquire(self, model: str = "") -> tuple[int, str] | None:
+        """The next key usable for `model` (round-robin), or None when all rest or are off."""
         now = self._clock()
         for offset in range(len(self.keys)):
             index = (self._next + offset) % len(self.keys)
-            state = self._state[index]
-            if not state.disabled and state.available_at <= now:
+            if self._usable(index, model, now):
                 self._next = (index + 1) % len(self.keys)
                 return index, self.keys[index]
         return None
 
-    def report(self, index: int, failure: Failure) -> None:
-        state = self._state[index]
+    def report(self, index: int, failure: Failure, model: str = "") -> None:
         now = self._clock()
         if failure.kind is FailureKind.AUTH:
-            state.disabled = True
+            self._disabled.add(index)
         elif failure.kind is FailureKind.QUOTA:
-            state.available_at = now + QUOTA_COOLDOWN_S
+            self._available_at[index, model] = now + QUOTA_COOLDOWN_S
         elif failure.kind is FailureKind.RATE_LIMIT:
-            state.available_at = now + (failure.retry_after or DEFAULT_RATE_LIMIT_COOLDOWN_S)
+            wait = failure.retry_after or DEFAULT_RATE_LIMIT_COOLDOWN_S
+            self._available_at[index, model] = now + wait
 
-    def usable_count(self) -> int:
+    def usable_count(self, model: str = "") -> int:
         now = self._clock()
-        return sum(not s.disabled and s.available_at <= now for s in self._state)
+        return sum(self._usable(i, model, now) for i in range(len(self.keys)))
 
 
 class CircuitBreaker:
     """
-    After `threshold` failures of the provider itself in a row (overload, timeout,
+    One per model. After `threshold` failures on the provider side in a row (overload, timeout,
     network), skip the provider for `open_s` seconds so users do not wait for a timeout
     on every request while it is down.
 
@@ -81,6 +81,10 @@ class CircuitBreaker:
         self._failures = 0
         self._open_until = 0.0
         self._tripped = False  # opened since the last success: the next failure reopens
+
+    def fresh(self) -> "CircuitBreaker":
+        """A closed breaker with the same settings."""
+        return CircuitBreaker(self.threshold, self.open_s, self._clock)
 
     def allow(self) -> bool:
         return self._clock() >= self._open_until

@@ -570,6 +570,20 @@ def test_quota_key_comes_back_after_the_cooldown() -> None:
     assert pool.acquire() == (0, "k1")
 
 
+def test_quota_rests_the_key_for_that_model_only() -> None:
+    pool = KeyPool(["k1"])
+    index, _ = pool.acquire("strong")
+    pool.report(index, classify(_http_error(httpx.Response(402))), "strong")
+    assert pool.acquire("strong") is None
+    assert pool.acquire("lite") == (0, "k1")
+
+
+def test_a_refused_key_is_off_for_every_model() -> None:
+    pool = KeyPool(["k1"])
+    pool.report(0, classify(_http_error(httpx.Response(401))), "strong")
+    assert pool.acquire("lite") is None
+
+
 # ----- registry ----- #
 
 YAML = """
@@ -645,3 +659,10 @@ def test_contains_fact_matches_whole_numbers_only() -> None:
     assert contains_fact(f"Bạn nên {decomposed} trước", "tiết kiệm")
     assert fact_recall("a b", ["a", "c"]) == 0.5
     assert fact_recall("a", []) is None
+
+
+def test_each_model_has_its_own_circuit_breaker() -> None:
+    provider = Provider(adapter=None, keys=KeyPool(["k"]), breaker=CircuitBreaker(threshold=1))
+    provider.breaker_for("strong").record_failure(classify(httpx.ReadTimeout("slow")))
+    assert not provider.breaker_for("strong").allow()
+    assert provider.breaker_for("lite").allow()

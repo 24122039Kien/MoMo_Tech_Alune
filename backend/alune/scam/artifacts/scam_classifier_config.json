@@ -1,0 +1,35 @@
+{
+ "model": "logreg_char_word_fold_aug",
+ "threshold_high_recall": 0.5815,
+ "threshold_default": 0.5,
+ "target_recall": 0.95,
+ "preprocessing": "NFC; remove `remove_before_rules`; apply `normalization_rules` in order (all case-insensitive); collapse whitespace and strip",
+ "remove_before_rules": "[\\[(](?:TB|QC|TCQC|KM)[\\])]|\\[(?:DATE|TIME|POINT)\\]",
+ "normalization_rules": [
+  [
+   "https?://\\S+|www\\.\\S+|\\b[\\w-]+\\.(?:vn|com|net|org|xyz|top|cc|info|online|site|me|link|io|app)(?:/\\S*)?",
+   " [URL] "
+  ],
+  [
+   "(?<!\\d)(?:\\+?84|0)(?:[\\s.-]?\\d){9,10}(?!\\d)",
+   " [PHONE] "
+  ],
+  [
+   "\\d+(?:[.,]\\d+)*\\s*(?:k|tr|triệu|trieu|nghìn|nghin|ngàn|ngan|đ|đồng|dong|vnd|vnđ)\\b",
+   " [MONEY] "
+  ],
+  [
+   "(?<!\\d)\\d{9,}(?!\\d)",
+   " [BANK_ACC] "
+  ],
+  [
+   "(?<!\\d)\\d{4,8}(?!\\d)",
+   " [NUMBER] "
+  ]
+ ],
+ "sklearn_version": "1.6.1",
+ "label": {
+  "1": "spam_or_scam",
+  "0": "legitimate"
+ }
+}

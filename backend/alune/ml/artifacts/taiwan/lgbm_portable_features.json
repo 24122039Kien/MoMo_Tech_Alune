@@ -1,0 +1,1 @@
+{"features": ["n_late_months", "recent_late", "late_trend", "pay_ratio_mean", "pay_ratio_min", "n_full_pay", "n_no_pay"], "folds": 5, "combine": "mean of raw fold predictions, then calibrator", "monotone": [1, 1, 1, -1, -1, -1, 1]}

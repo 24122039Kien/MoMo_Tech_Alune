@@ -1,0 +1,335 @@
+# Scam Guard tier 1: rules (KI-08). Read by alune/scam/rules.py.
+#
+# Ideas taken from open-source spam and phishing engines (only the ideas, no rule text):
+# - Sublime rules (MIT): one rule = data with a name, a reason, a severity, examples;
+#   text is cleaned of look-alike characters before matching (replace_confusables).
+# - SpamAssassin (Apache-2.0): small sub-rules with weights, "meta" rules that combine
+#   them, and per-rule hit rates measured on good and bad messages (masses/mass-check).
+# - rspamd: a group of rules has a maximum score, so ten weak words of the same kind
+#   cannot add up to an alert.
+# - IOK: a combined rule is a condition over named detections.
+# - ChongLuaDao blocklist: Vietnamese phishing domains embed a brand in a cheap domain
+#   (momo-live.vip, 1wlvcb.top). Detected in code (lookalike_domain), no list copied.
+#
+# Patterns run on FOLDED text: lower case, no diacritics, đ -> d, digits inside words
+# read as letters (c0 -> co), dots between single letters removed (p.h.i -> phi),
+# spaces collapsed. Write them in that form. The quote shown to the user is always the
+# matching part of the ORIGINAL message.
+#
+# Every example below is a test (tests/test_scam_rules.py). Write rules from public scam
+# warnings and the TRAINING split only: never tune them on the test split or on the 22
+# Alune scenarios, or the measured numbers are worth nothing.
+#
+# severity: critical = one hit is enough for a high alert; otherwise the weights add up
+# (each group capped by group_max). Thresholds are in rules.py.
+
+group_max:
+  money_request: 5
+  credential: 5
+  impersonation: 3
+  pressure: 3
+  lure: 4
+  link: 3
+  contact: 2
+
+signals:
+  - code: ADVANCE_FEE
+    group: money_request
+    severity: critical
+    weight: 5
+    reason_vi: Bên cho vay hoặc trao thưởng hợp pháp không thu phí trước khi giải ngân hay trả thưởng.
+    patterns:
+      - '\b(phi|le phi|tien) (lam )?(ho so|giai ngan|bao hiem khoan vay|mo khoa|xac minh|kich hoat|thu tuc|bao lanh|dong bang|duy tri)'
+      - '\b(chuyen|nop|dong|nap)\b.{0,40}\b(de|moi|thi|roi) (duoc )?(giai ngan|rut (duoc )?tien|nhan (duoc )?(tien|thuong|qua|luong|khoan vay))'
+    match_examples:
+      - Vay online duyệt 5 phút, chuyển phí hồ sơ 500k để giải ngân
+      - ban can nop 300k roi moi duoc giai ngan
+    safe_examples:
+      - Trường nhắc nộp hồ sơ nhập học tại phòng đào tạo trước thứ Sáu
+      - Mẹ chuyển tiền ăn tháng này rồi nhé con
+
+  - code: PAY_TO_ACCOUNT
+    group: money_request
+    weight: 3
+    reason_vi: Yêu cầu chuyển tiền vào một số tài khoản do người nhắn đưa ra.
+    patterns:
+      # not "nap" (top-up), "thanh toan", nor "den tk": bank and carrier notices say that
+      - '\b(chuyen|ck|nop|coc|dong)\b.{0,40}\b(vao|qua|toi|cho) (stk|so tai khoan|(tai khoan|tk) (ca nhan|nay|sau|nhu sau|cua (minh|em|toi|anh|chi|ben)))\b'
+      - '\b(chuyen|ck|nop|coc)\b.{0,30}\b(vao|qua|toi|cho) (tai khoan|tk) (\[(number|bank_acc|phone)\]|\d{6,})'
+      - '\bstk\b.{0,5}(\[(number|bank_acc|phone)\]|\d{6,})'
+    match_examples:
+      - Bạn chuyển 2 triệu vào STK 0123456789 giúp mình
+      - Nop tien coc vao tai khoan ca nhan nay nhe
+    safe_examples:
+      - Hoa don dien thang 11 da duoc thanh toan thanh cong
+      - TK 1234 +500,000VND luc 10:20. ND chuyen tien nhanh 247 den TK 5678
+      - Nap the 100k vao tai khoan duoc tang 20% gia tri
+
+  - code: OTP_REQUEST
+    group: credential
+    severity: critical
+    weight: 5
+    reason_vi: Không ai có quyền xin mã OTP, mật khẩu hay mã PIN của bạn, kể cả ngân hàng hay nhân viên ví.
+    patterns:
+      # not "nhap" (typing the code into the official app is how OTP works)
+      - '\b(cung cap|gui|doc|bao (lai|cho|giup)|nhan tin|chup|cho (minh|em|toi|anh|chi|ben))\b.{0,25}\b(ma otp|otp|ma xac (thuc|nhan)|mat khau|ma pin|ma bao mat)'
+      # typing the code into a LINK, not into the official app
+      - '\bnhap\b.{0,20}\b(ma otp|otp|ma xac (thuc|nhan)|mat khau)\b.{0,25}\b(link|duong link|trang|website|\[url\])'
+      - '\b(ma otp|otp|ma xac (thuc|nhan))\b.{0,30}\b(gui|doc|bao) (lai )?(cho|giup) (minh|em|toi|anh|chi|ben)'
+    # A message that warns NOT to share the code is how real OTP messages look
+    unless: '\b(khong|ko|tuyet doi khong|dung|khong bao gio|chua bao gio|canh giac|tranh)\b.{0,25}\b(cung cap|chia se|tiet lo|dua|gui|cho|yeu cau)\b|\blua\b.{0,30}\blay (ma|otp)|\bbat (ky|cu) ai\b|\bmat tien\b|\bdong y\b.{0,60}\b(xu ly du lieu|dieu khoan)|\bduoc hieu (la )?(quy khach|qk)'
+    match_examples:
+      - Em đọc giúp chị mã OTP vừa gửi về máy nhé
+      - Vui long nhap ma xac thuc vao duong link de nhan qua
+    safe_examples:
+      - Ma OTP cua ban la 482913. Tuyet doi khong cung cap ma nay cho bat ky ai
+      - Vui long nhap ma OTP 5821 de hoan tat giao dich tren ung dung
+      - Canh giac doi tuong gia danh ngan hang lua dao de lay ma OTP
+      - Ma OTP 368924 de xac thuc. Vi ly do bao mat, ma OTP se het han sau 5 phut
+      - Quy khach se MAT TIEN neu cung cap Ma OTP cho bat ky ai. Ma OTP la 1234
+
+  - code: AUTHORITY
+    group: impersonation
+    weight: 2
+    reason_vi: Xưng là công an, tòa án hay cơ quan nhà nước qua tin nhắn; cơ quan thật làm việc bằng giấy mời chính thức.
+    patterns:
+      - '\b(cong an|canh sat|toa an|vien kiem sat|co quan (dieu tra|canh sat)|bo cong an|phong (phap ly|an ninh)|thanh tra|cuc thue)\b'
+    unless: '\b(khuyen cao|de nghi (nguoi dan|cong dan)|tuyen truyen|huong ung)\b'
+    match_examples:
+      - Chúng tôi là Công an quận, mời anh lên làm việc
+    safe_examples:
+      - Toi nay lop minh hoc bu mon Phap luat dai cuong
+      - Bo Cong an khuyen cao nguoi dan khong tham gia danh bac truc tuyen
+
+  - code: LEGAL_THREAT
+    group: pressure
+    weight: 3
+    reason_vi: Dọa liên quan vụ án, rửa tiền, lệnh bắt để làm bạn sợ và làm theo.
+    patterns:
+      - '\b(lenh bat|truy na|khoi to|dieu tra|vi pham phap luat|vu an|duong day|rua tien|trieu tap|giay moi lam viec|phong toa|ho so vi pham)\b'
+    match_examples:
+      - Tài khoản của anh liên quan đường dây rửa tiền
+    safe_examples:
+      - Thu 6 nay hop lop nhe moi nguoi
+
+  - code: BRAND
+    group: impersonation
+    weight: 0.5
+    reason_vi: Nhắc tên ngân hàng, ví hoặc dịch vụ quen thuộc; kẻ gian hay mượn tên này để tạo lòng tin.
+    patterns:
+      - '\b(ngan hang|vietcombank|vcb|techcombank|tcb|bidv|agribank|vietinbank|mbbank|mb bank|tpbank|vpbank|acb|sacombank|momo|zalopay|vnpay|shopee|lazada|tiki|viettel|vinaphone|mobifone|vi dien tu|bhxh|evn)\b'
+    match_examples:
+      - Vietcombank thong bao
+    safe_examples:
+      - Toi nay di an lau khong
+
+  - code: ACCOUNT_THREAT
+    group: pressure
+    weight: 2
+    reason_vi: Dọa khóa tài khoản, thẻ hay SIM để giục bạn làm theo ngay.
+    patterns:
+      - '\b(tai khoan|the|vi|sim|thue bao|tk)\b.{0,30}\b(bi |se bi )?(khoa|tam khoa|dong bang|vo hieu hoa|dinh chi|han che|bao cao|thu hoi)\b'
+    match_examples:
+      - Tài khoản của quý khách sẽ bị tạm khóa sau 24h
+    safe_examples:
+      - Ban nho khoa cua phong khi ra ngoai nhe
+
+  - code: VERIFY_ACTION
+    group: link
+    weight: 1.5
+    reason_vi: Yêu cầu xác minh hay cập nhật thông tin qua tin nhắn; ngân hàng thật chỉ yêu cầu trong ứng dụng chính thức.
+    patterns:
+      - '\b(xac minh|xac thuc|cap nhat|kich hoat|dong bo|nang cap|chuan hoa|mo khoa|bo sung)\b.{0,30}\b(tai khoan|thong tin|danh tinh|sim|ekyc|cccd|can cuoc|sinh trac hoc|the)\b'
+    match_examples:
+      - Vui long cap nhat thong tin sinh trac hoc de tranh gian doan
+    safe_examples:
+      - Lich hoc da duoc cap nhat tren trang cua truong
+
+  - code: LINK
+    group: link
+    weight: 1
+    reason_vi: Tin nhắn có đường link; đừng bấm link lạ, hãy tự mở ứng dụng chính thức.
+    patterns:
+      - '(https?://\S+|www\.\S+|\[url\]|\b[a-z0-9-]+\.(com|net|vn|xyz|top|vip|cc|club|online|site|shop|icu|live|info|me|link|click|app|io)\b\S*)'
+    match_examples:
+      - Truy cap https://abc.xyz/nhan-qua de nhan
+    safe_examples:
+      - Hen gap o thu vien luc 3 gio
+
+  - code: INSTANT_LOAN
+    group: lure
+    weight: 2
+    reason_vi: Hứa cho vay ngay, không thẩm định, nợ xấu vẫn vay là dấu hiệu quen của tín dụng đen và app vay lừa đảo.
+    patterns:
+      - '\b(vay|giai ngan|ho tro von)\b.{0,40}\b(khong (can )?(the chap|tham dinh|chung minh thu nhap|cic|gap mat)|duyet (ngay|nhanh|trong \d+|\d+ phut)|chi can (cccd|cmnd|can cuoc)|no xau (van )?(vay|duoc))'
+    match_examples:
+      - Vay nhanh duyet trong 5 phut, chi can CCCD
+    safe_examples:
+      - Truong co chuong trinh vay von sinh vien cua ngan hang chinh sach
+
+  - code: JOB_TASK
+    group: lure
+    weight: 3
+    reason_vi: Việc nhẹ lương cao, làm nhiệm vụ, cộng tác viên online là kịch bản lừa nạp tiền rất phổ biến.
+    patterns:
+      - '\b(viec nhe|viec lam (tai nha|online)|lam tai nha|cong tac vien|ctv|nhiem vu|tha tim|danh gia san pham|chot don|don hang ao)\b.{0,60}\b(luong|hoa hong|thu nhap|kiem|hoan tien|\[money\]|\d)'
+      - '\b(thu nhap|luong|kiem)\b.{0,20}\d+.{0,15}\b(mot ngay|moi ngay|ngay|mot gio|gio)\b'
+    match_examples:
+      - Tuyen CTV lam tai nha, hoa hong 15%
+      - Thu nhap 500k moi ngay chi voi dien thoai
+    safe_examples:
+      - Quan ca phe can tuyen nhan vien part time, phong van truc tiep tai quan
+
+  - code: DEPOSIT_FIRST
+    group: money_request
+    weight: 3
+    reason_vi: Bắt nạp hoặc đặt cọc trước mới được nhận việc, nhận hàng hay rút tiền.
+    patterns:
+      # not "dong / thanh toan truoc": bills say pay before the due date
+      - '\b(nap|chuyen|dat coc|coc) (truoc|tien truoc)\b(?! (ngay|han|thoi han|\d{1,2}[/h-]))'
+      - '\b(dat coc|coc)\b.{0,40}\b(giu (hang|cho|don|phong)|moi (giao|ship|gui))\b'
+    match_examples:
+      - Ban dat coc 50% de shop giu hang nhe
+      - Can nap truoc 200k de kich hoat nhiem vu
+    safe_examples:
+      - Shop giao hang tan noi, kiem tra roi moi thanh toan
+      - Quy khach vui long thanh toan truoc ngay 15 de tranh gian doan dich vu
+
+  - code: INVESTMENT
+    group: lure
+    weight: 3
+    reason_vi: Hứa lãi cao, cam kết lợi nhuận hay "không lỗ" là dấu hiệu lừa đầu tư.
+    patterns:
+      - '\b(dau tu|san (forex|coin|chung khoan)|tien ao|crypto|usdt|bitcoin|lai suat|loi nhuan)\b.{0,40}(cam ket|dam bao|\d+ ?%|\bx\d\b|gap \d|moi ngay|hang ngay)'
+      - '\b(cam ket|dam bao) (loi nhuan|lai|hoan von|khong lo|an toan 100)'
+    match_examples:
+      - Dau tu san coin loi nhuan 30% moi tuan
+    safe_examples:
+      - Bai tap mon Tai chinh, tinh lai suat kep cua khoan gui
+
+  - code: PRIZE
+    group: lure
+    weight: 2
+    reason_vi: Báo trúng thưởng hay quà tri ân bất ngờ thường dẫn tới đòi phí hoặc link lấy thông tin.
+    patterns:
+      - '\b(trung thuong|trung giai|qua tang tri gia|nhan thuong|tri an khach hang|may man duoc chon|chuc mung\b.{0,40}\b(trung|nhan duoc|duoc chon))'
+    match_examples:
+      - Chuc mung ban da trung thuong mot chiec iPhone
+    safe_examples:
+      - Chuc mung sinh nhat ban nhe
+
+  - code: EMERGENCY_MONEY
+    group: money_request
+    weight: 3
+    reason_vi: Người quen nhắn nhờ chuyển tiền gấp vì tai nạn, viện phí; hãy gọi điện trực tiếp kiểm tra trước.
+    patterns:
+      - '\b(tai nan|cap cuu|benh vien|vien phi|phau thuat|bi giu|bi bat)\b'
+      - '\b(muon|vay|ung)\b.{0,20}\b(gap|tam|lien)\b.{0,40}\b(chuyen|ck)\b'
+    match_examples:
+      - Me oi con bi tai nan, chuyen gap cho con 5 trieu vien phi
+      - Cho minh muon gap 2tr, ck lien giup minh nhe
+    safe_examples:
+      - Toi nay di an lau khong
+
+  - code: URGENCY
+    group: pressure
+    weight: 1
+    reason_vi: Giục làm ngay, sắp hết hạn, kẻ gian không muốn bạn có thời gian suy nghĩ.
+    patterns:
+      - '\b(gap|khan cap|ngay lap tuc|trong (vong )?\d+ ?(phut|gio|h)\b|het han|qua han|chi con \d+|cuoi cung|kip thoi)'
+    match_examples:
+      - Can xu ly khan cap trong vong 30 phut
+    safe_examples:
+      - Thu bay minh di da bong
+
+  - code: OFF_PLATFORM
+    group: contact
+    weight: 1.5
+    reason_vi: Kéo bạn sang Zalo, Telegram hay nhắn riêng để tránh kênh chính thức.
+    patterns:
+      - '\b(zalo|telegram|tele|whatsapp|viber|ib|inbox|ket ban)\b.{0,15}(\[(phone|number)\]|\d{6,}|@\w+)'
+      - '\blien he (qua )?(zalo|telegram|tele)\b'
+    match_examples:
+      - Ket ban zalo 0912345678 de duoc ho tro
+    safe_examples:
+      - Lop minh co nhom zalo roi nhe
+
+  - code: REMOTE_APP
+    group: credential
+    severity: critical
+    weight: 5
+    reason_vi: Yêu cầu cài ứng dụng ngoài kho chính thức hay ứng dụng điều khiển từ xa có thể làm mất toàn bộ tiền trong tài khoản.
+    patterns:
+      - '\b(teamviewer|anydesk|ultraviewer|\.apk)\b'
+    match_examples:
+      - Anh cai TeamViewer de ben em ho tro lam thu tuc
+      - Tai file dichvucong.apk ve may de cap nhat
+    safe_examples:
+      - Nho tai app cua truong de xem diem nhe
+
+  - code: INSTALL_FROM_LINK
+    group: credential
+    weight: 2
+    reason_vi: Bảo cài ứng dụng qua đường link gửi trong tin nhắn; chỉ cài ứng dụng từ CH Play hoặc App Store.
+    patterns:
+      - '\b(cai|tai) (dat )?(app|ung dung|phan mem)\b.{0,30}\b(theo (huong dan|link|duong link)|qua link|tu link)\b'
+    match_examples:
+      - Anh tai ung dung theo link nay de lam thu tuc
+    safe_examples:
+      - Nho tai app cua truong de xem diem nhe
+
+  - code: SECRECY
+    group: pressure
+    weight: 1.5
+    reason_vi: Dặn giữ bí mật, không kể với người thân để cô lập bạn.
+    patterns:
+      - '\b(khong (duoc )?(noi|ke|bao) (voi|cho) (ai|nguoi than|gia dinh)|giu bi mat|tuyet doi bi mat)'
+    match_examples:
+      - Vu viec dang dieu tra, anh tuyet doi bi mat, khong duoc noi voi ai
+    safe_examples:
+      - Bi mat cua thanh cong la ngu du giac
+
+  - code: GAMBLING
+    group: lure
+    weight: 2
+    reason_vi: Quảng cáo cá cược, nhà cái là tin rác và thường gắn với lừa đảo.
+    patterns:
+      - '\b(nha cai|ca cuoc|casino|tai xiu|no hu|ban ca|xoc dia|lo de|keo bong|soi keo|nap dau)\b'
+    match_examples:
+      - Nha cai uy tin tang 100k nap dau
+    safe_examples:
+      - Toi nay xem bong da khong
+
+# A combination is far stronger than its parts (SpamAssassin meta rules). `require` is a
+# list of groups: at least one code of EACH group must be found.
+combos:
+  - code: PHISHING_BANK
+    severity: critical
+    scam_type: phishing_link
+    reason_vi: Mượn tên ngân hàng hoặc ví, dọa khóa hay đòi xác minh, rồi đưa link hoặc xin mã. Đây là kịch bản giả mạo ngân hàng.
+    require: [[BRAND, LOOKALIKE_DOMAIN], [ACCOUNT_THREAT], [LINK, OTP_REQUEST, REMOTE_APP, INSTALL_FROM_LINK]]
+  - code: AUTHORITY_SCAM
+    severity: critical
+    scam_type: impersonation_authority
+    reason_vi: Giả danh cơ quan chức năng kèm dọa nạt hoặc đòi tiền, đòi thông tin. Cơ quan thật không làm việc qua tin nhắn.
+    require: [[AUTHORITY], [LEGAL_THREAT, PAY_TO_ACCOUNT, OTP_REQUEST, ACCOUNT_THREAT, SECRECY, REMOTE_APP, INSTALL_FROM_LINK]]
+  - code: TASK_SCAM
+    severity: critical
+    scam_type: job_scam
+    reason_vi: Việc online kèm yêu cầu nạp hoặc chuyển tiền trước, đúng kịch bản lừa làm nhiệm vụ.
+    require: [[JOB_TASK], [DEPOSIT_FIRST, PAY_TO_ACCOUNT, OFF_PLATFORM]]
+  - code: LOAN_SCAM
+    severity: critical
+    scam_type: advance_fee_loan
+    reason_vi: Hứa vay dễ kèm đòi chuyển tiền hoặc kéo sang nhắn riêng, đúng kịch bản app vay lừa đảo.
+    require: [[INSTANT_LOAN], [PAY_TO_ACCOUNT, DEPOSIT_FIRST, OFF_PLATFORM]]
+  - code: FAKE_SHOP
+    severity: critical
+    scam_type: fake_shop
+    reason_vi: Đòi cọc hoặc chuyển khoản trước vào tài khoản cá nhân khi mua hàng online.
+    require: [[DEPOSIT_FIRST], [PAY_TO_ACCOUNT]]
+  - code: PRIZE_SCAM
+    severity: critical
+    scam_type: other
+    reason_vi: Báo trúng thưởng rồi đòi tiền, đòi mã hoặc đưa link.
+    require: [[PRIZE], [PAY_TO_ACCOUNT, DEPOSIT_FIRST, OTP_REQUEST, ADVANCE_FEE]]

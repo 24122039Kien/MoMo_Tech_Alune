@@ -25,7 +25,7 @@ import logging
 import re
 import time
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from pydantic import BaseModel, ValidationError
 
@@ -69,7 +69,14 @@ class Link:
 class Provider:
     adapter: OpenAICompatAdapter
     keys: KeyPool
-    breaker: CircuitBreaker
+    breaker: CircuitBreaker  # settings; each model gets its own copy
+    breakers: dict[str, CircuitBreaker] = field(default_factory=dict)
+
+    def breaker_for(self, model: str) -> CircuitBreaker:
+        """An overloaded model must not shut out the fallback to another model."""
+        if model not in self.breakers:
+            self.breakers[model] = self.breaker.fresh()
+        return self.breakers[model]
 
     @property
     def name(self) -> str:
@@ -133,7 +140,8 @@ class Gateway:
             if provider.host in dead_hosts:
                 skipped.append(f"{link.label} host unreachable")
                 continue
-            if not provider.breaker.allow():
+            breaker = provider.breaker_for(link.model)
+            if not breaker.allow():
                 skipped.append(f"{link.label} circuit open")
                 continue
 
@@ -153,7 +161,7 @@ class Gateway:
                 full_timeout = provider.adapter.config.timeout_s
                 timeout = full_timeout if remaining is None else min(full_timeout, remaining)
 
-                key = provider.keys.acquire()
+                key = provider.keys.acquire(link.model)
                 if key is None:
                     skipped.append(f"{link.label} no usable key")
                     break
@@ -184,13 +192,13 @@ class Gateway:
 
                     cut_short = failure.kind is FailureKind.TIMEOUT and timeout < full_timeout
                     if not cut_short:  # our deadline, not the provider's slowness
-                        provider.breaker.record_failure(failure)
+                        breaker.record_failure(failure)
                     if failure.kind in (
                         FailureKind.QUOTA,
                         FailureKind.RATE_LIMIT,
                         FailureKind.AUTH,
                     ):
-                        provider.keys.report(key_index, failure)
+                        provider.keys.report(key_index, failure, link.model)
                         continue  # the next key, or "no usable key"
 
                     if failure.kind is FailureKind.TIMEOUT:
@@ -212,7 +220,7 @@ class Gateway:
                     await self._sleep(delay)
                     continue
 
-                provider.breaker.record_success()
+                breaker.record_success()
                 cost = self._cost(link, tokens_in, tokens_out)
                 if self.budget is not None:
                     self.budget.add(cost)
