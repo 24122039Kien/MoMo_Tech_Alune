@@ -7,7 +7,7 @@ Triết lý thiết kế (xem docs/SCALING.md):
   - Render Starter ($7, 512MB, 0.5 vCPU): semaphore=3, workers=1.
   - Render Standard ($25, 2GB, 1 vCPU): semaphore=5, workers=2.
   - Render Pro/Scale-out: semaphore per-pod × N pods sau CDN/load balancer.
-Chỉ cần thay env LLM_CONCURRENCY và WORKERS — không sửa code.
+Chỉ cần thay env MAX_CONCURRENT_CHATS và WORKERS — không sửa code.
 """
 
 from __future__ import annotations
@@ -79,32 +79,63 @@ def _get_llm_semaphore(limit: int) -> asyncio.Semaphore:
     return _LLM_SEM
 
 
+def reset_llm_semaphore() -> None:
+    """Reset semaphore toàn cục — dùng trong tests để tránh state leak giữa các test case."""
+    global _LLM_SEM
+    _LLM_SEM = None
+
+
 T = TypeVar("T")
 
 
-async def with_llm_slot(
+async def with_llm_slot[T](
     coro: Coroutine[Any, Any, T],
-    limit: int = 3,
+    *,
+    limit: int | None = None,
     timeout: float = 30.0,
 ) -> T:
     """
     Chạy coroutine LLM dưới semaphore. Nếu tất cả slot đang bận, request mới xếp
     hàng chờ (không reject) tối đa `timeout` giây.
 
+    limit=None → đọc từ get_settings().max_concurrent_chats (mặc định 3).
     Render Free (slot=1): request thứ 2 xếp hàng → không tốn thêm RAM, không sập.
     Render Starter (slot=3): 3 chat đồng thời thoải mái.
     Render Pro: tăng slot tương ứng số vCPU.
     """
+    if limit is None:
+        from alune.config import get_settings
+
+        limit = get_settings().max_concurrent_chats
     sem = _get_llm_semaphore(limit)
     try:
         await asyncio.wait_for(sem.acquire(), timeout=timeout)
-    except asyncio.TimeoutError:
+    except TimeoutError:
+        coro.close()
         logger.warning("llm_semaphore queue_timeout_s=%s limit=%d", timeout, limit)
         raise RuntimeError("Trợ lý đang bận, vui lòng thử lại sau vài giây.") from None
     try:
         return await coro
     finally:
         sem.release()
+
+
+async def queue_chat_turn[T](coro: Coroutine[Any, Any, T], timeout_s: float | None = None) -> T:
+    """
+    Soft-queue một chat turn dùng max_concurrent_chats từ Settings.
+
+    Thay thế pattern hard-503 của Orchestrator (self._active >= limit → raise AluneError).
+    Request sẽ xếp hàng chờ tối đa timeout_s (mặc định = turn_deadline_s) thay vì reject ngay.
+
+    Dùng:
+        result = await queue_chat_turn(orchestrator.run(messages))
+        # thay vì: raise AluneError("busy", status_code=503)
+    """
+    from alune.config import get_settings
+
+    settings = get_settings()
+    effective_timeout = timeout_s if timeout_s is not None else settings.turn_deadline_s
+    return await with_llm_slot(coro, limit=settings.max_concurrent_chats, timeout=effective_timeout)
 
 
 # ---------------------------------------------------------------------------
@@ -127,8 +158,8 @@ class TTLCache:
     max_size: giới hạn số entry để tránh memory leak trên Free tier (512MB RAM).
     """
 
-    ttl_s: float = 300.0        # 5 phút mặc định
-    max_size: int = 200          # tối đa 200 key — mỗi chat response ~5–20KB
+    ttl_s: float = 300.0  # 5 phút mặc định
+    max_size: int = 200  # tối đa 200 key — mỗi chat response ~5–20KB
 
     _store: dict[str, _CacheEntry] = field(default_factory=dict, init=False, repr=False)
 
@@ -169,7 +200,7 @@ class TTLCache:
 
 
 # Singleton cache dùng toàn app
-_DEMO_CACHE = TTLCache(ttl_s=600.0, max_size=100)   # demo câu hỏi cache 10 phút
+_DEMO_CACHE = TTLCache(ttl_s=600.0, max_size=100)  # demo câu hỏi cache 10 phút
 _CREDIT_CACHE = TTLCache(ttl_s=120.0, max_size=200)  # credit result cache 2 phút
 
 

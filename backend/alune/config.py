@@ -29,11 +29,22 @@ class Settings(BaseSettings):
     llm_retries: int = 3  # số lần thử cho lỗi quá tải / mạng, mỗi mắt xích
     llm_max_retry_wait_s: float = 8.0  # tổng thời gian chờ giữa các lần thử, mỗi request
 
+    # ── Agent-graph orchestration (feat/kien/agent-graph) ─────────────────
+    # Các field này được thêm để tránh merge conflict khi agent-graph merge vào main.
+    # single: gọi thẳng 1 LLM; multi: router → subagents → composer → verifier.
+    orchestration_mode: Literal["single", "multi"] = "multi"
+    subagent_timeout_s: float = 10.0  # timeout mỗi subagent (router/analyzer/...)
+    turn_deadline_s: float = 25.0  # deadline toàn bộ 1 turn chat
+    max_tool_rounds: int = 4  # số vòng tool-call tối đa trong 1 turn
+    judge_online: bool = False  # bật judge LLM thật (tốn token hơn)
+
     # ── Concurrency & Rate Limit ───────────────────────────────────────────
-    # Render Free (0.1 vCPU chia sẻ): llm_concurrency=1
-    # Render Starter (0.5 vCPU):       llm_concurrency=3
-    # Render Standard (1 vCPU):         llm_concurrency=5
-    llm_concurrency: int = 3   # số request LLM đồng thời tối đa
+    # Render Free (0.1 vCPU, 512MB):  MAX_CONCURRENT_CHATS=1
+    # Render Starter (0.5 vCPU):      MAX_CONCURRENT_CHATS=3  (mặc định)
+    # Render Standard (1 vCPU, 2GB):  MAX_CONCURRENT_CHATS=5
+    # Giới hạn số chat turn đồng thời — dùng chung giữa scaling branch và agent-graph.
+    # agent-graph Orchestrator và with_llm_slot đều đọc field này.
+    max_concurrent_chats: int = 3
 
     # Render Free: 1 worker (uvicorn). Render Standard+: set qua CLI --workers.
     # Env var này chỉ dùng để log / health response — uvicorn đọc --workers từ CLI.

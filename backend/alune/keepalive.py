@@ -22,7 +22,7 @@ import os
 
 logger = logging.getLogger("alune.keepalive")
 
-_DEFAULT_INTERVAL_S = 10 * 60   # 10 phút
+_DEFAULT_INTERVAL_S = 10 * 60  # 10 phút
 _PING_TIMEOUT_S = 5.0
 
 

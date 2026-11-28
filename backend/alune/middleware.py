@@ -26,6 +26,7 @@ logger = logging.getLogger("alune.middleware")
 # 1. Request ID
 # ---------------------------------------------------------------------------
 
+
 class RequestIDMiddleware(BaseHTTPMiddleware):
     """Thêm X-Request-ID vào request (nếu chưa có) và response."""
 
@@ -40,6 +41,7 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
 # ---------------------------------------------------------------------------
 # 2. In-Process Rate Limiter (sliding window per IP)
 # ---------------------------------------------------------------------------
+
 
 @dataclass
 class _Window:
@@ -97,8 +99,13 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
       RATE_LIMIT_WINDOW (default 60): cửa sổ tính theo giây
     """
 
-    def __init__(self, app: ASGIApp, global_limit: int = _GLOBAL_LIMIT,
-                 chat_limit: int = _CHAT_LIMIT, window_s: float = _WINDOW_S) -> None:
+    def __init__(
+        self,
+        app: ASGIApp,
+        global_limit: int = _GLOBAL_LIMIT,
+        chat_limit: int = _CHAT_LIMIT,
+        window_s: float = _WINDOW_S,
+    ) -> None:
         super().__init__(app)
         self.global_limit = global_limit
         self.chat_limit = chat_limit
@@ -113,9 +120,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         count = _store.count(ip, self.window_s)
 
         if count >= limit:
-            logger.warning(
-                "rate_limit ip=%s path=%s count=%d limit=%d", ip, path, count, limit
-            )
+            logger.warning("rate_limit ip=%s path=%s count=%d limit=%d", ip, path, count, limit)
             return Response(
                 content='{"detail":"Quá nhiều yêu cầu, vui lòng thử lại sau."}',
                 status_code=429,
