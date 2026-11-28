@@ -203,7 +203,10 @@ def lgbm(cols, name, monotone=False):
     params = dict(PARAMS)
     if monotone:
         params["monotone_constraints"] = [MONOTONE.get(c, 0) for c in cols]
-        params["monotone_constraints_method"] = "advanced"
+        params["monotone_constraints_method"] = "intermediate"
+        # With constraints the validation AUC moves in steps, and early stopping on it
+        # ended some folds after 3 rounds: stop on log loss, which improves smoothly
+        params["metric"] = "binary_logloss"
     oof, iters, models = np.zeros(len(Xtr)), [], []
     for tr, va in folds:
         m = lgb.train(params, lgb.Dataset(Xtr.loc[tr, cols], ytr[tr]), 5000,
@@ -252,8 +255,14 @@ PDO, BASE_SCORE, BASE_ODDS, MAX_BINS = 20, 600, 50, 6
 
 
 def make_bins(x: pd.Series) -> np.ndarray:
-    edges = np.unique(np.nanquantile(x, np.linspace(0, 1, MAX_BINS + 1)))
-    return np.concatenate([[-np.inf], edges[1:-1], [np.inf]]) if len(edges) > 2 else np.array([-np.inf, np.inf])
+    """Quantile bins; a feature with few distinct values (a yes/no flag, a small count)
+    gets one bin per value, otherwise a 0/1 feature would collapse into a single bin."""
+    values = np.unique(x.dropna().to_numpy(dtype=float))
+    if len(values) <= MAX_BINS:
+        inner = (values[:-1] + values[1:]) / 2
+    else:
+        inner = np.unique(np.nanquantile(x, np.linspace(0, 1, MAX_BINS + 1)))[1:-1]
+    return np.concatenate([[-np.inf], inner, [np.inf]])
 
 
 def bin_index(x: pd.Series, edges: np.ndarray) -> np.ndarray:
@@ -267,6 +276,7 @@ def woe_table(x: pd.Series, y: np.ndarray, edges: np.ndarray):
     bad = np.bincount(idx, weights=y, minlength=n_bins) + 0.5
     good = np.bincount(idx, weights=1 - y, minlength=n_bins) + 0.5
     woe = np.log((good / good.sum()) / (bad / bad.sum()))
+    woe[np.bincount(idx, minlength=n_bins) == 0] = 0.0  # a bin never seen in training is neutral
     iv = float(np.sum((good / good.sum() - bad / bad.sum()) * woe))
     return woe, iv
 
@@ -282,7 +292,18 @@ def woe_frame(frame):
     return pd.DataFrame({c: cards[c]["woe"][bin_index(frame[c], cards[c]["edges"])] for c in PORTABLE})
 
 
-Wtr, Wte = woe_frame(Xtr), woe_frame(Xte)
+# A high WoE means "safer", so every coefficient on the default probability must be
+# negative. A positive one (from correlated features) would give more points to worse
+# behaviour: drop the worst offender and refit until all signs are right.
+SC_FEATURES, dropped = list(PORTABLE), []
+while True:
+    trial = LogisticRegression(max_iter=2000, C=1.0).fit(woe_frame(Xtr)[SC_FEATURES], ytr)
+    worst = int(np.argmax(trial.coef_[0]))
+    if trial.coef_[0][worst] < 0:
+        break
+    dropped.append(SC_FEATURES.pop(worst))
+log("scorecard features", SC_FEATURES, "dropped for wrong sign", dropped)
+Wtr, Wte = woe_frame(Xtr)[SC_FEATURES], woe_frame(Xte)[SC_FEATURES]
 oof = np.zeros(len(Xtr))
 for tr, va in folds:
     oof[va] = LogisticRegression(max_iter=2000, C=1.0).fit(Wtr.iloc[tr], ytr[tr]).predict_proba(Wtr.iloc[va])[:, 1]
@@ -291,27 +312,28 @@ p_sc = sc.predict_proba(Wte)[:, 1]
 
 factor = PDO / np.log(2)
 offset = BASE_SCORE - factor * np.log(BASE_ODDS)
-b0, coefs = sc.intercept_[0], dict(zip(PORTABLE, sc.coef_[0], strict=True))
+assert (sc.coef_[0] < 0).all(), "a coefficient has the wrong sign"
+b0, coefs = sc.intercept_[0], dict(zip(SC_FEATURES, sc.coef_[0], strict=True))
 rows = []
-for c in PORTABLE:  # points of a bin = what it adds to ln(odds good) * factor, intercept shared evenly
+for c in SC_FEATURES:  # points of a bin = what it adds to ln(odds good) * factor, intercept shared evenly
     e = cards[c]["edges"]
     labels = [f"[{e[i]:.3g}, {e[i + 1]:.3g})" for i in range(len(e) - 1)] + ["missing"]
     for i, (label, w) in enumerate(zip(labels, cards[c]["woe"], strict=True)):
         # score = offset + factor * ln(odds good) and ln(odds good) = -(b0 + sum coef * woe)
-        pts = -coefs[c] * w * factor + (offset - factor * b0) / len(PORTABLE)
+        pts = -coefs[c] * w * factor + (offset - factor * b0) / len(SC_FEATURES)
         rows.append({"feature": c, "bin": i, "range": label, "woe": float(w), "points": round(float(pts), 1),
                      "iv": round(cards[c]["iv"], 4), "coef": float(coefs[c])})  # fmt: skip
 scorecard = pd.DataFrame(rows)
 scorecard.to_csv(f"{OUT}/scorecard.csv", index=False)
 json.dump({"pdo": PDO, "base_score": BASE_SCORE, "base_odds": BASE_ODDS,
            "features": {c: {"edges": [None if np.isinf(v) else float(v) for v in cards[c]["edges"]],
-                            "points": scorecard[scorecard.feature == c]["points"].tolist()} for c in PORTABLE},
+                            "points": scorecard[scorecard.feature == c]["points"].tolist()} for c in SC_FEATURES},
            "note": "last points entry of each feature = missing value"}, open(f"{OUT}/scorecard.json", "w"), indent=1)  # fmt: skip
 
 
 def score_points(frame):
     total = np.zeros(len(frame))
-    for c in PORTABLE:
+    for c in SC_FEATURES:
         pts = scorecard[scorecard.feature == c]["points"].to_numpy()
         total += pts[bin_index(frame[c], cards[c]["edges"])]
     return total
@@ -320,7 +342,7 @@ def score_points(frame):
 pts_te = score_points(Xte)
 # points must rank exactly like the scorecard's probability (same model, linear scale)
 assert abs(roc_auc_score(yte, -pts_te) - roc_auc_score(yte, p_sc)) < 1e-3, "points do not match the model"
-RESULTS["models"]["scorecard_woe"] = {"features": len(PORTABLE), "cv_oof": metrics(ytr, oof), "test": metrics(yte, p_sc),
+RESULTS["models"]["scorecard_woe"] = {"features": len(SC_FEATURES), "used": SC_FEATURES, "dropped_wrong_sign": dropped, "cv_oof": metrics(ytr, oof), "test": metrics(yte, p_sc),
                                       "test_auc_95ci": bootstrap_ci(yte, p_sc),
                                       "information_value": {c: round(cards[c]["iv"], 4) for c in PORTABLE},
                                       "points_test": {"min": float(pts_te.min()), "median": float(np.median(pts_te)),

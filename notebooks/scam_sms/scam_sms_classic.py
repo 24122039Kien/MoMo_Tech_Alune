@@ -125,7 +125,7 @@ from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (average_precision_score, confusion_matrix, f1_score, precision_score,
                              recall_score, roc_auc_score)  # fmt: skip
-from sklearn.model_selection import StratifiedKFold, cross_val_predict
+from sklearn.model_selection import StratifiedKFold
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.pipeline import FeatureUnion, make_pipeline
 from sklearn.svm import LinearSVC
@@ -178,12 +178,82 @@ for split, frame in [("test", test), ("test_clean", test_clean)]:
     RESULTS["models"].setdefault("keyword_rules", {})[split] = scores(frame["label"].to_numpy(), pred, 0.5)
 log("keyword_rules", json.dumps(RESULTS["models"]["keyword_rules"]["test_clean"]))
 
+# %% [markdown]
+# ## Training augmentation
+# The first run showed two gaps: recall fell from 0.87 to 0.67 on messages without
+# diacritics, and most ordinary chat-style messages were flagged (the training SMS are
+# from carriers and banks). The `_aug` models are trained with (a) a copy of every
+# training message without diacritics and (b) chat-style messages written for this
+# project (AI-assisted, declared in the README), different from the scenario test set.
+# Augmentation is applied inside each CV fold, so no copy leaks into validation.
+
+# %%
+CHAT_LEGIT = [
+    "Con ơi mẹ mới gửi tiền phòng vào tài khoản rồi đó", "Ba chuyển thêm 500k mua sách nhé",
+    "Tối nay đi ăn lẩu không, chia đều mỗi đứa tầm 120k", "Mình chuyển lại tiền trà sữa cho bạn rồi nha",
+    "Nhớ góp 50k quỹ lớp trước thứ sáu nhé cả nhà", "Cậu cho mình xin số tài khoản để gửi tiền in tài liệu",
+    "Chủ trọ báo tiền nước tháng này 90k mỗi phòng", "Tiền mạng tháng này 200k, ai đóng giúp mình rồi gửi lại sau",
+    "Mai có tiết lúc 7h nha đừng ngủ quên", "Thầy dời hạn nộp bài sang tuần sau",
+    "Nhóm mình họp online tối nay 8 giờ qua link thầy gửi", "Bạn gửi mình file slide chương 3 với",
+    "Shipper gọi mà mình đang học, nhận hộ mình nhé 85k mai trả", "Đơn sách của bạn đã tới thư viện, qua lấy trước 17h",
+    "Quán đổi lịch, tối thứ 7 bạn làm ca từ 18h", "Lương part-time tháng này chị chuyển rồi em kiểm tra nhé",
+    "Phụ huynh gửi học phí dạy kèm tháng 11, cô nhận giúp", "Em ơi tuần này bé nghỉ một buổi, cô trừ vào tháng sau nha",
+    "Mượn bạn 100k đóng tiền xe, cuối tuần mình gửi lại", "Cảm ơn nha, mình nhận được tiền rồi",
+    "Vé xem phim mình đặt rồi, bạn chuyển mình 90k khi nào rảnh", "Sinh nhật Lan mỗi người góp 70k mua bánh",
+    "Học phí kỳ này đóng qua cổng thông tin của trường trước ngày 30", "Phòng đào tạo thông báo lịch thi cuối kỳ đã cập nhật",
+    "Bạn đã thanh toán hóa đơn điện thoại thành công", "Heo đất của bạn vừa đạt 30% mục tiêu",
+    "Nạp thẻ 50k giúp mẹ với, số của mẹ nhé", "Anh gửi em tiền ăn sáng, nhớ ăn đầy đủ",
+    "Câu lạc bộ thu phí thành viên 30k, nộp trực tiếp cho thủ quỹ", "Chiều nay mất điện khu trọ từ 14h đến 16h",
+    "Thư viện nhắc bạn trả sách trước thứ hai để khỏi bị phạt", "Xe buýt tuyến 8 đổi lộ trình từ tuần sau",
+    "Mình bán lại giáo trình cũ 40k, gặp ở cổng trường nhé", "Chị chủ quán hỏi em có làm thêm ngày lễ được không",
+    "Tiền nhà tháng 12 vẫn như cũ nha cháu, mùng 5 cô qua lấy", "Gửi mình địa chỉ để ship quà cho",
+    "Ok để tối mình chuyển khoản, giờ đang trên xe", "Lớp mình đặt áo đồng phục 150k, đăng ký size trong nhóm",
+    "Hóa đơn nước 65.000đ đã được thanh toán qua ví", "Nhắc nhẹ: còn 3 ngày đến hạn đóng tiền ký túc xá",
+]  # fmt: skip
+CHAT_SCAM = [
+    "Bên em hỗ trợ sinh viên vay nóng, anh đóng phí xét duyệt 150k là có tiền trong 10 phút",
+    "Khoản vay của chị bị treo do sai số tài khoản, nộp 1tr phí xác minh để mở khóa",
+    "Chúng tôi là điều tra viên, tài khoản của bạn bị nghi rửa tiền, cài app này và làm theo hướng dẫn",
+    "Tuyển người thả tim video nhận 30k mỗi lượt, nạp 100k mở gói nhiệm vụ đầu tiên",
+    "Bạn được chọn nhận quà tri ân, thanh toán 99k phí xử lý để nhận xe máy",
+    "Ngân hàng phát hiện đăng nhập lạ, nhấn vào đường dẫn và nhập mã xác thực để giữ tài khoản",
+    "Mình đổi số mới nè, đang kẹt tiền chuyển giúp 1tr5 qua số tài khoản này nha",
+    "Học bổng quốc tế đã trúng tuyển, đóng 2 triệu giữ chỗ trước 24h hôm nay",
+    "Shop xả kho điện thoại giá rẻ, cọc trước 70% mới giữ hàng, không hoàn cọc",
+    "Đầu tư 500k nhận 800k sau 2 giờ, cam kết hoàn vốn, nhắn mình để vào nhóm",
+    "Số điện thoại của bạn sẽ bị khóa sau 2 giờ, bấm phím 9 và đọc mã OTP để hủy lệnh khóa",
+    "Việc online lương 700k một ngày, chỉ cần chuyển 200k tiền đặt cọc đồng phục",
+]  # fmt: skip
+
+
+def augment(texts, labels):
+    chat = [normalize(m) for m in CHAT_LEGIT] + [normalize(m) for m in CHAT_SCAM]
+    chat_y = [0] * len(CHAT_LEGIT) + [1] * len(CHAT_SCAM)
+    x = list(texts) + chat
+    y = list(labels) + chat_y
+    x += [normalize(strip_diacritics(t)) for t in x]
+    y += y
+    return pd.Series(x), np.array(y)
+
+
+def strip_diacritics(t):
+    t = unicodedata.normalize("NFD", t).replace("đ", "d").replace("Đ", "D")
+    return "".join(ch for ch in t if unicodedata.category(ch) != "Mn")
+
+
+for base in ["logreg_char_word", "linear_svm_char_word"]:
+    MODELS[f"{base}_aug"] = MODELS[base]
+
+# %%
 fitted = {}
 for name, make in MODELS.items():
     t = time.time()
-    oof = cross_val_predict(make(), Xtr, ytr, cv=cv, method="predict_proba")[:, 1]
+    prepare = augment if name.endswith("_aug") else (lambda x, y: (x, y))
+    oof = np.zeros(len(Xtr))
+    for tr, va in cv.split(Xtr, ytr):  # validation folds are never augmented
+        oof[va] = make().fit(*prepare(Xtr.iloc[tr], ytr[tr])).predict_proba(Xtr.iloc[va])[:, 1]
     thr = threshold_for_recall(ytr, oof, TARGET_RECALL)
-    model = make().fit(Xtr, ytr)
+    model = make().fit(*prepare(Xtr, ytr))
     fitted[name] = model
     res = {"cv_oof": {"roc_auc": float(roc_auc_score(ytr, oof)), "pr_auc": float(average_precision_score(ytr, oof)),
                       "at_0.5": scores(ytr, oof, 0.5), "at_recall_target": scores(ytr, oof, thr)},
@@ -241,11 +311,6 @@ scen = pd.DataFrame(ALUNE_SCENARIOS, columns=["message", "label", "scenario"])
 scen["text"] = scen["message"].map(normalize)
 
 
-def strip_diacritics(t):
-    t = unicodedata.normalize("NFD", t).replace("đ", "d").replace("Đ", "D")
-    return "".join(ch for ch in t if unicodedata.category(ch) != "Mn")
-
-
 def dotted(t, rng):  # "phí hồ sơ" -> "p.h.í h.ồ s.ơ" for about a third of the longer words
     return " ".join(".".join(w) if len(w) > 2 and not w.startswith("[") and rng.random() < 0.35 else w for w in t.split())
 
@@ -269,7 +334,9 @@ for name, model in fitted.items():
     p = model.predict_proba(scen["text"])[:, 1]
     RESULTS["alune_scenarios"][name] = {"at_recall_target": scores(scen["label"].to_numpy(), p, thr_m),
                                         "missed": scen[(p < thr_m) & (scen["label"] == 1)]["scenario"].tolist(),
-                                        "false_alarms": scen[(p >= thr_m) & (scen["label"] == 0)]["scenario"].tolist()}  # fmt: skip
+                                        "false_alarms": scen[(p >= thr_m) & (scen["label"] == 0)]["scenario"].tolist(),
+        "false_alarm_rate": float((p[scen["label"].to_numpy() == 0] >= thr_m).mean()),
+        "roc_auc": float(roc_auc_score(scen["label"], p))}  # fmt: skip
 kw_pred = scen["text"].map(lambda t: int(bool(kw.search(t)))).to_numpy()
 RESULTS["alune_scenarios"]["keyword_rules"] = {"at_recall_target": scores(scen["label"].to_numpy(), kw_pred, 0.5)}
 print(pd.DataFrame(RESULTS["robustness_recall"]).T.round(3).to_string())
