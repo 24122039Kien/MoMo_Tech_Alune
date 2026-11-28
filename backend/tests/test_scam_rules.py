@@ -3,6 +3,7 @@
 import pytest
 import yaml
 
+from alune.scam import guard
 from alune.scam.rules import RULES_FILE, as_scam_signals, check, fold
 
 SPEC = yaml.safe_load(RULES_FILE.read_text(encoding="utf-8"))
@@ -73,3 +74,20 @@ def test_ordinary_chats_are_low():
         "Hóa đơn điện tháng 11 của bạn là 245.000đ",
     ]:
         assert check(text).risk == "low", text
+
+
+def test_guard_returns_the_api_shape_with_evidence():
+    text = "Vay online duyệt 5 phút, chuyển phí hồ sơ 500k vào STK 0123456789 để giải ngân"
+    output = guard.scam_check(text)
+    result = output.data
+    assert result.risk == "high" and result.scam_type == "advance_fee_loan"
+    assert result.signals[0].code == "ADVANCE_FEE" and result.safe_alternatives
+    assert all(s.quote in text for s in result.signals)
+    assert len({s.quote for s in result.signals}) == len(result.signals)
+    assert result.evidence_ids == [e.evidence_id for e in output.evidence]
+
+
+def test_guard_shows_no_signals_for_a_low_risk():
+    result = guard.scam_check("Toi nay hop nhom luc 8h, link o https://meet.google.com/abc").data
+    assert result.risk == "low" and result.scam_type == "none"
+    assert not result.signals and not result.safe_alternatives
