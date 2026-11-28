@@ -57,7 +57,7 @@ Trợ lý **không bao giờ tự làm hành động có tiền**. Nó trả v�
 
 - `pending_action` gồm `action_id`, `type`, `amount`, `recipient`, `level`, `expires_at` (5 phút), `reasons_vi`.
 - Bấm xác nhận thì gọi `POST /api/actions/{action_id}/confirm`. **Backend xếp mức lại từ đầu**, không tin dữ liệu frontend gửi. Mỗi `action_id` chỉ dùng được 1 lần (idempotency).
-- Cần sửa `schemas.py`: thêm `pending_action` vào `ChatResponse`, thêm `exit` vào `ChatMeta`. **Đã chốt trong file này**, Kiên sửa trong 1 PR kèm `types.gen.ts`.
+- Cần sửa `schemas.py`: thêm `pending_action` vào `ChatResponse`; thêm `exit` và `steps` (danh sách bước: tên agent, trạng thái, thời gian, đã có sẵn trong `TurnState.timeline`) vào `ChatMeta`, để bảng "Cách Alune hoạt động" và dòng "Đang kiểm tra…" của DESIGN.md có dữ liệu. **Đã chốt trong file này**, Kiên sửa trong 1 PR kèm `types.gen.ts`.
 
 ### 2.3 Khuôn thông báo
 Mọi thông báo và câu trả lời quan trọng có 4 phần:
@@ -114,6 +114,13 @@ Viết `backend/alune/ml/monitoring.py` + script xuất báo cáo.
 - **LLM:** gateway hiện tại. Thử thêm Bedrock làm provider nếu tài khoản AWS dùng được Claude.
 - Giữ 1 cơ chế giới hạn đồng thời: `MAX_CONCURRENT_CHATS` của graph. Semaphore LLM trong nhánh của Tài chỉ giữ nếu đo được là cần.
 - **Hạn chót:** tối 30/11 phải có URL chạy thật. Không xong AWS thì chuyển ngay sang Render Starter.
+
+### 2.8 Thiết kế giao diện
+- Hệ thiết kế nằm ở [web/DESIGN.md](../web/DESIGN.md), theo định dạng DESIGN.md (tham khảo awesome-design-md, MIT): màu, chữ, khoảng cách, component, mức xác nhận A–D, khuôn thông báo, giọng văn tiếng Việt.
+- Token đã nối vào `web/app/globals.css` (Tailwind v4 `@theme`). Component dùng class (`bg-brand`, `bg-danger-bg`...), **không viết mã màu trực tiếp**.
+- `web/AGENTS.md` trỏ tới DESIGN.md, nên khi Tài nhờ AI sinh màn hình, giao diện tự giữ một phong cách.
+- Màu thương hiệu là xanh ngọc (jade), **không dùng hồng MoMo và logo MoMo**, để tránh bị coi là mạo danh.
+- Desktop chia 2 cột: app bên trái, bảng "Cách Alune hoạt động" bên phải (các agent đã chạy, tool đã gọi, bằng chứng, kết quả verifier), để giám khảo xem trên laptop thấy được AI đang làm gì.
 
 ## 3. Phân việc và lịch
 
