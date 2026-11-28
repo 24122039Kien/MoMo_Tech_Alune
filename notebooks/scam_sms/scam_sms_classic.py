@@ -369,14 +369,19 @@ print(json.dumps(RESULTS["alune_scenarios"], ensure_ascii=False, indent=1))
 # %%
 import joblib
 
-best = max((n for n in MODELS), key=lambda n: RESULTS["models"][n]["cv_oof"]["pr_auc"])  # chosen on CV, not on test
+# Chosen on CV, never on test. Rule fixed from the EDA before run 2: the model must not
+# depend on diacritics (S2), so among the models within 0.002 CV PR-AUC of the best, a
+# diacritic-free one (_fold) wins; then the higher CV PR-AUC.
+top = max(RESULTS["models"][n]["cv_oof"]["pr_auc"] for n in MODELS)
+close = [n for n in MODELS if RESULTS["models"][n]["cv_oof"]["pr_auc"] >= top - 0.002]
+best = max(close, key=lambda n: ("_fold" in n, RESULTS["models"][n]["cv_oof"]["pr_auc"]))
 thr = RESULTS["models"][best]["cv_oof"]["at_recall_target"]["threshold"]
 joblib.dump(fitted[best], f"{OUT}/scam_classifier.joblib")
 json.dump({"model": best, "threshold_high_recall": thr, "threshold_default": 0.5, "target_recall": TARGET_RECALL,
            "normalization_rules": RULES, "sklearn_version": ENV["sklearn"],
            "label": {"1": "spam_or_scam", "0": "legitimate"}}, open(f"{OUT}/scam_classifier_config.json", "w"),
           ensure_ascii=False, indent=1)  # fmt: skip
-RESULTS["chosen"] = {"model": best, "threshold": thr, "chosen_by": "CV PR-AUC"}
+RESULTS["chosen"] = {"model": best, "threshold": thr, "chosen_by": "CV PR-AUC, diacritic-free preferred within 0.002", "candidates": close}
 
 p = fitted[best].predict_proba(test_clean["text"])[:, 1]
 errors = test_clean.assign(prob=p, pred=(p >= thr).astype(int))
@@ -419,7 +424,7 @@ report = f"""# Scam SMS, classic models: results
 |---|{'---|' * len(VARIANTS)}
 {chr(10).join(f"| {n} | {' | '.join(f'{r[v]:.3f}' for v in VARIANTS)} |" for n, r in RESULTS['robustness_recall'].items())}
 
-Chosen for Scam Guard tier 2: **{best}** (best CV PR-AUC), threshold {thr:.3f}.
+Chosen for Scam Guard tier 2: **{best}** (CV PR-AUC within 0.002 of the best, diacritic-free preferred), threshold {thr:.3f}.
 Exported: `scam_classifier.joblib` (needs scikit-learn {ENV['sklearn']}) + `scam_classifier_config.json`
 (threshold, normalization rules to apply to raw messages in the app).
 """

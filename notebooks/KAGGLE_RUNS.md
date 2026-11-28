@@ -10,8 +10,8 @@
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | `alfa_credit/alfa_lgbm.ipynb` | Logistic regression, LightGBM (đủ feature và bản portable) | Alfa Card Transactions (CC BY 4.0), 8,27 GB | None (CPU) | SMOKE 5–10 phút; full khoảng 1–2 giờ | `alune_alfa_output.zip` | Tu | https://www.kaggle.com/code/tranngocthanhtu/alfa-lgbm | SMOKE bản mới pass (28/11); chạy full |
 | 2 | `alfa_credit/alfa_sequence.ipynb` | BiGRU + Transformer, 3 seed mỗi loại, ensemble | Alfa Card Transactions (CC BY 4.0) | **GPU T4 x2** | SMOKE 3–5 phút; full ước tính 4–7 giờ (tự dừng trước 10,5 giờ) | `alune_alfa_sequence_output.zip` | Tu | https://www.kaggle.com/code/tranngocthanhtu/alfa-sequence-new (link cũ: alfa-sequence) | SMOKE bản cũ pass (AUC 0,63–0,64, 2 file, 2 epoch); đã nâng cấp, chạy SMOKE lại rồi full |
-| 3 | `taiwan_credit/taiwan_credit.ipynb` | Logistic regression, LightGBM + kiểm tra công bằng (giới tính, tuổi, hôn nhân) | UCI Default of Credit Card Clients (CC BY 4.0), 5 MB | None (CPU) | 3–5 phút | `alune_taiwan_output.zip` | tài khoản chuyenhocielts | https://www.kaggle.com/code/chuyenhocielts/taiwan-credit | Lần 1 xong (28/11), đã sửa lỗi: cần import bản mới và chạy lại |
-| 4 | `scam_sms/scam_sms_classic.ipynb` | Rule, Naive Bayes, Logistic regression, Linear SVM (n-gram ký tự + từ) | Vietnamese SMS scam dataset (CC BY 4.0), 2.991 tin | None (CPU) | 2–5 phút | `alune_scam_classic_output.zip` | tài khoản chuyenhocielts | https://www.kaggle.com/code/chuyenhocielts/scam-sms-classic | Lần 1 xong (28/11), đã sửa lỗi: cần import bản mới và chạy lại |
+| 3 | `taiwan_credit/taiwan_credit.ipynb` | Logistic regression, LightGBM + kiểm tra công bằng (giới tính, tuổi, hôn nhân) | UCI Default of Credit Card Clients (CC BY 4.0), 5 MB | None (CPU) | 3–5 phút | `alune_taiwan_output.zip` | tài khoản chuyenhocielts | https://www.kaggle.com/code/chuyenhocielts/taiwan-credit | Lần 2 xong (28/11): **dùng được**, model đã vào `backend/alune/ml/artifacts/taiwan/` |
+| 4 | `scam_sms/scam_sms_classic.ipynb` | Rule, Naive Bayes, Logistic regression, Linear SVM (n-gram ký tự + từ) | Vietnamese SMS scam dataset (CC BY 4.0), 2.991 tin | None (CPU) | 2–5 phút | `alune_scam_classic_output.zip` | tài khoản chuyenhocielts | https://www.kaggle.com/code/chuyenhocielts/scam-sms-classic | Lần 2 xong (28/11); đã đổi luật chọn model, chạy lần 3 để xuất bản bỏ dấu |
 | 5 | `scam_sms/scam_sms_phobert.ipynb` | PhoBERT fine-tune, so sánh fp32 và int8 | Vietnamese SMS scam dataset (CC BY 4.0) | **GPU T4 x2** (1 GPU cũng được) | 15–25 phút | `alune_scam_phobert_output.zip` | tài khoản quinmeei | https://www.kaggle.com/code/quinmeei/scam-sms-phobert | Đang chạy (28/11) |
 
 **Chạy song song được:** notebook 1, 3, 4 dùng CPU, chạy cùng lúc không ảnh hưởng nhau. Notebook 2 và 5 dùng GPU và **chia chung quota GPU khoảng 30 giờ/tuần của mỗi tài khoản**. Nhờ **người khác chạy notebook 5 trên tài khoản của họ**, để không tốn quota của tài khoản chạy notebook 2.
@@ -34,6 +34,8 @@
 | 2 | | | Test AUC của GRU / Transformer | |
 | 3 | 28/11 | lần 1 | `lgbm_all` AUC 0,781; `logreg_all` 0,749; portable 0,71–0,75 | Scorecard và bản monotone **bị lỗi**, không dùng số của 2 model này. Báo cáo: `plan_and_report/model_results/run1_taiwan/` |
 | 4 | 28/11 | lần 1 | Test bỏ tin trùng: PR-AUC 0,867, recall 0,87 ở ngưỡng cao | Báo nhầm 7/9 tin bình thường trong bộ kịch bản; bỏ dấu làm recall còn 0,67. Báo cáo: `run1_scam_classic/` |
+| 3 | 28/11 | lần 2 | `lgbm_portable` (monotone) AUC 0,736 [0,720; 0,753], hơn scorecard +0,012 và logistic +0,019 (có ý nghĩa); `lgbm_all` 0,780 | Scorecard 0,724, đủ dấu, 6 feature. Báo cáo: `run2_taiwan/` |
+| 4 | 28/11 | lần 2 | `logreg_char_word_fold_aug`: test sạch PR-AUC 0,887, P/R 0,75/0,92; báo nhầm tin chat 2/9; bỏ dấu vẫn giữ recall 0,92 | Báo cáo: `run2_scam_classic/` |
 | 5 | | | F1 fp32 so với int8, kích thước, độ trễ | |
 
 ## 4. Sau khi có output
