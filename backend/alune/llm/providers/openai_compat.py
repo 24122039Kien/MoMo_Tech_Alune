@@ -41,6 +41,9 @@ class ProviderConfig:
     structured_output: StructuredOutput = "json_schema"
     # Recent Claude models refuse temperature and top_p
     send_temperature: bool = True
+    # Gemini 3+ puts a thought_signature in each tool call (extra_content) and refuses
+    # the next round without it. Other providers refuse the unknown field.
+    keeps_tool_call_extra: bool = False
     timeout_s: float = 20.0
     requires_key: bool = True
 
@@ -118,8 +121,20 @@ def build_body(config: ProviderConfig, model: str, request: ChatRequest) -> dict
     if request.max_tokens is not None:
         body["max_tokens"] = request.max_tokens
 
+    if not config.keeps_tool_call_extra:
+        messages = [_without_tool_call_extra(m) for m in messages]
     body["messages"] = messages
     return body
+
+
+def _without_tool_call_extra(message: Message) -> Message:
+    calls = message.get("tool_calls")
+    if not calls:
+        return message
+    return {
+        **message,
+        "tool_calls": [{k: v for k, v in c.items() if k != "extra_content"} for c in calls],
+    }
 
 
 def clean_message(message: dict[str, Any]) -> Message:
@@ -129,7 +144,9 @@ def clean_message(message: dict[str, Any]) -> Message:
     Providers add their own fields (refusal, reasoning_content, annotations, an index on
     each tool call...). An agent sends this message back in the history of its next call,
     possibly to another provider after a fallback, and an unknown field there is a 400:
-    the fallback link would be lost for a reason that has nothing to do with it.
+    the fallback link would be lost for a reason that has nothing to do with it. The one
+    exception kept is a tool call's extra_content, which build_body removes for the
+    providers that do not take it.
     """
     cleaned: Message = {"role": "assistant", "content": message.get("content")}
     calls = []
@@ -137,6 +154,7 @@ def clean_message(message: dict[str, Any]) -> Message:
         if not isinstance(call, dict):
             continue
         function = call.get("function") or {}
+        extra = call.get("extra_content")
         calls.append(
             {
                 "id": call.get("id"),
@@ -146,6 +164,7 @@ def clean_message(message: dict[str, Any]) -> Message:
                     "arguments": function.get("arguments") or "{}",
                 },
             }
+            | ({"extra_content": extra} if extra else {})
         )
     if calls:
         cleaned["tool_calls"] = calls

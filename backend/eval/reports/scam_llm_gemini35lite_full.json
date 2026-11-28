@@ -1,0 +1,93 @@
+{
+ "label": "gemini35lite_full",
+ "chain": [
+  "gemini:gemini-3.5-flash-lite",
+  "template"
+ ],
+ "prompt": "scam-benchmark v1",
+ "providers": {
+  "gemini:gemini-3.5-flash-lite": 673
+ },
+ "results": {
+  "sms_clean": {
+   "n": 504,
+   "no_answer": 0,
+   "precision": 0.2924,
+   "recall": 0.9529,
+   "f1": 0.4475,
+   "false_positive_rate": 0.4678,
+   "tp": 81,
+   "fp": 196,
+   "fn": 4,
+   "tn": 223,
+   "quotes_verbatim": 0.9964,
+   "latency_ms_p50": 993,
+   "latency_ms_p95": 1330,
+   "cost_usd": 0.1333
+  },
+  "scenarios": {
+   "n": 22,
+   "no_answer": 0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "false_positive_rate": 0.0,
+   "tp": 13,
+   "fp": 0,
+   "fn": 0,
+   "tn": 9,
+   "quotes_verbatim": 1.0,
+   "latency_ms_p50": 952,
+   "latency_ms_p95": 1249,
+   "cost_usd": 0.0057
+  },
+  "robust_no_diacritics": {
+   "n": 85,
+   "no_answer": 0,
+   "precision": 1.0,
+   "recall": 0.9529,
+   "f1": 0.9759,
+   "false_positive_rate": null,
+   "tp": 81,
+   "fp": 0,
+   "fn": 4,
+   "tn": 0,
+   "quotes_verbatim": 1.0,
+   "latency_ms_p50": 1023,
+   "latency_ms_p95": 1319,
+   "cost_usd": 0.0252
+  },
+  "robust_teencode": {
+   "n": 85,
+   "no_answer": 0,
+   "precision": 1.0,
+   "recall": 0.9529,
+   "f1": 0.9759,
+   "false_positive_rate": null,
+   "tp": 81,
+   "fp": 0,
+   "fn": 4,
+   "tn": 0,
+   "quotes_verbatim": 1.0,
+   "latency_ms_p50": 1003,
+   "latency_ms_p95": 1268,
+   "cost_usd": 0.0251
+  },
+  "robust_dotted": {
+   "n": 85,
+   "no_answer": 0,
+   "precision": 1.0,
+   "recall": 1.0,
+   "f1": 1.0,
+   "false_positive_rate": null,
+   "tp": 85,
+   "fp": 0,
+   "fn": 0,
+   "tn": 0,
+   "quotes_verbatim": 0.8353,
+   "latency_ms_p50": 998,
+   "latency_ms_p95": 1355,
+   "cost_usd": 0.0296
+  }
+ }
+}

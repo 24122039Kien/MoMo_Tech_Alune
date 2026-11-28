@@ -40,6 +40,7 @@ class ProviderSpec(BaseModel):
     api_key_envs: list[str] = Field(default_factory=list)
     structured_output: Literal["json_schema_strict", "json_schema", "json_object"] = "json_schema"
     send_temperature: bool = True
+    keeps_tool_call_extra: bool = False
     requires_key: bool = True
     timeout_s: float | None = None
 
@@ -107,6 +108,7 @@ def build_gateway(
             api_keys=keys,
             structured_output=p.structured_output,
             send_temperature=p.send_temperature,
+            keeps_tool_call_extra=p.keeps_tool_call_extra,
             timeout_s=p.timeout_s or settings.llm_timeout_s,
             requires_key=p.requires_key,
         )
