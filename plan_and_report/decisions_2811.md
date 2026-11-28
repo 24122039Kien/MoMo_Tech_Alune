@@ -1,6 +1,7 @@
 # CHỐT 28/11 — Làm gì, ai làm, bỏ gì (còn 5 ngày)
 
 > Viết 28/11/2026. Hạn nộp: **23:59 03/12**, nhóm tự đặt hạn nộp sớm 18:00 03/12.
+> Sơ đồ flow và kịch bản kiểm thử: [flows.md](flows.md).
 > File này **ưu tiên hơn** plan.md và implementation_plan.md nếu mâu thuẫn. Ai không đồng ý một dòng thì nhắn nhóm trong hôm nay. Không ai phản đối thì coi như đã chốt.
 
 ---

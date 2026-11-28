@@ -17,6 +17,12 @@ Trợ lý tài chính AI cho sinh viên: dám nói "có", "chưa" hoặc "đừn
 
 Chi tiết xem [plan_and_report/implementation_plan.md](plan_and_report/implementation_plan.md).
 
+**Đọc trước khi code:**
+- [plan_and_report/flows.md](plan_and_report/flows.md): sơ đồ flow (đơn giản → chi tiết) và kịch bản kiểm thử
+- [plan_and_report/decisions_2811.md](plan_and_report/decisions_2811.md): quyết định, phạm vi, lịch tới 03/12
+- [plan_and_report/judge_rules.md](plan_and_report/judge_rules.md): luật và ngưỡng của LLM judge
+- [web/DESIGN.md](web/DESIGN.md): hệ thiết kế giao diện
+
 ## Chạy local
 
 **Backend** (cần Python 3.12):

@@ -3,6 +3,7 @@
 > v0, viết ngày 23/11/2026. Tài liệu này đi kèm [plan.md](plan.md): plan.md trả lời **làm gì, vì sao**; file này trả lời **ai làm gì, ngày nào, giao tiếp với nhau ra sao**.
 > Hạn nộp nội bộ: **18:00 03/12**. Feature freeze: **22:00 30/11**.
 > **Cập nhật 26/11:** phần LLM chuyển sang kiến trúc AI-centric (router, sub-agent song song, judge, gateway nhiều provider chuẩn OpenAI). Chi tiết ở [mục 13](#13-kiến-trúc-ai-centric-điều-phối-sub-agent-song-song-judge-llm-gateway-bổ-sung-2611); mục 13 được ưu tiên nếu mâu thuẫn với các mục khác.
+> **Cập nhật 28/11:** quyết định, phạm vi và lịch 5 ngày cuối ở [decisions_2811.md](decisions_2811.md) (ưu tiên hơn file này). Sơ đồ flow và kịch bản kiểm thử ở [flows.md](flows.md). Luật judge ở [judge_rules.md](judge_rules.md). Hệ thiết kế giao diện ở [web/DESIGN.md](../web/DESIGN.md).
 
 ---
 
