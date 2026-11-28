@@ -32,19 +32,18 @@ export default function OnboardingPage() {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    if (session.status === "none") {
-      router.replace("/");
-      return;
-    }
-    if (session.status === "ready" && !loaded) {
-      const existing = getUserProfile(session.persona.persona_id);
-      setProfile({
-        ...existing,
-        nickname: existing.nickname || session.persona.display_name,
-      });
-      setLoaded(true);
-    }
-  }, [session, router, loaded]);
+    if (session.status === "none") router.replace("/");
+  }, [session, router]);
+
+  // Load the stored profile once, while rendering (react.dev: you might not need an effect)
+  if (session.status === "ready" && !loaded) {
+    const existing = getUserProfile(session.persona.persona_id);
+    setProfile({
+      ...existing,
+      nickname: existing.nickname || session.persona.display_name,
+    });
+    setLoaded(true);
+  }
 
   if (session.status !== "ready") {
     return (
