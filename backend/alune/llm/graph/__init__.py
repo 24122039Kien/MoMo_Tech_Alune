@@ -1,4 +1,4 @@
-"""Agent graph (LangGraph): router, agents, composer, verifier, interrupt.
+"""Agent graph: router, parallel sub-agents, composer, verifier (implementation_plan.md 13.2).
 
-Xem answer.md mục 2 và 6. Owner: Kiên.
+Owner: Kiên. Entry point: `get_orchestrator().run_turn(user_id, message)`.
 """
