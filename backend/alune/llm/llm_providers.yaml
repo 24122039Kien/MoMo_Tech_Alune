@@ -17,7 +17,9 @@ providers:
     structured_output: json_schema_strict
   gemini:
     base_url: https://generativelanguage.googleapis.com/v1beta/openai
-    api_key_envs: [GEMINI_API_KEY_1, GEMINI_API_KEY_2, GEMINI_API_KEY_3]
+    # Used in turn; an empty one is ignored. More keys add quota only when they belong
+    # to different projects.
+    api_key_envs: [GEMINI_API_KEY_1, GEMINI_API_KEY_2, GEMINI_API_KEY_3, GEMINI_API_KEY_4, GEMINI_API_KEY_5, GEMINI_API_KEY_6, GEMINI_API_KEY_7, GEMINI_API_KEY_8, GEMINI_API_KEY_9, GEMINI_API_KEY_10]
     structured_output: json_schema
   groq:
     base_url: https://api.groq.com/openai/v1
@@ -31,15 +33,29 @@ providers:
     timeout_s: 60
 
 roles:
-  router: [anthropic:claude-haiku-5-5, gemini:gemini-3.1-flash-lite, template]
-  subagent: [anthropic:claude-sonnet-5-5, gemini:gemini-3.1-flash-lite, template]
-  composer: [anthropic:claude-sonnet-5-5, gemini:gemini-3.1-flash-lite, template]
-  # Another provider than the composer first, to reduce self-preference
-  judge: [gemini:gemini-3.1-flash-lite, anthropic:claude-haiku-5-5, template]
-  scam: [anthropic:claude-haiku-5-5, gemini:gemini-3.1-flash-lite, template]
+  # Gemini only (team decision 28/11): the free tier is what we can afford. Quotas are
+  # per project and per model (see the Rate limit page of AI Studio).
+  # Measured 28/11 with eval/llm_check.py: Flash-Lite answered in 1-7 s; 3.8 Flash gave
+  # no answer within 60 s and 3.6 Flash took 16 s, too slow for the 25 s turn deadline.
+  # So the app uses Flash-Lite. Check again before switching the composer to a stronger
+  # model: LLM_ROLE_COMPOSER=gemini:gemini-3.6-flash,gemini:gemini-3.5-flash-lite
+  # To use another provider again, add its links here (anthropic:..., openai:...).
+  router: [gemini:gemini-3.5-flash-lite, gemini:gemini-3.1-flash-lite, template]
+  subagent: [gemini:gemini-3.5-flash-lite, gemini:gemini-3.1-flash-lite, template]
+  composer: [gemini:gemini-3.5-flash-lite, gemini:gemini-3.1-flash-lite, template]
+  # Another model than the composer first. Same vendor, so self-preference is not ruled
+  # out: the offline eval is also judged outside the app and by hand.
+  judge: [gemini:gemini-4-hydrogen, gemini:gemini-3.1-flash-lite, template]
+  scam: [gemini:gemini-3.5-flash-lite, gemini:gemini-3.1-flash-lite, template]
 
-# USD per 1M tokens. CHECK AGAINST THE OFFICIAL PRICE PAGES before relying on
-# DAILY_BUDGET_USD: a model without a price counts as free.
+# USD per 1M tokens, paid tier (price page read 28/11/2026). The free tier costs nothing:
+# these matter once billing is enabled, and keep DAILY_BUDGET_USD meaningful then.
+# A model without a price counts as free.
 pricing_usd_per_1m:
+  "gemini:gemini-4-hydrogen": { in: 1.50, out: 7.50 }
+  "gemini:gemini-3.8-flash": { in: 0.75, out: 3.75 }  # doubles on 01/01/2027
+  "gemini:gemini-3.6-flash": { in: 0.75, out: 3.75 }  # doubles on 01/01/2027
+  "gemini:gemini-3.5-flash-lite": { in: 0.30, out: 2.50 }
+  "gemini:gemini-3.1-flash-lite": { in: 0.25, out: 1.50 }
   "anthropic:claude-sonnet-5-5": { in: 2.0, out: 10.0 }
   "anthropic:claude-haiku-5-5": { in: 0.10, out: 0.50 }
