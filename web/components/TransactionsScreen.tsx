@@ -1,17 +1,18 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { ErrorNote, SkeletonBlock } from "@/components/ui";
+import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import {
   addManualTransaction,
   deleteTransaction,
   editTransaction,
 } from "@/lib/actions";
+import { scanReceipt, type ReceiptScanResponse } from "@/lib/api";
 import { CATEGORY_LABEL, TX_FILTERS, type FilterId } from "@/lib/categories";
 import { loadTransactions } from "@/lib/data";
 import { dayLabel, formatVND, SIM_TODAY } from "@/lib/format";
@@ -36,6 +37,41 @@ const INCOME_CATS: Category[] = [
   "income_family",
   "p2p_in",
 ];
+
+/** Nén nhẹ ảnh trước khi gửi lên backend (tối đa 1280px, JPEG 0.82) để quét nhanh trên mobile. */
+async function compressImageFile(
+  file: File,
+): Promise<{ dataUrl: string; mimeType: string }> {
+  const rawUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Không đọc được ảnh."));
+    reader.readAsDataURL(file);
+  });
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 1280;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) {
+        resolve({ dataUrl: rawUrl, mimeType: file.type || "image/jpeg" });
+        return;
+      }
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve({ dataUrl: canvas.toDataURL("image/jpeg", 0.82), mimeType: "image/jpeg" });
+    };
+    img.onerror = () =>
+      resolve({ dataUrl: rawUrl, mimeType: file.type || "image/jpeg" });
+    img.src = rawUrl;
+  });
+}
 
 type PendingConfirm =
   | {
@@ -66,6 +102,15 @@ export function TransactionsScreen() {
   const [category, setCategory] = useState<Category>("food");
   const [note, setNote] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
+
+  // AI Receipt Scanner state
+  const [showScanner, setShowScanner] = useState(false);
+  const [scanPreview, setScanPreview] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [scanResult, setScanResult] = useState<ReceiptScanResponse | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const galleryInputRef = useRef<HTMLInputElement | null>(null);
 
   // Edit transaction state
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
@@ -98,6 +143,45 @@ export function TransactionsScreen() {
     setCategory(next === "expense" ? "food" : "income_parttime");
   }
 
+  async function handleReceiptFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setScanError(null);
+    setScanResult(null);
+    setScanning(true);
+    try {
+      const { dataUrl, mimeType } = await compressImageFile(file);
+      setScanPreview(dataUrl);
+      const res = await scanReceipt(dataUrl, mimeType, file.name);
+      setScanResult(res);
+
+      // Điền sẵn kết quả AI đọc được vào form tạo giao dịch để người dùng kiểm tra/sửa rồi lưu
+      setKind(res.kind);
+      setAmount(res.amount > 0 ? String(res.amount) : "");
+      setCounterparty(res.counterparty);
+      const validCats = res.kind === "income" ? INCOME_CATS : EXPENSE_CATS;
+      setCategory(
+        validCats.includes(res.category as Category)
+          ? (res.category as Category)
+          : res.kind === "income"
+            ? "income_parttime"
+            : "other",
+      );
+      setNote(res.note);
+      setShowAdd(true);
+    } catch (err) {
+      setScanError(
+        err instanceof Error
+          ? err.message
+          : "Không thể quét ảnh hóa đơn. Hãy đảm bảo backend đang chạy.",
+      );
+    } finally {
+      setScanning(false);
+    }
+  }
+
   function handleAddSubmit(e: FormEvent) {
     e.preventDefault();
     if (!userId) return;
@@ -125,6 +209,9 @@ export function TransactionsScreen() {
     setCounterparty("");
     setNote("");
     setShowAdd(false);
+    setShowScanner(false);
+    setScanPreview(null);
+    setScanResult(null);
     setRefreshTick((t) => t + 1);
     showSuccess(
       `Đã tạo giao dịch ${kind === "income" ? "thu nhập" : "chi tiêu"} ${formatVND(Math.abs(signed))}.`,
@@ -187,17 +274,147 @@ export function TransactionsScreen() {
           backHref="/wallet"
           backLabel="Ví"
         />
-        <button
-          type="button"
-          onClick={() => {
-            setEditingTx(null);
-            setShowAdd((v) => !v);
-          }}
-          className="mt-1 inline-flex h-9 shrink-0 items-center rounded-full bg-rose px-3.5 text-[12px] font-semibold text-white"
-        >
-          {showAdd ? "Đóng" : "+ Ghi thu/chi"}
-        </button>
+        <div className="mt-1 flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setEditingTx(null);
+              setShowScanner((v) => !v);
+            }}
+            className="inline-flex h-9 items-center gap-1 rounded-full border border-rose bg-blush-50 px-3 text-[12px] font-semibold text-rose-deep"
+          >
+            <span>📷</span>
+            <span>Quét</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setEditingTx(null);
+              setShowAdd((v) => !v);
+            }}
+            className="inline-flex h-9 items-center rounded-full bg-rose px-3 text-[12px] font-semibold text-white"
+          >
+            {showAdd ? "Đóng" : "+ Ghi"}
+          </button>
+        </div>
       </div>
+
+      {/* Khu vực AI Scan hóa đơn / ảnh giao dịch */}
+      {showScanner ? (
+        <section className="mx-5 mb-4 rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[14px] font-bold text-ink">
+                📷 AI Quét hóa đơn & Ảnh giao dịch
+              </p>
+              <p className="text-[11px] text-muted">
+                Chụp hóa đơn hoặc chọn ảnh chuyển khoản để tự động điền giao dịch
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setShowScanner(false);
+                setScanError(null);
+              }}
+              className="text-[12px] font-semibold text-muted"
+            >
+              Đóng
+            </button>
+          </div>
+
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => void handleReceiptFile(e)}
+            className="hidden"
+          />
+          <input
+            ref={galleryInputRef}
+            type="file"
+            accept="image/*"
+            onChange={(e) => void handleReceiptFile(e)}
+            className="hidden"
+          />
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={scanning}
+              onClick={() => cameraInputRef.current?.click()}
+              className="h-10 rounded-full bg-rose text-[12px] font-semibold text-white disabled:opacity-60"
+            >
+              📸 Chụp bằng Camera
+            </button>
+            <button
+              type="button"
+              disabled={scanning}
+              onClick={() => galleryInputRef.current?.click()}
+              className="h-10 rounded-full border border-hairline-strong bg-canvas text-[12px] font-semibold text-ink disabled:opacity-60"
+            >
+              🖼️ Chọn ảnh có sẵn
+            </button>
+          </div>
+
+          {scanning ? (
+            <p className="mt-3 rounded-[12px] bg-blush-50 px-3 py-2 text-[12px] font-medium text-rose-deep">
+              ✨ AI đang đọc thông tin từ ảnh hóa đơn…
+            </p>
+          ) : null}
+
+          {scanError ? (
+            <p className="mt-3 rounded-[12px] bg-blush-50 px-3 py-2 text-[12px] text-danger">
+              {scanError}
+            </p>
+          ) : null}
+
+          {scanPreview ? (
+            <div className="mt-3 flex items-start gap-3 rounded-[14px] border border-hairline bg-canvas p-2.5">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={scanPreview}
+                alt="Ảnh hóa đơn đã chọn"
+                className="h-20 w-16 shrink-0 rounded-[10px] object-cover border border-hairline"
+              />
+              <div className="min-w-0 flex-1 text-[12px]">
+                {scanResult ? (
+                  <>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge
+                        tone={
+                          scanResult.source === "gemini_vision"
+                            ? "success"
+                            : "warning"
+                        }
+                      >
+                        {scanResult.source === "gemini_vision"
+                          ? `Gemini Vision · ${Math.round(scanResult.confidence * 100)}%`
+                          : "Mô phỏng OCR"}
+                      </Badge>
+                    </div>
+                    {scanResult.items.length > 0 ? (
+                      <ul className="mt-1.5 flex flex-col gap-0.5 text-[11px] text-body">
+                        {scanResult.items.map((it, idx) => (
+                          <li key={idx} className="truncate">
+                            • {it}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    <p className="mt-1 text-[11px] font-medium text-rose-deep">
+                      Đã điền sẵn vào form bên dưới — kiểm tra lại rồi bấm Lưu!
+                    </p>
+                  </>
+                ) : (
+                  <p className="text-muted">Đang xử lý ảnh...</p>
+                )}
+              </div>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {notice ? (
         <p className="mx-5 mb-3 rounded-[14px] bg-success-soft px-3.5 py-2 text-[12px] font-medium text-success">

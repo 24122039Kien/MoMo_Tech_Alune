@@ -89,6 +89,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/receipt/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scan Receipt */
+        post: operations["scan_receipt_api_receipt_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -343,6 +360,57 @@ export interface components {
             text_vi: string;
             /** Evidence Id */
             evidence_id?: string | null;
+        };
+        /** ReceiptScanRequest */
+        ReceiptScanRequest: {
+            /** Image Base64 */
+            image_base64: string;
+            /**
+             * Mime Type
+             * @default image/jpeg
+             */
+            mime_type: string;
+            /** Filename */
+            filename?: string | null;
+        };
+        /** ReceiptScanResponse */
+        ReceiptScanResponse: {
+            /**
+             * Kind
+             * @default expense
+             * @enum {string}
+             */
+            kind: "expense" | "income";
+            /**
+             * Amount
+             * @default 0
+             */
+            amount: number;
+            /** Counterparty */
+            counterparty: string;
+            /**
+             * Category
+             * @default other
+             */
+            category: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Items */
+            items?: string[];
+            /**
+             * Confidence
+             * @default 0.85
+             */
+            confidence: number;
+            /**
+             * Source
+             * @default demo_ocr
+             * @enum {string}
+             */
+            source: "gemini_vision" | "demo_ocr";
         };
         /** Recommendation */
         Recommendation: {
@@ -606,6 +674,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditReadinessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_receipt_api_receipt_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiptScanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptScanResponse"];
                 };
             };
             /** @description Validation Error */
