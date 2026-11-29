@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Badge, ProgressBar, SkeletonBlock } from "@/components/ui";
 import {
   addSimulatedPiggy,
+  completePiggy,
   loadOverlay,
   removeSimulatedPiggy,
   resetOverlay,
@@ -121,6 +122,13 @@ function GoalContent({ persona }: { persona: Persona }) {
     setTimeout(() => setNotice(null), 3000);
   }
 
+  function handleCompleteGoal(piggyId: string, name: string) {
+    completePiggy(persona.user_id, piggyId);
+    syncAfterMutation();
+    setNotice(`🎉 Chúc mừng! Bạn đã hoàn thành mục tiêu "${name}"!`);
+    setTimeout(() => setNotice(null), 5000);
+  }
+
   function handleReset() {
     resetOverlay(persona.user_id);
     syncAfterMutation();
@@ -184,8 +192,8 @@ function GoalContent({ persona }: { persona: Persona }) {
           />
           <input
             type="number"
-            min={100000}
-            step={100000}
+            min={10000}
+            step={1}
             value={goalAmount}
             onChange={(e) => setGoalAmount(e.target.value)}
             placeholder="Mục tiêu (VND)"
@@ -213,16 +221,24 @@ function GoalContent({ persona }: { persona: Persona }) {
               100,
               Math.round((piggy.saved_amount / Math.max(piggy.goal_amount, 1)) * 100),
             );
+            const reached = pct >= 100;
+            const completed = overlay.completedPiggies.includes(piggy.piggy_id);
             return (
               <section
                 key={piggy.piggy_id}
-                className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm"
+                className={`rounded-[18px] border p-4 shadow-sm ${
+                  reached
+                    ? "border-success/40 bg-success-soft/35"
+                    : "border-hairline bg-white"
+                }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[15px] font-bold text-ink">
-                    🐷 {piggy.goal_name}
+                    {completed ? "🏆" : reached ? "🎉" : "🐷"} {piggy.goal_name}
                   </p>
-                  <Badge tone={pct >= 100 ? "success" : "neutral"}>{pct}%</Badge>
+                  <Badge tone={reached ? "success" : "neutral"}>
+                    {completed ? "Đã hoàn thành" : `${pct}%`}
+                  </Badge>
                 </div>
                 <p className="mt-1 text-[12px] text-muted">
                   Đã tiết kiệm{" "}
@@ -236,26 +252,47 @@ function GoalContent({ persona }: { persona: Persona }) {
                   label={piggy.goal_name}
                   className="mt-2.5"
                 />
-                <div className="mt-3 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleTopup(piggy.piggy_id, piggy.goal_name, 50_000)
-                    }
-                    className="h-9 flex-1 rounded-full border border-hairline-strong bg-blush-50 text-[12px] font-semibold text-rose-deep"
-                  >
-                    + Nạp 50.000đ
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleTopup(piggy.piggy_id, piggy.goal_name, 100_000)
-                    }
-                    className="h-9 flex-1 rounded-full bg-rose text-[12px] font-semibold text-white"
-                  >
-                    + Nạp 100.000đ
-                  </button>
-                </div>
+                {completed ? (
+                  <p className="mt-3 rounded-[12px] bg-white px-3 py-2 text-[12px] font-semibold text-success">
+                    🏆 Tuyệt vời! Bạn đã chinh phục mục tiêu này và sẵn sàng sử dụng khoản tiết kiệm.
+                  </p>
+                ) : reached ? (
+                  <div className="mt-3 flex flex-col gap-2">
+                    <p className="text-[12px] font-semibold text-success">
+                      🎉 Chúc mừng! Heo đất đã đạt đủ 100% mục tiêu!
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCompleteGoal(piggy.piggy_id, piggy.goal_name)
+                      }
+                      className="h-10 w-full rounded-full bg-success text-[13px] font-semibold text-white"
+                    >
+                      🎉 Đập heo & Hoàn thành mục tiêu
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-3 flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleTopup(piggy.piggy_id, piggy.goal_name, 50_000)
+                      }
+                      className="h-9 flex-1 rounded-full border border-hairline-strong bg-blush-50 text-[12px] font-semibold text-rose-deep"
+                    >
+                      + Nạp 50.000đ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleTopup(piggy.piggy_id, piggy.goal_name, 100_000)
+                      }
+                      className="h-9 flex-1 rounded-full bg-rose text-[12px] font-semibold text-white"
+                    >
+                      + Nạp 100.000đ
+                    </button>
+                  </div>
+                )}
               </section>
             );
           })

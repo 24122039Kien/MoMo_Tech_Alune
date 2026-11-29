@@ -153,13 +153,30 @@ export default function PlanPage() {
               </label>
               <input
                 type="number"
-                min={10000}
-                step={50000}
+                min={1000}
+                step={1}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder="1800000"
+                placeholder="Nhập bất kỳ mức giá nào (vd: 1850000)"
                 className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
               />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {[
+                  { label: "500k", val: "500000" },
+                  { label: "1,8 triệu", val: "1800000" },
+                  { label: "5 triệu", val: "5000000" },
+                  { label: "15 triệu", val: "15000000" },
+                ].map((preset) => (
+                  <button
+                    key={preset.val}
+                    type="button"
+                    onClick={() => setAmount(preset.val)}
+                    className="rounded-full border border-hairline bg-blush-50 px-2.5 py-1 text-[11px] font-medium text-rose-deep"
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
             <button

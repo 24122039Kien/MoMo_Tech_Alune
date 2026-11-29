@@ -72,6 +72,30 @@ export default function CreditPage() {
             </p>
           </section>
 
+          {/* Giải thích các bậc T0 / T1 / T2 */}
+          <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+            <h2 className="mb-2.5 text-[14px] font-bold text-ink">
+              Bậc T0, T1, T2 nghĩa là gì?
+            </h2>
+            <ul className="flex flex-col gap-2 text-[12px] leading-relaxed text-body">
+              <li className="rounded-[12px] bg-canvas px-3 py-2">
+                <strong className="text-ink">Bậc T0 (Chưa mở hạn mức):</strong>{" "}
+                Thu nhập chưa đều hoặc chi tiêu còn biến động — nên tích lũy trước
+                và nạp heo đất đều để lên bậc.
+              </li>
+              <li className="rounded-[12px] bg-canvas px-3 py-2">
+                <strong className="text-ink">Bậc T1 (Cơ bản · đến 3 triệu):</strong>{" "}
+                Đủ điều kiện trả góp các khoản nhỏ (tối đa 3 kỳ) với điều kiện khoản
+                trả mỗi tháng ≤ 30% thu nhập tháng thấp nhất.
+              </li>
+              <li className="rounded-[12px] bg-canvas px-3 py-2">
+                <strong className="text-ink">Bậc T2 (Tốt · đến 8 triệu):</strong>{" "}
+                Lịch sử trả đúng hạn tốt, dòng tiền ổn định — mở rộng hạn mức trả
+                góp linh hoạt 3–6 kỳ.
+              </li>
+            </ul>
+          </section>
+
           {/* Factors */}
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <h2 className="mb-3 text-[15px] font-bold text-ink">

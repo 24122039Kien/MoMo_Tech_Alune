@@ -502,48 +502,48 @@ export default function ChatPage() {
                           ) : null}
                         </div>
 
-                        {/* Answer blocks + clickable evidence chips (UI-03) */}
-                        {turn.response && turn.response.answer_blocks.length > 0 ? (
-                          <div className="flex flex-col gap-2.5">
-                            {turn.response.answer_blocks.map((block, bIdx) => (
-                              <div key={bIdx}>
-                                <p className="whitespace-pre-line text-[13px] leading-relaxed text-ink">
-                                  {block.text}
-                                </p>
-                                {block.evidence_ids.length > 0 ? (
-                                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                    {block.evidence_ids.map((eid) => {
-                                      const ev = turn.response?.evidence[eid];
-                                      if (!ev) return null;
-                                      return (
-                                        <button
-                                          key={eid}
-                                          type="button"
-                                          onClick={() => setActiveEvidence(ev)}
-                                          className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-hairline-strong bg-canvas px-3 py-1.5 text-[11px] font-medium text-rose-deep transition-colors hover:bg-blush-50"
-                                        >
-                                          <span>📎</span>
-                                          <span className="max-w-[220px] truncate">
-                                            {ev.label_vi}
-                                          </span>
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
-                                ) : null}
-                              </div>
-                            ))}
-                          </div>
-                        ) : (
-                          <p className="whitespace-pre-line text-[13px] leading-relaxed text-ink">
-                            {turn.text}
-                          </p>
-                        )}
+                        {/* Natural conversational answer text */}
+                        <div className="flex flex-col gap-2 text-[14px] leading-relaxed text-ink">
+                          {turn.response && turn.response.answer_blocks.length > 0 ? (
+                            turn.response.answer_blocks.map((block, bIdx) => (
+                              <p key={bIdx} className="whitespace-pre-line">
+                                {block.text}
+                              </p>
+                            ))
+                          ) : (
+                            <p className="whitespace-pre-line">{turn.text}</p>
+                          )}
+                        </div>
 
                         {/* Interactive Cards (scam_alert, credit_readiness, plan_compare, what_if) */}
                         {turn.response?.cards.map((card, idx) =>
                           renderCard(card, idx),
                         )}
+
+                        {/* Compact collapsible evidence chips so chat reads naturally */}
+                        {turn.response &&
+                        Object.keys(turn.response.evidence).length > 0 ? (
+                          <details className="mt-2.5">
+                            <summary className="cursor-pointer select-none text-[11px] font-semibold text-rose-deep">
+                              📎 Xem {Object.keys(turn.response.evidence).length} bằng chứng từ dữ liệu
+                            </summary>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {Object.values(turn.response.evidence).map((ev) => (
+                                <button
+                                  key={ev.evidence_id}
+                                  type="button"
+                                  onClick={() => setActiveEvidence(ev)}
+                                  className="inline-flex min-h-[34px] items-center gap-1 rounded-full border border-hairline-strong bg-canvas px-3 py-1 text-[11px] font-medium text-rose-deep transition-colors hover:bg-blush-50"
+                                >
+                                  <span>📎</span>
+                                  <span className="max-w-[220px] truncate">
+                                    {ev.label_vi}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </details>
+                        ) : null}
 
                         {/* Meta info */}
                         {turn.response?.meta ? (

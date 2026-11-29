@@ -171,7 +171,7 @@ export default function TransferPage() {
           <input
             type="number"
             min={1000}
-            step={50000}
+            step={1}
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"

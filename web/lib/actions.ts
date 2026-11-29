@@ -32,6 +32,7 @@ export interface SimulatedTopupEvent {
 export interface SessionOverlay {
   extraPiggies: Piggybank[];
   piggyTopups: Record<string, number>;
+  completedPiggies: string[];
   topupEvents: SimulatedTopupEvent[];
   installments: SimulatedInstallment[];
   transfers: SimulatedTransfer[];
@@ -40,6 +41,7 @@ export interface SessionOverlay {
 const EMPTY_OVERLAY: SessionOverlay = {
   extraPiggies: [],
   piggyTopups: {},
+  completedPiggies: [],
   topupEvents: [],
   installments: [],
   transfers: [],
@@ -58,6 +60,7 @@ export function loadOverlay(userId: string): SessionOverlay {
     return {
       extraPiggies: parsed.extraPiggies ?? [],
       piggyTopups: parsed.piggyTopups ?? {},
+      completedPiggies: parsed.completedPiggies ?? [],
       topupEvents: parsed.topupEvents ?? [],
       installments: parsed.installments ?? [],
       transfers: parsed.transfers ?? [],
@@ -164,6 +167,15 @@ export function topupPiggy(
     topupEvents: nextEvents,
   });
   return createdId;
+}
+
+export function completePiggy(userId: string, piggyId: string): void {
+  const overlay = loadOverlay(userId);
+  if (overlay.completedPiggies.includes(piggyId)) return;
+  saveOverlay(userId, {
+    ...overlay,
+    completedPiggies: [...overlay.completedPiggies, piggyId],
+  });
 }
 
 export function recordInstallment(
