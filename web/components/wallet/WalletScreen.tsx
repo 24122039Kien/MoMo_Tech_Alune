@@ -220,12 +220,20 @@ function AIBubble({ name }: { name: string }) {
         <p className="flex items-center gap-1.5 text-[13px] font-semibold text-rose-deep">
           <span>✨</span> Alune nhắn bạn
         </p>
-        <Link
-          href="/credit"
-          className="text-[12px] font-semibold text-rose-deep"
-        >
-          Điểm tín dụng ›
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/transfer"
+            className="text-[12px] font-semibold text-rose-deep"
+          >
+            Chuyển tiền ›
+          </Link>
+          <Link
+            href="/credit"
+            className="text-[12px] font-semibold text-rose-deep"
+          >
+            Tín dụng ›
+          </Link>
+        </div>
       </div>
       <p className="text-[13px] leading-relaxed text-ink">
         Tháng này {name} đã tiết kiệm tốt hơn 12% rồi đó! Cố gắng duy trì nhé 🎀

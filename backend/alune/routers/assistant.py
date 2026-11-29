@@ -2,16 +2,13 @@
 
 from __future__ import annotations
 
-import hashlib
-import unicodedata
-
 from fastapi import APIRouter, Header
 from pydantic import BaseModel, Field
 
 from alune.config import get_settings
-from alune.demo.toolbox import SAFE_ALTERNATIVES, SCAM_ADVICE, USERS
+from alune.demo.toolbox import USERS
 from alune.llm.graph.build import build_toolbox, get_orchestrator
-from alune.scam.rules import as_scam_signals, check as check_scam_rules
+from alune.scam.guard import scam_check as run_scam_guard
 from alune.schemas import (
     ChatRequest,
     ChatResponse,
@@ -21,7 +18,6 @@ from alune.schemas import (
     PlanResponse,
     ScamCheckRequest,
     ScamResult,
-    ScamSignal,
     Tier,
     WhatIfPath,
 )
@@ -56,12 +52,10 @@ async def chat(
 @router.post("/scam/check", response_model=ScamResult)
 def scam_check(req: ScamCheckRequest) -> ScamResult:
     parts = [p for p in [req.text, req.recipient_name, req.recipient_account] if p]
-    raw_text = unicodedata.normalize("NFC", " ".join(parts).strip())
-    check_id = "sc_" + hashlib.sha1(raw_text.encode("utf-8")).hexdigest()[:10]
-
+    raw_text = " ".join(parts).strip()
     if not raw_text:
         return ScamResult(
-            check_id=check_id,
+            check_id="sc_empty",
             risk="low",
             score=0.0,
             scam_type="none",
@@ -70,21 +64,7 @@ def scam_check(req: ScamCheckRequest) -> ScamResult:
             safe_alternatives=[],
             evidence_ids=[],
         )
-
-    rule_res = check_scam_rules(raw_text)
-    signals = [ScamSignal(**item) for item in as_scam_signals(rule_res)]
-    evidence_ids = [f"ev_scam_{check_id}_{i}" for i in range(1, len(signals) + 1)]
-
-    return ScamResult(
-        check_id=check_id,
-        risk=rule_res.risk,
-        score=rule_res.score,
-        scam_type=rule_res.scam_type,  # type: ignore[arg-type]
-        signals=signals,
-        advice_vi=SCAM_ADVICE[rule_res.risk],
-        safe_alternatives=SAFE_ALTERNATIVES if rule_res.risk != "low" else [],
-        evidence_ids=evidence_ids,
-    )
+    return run_scam_guard(raw_text).data
 
 
 @router.post("/plan", response_model=PlanResponse)

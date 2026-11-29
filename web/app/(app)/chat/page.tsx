@@ -1,12 +1,32 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { HealthBadge } from "@/components/HealthBadge";
-import { SkeletonBlock } from "@/components/ui";
-import { sendChat, type ChatResponse } from "@/lib/api";
+import { Badge, SkeletonBlock } from "@/components/ui";
+import { TransactionRow } from "@/components/wallet/TransactionRow";
+import {
+  addSimulatedPiggy,
+  recordInstallment,
+  removeSimulatedPiggy,
+} from "@/lib/actions";
+import {
+  sendChat,
+  type ChatCard,
+  type ChatResponse,
+  type CreditResult,
+  type Decision,
+  type EvidenceItem,
+  type PlanOption,
+  type ScamResult,
+  type WhatIfPath,
+} from "@/lib/api";
+import { loadTransactions } from "@/lib/data";
+import { formatVND } from "@/lib/format";
 import { usePersona } from "@/lib/session";
+import { useResource } from "@/lib/useResource";
 
 interface ChatTurn {
   id: string;
@@ -14,6 +34,19 @@ interface ChatTurn {
   text: string;
   response?: ChatResponse;
   error?: string;
+}
+
+interface PendingLevelB {
+  title: string;
+  monthlyPayment: number;
+  months: number;
+  totalCost: number;
+}
+
+interface UndoBanner {
+  piggyId: string;
+  label: string;
+  secondsLeft: number;
 }
 
 const SCAM_SAMPLE =
@@ -26,7 +59,20 @@ export default function ChatPage() {
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [conversationId, setConversationId] = useState<string | undefined>(undefined);
+
+  // Evidence Drawer (UI-03)
+  const [activeEvidence, setActiveEvidence] = useState<EvidenceItem | null>(null);
+
+  // Level B confirm modal (An: Chọn trả góp)
+  const [pendingB, setPendingB] = useState<PendingLevelB | null>(null);
+  const [confirmedNote, setConfirmedNote] = useState<string | null>(null);
+
+  // Level A undo toast (Bình: Tạo heo đất -> Hoàn tác 10s)
+  const [undoBanner, setUndoBanner] = useState<UndoBanner | null>(null);
+
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const userId = session.status === "ready" ? session.persona.user_id : null;
+  const txs = useResource(userId, loadTransactions);
 
   useEffect(() => {
     if (session.status === "none") router.replace("/");
@@ -35,6 +81,20 @@ export default function ChatPage() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, sending]);
+
+  useEffect(() => {
+    if (!undoBanner) return;
+    if (undoBanner.secondsLeft <= 0) {
+      setUndoBanner(null);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setUndoBanner((prev) =>
+        prev ? { ...prev, secondsLeft: prev.secondsLeft - 1 } : null,
+      );
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [undoBanner]);
 
   if (session.status !== "ready") {
     return (
@@ -52,12 +112,10 @@ export default function ChatPage() {
     const text = rawText.trim();
     if (!text || sending) return;
 
-    const userTurn: ChatTurn = {
-      id: `u_${Date.now()}`,
-      role: "user",
-      text,
-    };
-    setMessages((prev) => [...prev, userTurn]);
+    setMessages((prev) => [
+      ...prev,
+      { id: `u_${Date.now()}`, role: "user", text },
+    ]);
     setInput("");
     setSending(true);
 
@@ -100,8 +158,256 @@ export default function ChatPage() {
     void handleSend(input);
   }
 
+  function handleCreatePiggyLevelA(goalName: string, goalAmount: number) {
+    const created = addSimulatedPiggy(persona.user_id, goalName, goalAmount);
+    setUndoBanner({
+      piggyId: created.piggy_id,
+      label: `Đã tạo heo đất "${created.goal_name}" (Mức A)`,
+      secondsLeft: 10,
+    });
+  }
+
+  function handleUndoPiggy() {
+    if (!undoBanner) return;
+    removeSimulatedPiggy(persona.user_id, undoBanner.piggyId);
+    setUndoBanner(null);
+    setConfirmedNote("Đã hoàn tác việc tạo heo đất.");
+    setTimeout(() => setConfirmedNote(null), 3000);
+  }
+
+  function handleConfirmLevelB() {
+    if (!pendingB) return;
+    recordInstallment(persona.user_id, pendingB);
+    setPendingB(null);
+    setConfirmedNote(`Đã ghi nhận "${pendingB.title}" (mô phỏng · Mức B).`);
+    setTimeout(() => setConfirmedNote(null), 4000);
+  }
+
+  function renderCard(card: ChatCard, idx: number) {
+    if (card.type === "scam_alert") {
+      const data = card.data as unknown as ScamResult;
+      const isHigh = data.risk === "high";
+      return (
+        <div
+          key={`card_${idx}`}
+          role="alert"
+          className={`mt-3 rounded-[14px] border p-3.5 ${
+            isHigh
+              ? "border-danger/40 bg-[#fff0f2]"
+              : "border-warning/30 bg-warning-soft/50"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[13px] font-bold text-danger">
+              {isHigh ? "⛔ Chặn giao dịch — Mức D" : "⚠️ Cảnh báo rủi ro"}
+            </p>
+            <Badge tone={isHigh ? "rose" : "warning"}>
+              {isHigh ? "Rủi ro CAO" : "Cảnh giác"} ({Math.round((data.score ?? 0) * 100)}%)
+            </Badge>
+          </div>
+          <p className="mt-1.5 text-[12px] leading-relaxed text-ink">
+            {data.advice_vi}
+          </p>
+
+          {data.signals && data.signals.length > 0 ? (
+            <ul className="mt-2 flex flex-col gap-1.5">
+              {data.signals.slice(0, 4).map((sig, i) => (
+                <li
+                  key={`${sig.code}_${i}`}
+                  className="rounded-[10px] border border-danger/20 bg-white px-2.5 py-1.5 text-[11px]"
+                >
+                  <span className="font-semibold text-danger">“{sig.quote}”</span>
+                  <span className="text-body"> — {sig.reason_vi}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {isHigh ? (
+            <div className="mt-2.5 rounded-[10px] bg-white/80 px-2.5 py-2 text-[11px] font-medium text-danger">
+              Không có nút tiếp tục chuyển tiền vì phát hiện dấu hiệu lừa đảo nghiêm trọng.
+            </div>
+          ) : null}
+
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <Link
+              href="/credit"
+              className="rounded-full border border-hairline-strong bg-white px-3 py-1 text-[11px] font-semibold text-ink"
+            >
+              Xem hạn mức hợp pháp
+            </Link>
+            <Link
+              href="/plan"
+              className="rounded-full border border-hairline-strong bg-white px-3 py-1 text-[11px] font-semibold text-ink"
+            >
+              Lập kế hoạch an toàn
+            </Link>
+          </div>
+        </div>
+      );
+    }
+
+    if (card.type === "credit_readiness") {
+      const credit = card.data as unknown as CreditResult;
+      return (
+        <div
+          key={`card_${idx}`}
+          className="mt-3 rounded-[14px] border border-hairline bg-canvas p-3.5"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[12px] font-bold text-ink">
+              Mức sẵn sàng tín dụng
+            </span>
+            <Badge tone={credit.tier === "T0" ? "warning" : "success"}>
+              Bậc {credit.tier} · {credit.scorecard_points} điểm
+            </Badge>
+          </div>
+          {credit.factors && credit.factors.length > 0 ? (
+            <ul className="mt-2 flex flex-col gap-1 text-[11px] text-body">
+              {credit.factors.slice(0, 3).map((f) => (
+                <li key={f.evidence_id}>
+                  <span
+                    className={
+                      f.direction === "+"
+                        ? "font-bold text-success"
+                        : "font-bold text-danger"
+                    }
+                  >
+                    {f.direction === "+" ? "+ " : "− "}
+                  </span>
+                  {f.sentence_vi}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <Link
+            href="/credit"
+            className="mt-2 inline-block text-[11px] font-semibold text-rose-deep"
+          >
+            Xem chi tiết điểm tín dụng ›
+          </Link>
+        </div>
+      );
+    }
+
+    if (card.type === "plan_compare") {
+      const payload = card.data as { decision?: Decision; options?: PlanOption[] };
+      const options = payload.options ?? [];
+      return (
+        <div
+          key={`card_${idx}`}
+          className="mt-3 rounded-[14px] border border-hairline bg-canvas p-3.5"
+        >
+          <p className="mb-2 text-[12px] font-bold text-ink">
+            So sánh phương án ({options.length})
+          </p>
+          <div className="flex flex-col gap-2">
+            {options.map((opt) => (
+              <div
+                key={opt.option_id}
+                className="rounded-[12px] border border-hairline bg-white p-2.5 text-[12px]"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-ink">{opt.title_vi}</span>
+                  <Badge tone={opt.affordable ? "success" : "warning"}>
+                    {opt.affordable ? "Phù hợp" : "Áp lực cao"}
+                  </Badge>
+                </div>
+                <p className="mt-1 text-[11px] text-muted">
+                  {opt.monthly_payment > 0
+                    ? `${formatVND(opt.monthly_payment)}/tháng · ${Math.round(opt.payment_to_min_income * 100)}% thu nhập min`
+                    : "Không phát sinh khoản trả góp"}
+                </p>
+
+                {opt.type === "installment" && opt.affordable ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPendingB({
+                        title: opt.title_vi,
+                        monthlyPayment: opt.monthly_payment,
+                        months: opt.months,
+                        totalCost: opt.total_cost,
+                      })
+                    }
+                    className="mt-2 inline-flex h-8 items-center rounded-full bg-rose px-3.5 text-[11px] font-semibold text-white"
+                  >
+                    Chọn {opt.title_vi} (Mức B)
+                  </button>
+                ) : null}
+
+                {opt.type === "snpl" ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCreatePiggyLevelA(
+                        `Tích lũy mua (${formatVND(opt.total_cost)})`,
+                        Math.round(opt.total_cost * 0.3),
+                      )
+                    }
+                    className="mt-2 inline-flex h-8 items-center rounded-full border border-rose bg-blush-50 px-3.5 text-[11px] font-semibold text-rose-deep"
+                  >
+                    Tạo heo đất tích lũy (Mức A)
+                  </button>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    if (card.type === "what_if") {
+      const payload = card.data as { paths?: WhatIfPath[] };
+      const paths = payload.paths ?? [];
+      if (paths.length === 0) return null;
+      const first = paths[0];
+      return (
+        <div
+          key={`card_${idx}`}
+          className="mt-3 rounded-[14px] border border-hairline bg-blush-50/70 p-3.5"
+        >
+          <p className="text-[12px] font-bold text-rose-deep">
+            Lộ trình lên bậc {first.resulting_tier} ({first.weeks_needed} tuần)
+          </p>
+          <ul className="mt-1.5 flex flex-col gap-1 text-[11px] text-ink">
+            {first.changes.map((c) => (
+              <li key={c.feature}>✓ {c.action_vi}</li>
+            ))}
+          </ul>
+          <button
+            type="button"
+            onClick={() =>
+              handleCreatePiggyLevelA(
+                `Lộ trình lên bậc ${first.resulting_tier}`,
+                first.weeks_needed * 100_000,
+              )
+            }
+            className="mt-2 inline-flex h-8 items-center rounded-full bg-rose px-3.5 text-[11px] font-semibold text-white"
+          >
+            Tạo heo đất theo lộ trình (Mức A)
+          </button>
+        </div>
+      );
+    }
+
+    return null;
+  }
+
+  // Filter sample transactions for Evidence Drawer
+  const drawerTxs = (() => {
+    if (!activeEvidence || txs.status !== "ready") return [];
+    const exact = txs.data.filter((t) => activeEvidence.tx_ids?.includes(t.tx_id));
+    if (exact.length > 0) return exact;
+    const id = activeEvidence.evidence_id.toLowerCase();
+    if (id.includes("income")) return txs.data.filter((t) => t.amount > 0).slice(0, 6);
+    if (id.includes("piggy")) return txs.data.filter((t) => t.category === "piggy_in").slice(0, 6);
+    if (id.includes("bill")) return txs.data.filter((t) => t.category.startsWith("bill")).slice(0, 6);
+    return txs.data.slice(0, 4);
+  })();
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col bg-canvas">
+    <div className="relative flex min-h-0 flex-1 flex-col bg-canvas">
       {/* Header */}
       <header className="flex items-center justify-between border-b border-hairline bg-white px-5 py-3.5">
         <div>
@@ -109,11 +415,31 @@ export default function ChatPage() {
             Trò chuyện với Alune
           </h1>
           <p className="text-[11px] text-muted">
-            Trợ lý AI kèm bằng chứng từ dữ liệu của {persona.display_name}
+            Trợ lý AI kèm bằng chứng · Dữ liệu mô phỏng
           </p>
         </div>
         <HealthBadge />
       </header>
+
+      {/* Level A Undo Toast / Confirmed Notice */}
+      {undoBanner ? (
+        <div className="mx-4 mt-3 flex items-center justify-between gap-2 rounded-[14px] bg-ink px-3.5 py-2.5 text-[12px] text-white shadow">
+          <span className="truncate">{undoBanner.label}</span>
+          <button
+            type="button"
+            onClick={handleUndoPiggy}
+            className="shrink-0 rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
+          >
+            Hoàn tác ({undoBanner.secondsLeft}s)
+          </button>
+        </div>
+      ) : null}
+
+      {confirmedNote ? (
+        <div className="mx-4 mt-3 rounded-[14px] bg-success-soft px-3.5 py-2 text-[12px] font-medium text-success">
+          ✓ {confirmedNote}
+        </div>
+      ) : null}
 
       {/* Messages area */}
       <div className="flex-1 overflow-y-auto px-4 py-4">
@@ -124,8 +450,8 @@ export default function ChatPage() {
                 Chào {persona.display_name} 👋
               </p>
               <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                Bạn có thể hỏi Alune về khoản mua trả góp, bậc sẵn sàng tín dụng,
-                hoặc dán tin nhắn đáng ngờ để kiểm tra lừa đảo.
+                Hỏi Alune về khoản mua trả góp, bậc tín dụng hoặc dán tin nhắn đáng
+                ngờ. Mọi con số đều kèm chip bằng chứng bấm xem được.
               </p>
             </div>
 
@@ -156,46 +482,72 @@ export default function ChatPage() {
                 </div>
               ) : (
                 <div key={turn.id} className="flex justify-start">
-                  <div className="max-w-[92%] rounded-[18px] rounded-bl-sm border border-hairline bg-white p-3.5 shadow-sm">
+                  <div className="max-w-[95%] rounded-[18px] rounded-bl-sm border border-hairline bg-white p-3.5 shadow-sm">
                     {turn.error ? (
                       <p className="text-[13px] text-danger">{turn.error}</p>
                     ) : (
                       <>
-                        {turn.response?.recommendation ? (
-                          <div className="mb-2 inline-flex items-center gap-1.5 rounded-full bg-blush-50 px-3 py-1 text-[11px] font-semibold text-rose-deep">
-                            <span>✨</span>
-                            <span>{turn.response.recommendation.title_vi}</span>
-                          </div>
-                        ) : null}
-
-                        <div className="whitespace-pre-line text-[13px] leading-relaxed text-ink">
-                          {turn.text}
+                        {/* Recommendation + Fallback badge (UI-05) */}
+                        <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                          {turn.response?.recommendation ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-blush-50 px-3 py-1 text-[11px] font-semibold text-rose-deep">
+                              <span>✨</span>
+                              <span>{turn.response.recommendation.title_vi}</span>
+                            </span>
+                          ) : null}
+                          {turn.response?.meta.fallback ? (
+                            <span className="inline-flex items-center rounded-full bg-canvas px-2.5 py-1 text-[10px] font-medium text-muted border border-hairline">
+                              Trả lời nhanh từ dữ liệu
+                            </span>
+                          ) : null}
                         </div>
 
-                        {/* Evidence pills */}
-                        {turn.response &&
-                        Object.keys(turn.response.evidence).length > 0 ? (
-                          <details className="mt-3 rounded-[12px] bg-canvas p-2.5">
-                            <summary className="cursor-pointer text-[11px] font-semibold text-rose-deep">
-                              Xem {Object.keys(turn.response.evidence).length} bằng
-                              chứng xác thực
-                            </summary>
-                            <ul className="mt-2 flex flex-col gap-1.5 text-[11px] text-body">
-                              {Object.values(turn.response.evidence).map((ev) => (
-                                <li
-                                  key={ev.evidence_id}
-                                  className="rounded-[8px] bg-white px-2.5 py-1.5 border border-hairline"
-                                >
-                                  {ev.label_vi}
-                                </li>
-                              ))}
-                            </ul>
-                          </details>
-                        ) : null}
+                        {/* Answer blocks + clickable evidence chips (UI-03) */}
+                        {turn.response && turn.response.answer_blocks.length > 0 ? (
+                          <div className="flex flex-col gap-2.5">
+                            {turn.response.answer_blocks.map((block, bIdx) => (
+                              <div key={bIdx}>
+                                <p className="whitespace-pre-line text-[13px] leading-relaxed text-ink">
+                                  {block.text}
+                                </p>
+                                {block.evidence_ids.length > 0 ? (
+                                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                    {block.evidence_ids.map((eid) => {
+                                      const ev = turn.response?.evidence[eid];
+                                      if (!ev) return null;
+                                      return (
+                                        <button
+                                          key={eid}
+                                          type="button"
+                                          onClick={() => setActiveEvidence(ev)}
+                                          className="inline-flex items-center gap-1 rounded-full border border-hairline-strong bg-canvas px-2.5 py-1 text-[11px] font-medium text-rose-deep transition-colors hover:bg-blush-50"
+                                        >
+                                          <span>📎</span>
+                                          <span className="max-w-[220px] truncate">
+                                            {ev.label_vi}
+                                          </span>
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                ) : null}
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="whitespace-pre-line text-[13px] leading-relaxed text-ink">
+                            {turn.text}
+                          </p>
+                        )}
+
+                        {/* Interactive Cards (scam_alert, credit_readiness, plan_compare, what_if) */}
+                        {turn.response?.cards.map((card, idx) =>
+                          renderCard(card, idx),
+                        )}
 
                         {/* Meta info */}
                         {turn.response?.meta ? (
-                          <p className="mt-2 text-[10px] text-muted">
+                          <p className="mt-2.5 text-[10px] text-muted">
                             {turn.response.meta.tools_called.length > 0
                               ? `Công cụ: ${turn.response.meta.tools_called.join(", ")} · `
                               : ""}
@@ -212,7 +564,7 @@ export default function ChatPage() {
             {sending ? (
               <div className="flex justify-start">
                 <div className="rounded-[18px] border border-hairline bg-white px-4 py-2.5 text-[13px] text-muted">
-                  Alune đang phân tích dữ liệu...
+                  Đang kiểm tra giao dịch & quy tắc an toàn…
                 </div>
               </div>
             ) : null}
@@ -232,16 +584,109 @@ export default function ChatPage() {
           onChange={(e) => setInput(e.target.value)}
           placeholder="Hỏi Alune hoặc dán tin nhắn cần kiểm tra..."
           disabled={sending}
-          className="h-10 flex-1 rounded-full border border-hairline-strong bg-canvas px-4 text-[13px] text-ink outline-none focus:border-rose disabled:opacity-60"
+          className="h-11 flex-1 rounded-full border border-hairline-strong bg-canvas px-4 text-[13px] text-ink outline-none focus:border-rose disabled:opacity-60"
         />
         <button
           type="submit"
           disabled={sending || !input.trim()}
-          className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-rose px-4 text-[13px] font-semibold text-white disabled:opacity-50"
+          className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-rose px-4 text-[13px] font-semibold text-white disabled:opacity-50"
         >
           Gửi
         </button>
       </form>
+
+      {/* Evidence Drawer (UI-03) */}
+      {activeEvidence ? (
+        <div
+          className="absolute inset-0 z-30 flex items-end bg-black/35"
+          onClick={() => setActiveEvidence(null)}
+        >
+          <div
+            className="max-h-[70%] w-full overflow-y-auto rounded-t-[24px] bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="text-[15px] font-bold text-ink">📎 Bằng chứng gốc</p>
+              <button
+                type="button"
+                onClick={() => setActiveEvidence(null)}
+                className="rounded-full bg-canvas px-3 py-1 text-[12px] font-semibold text-muted"
+              >
+                Đóng
+              </button>
+            </div>
+            <div className="rounded-[14px] border border-hairline bg-blush-50 p-3 text-[13px] font-medium text-ink">
+              {activeEvidence.label_vi}
+            </div>
+            <p className="mt-3 mb-1.5 text-[12px] font-semibold text-muted">
+              Giao dịch liên quan ({drawerTxs.length}):
+            </p>
+            {drawerTxs.length > 0 ? (
+              <ul>
+                {drawerTxs.map((tx) => (
+                  <TransactionRow key={tx.tx_id} tx={tx} showDate />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[12px] text-muted">
+                Bằng chứng được tính trực tiếp từ quy tắc kiểm tra / mô hình điểm.
+              </p>
+            )}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Level B Confirmation Sheet (An: Chọn trả góp) */}
+      {pendingB ? (
+        <div
+          className="absolute inset-0 z-30 flex items-end bg-black/35"
+          onClick={() => setPendingB(null)}
+        >
+          <div
+            className="w-full rounded-t-[24px] bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Badge tone="warning">Xác nhận Mức B</Badge>
+            <h2 className="mt-2 font-display text-[18px] font-bold text-ink">
+              {pendingB.title}
+            </h2>
+            <dl className="mt-3 grid grid-cols-2 gap-y-2 rounded-[14px] bg-canvas p-3.5 text-[13px]">
+              <dt className="text-muted">Trả mỗi tháng</dt>
+              <dd className="text-right font-bold text-ink">
+                {formatVND(pendingB.monthlyPayment)}
+              </dd>
+              <dt className="text-muted">Số kỳ</dt>
+              <dd className="text-right font-semibold text-ink">
+                {pendingB.months} tháng
+              </dd>
+              <dt className="text-muted">Tổng chi phí</dt>
+              <dd className="text-right font-semibold text-ink">
+                {formatVND(pendingB.totalCost)}
+              </dd>
+            </dl>
+            <p className="mt-2.5 text-[11px] text-muted">
+              Hành động mô phỏng để minh họa quy trình xác nhận Mức B — không phát
+              sinh khoản vay thật.
+            </p>
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPendingB(null)}
+                className="h-11 rounded-full border border-hairline-strong bg-white text-[13px] font-semibold text-ink"
+              >
+                Huỷ
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmLevelB}
+                className="h-11 rounded-full bg-rose text-[13px] font-semibold text-white"
+              >
+                Xác nhận
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

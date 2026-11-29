@@ -21,10 +21,261 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chat */
+        post: operations["chat_api_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scam/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scam Check */
+        post: operations["scam_check_api_scam_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Plan Purchase */
+        post: operations["plan_purchase_api_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Credit Readiness */
+        get: operations["credit_readiness_api_credit_readiness_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AnswerBlock */
+        AnswerBlock: {
+            /** Text */
+            text: string;
+            /** Evidence Ids */
+            evidence_ids?: string[];
+        };
+        /** Card */
+        Card: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "credit_readiness" | "plan_compare" | "scam_alert" | "tx_list" | "what_if";
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            };
+        };
+        /** CashflowMonth */
+        CashflowMonth: {
+            /** Month */
+            month: string;
+            /** Income Min */
+            income_min: number;
+            /** Essentials Avg */
+            essentials_avg: number;
+            /** Payment */
+            payment: number;
+            /** Leftover */
+            leftover: number;
+        };
+        /** ChatMeta */
+        ChatMeta: {
+            /**
+             * Claims Total
+             * @default 0
+             */
+            claims_total: number;
+            /**
+             * Claims Grounded
+             * @default 0
+             */
+            claims_grounded: number;
+            /**
+             * Regenerated
+             * @default false
+             */
+            regenerated: boolean;
+            /**
+             * Fallback
+             * @default false
+             */
+            fallback: boolean;
+            /** Tools Called */
+            tools_called?: string[];
+            /**
+             * Latency Ms
+             * @default 0
+             */
+            latency_ms: number;
+        };
+        /** ChatRequest */
+        ChatRequest: {
+            /** Conversation Id */
+            conversation_id?: string | null;
+            /** Message */
+            message: string;
+        };
+        /** ChatResponse */
+        ChatResponse: {
+            /** Conversation Id */
+            conversation_id: string;
+            /** Answer Blocks */
+            answer_blocks: components["schemas"]["AnswerBlock"][];
+            recommendation?: components["schemas"]["Recommendation"] | null;
+            /** Alternatives */
+            alternatives?: components["schemas"]["PlanOption"][];
+            /** Cards */
+            cards?: components["schemas"]["Card"][];
+            /** Evidence */
+            evidence?: {
+                [key: string]: components["schemas"]["Evidence"];
+            };
+            meta?: components["schemas"]["ChatMeta"];
+        };
+        /** CreditReadinessResponse */
+        CreditReadinessResponse: {
+            /** User Id */
+            user_id: string;
+            credit: components["schemas"]["CreditResult"];
+            /** What If */
+            what_if?: components["schemas"]["WhatIfPath"][];
+            /** Evidence */
+            evidence?: {
+                [key: string]: components["schemas"]["Evidence"];
+            };
+        };
+        /** CreditResult */
+        CreditResult: {
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "T0" | "T1" | "T2";
+            /** Pd */
+            pd: number;
+            /** Scorecard Points */
+            scorecard_points: number;
+            /** Model Version */
+            model_version: string;
+            /** Factors */
+            factors?: components["schemas"]["Factor"][];
+        };
+        /** Decision */
+        Decision: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approve" | "counter_offer" | "save_first";
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "T0" | "T1" | "T2";
+            /** Max Limit */
+            max_limit: number;
+            /** Allowed Tenors */
+            allowed_tenors?: number[];
+            /**
+             * Min Down Payment
+             * @default 0
+             */
+            min_down_payment: number;
+            /** Reasons */
+            reasons?: components["schemas"]["Reason"][];
+        };
+        /** Evidence */
+        Evidence: {
+            /** Evidence Id */
+            evidence_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "feature" | "transactions" | "calculation" | "model_factor" | "scam_signal";
+            /** Label Vi */
+            label_vi: string;
+            /** Value */
+            value?: number | string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Tx Ids */
+            tx_ids?: string[];
+            /** Detail */
+            detail?: {
+                [key: string]: unknown;
+            };
+        };
+        /** Factor */
+        Factor: {
+            /** Feature */
+            feature: string;
+            /** Label Vi */
+            label_vi: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "+" | "-";
+            /** Impact */
+            impact: number;
+            /** Sentence Vi */
+            sentence_vi: string;
+            /** Evidence Id */
+            evidence_id: string;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** HealthResponse */
         HealthResponse: {
             /** Ok */
@@ -36,6 +287,174 @@ export interface components {
              * @enum {string}
              */
             ml_impl: "stub" | "real";
+        };
+        /** PlanOption */
+        PlanOption: {
+            /** Option Id */
+            option_id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "pay_now" | "snpl" | "installment" | "wait";
+            /** Title Vi */
+            title_vi: string;
+            /** Monthly Payment */
+            monthly_payment: number;
+            /** Months */
+            months: number;
+            /** Total Cost */
+            total_cost: number;
+            /**
+             * Fee
+             * @default 0
+             */
+            fee: number;
+            /**
+             * Down Payment
+             * @default 0
+             */
+            down_payment: number;
+            /** Affordable */
+            affordable: boolean;
+            /** Payment To Min Income */
+            payment_to_min_income: number;
+            /** Cashflow */
+            cashflow?: components["schemas"]["CashflowMonth"][];
+            /** Evidence Ids */
+            evidence_ids?: string[];
+        };
+        /** PlanRequest */
+        PlanRequest: {
+            /** Amount */
+            amount: number;
+            /** Item */
+            item: string;
+        };
+        /** PlanResponse */
+        PlanResponse: {
+            decision: components["schemas"]["Decision"];
+            /** Options */
+            options: components["schemas"]["PlanOption"][];
+        };
+        /** Reason */
+        Reason: {
+            /** Text Vi */
+            text_vi: string;
+            /** Evidence Id */
+            evidence_id?: string | null;
+        };
+        /** Recommendation */
+        Recommendation: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "installment" | "pay_now" | "snpl" | "wait" | "block_transfer" | "info";
+            /** Title Vi */
+            title_vi: string;
+            /** Option Id */
+            option_id?: string | null;
+        };
+        /** SafeAlternative */
+        SafeAlternative: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "open_plan" | "call_hotline" | "ask_family";
+            /** Title Vi */
+            title_vi: string;
+        };
+        /** ScamCheckRequest */
+        ScamCheckRequest: {
+            /** Text */
+            text?: string | null;
+            /** Recipient Account */
+            recipient_account?: string | null;
+            /** Recipient Name */
+            recipient_name?: string | null;
+            /** Amount */
+            amount?: number | null;
+        };
+        /** ScamResult */
+        ScamResult: {
+            /** Check Id */
+            check_id: string;
+            /**
+             * Risk
+             * @enum {string}
+             */
+            risk: "low" | "medium" | "high";
+            /** Score */
+            score: number;
+            /**
+             * Scam Type
+             * @enum {string}
+             */
+            scam_type: "advance_fee_loan" | "job_scam" | "fake_shop" | "impersonation_authority" | "phishing_link" | "other" | "none";
+            /** Signals */
+            signals?: components["schemas"]["ScamSignal"][];
+            /** Advice Vi */
+            advice_vi: string;
+            /** Safe Alternatives */
+            safe_alternatives?: components["schemas"]["SafeAlternative"][];
+            /** Evidence Ids */
+            evidence_ids?: string[];
+        };
+        /** ScamSignal */
+        ScamSignal: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "rule" | "llm";
+            /** Code */
+            code: string;
+            /** Quote */
+            quote: string;
+            /** Reason Vi */
+            reason_vi: string;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
+        /** WhatIfChange */
+        WhatIfChange: {
+            /** Feature */
+            feature: string;
+            /** Label Vi */
+            label_vi: string;
+            /** From Value */
+            from_value: number;
+            /** To Value */
+            to_value: number;
+            /** Action Vi */
+            action_vi: string;
+        };
+        /** WhatIfPath */
+        WhatIfPath: {
+            /** Changes */
+            changes: components["schemas"]["WhatIfChange"][];
+            /** Weeks Needed */
+            weeks_needed: number;
+            /**
+             * Resulting Tier
+             * @enum {string}
+             */
+            resulting_tier: "T0" | "T1" | "T2";
+            /** Resulting Pd */
+            resulting_pd: number;
         };
     };
     responses: never;
@@ -62,6 +481,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    chat_api_chat_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-User-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scam_check_api_scam_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScamCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScamResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_purchase_api_plan_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-User-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    credit_readiness_api_credit_readiness_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-User-Id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditReadinessResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
