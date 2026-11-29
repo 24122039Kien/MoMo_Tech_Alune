@@ -55,6 +55,8 @@ Bộ SMS này **phù hợp để nhận diện tin lừa đảo kiểu SMS**, nh
 
 ## 4. Dữ liệu ít như vậy thì model có yếu không, khi LLM qua API đã rất mạnh?
 
+> **Cập nhật 29/11:** đã đo. Thiết kế đang chạy trong app và số liệu nằm ở `SCAM_GUARD.md`; phần lập luận về lừa đảo dưới đây là dự đoán trước khi đo.
+
 **Tín dụng: dùng model ML, không dùng LLM để chấm điểm.**
 - Dữ liệu không hề ít: Taiwan 30 nghìn, Alfa khoảng 1,1 triệu hồ sơ.
 - LLM không phù hợp để chấm điểm tín dụng:
