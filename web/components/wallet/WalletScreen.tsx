@@ -216,9 +216,17 @@ function SpendingProgress({ spent, budget }: { spent: number; budget: number }) 
 function AIBubble({ name }: { name: string }) {
   return (
     <div className="rounded-[16px] bg-blush-50 px-5 py-4 border border-rose/20">
-      <p className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold text-rose-deep">
-        <span>✨</span> Alune nhắn bạn
-      </p>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-[13px] font-semibold text-rose-deep">
+          <span>✨</span> Alune nhắn bạn
+        </p>
+        <Link
+          href="/credit"
+          className="text-[12px] font-semibold text-rose-deep"
+        >
+          Điểm tín dụng ›
+        </Link>
+      </div>
       <p className="text-[13px] leading-relaxed text-ink">
         Tháng này {name} đã tiết kiệm tốt hơn 12% rồi đó! Cố gắng duy trì nhé 🎀
       </p>

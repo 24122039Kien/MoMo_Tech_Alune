@@ -34,7 +34,7 @@ from alune.errors import install_error_handlers
 from alune.keepalive import start_keepalive
 from alune.llm.providers.registry import get_gateway
 from alune.middleware import RateLimitMiddleware, RequestIDMiddleware
-from alune.routers import meta
+from alune.routers import assistant, meta
 
 
 @asynccontextmanager
@@ -81,6 +81,7 @@ def create_app() -> FastAPI:
 
     install_error_handlers(app)
     app.include_router(meta.router, prefix="/api")
+    app.include_router(assistant.router, prefix="/api")
     return app
 
 
