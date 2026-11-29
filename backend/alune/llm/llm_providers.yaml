@@ -21,6 +21,7 @@ providers:
     # to different projects.
     api_key_envs: [GEMINI_API_KEY_1, GEMINI_API_KEY_2, GEMINI_API_KEY_3, GEMINI_API_KEY_4, GEMINI_API_KEY_5, GEMINI_API_KEY_6, GEMINI_API_KEY_7, GEMINI_API_KEY_8, GEMINI_API_KEY_9, GEMINI_API_KEY_10]
     structured_output: json_schema
+    keeps_tool_call_extra: true  # thought_signature, needed to continue after a tool call
   groq:
     base_url: https://api.groq.com/openai/v1
     api_key_envs: [GROQ_API_KEY_1]

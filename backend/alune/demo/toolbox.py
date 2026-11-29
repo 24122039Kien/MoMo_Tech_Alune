@@ -5,20 +5,19 @@ graph runs end to end before the real parts exist (mock-first, section 0).
 To be replaced, behind the same `Toolbox` interface, by:
 - features, score, decide, what_if: Tu's ML service (TU-01 stub, then the real model);
 - plan_purchase: the plan calculator (KI-05);
-- scam_check: Scam Guard (KI-08). The rules below are a minimal placeholder.
+
+scam_check is already the real one: alune/scam/guard.py (KI-08).
 
 The numbers are invented for the demo but computed by code from a few base facts, so every
 number in an answer can be traced to an evidence label.
 """
 
-import hashlib
 import math
-import re
-import unicodedata
 from dataclasses import dataclass
 
 from alune.domain.money import ceil_to, floor_to, format_vnd
 from alune.llm.tools import ToolOutput
+from alune.scam import guard
 from alune.schemas import (
     CreditResult,
     Decision,
@@ -28,10 +27,6 @@ from alune.schemas import (
     Money,
     PlanOption,
     Reason,
-    SafeAlternative,
-    ScamResult,
-    ScamSignal,
-    ScamType,
     Tier,
     WhatIfChange,
     WhatIfPath,
@@ -83,10 +78,15 @@ def _tx_ids(user_id: str, feature: str, count: int) -> list[str]:
 
 
 class DemoToolbox:
+    """Subclasses (alune/ml/toolbox.py) replace the users and the scoring, keeping the rest."""
+
+    def _user(self, user_id: str) -> DemoUser:
+        return _user(user_id)
+
     # ----- features and score ----- #
 
     def _features(self, user_id: str) -> list[FeatureValue]:
-        u = _user(user_id)
+        u = self._user(user_id)
         rows = [
             ("income_months_active", f"{u.income_months}/6 tháng có thu nhập",
              u.income_months, "months", False, u.income_months),
@@ -119,7 +119,7 @@ class DemoToolbox:
         return ToolOutput(features, [_feature_evidence(f) for f in features])
 
     def score_user(self, user_id: str) -> ToolOutput:
-        u = _user(user_id)
+        u = self._user(user_id)
         features = {f.name: f for f in self._features(user_id)}
         factors: list[Factor] = []
 
@@ -171,7 +171,7 @@ class DemoToolbox:
     # ----- decision and plan ----- #
 
     def decide(self, user_id: str, amount: Money) -> ToolOutput:
-        u = _user(user_id)
+        u = self._user(user_id)
         limit = TIER_LIMIT[u.tier]
         reasons: list[Reason] = []
         if u.tier == "T0":
@@ -211,7 +211,7 @@ class DemoToolbox:
         return ToolOutput(decision, [evidence])
 
     def plan_purchase(self, user_id: str, amount: Money, item: str) -> ToolOutput:
-        u = _user(user_id)
+        u = self._user(user_id)
         decision: Decision = self.decide(user_id, amount).data
         income_ev = _feature_evidence(
             next(f for f in self._features(user_id) if f.name == "income_min_6m")
@@ -280,7 +280,7 @@ class DemoToolbox:
         return ToolOutput(options, evidence)
 
     def what_if(self, user_id: str, target_tier: Tier) -> ToolOutput:
-        u = _user(user_id)
+        u = self._user(user_id)
         if target_tier == "T1":
             weekly, weeks = 100_000, 6
             changes = [
@@ -315,84 +315,13 @@ class DemoToolbox:
         )
         return ToolOutput([path], [evidence])
 
-    # ----- scam (placeholder for KI-08) ----- #
+    # ----- scam ----- #
 
     def scam_check(self, user_id: str, text: str) -> ToolOutput:
-        _user(user_id)
-        text = unicodedata.normalize("NFC", text)
-        check_id = "sc_" + hashlib.sha1(text.encode()).hexdigest()[:10]
-        signals: list[ScamSignal] = []
-        for code, pattern, reason in SCAM_RULES:
-            match = re.search(pattern, text, re.IGNORECASE)
-            if match:
-                signals.append(ScamSignal(source="rule", code=code, quote=match.group(0),
-                                          reason_vi=reason))  # fmt: skip
-        codes = {s.code for s in signals}
-        scam_type: ScamType = next((t for c, t in SCAM_TYPE_BY_CODE if c in codes), "none")
-        if scam_type == "none" and signals:
-            scam_type = "other"
-        severe = codes & {"ADVANCE_FEE", "AUTHORITY", "OTP"}
-        risk = "high" if severe or len(signals) >= 3 else "medium" if signals else "low"
-        evidence = [
-            Evidence(evidence_id=f"ev_scam_{check_id}_{i}", kind="scam_signal",
-                     label_vi=f"“{s.quote}”: {s.reason_vi}", value=s.code)
-            for i, s in enumerate(signals, 1)
-        ]  # fmt: skip
-        result = ScamResult(
-            check_id=check_id,
-            risk=risk,
-            score=round(min(0.98, 0.3 + 0.22 * len(signals)), 2) if signals else 0.05,
-            scam_type=scam_type,
-            signals=signals,
-            advice_vi=SCAM_ADVICE[risk],
-            safe_alternatives=SAFE_ALTERNATIVES if risk != "low" else [],
-            evidence_ids=[e.evidence_id for e in evidence],
-        )
-        return ToolOutput(result, evidence)
+        self._user(user_id)
+        return guard.scam_check(text)
 
 
 def _feature_evidence(f: FeatureValue) -> Evidence:
     return Evidence(evidence_id=f.evidence_id, kind="feature", label_vi=f.label_vi,
                     value=f.value, unit=f.unit, tx_ids=f.tx_ids)  # fmt: skip
-
-
-SCAM_RULES: list[tuple[str, str, str]] = [
-    ("ADVANCE_FEE",
-     r"phí\s+(?:hồ\s+sơ|giải\s+ngân|bảo\s+hiểm\s+khoản\s+vay|mở\s+khóa|xác\s+minh)",
-     "Bên cho vay hợp pháp không thu phí trước khi giải ngân."),
-    ("INSTANT_APPROVAL",
-     r"duyệt\s+(?:trong\s+)?\d+\s+phút|duyệt\s+ngay|không\s+cần\s+thẩm\s+định",
-     "Hứa duyệt siêu nhanh, không thẩm định là chiêu quen của app vay lừa đảo."),
-    ("PAY_TO_ACCOUNT",
-     r"chuyển[^.\n]{0,40}?(?:vào|qua)\s+(?:stk|số\s+tài\s+khoản|tài\s+khoản)",
-     "Bị yêu cầu chuyển tiền vào tài khoản cá nhân trước khi nhận được gì."),
-    ("AUTHORITY",
-     r"công\s+an|viện\s+kiểm\s+sát|tòa\s+án|chứng\s+minh\s+(?:vô\s+tội|trong\s+sạch)",
-     "Cơ quan chức năng không làm việc qua điện thoại và không yêu cầu chuyển tiền."),
-    ("JOB_TASK",
-     r"việc\s+nhẹ\s+lương\s+cao|làm\s+nhiệm\s+vụ|nhận\s+hoa\s+hồng",
-     "Việc làm thật không bắt bạn nạp tiền để nhận lương hay hoa hồng."),
-    ("LINK", r"https?://\S+|bit\.ly/\S+",
-     "Đường link lạ có thể là trang giả để lấy thông tin đăng nhập."),
-    ("OTP", r"\bOTP\b|mã\s+xác\s+(?:thực|nhận)",
-     "Không ai được phép hỏi mã OTP của bạn, kể cả nhân viên ví."),
-    ("URGENCY", r"gấp|ngay\s+lập\s+tức|trong\s+hôm\s+nay|kẻo\s+mất",
-     "Giục gấp để bạn không kịp kiểm tra là dấu hiệu thường gặp."),
-]  # fmt: skip
-SCAM_TYPE_BY_CODE: list[tuple[str, ScamType]] = [
-    ("AUTHORITY", "impersonation_authority"),
-    ("ADVANCE_FEE", "advance_fee_loan"),
-    ("JOB_TASK", "job_scam"),
-    ("LINK", "phishing_link"),
-]
-SCAM_ADVICE = {
-    "high": "Đừng chuyển tiền. Đây là kịch bản lừa đảo quen thuộc; hãy chặn người gửi và báo "
-    "cáo tin nhắn.",
-    "medium": "Chưa nên chuyển tiền. Hãy tự kiểm tra lại người gửi qua kênh chính thức trước.",
-    "low": "Chưa thấy dấu hiệu lừa đảo rõ ràng, nhưng vẫn kiểm tra kỹ người nhận trước khi chuyển.",
-}
-SAFE_ALTERNATIVES = [
-    SafeAlternative(type="open_plan", title_vi="Xem kế hoạch tài chính an toàn của bạn"),
-    SafeAlternative(type="call_hotline", title_vi="Gọi đường dây nóng của ví để xác minh"),
-    SafeAlternative(type="ask_family", title_vi="Hỏi ý kiến người thân trước khi chuyển"),
-]

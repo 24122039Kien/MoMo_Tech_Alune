@@ -1,0 +1,167 @@
+[     5.5s] torch 2.11.0+cu130 GPUs 2 ['Tesla T4', 'Tesla T4']
+[     5.5s] disk free GB: /tmp 2698.4
+[    58.1s] prepared train_005.npz (1/50)
+[    58.1s] prepared train_000.npz (2/50)
+[    58.1s] prepared train_007.npz (3/50)
+[    58.2s] prepared train_001.npz (4/50)
+[    75.0s] prepared train_006.npz (5/50)
+[    75.2s] prepared train_002.npz (6/50)
+[    75.4s] prepared train_003.npz (7/50)
+[    75.4s] prepared train_004.npz (8/50)
+[    93.3s] prepared train_011.npz (9/50)
+[    93.3s] prepared train_010.npz (10/50)
+[    93.6s] prepared train_009.npz (11/50)
+[    93.7s] prepared train_008.npz (12/50)
+[   109.2s] prepared train_013.npz (13/50)
+[   109.9s] prepared train_012.npz (14/50)
+[   110.0s] prepared train_016.npz (15/50)
+[   110.2s] prepared train_014.npz (16/50)
+[   129.0s] prepared train_017.npz (17/50)
+[   129.0s] prepared train_015.npz (18/50)
+[   129.2s] prepared train_018.npz (19/50)
+[   129.2s] prepared train_020.npz (20/50)
+[   145.1s] prepared train_019.npz (21/50)
+[   145.7s] prepared train_022.npz (22/50)
+[   145.9s] prepared train_024.npz (23/50)
+[   146.1s] prepared train_023.npz (24/50)
+[   159.4s] prepared train_021.npz (25/50)
+[   160.8s] prepared train_028.npz (26/50)
+[   161.1s] prepared train_026.npz (27/50)
+[   161.7s] prepared train_025.npz (28/50)
+[   179.2s] prepared train_027.npz (29/50)
+[   179.2s] prepared train_033.npz (30/50)
+[   179.2s] prepared train_029.npz (31/50)
+[   179.3s] prepared train_030.npz (32/50)
+[   196.1s] prepared train_036.npz (33/50)
+[   196.5s] prepared train_031.npz (34/50)
+[   196.7s] prepared train_035.npz (35/50)
+[   196.7s] prepared train_032.npz (36/50)
+[   210.1s] prepared train_034.npz (37/50)
+[   212.1s] prepared train_041.npz (38/50)
+[   212.3s] prepared train_038.npz (39/50)
+[   212.7s] prepared train_037.npz (40/50)
+[   222.3s] prepared train_040.npz (41/50)
+[   229.7s] prepared train_042.npz (42/50)
+[   229.8s] prepared train_039.npz (43/50)
+[   230.0s] prepared train_044.npz (44/50)
+[   235.9s] prepared train_043.npz (45/50)
+[   244.1s] prepared train_048.npz (46/50)
+[   245.4s] prepared train_046.npz (47/50)
+[   245.8s] prepared train_045.npz (48/50)
+[   248.5s] prepared train_047.npz (49/50)
+[   253.3s] prepared train_049.npz (50/50)
+[   314.2s] data {"num": ["amnt", "hour_diff", "days_before"], "products": 5, "seq_len": 256, "n": 963811, "test": 192763, "val": 38552, "default_rate": 0.027574908358588977}
+[   314.2s] vocab {'currency': 13, 'operation_kind': 9, 'card_type': 177, 'operation_type': 24, 'operation_type_group': 6, 'ecommerce_flag': 5, 'payment_system': 9, 'income_flag': 5, 'mcc': 110, 'country': 26, 'city': 165, 'mcc_category': 30, 'day_of_week': 9, 'hour': 25, 'weekofyear': 55}
+[   314.3s] started gru seed 42 on GPU 0
+[   314.3s] started transformer seed 42 on GPU 1
+[   324.3s] gru 42 starting
+[   324.3s] transformer 42 starting
+[   624.3s] gru 42 starting
+[   624.3s] transformer 42 starting
+[   924.3s] gru 42 {"arch": "gru", "seed": 42, "epoch": 1, "train_loss": 0.15410077543421255, "val_auc": 0.7513488825201262, "epoch_min": 9.06, "lr": 0.0015}
+[   924.3s] transformer 42 {"arch": "transformer", "seed": 42, "epoch": 1, "train_loss": 0.13336143062904923, "val_auc": 0.7478221005765251, "epoch_min": 6.21, "lr": 0.0015}
+[  1224.3s] gru 42 {"arch": "gru", "seed": 42, "epoch": 1, "train_loss": 0.15410077543421255, "val_auc": 0.7513488825201262, "epoch_min": 9.06, "lr": 0.0015}
+[  1224.3s] transformer 42 {"arch": "transformer", "seed": 42, "epoch": 2, "train_loss": 0.11689961545836766, "val_auc": 0.76596483275511, "epoch_min": 6.24, "lr": 0.0014902824286744396}
+[  1524.3s] gru 42 {"arch": "gru", "seed": 42, "epoch": 2, "train_loss": 0.115509077491937, "val_auc": 0.7730315139582323, "epoch_min": 9.0, "lr": 0.0014902824286744396}
+[  1524.3s] transformer 42 {"arch": "transformer", "seed": 42, "epoch": 3, "train_loss": 0.11450096218687676, "val_auc": 0.7691271334572215, "epoch_min": 6.24, "lr": 0.001461394784711702}
+[  1824.4s] gru 42 {"arch": "gru", "seed": 42, "epoch": 2, "train_loss": 0.115509077491937, "val_auc": 0.7730315139582323, "epoch_min": 9.0, "lr": 0.0014902824286744396}
+[  1824.4s] transformer 42 {"arch": "transformer", "seed": 42, "epoch": 4, "train_loss": 0.11296584813454363, "val_auc": 0.7686548466541367, "epoch_min": 6.24, "lr": 0.0014141250477346233}
+[  2124.4s] gru 42 {"arch": "gru", "seed": 42, "epoch": 3, "train_loss": 0.11291444747328344, "val_auc": 0.7820214296346959, "epoch_min": 9.01, "lr": 0.001461394784711702}
+[  2124.4s] transformer 42 {"arch": "transformer", "seed": 42, "epoch": 4, "train_loss": 0.11296584813454363, "val_auc": 0.7686548466541367, "epoch_min": 6.24, "lr": 0.0014141250477346233}
+[  2424.4s] gru 42 {"arch": "gru", "seed": 42, "epoch": 3, "train_loss": 0.11291444747328344, "val_auc": 0.7820214296346959, "epoch_min": 9.01, "lr": 0.001461394784711702}
+[  2424.4s] transformer 42 {"arch": "transformer", "seed": 42, "epoch": 5, "train_loss": 0.11186074255915301, "val_auc": 0.7740579756439605, "epoch_min": 6.23, "lr": 0.0013497626129449305}
+[  2724.4s] gru 42 {"arch": "gru", "seed": 42, "epoch": 4, "train_loss": 0.11132924263591272, "val_auc": 0.7801176681593597, "epoch_min": 9.0, "lr": 0.0014141250477346233}
+[  2724.4s] transformer 42 {"arch": "transformer", "seed": 42, "epoch": 6, "train_loss": 0.11047047979403718, "val_auc": 0.7771625170236501, "epoch_min": 6.23, "lr": 0.0012700631197833407}
+[  3024.4s] gru 42 {"arch": "gru", "seed": 42, "epoch": 4, "train_loss": 0.11132924263591272, "val_auc": 0.7801176681593597, "epoch_min": 9.0, "lr": 0.0014141250477346233}
+[  3024.4s] transformer 42 {"arch": "transformer", "seed": 42, "epoch": 7, "train_loss": 0.1094081213894752, "val_auc": 0.7738592749483547, "epoch_min": 6.23, "lr": 0.0011772005626622295}
+[  3324.4s] gru 42 {"arch": "gru", "seed": 42, "epoch": 5, "train_loss": 0.10945372385059755, "val_auc": 0.7915952942174634, "epoch_min": 9.01, "lr": 0.0013497626129449305}
+[  3324.4s] transformer 42 {"arch": "transformer", "seed": 42, "epoch": 8, "train_loss": 0.10810901679905653, "val_auc": 0.7777947741881974, "epoch_min": 6.22, "lr": 0.0010737079900652409}
+[  3624.4s] gru 42 {"arch": "gru", "seed": 42, "epoch": 6, "train_loss": 0.10781759273836376, "val_auc": 0.7899171657991436, "epoch_min": 9.0, "lr": 0.0012700631197833407}
+[  3624.4s] transformer 42 {"arch": "transformer", "seed": 42, "epoch": 8, "train_loss": 0.10810901679905653, "val_auc": 0.7777947741881974, "epoch_min": 6.22, "lr": 0.0010737079900652409}
+[  3924.4s] gru 42 {"arch": "gru", "seed": 42, "epoch": 6, "train_loss": 0.10781759273836376, "val_auc": 0.7899171657991436, "epoch_min": 9.0, "lr": 0.0012700631197833407}
+[  3924.4s] transformer 42 {"arch": "transformer", "seed": 42, "epoch": 9, "train_loss": 0.10700473071592423, "val_auc": 0.7736917437355492, "epoch_min": 6.22, "lr": 0.0009624084095878196}
+[  4224.4s] gru 42 {"arch": "gru", "seed": 42, "epoch": 7, "train_loss": 0.10563422970602171, "val_auc": 0.7858923698603051, "epoch_min": 9.01, "lr": 0.0011772005626622293}
+[  4224.4s] transformer 42 {"arch": "transformer", "seed": 42, "epoch": 10, "train_loss": 0.10555935835241242, "val_auc": 0.7737476635891042, "epoch_min": 6.23, "lr": 0.0008463377836490369}
+[  4524.4s] gru 42 {"arch": "gru", "seed": 42, "epoch": 7, "train_loss": 0.10563422970602171, "val_auc": 0.7858923698603051, "epoch_min": 9.01, "lr": 0.0011772005626622293}
+[  4524.4s] transformer 42 {"arch": "transformer", "seed": 42, "epoch": 11, "train_loss": 0.10421152423469744, "val_auc": 0.7715093598138366, "epoch_min": 6.22, "lr": 0.0007286622163509632}
+[  4824.4s] gru 42 {"arch": "gru", "seed": 42, "epoch": 8, "train_loss": 0.1032627649752232, "val_auc": 0.7943818104590475, "epoch_min": 9.01, "lr": 0.0010737079900652409}
+[  4824.4s] transformer 42 early stop
+[  4854.4s] finished transformer seed 42 exit 0 75.7 min
+[  4854.4s] started gru seed 43 on GPU 1
+[  5124.5s] gru 42 {"arch": "gru", "seed": 42, "epoch": 8, "train_loss": 0.1032627649752232, "val_auc": 0.7943818104590475, "epoch_min": 9.01, "lr": 0.0010737079900652409}
+[  5124.5s] gru 43 starting
+[  5424.5s] gru 42 {"arch": "gru", "seed": 42, "epoch": 9, "train_loss": 0.09968357101749727, "val_auc": 0.7801679173744076, "epoch_min": 9.02, "lr": 0.0009624084095878196}
+[  5424.5s] gru 43 {"arch": "gru", "seed": 43, "epoch": 1, "train_loss": 0.15379254252974253, "val_auc": 0.7539240755038794, "epoch_min": 9.03, "lr": 0.0015}
+[  5724.5s] gru 42 {"arch": "gru", "seed": 42, "epoch": 9, "train_loss": 0.09968357101749727, "val_auc": 0.7801679173744076, "epoch_min": 9.02, "lr": 0.0009624084095878196}
+[  5724.5s] gru 43 {"arch": "gru", "seed": 43, "epoch": 1, "train_loss": 0.15379254252974253, "val_auc": 0.7539240755038794, "epoch_min": 9.03, "lr": 0.0015}
+[  6024.5s] gru 42 {"arch": "gru", "seed": 42, "epoch": 10, "train_loss": 0.09572634727445645, "val_auc": 0.7724662642044103, "epoch_min": 9.01, "lr": 0.0008463377836490369}
+[  6024.5s] gru 43 {"arch": "gru", "seed": 43, "epoch": 2, "train_loss": 0.11500186484913842, "val_auc": 0.7699668446519827, "epoch_min": 9.02, "lr": 0.0014902824286744396}
+[  6324.5s] gru 42 {"arch": "gru", "seed": 42, "epoch": 11, "train_loss": 0.09051816166993303, "val_auc": 0.7687848400160645, "epoch_min": 9.02, "lr": 0.0007286622163509632}
+[  6324.5s] gru 43 {"arch": "gru", "seed": 43, "epoch": 2, "train_loss": 0.11500186484913842, "val_auc": 0.7699668446519827, "epoch_min": 9.02, "lr": 0.0014902824286744396}
+[  6624.5s] gru 42 {"arch": "gru", "seed": 42, "epoch": 11, "train_loss": 0.09051816166993303, "val_auc": 0.7687848400160645, "epoch_min": 9.02, "lr": 0.0007286622163509632}
+[  6624.5s] gru 43 {"arch": "gru", "seed": 43, "epoch": 3, "train_loss": 0.11275918296145694, "val_auc": 0.7803734685057938, "epoch_min": 9.01, "lr": 0.001461394784711702}
+[  6834.5s] finished gru seed 42 exit 0 108.7 min
+[  6834.5s] started transformer seed 43 on GPU 0
+[  6924.5s] gru 43 {"arch": "gru", "seed": 43, "epoch": 3, "train_loss": 0.11275918296145694, "val_auc": 0.7803734685057938, "epoch_min": 9.01, "lr": 0.001461394784711702}
+[  6924.5s] transformer 43 starting
+[  7224.5s] gru 43 {"arch": "gru", "seed": 43, "epoch": 4, "train_loss": 0.11094005885769662, "val_auc": 0.787325633257455, "epoch_min": 9.01, "lr": 0.0014141250477346233}
+[  7224.5s] transformer 43 {"arch": "transformer", "seed": 43, "epoch": 1, "train_loss": 0.13272655445010115, "val_auc": 0.7462717581574927, "epoch_min": 6.17, "lr": 0.0015}
+[  7524.5s] gru 43 {"arch": "gru", "seed": 43, "epoch": 4, "train_loss": 0.11094005885769662, "val_auc": 0.787325633257455, "epoch_min": 9.01, "lr": 0.0014141250477346233}
+[  7524.5s] transformer 43 {"arch": "transformer", "seed": 43, "epoch": 1, "train_loss": 0.13272655445010115, "val_auc": 0.7462717581574927, "epoch_min": 6.17, "lr": 0.0015}
+[  7824.5s] gru 43 {"arch": "gru", "seed": 43, "epoch": 5, "train_loss": 0.10940968077104549, "val_auc": 0.7926317524650343, "epoch_min": 9.01, "lr": 0.0013497626129449305}
+[  7824.6s] transformer 43 {"arch": "transformer", "seed": 43, "epoch": 2, "train_loss": 0.1160775010463102, "val_auc": 0.7616779061597367, "epoch_min": 6.16, "lr": 0.0014902824286744396}
+[  8124.6s] gru 43 {"arch": "gru", "seed": 43, "epoch": 6, "train_loss": 0.10750227577284371, "val_auc": 0.7925261669520719, "epoch_min": 9.0, "lr": 0.0012700631197833407}
+[  8124.6s] transformer 43 {"arch": "transformer", "seed": 43, "epoch": 3, "train_loss": 0.11420278433428058, "val_auc": 0.7693547835869953, "epoch_min": 6.17, "lr": 0.001461394784711702}
+[  8424.6s] gru 43 {"arch": "gru", "seed": 43, "epoch": 6, "train_loss": 0.10750227577284371, "val_auc": 0.7925261669520719, "epoch_min": 9.0, "lr": 0.0012700631197833407}
+[  8424.6s] transformer 43 {"arch": "transformer", "seed": 43, "epoch": 4, "train_loss": 0.11294409946501952, "val_auc": 0.773293568498814, "epoch_min": 6.18, "lr": 0.0014141250477346233}
+[  8724.6s] gru 43 {"arch": "gru", "seed": 43, "epoch": 7, "train_loss": 0.10566446925531857, "val_auc": 0.7896684188643646, "epoch_min": 9.01, "lr": 0.0011772005626622293}
+[  8724.6s] transformer 43 {"arch": "transformer", "seed": 43, "epoch": 5, "train_loss": 0.11167398015060899, "val_auc": 0.7755065510336787, "epoch_min": 6.19, "lr": 0.0013497626129449305}
+[  9024.6s] gru 43 {"arch": "gru", "seed": 43, "epoch": 7, "train_loss": 0.10566446925531857, "val_auc": 0.7896684188643646, "epoch_min": 9.01, "lr": 0.0011772005626622293}
+[  9024.6s] transformer 43 {"arch": "transformer", "seed": 43, "epoch": 5, "train_loss": 0.11167398015060899, "val_auc": 0.7755065510336787, "epoch_min": 6.19, "lr": 0.0013497626129449305}
+[  9324.6s] gru 43 {"arch": "gru", "seed": 43, "epoch": 8, "train_loss": 0.1033448129924898, "val_auc": 0.7893481736776269, "epoch_min": 9.01, "lr": 0.0010737079900652409}
+[  9324.6s] transformer 43 {"arch": "transformer", "seed": 43, "epoch": 6, "train_loss": 0.11041350719391999, "val_auc": 0.7755586143456092, "epoch_min": 6.17, "lr": 0.0012700631197833407}
+[  9624.6s] gru 43 {"arch": "gru", "seed": 43, "epoch": 8, "train_loss": 0.1033448129924898, "val_auc": 0.7893481736776269, "epoch_min": 9.01, "lr": 0.0010737079900652409}
+[  9624.6s] transformer 43 {"arch": "transformer", "seed": 43, "epoch": 7, "train_loss": 0.10915922057956463, "val_auc": 0.7752830111653731, "epoch_min": 6.17, "lr": 0.0011772005626622295}
+[  9744.6s] finished gru seed 43 exit 0 81.5 min
+[  9744.6s] started gru seed 44 on GPU 1
+[  9924.6s] transformer 43 {"arch": "transformer", "seed": 43, "epoch": 8, "train_loss": 0.10798956614851611, "val_auc": 0.7732605976051231, "epoch_min": 6.18, "lr": 0.0010737079900652409}
+[  9924.6s] gru 44 starting
+[ 10224.6s] transformer 43 {"arch": "transformer", "seed": 43, "epoch": 9, "train_loss": 0.1067719710575993, "val_auc": 0.7702786790259015, "epoch_min": 6.17, "lr": 0.0009624084095878196}
+[ 10224.6s] gru 44 starting
+[ 10524.6s] transformer 43 {"arch": "transformer", "seed": 43, "epoch": 9, "train_loss": 0.1067719710575993, "val_auc": 0.7702786790259015, "epoch_min": 6.17, "lr": 0.0009624084095878196}
+[ 10524.6s] gru 44 {"arch": "gru", "seed": 44, "epoch": 1, "train_loss": 0.1533788197605566, "val_auc": 0.7467666640846443, "epoch_min": 9.02, "lr": 0.0015}
+[ 10584.6s] finished transformer seed 43 exit 0 62.5 min
+[ 10584.6s] started transformer seed 44 on GPU 0
+[ 10824.7s] gru 44 {"arch": "gru", "seed": 44, "epoch": 1, "train_loss": 0.1533788197605566, "val_auc": 0.7467666640846443, "epoch_min": 9.02, "lr": 0.0015}
+[ 10824.7s] transformer 44 starting
+[ 11124.7s] gru 44 {"arch": "gru", "seed": 44, "epoch": 2, "train_loss": 0.1154433925867026, "val_auc": 0.7713792903359558, "epoch_min": 9.01, "lr": 0.0014902824286744396}
+[ 11124.7s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 1, "train_loss": 0.1313758780651885, "val_auc": 0.7453657245955838, "epoch_min": 6.17, "lr": 0.0015}
+[ 11424.7s] gru 44 {"arch": "gru", "seed": 44, "epoch": 3, "train_loss": 0.11286508049308538, "val_auc": 0.785811445916152, "epoch_min": 9.01, "lr": 0.001461394784711702}
+[ 11424.7s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 2, "train_loss": 0.1167027772611162, "val_auc": 0.7665663517605912, "epoch_min": 6.18, "lr": 0.0014902824286744396}
+[ 11724.7s] gru 44 {"arch": "gru", "seed": 44, "epoch": 3, "train_loss": 0.11286508049308538, "val_auc": 0.785811445916152, "epoch_min": 9.01, "lr": 0.001461394784711702}
+[ 11724.7s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 3, "train_loss": 0.11460327756248383, "val_auc": 0.7732233261600814, "epoch_min": 6.18, "lr": 0.001461394784711702}
+[ 12024.7s] gru 44 {"arch": "gru", "seed": 44, "epoch": 4, "train_loss": 0.11092843169067794, "val_auc": 0.7854045046588165, "epoch_min": 9.01, "lr": 0.0014141250477346233}
+[ 12024.7s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 3, "train_loss": 0.11460327756248383, "val_auc": 0.7732233261600814, "epoch_min": 6.18, "lr": 0.001461394784711702}
+[ 12324.7s] gru 44 {"arch": "gru", "seed": 44, "epoch": 4, "train_loss": 0.11092843169067794, "val_auc": 0.7854045046588165, "epoch_min": 9.01, "lr": 0.0014141250477346233}
+[ 12324.7s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 4, "train_loss": 0.11300059628028086, "val_auc": 0.7760550425918233, "epoch_min": 6.17, "lr": 0.0014141250477346233}
+[ 12624.7s] gru 44 {"arch": "gru", "seed": 44, "epoch": 5, "train_loss": 0.10949043373871395, "val_auc": 0.786236236364493, "epoch_min": 9.0, "lr": 0.0013497626129449305}
+[ 12624.7s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 5, "train_loss": 0.11183508100389551, "val_auc": 0.7755912427175111, "epoch_min": 6.17, "lr": 0.0013497626129449305}
+[ 12924.7s] gru 44 {"arch": "gru", "seed": 44, "epoch": 5, "train_loss": 0.10949043373871395, "val_auc": 0.786236236364493, "epoch_min": 9.0, "lr": 0.0013497626129449305}
+[ 12924.7s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 6, "train_loss": 0.1108084578696151, "val_auc": 0.7772311736133595, "epoch_min": 6.16, "lr": 0.0012700631197833407}
+[ 13224.7s] gru 44 {"arch": "gru", "seed": 44, "epoch": 6, "train_loss": 0.10774585713266699, "val_auc": 0.788838387081641, "epoch_min": 9.0, "lr": 0.0012700631197833407}
+[ 13224.7s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 7, "train_loss": 0.10993444358998385, "val_auc": 0.7770222987520206, "epoch_min": 6.16, "lr": 0.0011772005626622295}
+[ 13524.7s] gru 44 {"arch": "gru", "seed": 44, "epoch": 6, "train_loss": 0.10774585713266699, "val_auc": 0.788838387081641, "epoch_min": 9.0, "lr": 0.0012700631197833407}
+[ 13524.7s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 7, "train_loss": 0.10993444358998385, "val_auc": 0.7770222987520206, "epoch_min": 6.16, "lr": 0.0011772005626622295}
+[ 13824.8s] gru 44 {"arch": "gru", "seed": 44, "epoch": 7, "train_loss": 0.10600134751463214, "val_auc": 0.7886646777906411, "epoch_min": 9.01, "lr": 0.0011772005626622293}
+[ 13824.8s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 8, "train_loss": 0.10878245602036879, "val_auc": 0.778952155313283, "epoch_min": 6.16, "lr": 0.0010737079900652409}
+[ 14124.8s] gru 44 {"arch": "gru", "seed": 44, "epoch": 8, "train_loss": 0.10328583956475636, "val_auc": 0.7846108055577128, "epoch_min": 9.0, "lr": 0.0010737079900652409}
+[ 14124.8s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 9, "train_loss": 0.10775642090616745, "val_auc": 0.7807003738384293, "epoch_min": 6.16, "lr": 0.0009624084095878196}
+[ 14424.8s] gru 44 {"arch": "gru", "seed": 44, "epoch": 8, "train_loss": 0.10328583956475636, "val_auc": 0.7846108055577128, "epoch_min": 9.0, "lr": 0.0010737079900652409}
+[ 14424.8s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 10, "train_loss": 0.10632028998562754, "val_auc": 0.7752068825262661, "epoch_min": 6.16, "lr": 0.0008463377836490369}
+[ 14724.8s] gru 44 {"arch": "gru", "seed": 44, "epoch": 9, "train_loss": 0.10018346742157157, "val_auc": 0.78307218499546, "epoch_min": 9.01, "lr": 0.0009624084095878196}
+[ 14724.8s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 11, "train_loss": 0.10511321498562037, "val_auc": 0.770349733268134, "epoch_min": 6.16, "lr": 0.0007286622163509632}
+[ 15024.8s] gru 44 {"arch": "gru", "seed": 44, "epoch": 9, "train_loss": 0.10018346742157157, "val_auc": 0.78307218499546, "epoch_min": 9.01, "lr": 0.0009624084095878196}
+[ 15024.8s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 11, "train_loss": 0.10511321498562037, "val_auc": 0.770349733268134, "epoch_min": 6.16, "lr": 0.0007286622163509632}
+[ 15174.8s] finished gru seed 44 exit 0 90.5 min
+[ 15324.8s] transformer 44 {"arch": "transformer", "seed": 44, "epoch": 12, "train_loss": 0.10354952185298634, "val_auc": 0.7723787054863441, "epoch_min": 6.16, "lr": 0.0006125915904121806}
+[ 15444.8s] finished transformer seed 44 exit 0 81.0 min

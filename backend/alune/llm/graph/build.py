@@ -266,7 +266,9 @@ def build_toolbox(ml_impl: str) -> Toolbox:
         from alune.demo.toolbox import DemoToolbox
 
         return DemoToolbox()
-    raise NotImplementedError("ML_IMPL=real: the real ML toolbox is not wired in yet (TU-04..07)")
+    from alune.ml.toolbox import MLToolbox
+
+    return MLToolbox()
 
 
 @lru_cache

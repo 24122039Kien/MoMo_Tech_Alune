@@ -25,6 +25,7 @@ from alune.llm.providers.openai_compat import (
     OpenAICompatAdapter,
     ProviderConfig,
     build_body,
+    clean_message,
     strict_schema,
 )
 from alune.llm.providers.pricing import DailyBudget, Price
@@ -666,3 +667,17 @@ def test_each_model_has_its_own_circuit_breaker() -> None:
     provider.breaker_for("strong").record_failure(classify(httpx.ReadTimeout("slow")))
     assert not provider.breaker_for("strong").allow()
     assert provider.breaker_for("lite").allow()
+
+
+def test_tool_call_signature_goes_back_only_to_providers_that_take_it() -> None:
+    signature = {"google": {"thought_signature": "abc"}}
+    call = {"id": "1", "type": "function", "function": {"name": "f", "arguments": "{}"}}
+    answer = clean_message({"tool_calls": [call | {"extra_content": signature}]})
+    assert answer["tool_calls"][0]["extra_content"] == signature
+
+    request = ChatRequest(messages=[{"role": "user", "content": "x"}, answer])
+    gemini = ProviderConfig("gemini", "https://g.example/v1", keeps_tool_call_extra=True)
+    other = ProviderConfig("other", "https://o.example/v1")
+    assert build_body(gemini, "m", request)["messages"][1]["tool_calls"][0]["extra_content"]
+    assert "extra_content" not in build_body(other, "m", request)["messages"][1]["tool_calls"][0]
+    assert answer["tool_calls"][0]["extra_content"] == signature  # the history is untouched

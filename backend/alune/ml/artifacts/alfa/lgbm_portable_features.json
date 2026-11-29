@@ -1,0 +1,1 @@
+{"features": ["tx_per_day", "active_day_ratio", "active_week_ratio", "db_min", "db_span", "share_30", "share_90", "trend_30_vs_180", "trend_90_vs_365", "night_share", "hour_mean", "hd_log_mean", "hd_cv", "burst_share", "amnt_cv", "amnt_share_30"], "folds": 5, "combine": "mean of raw fold predictions, then calibrator"}
