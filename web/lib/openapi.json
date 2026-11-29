@@ -233,6 +233,47 @@
           }
         }
       }
+    },
+    "/api/receipt/scan": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Scan Receipt",
+        "operationId": "scan_receipt_api_receipt_scan_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptScanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptScanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -851,6 +892,99 @@
           "text_vi"
         ],
         "title": "Reason"
+      },
+      "ReceiptScanRequest": {
+        "properties": {
+          "image_base64": {
+            "type": "string",
+            "maxLength": 8000000,
+            "minLength": 20,
+            "title": "Image Base64"
+          },
+          "mime_type": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Mime Type",
+            "default": "image/jpeg"
+          },
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Filename"
+          }
+        },
+        "type": "object",
+        "required": [
+          "image_base64"
+        ],
+        "title": "ReceiptScanRequest"
+      },
+      "ReceiptScanResponse": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "expense",
+              "income"
+            ],
+            "title": "Kind",
+            "default": "expense"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount",
+            "default": 0
+          },
+          "counterparty": {
+            "type": "string",
+            "title": "Counterparty"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category",
+            "default": "other"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          },
+          "items": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "confidence": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Confidence",
+            "default": 0.85
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "gemini_vision",
+              "demo_ocr"
+            ],
+            "title": "Source",
+            "default": "demo_ocr"
+          }
+        },
+        "type": "object",
+        "required": [
+          "counterparty"
+        ],
+        "title": "ReceiptScanResponse"
       },
       "Recommendation": {
         "properties": {
