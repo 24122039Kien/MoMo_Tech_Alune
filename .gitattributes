@@ -1,3 +1,6 @@
 # Git hooks chạy bằng sh, phải giữ LF kể cả khi clone trên Windows
 .githooks/* text eol=lf
 *.sh text eol=lf
+
+# Model files are data: keep their bytes (LightGBM cannot read CRLF model text)
+backend/alune/ml/artifacts/** -text
