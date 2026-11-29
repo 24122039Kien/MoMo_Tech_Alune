@@ -32,6 +32,7 @@ export interface SimulatedTopupEvent {
 export interface SessionOverlay {
   extraPiggies: Piggybank[];
   piggyTopups: Record<string, number>;
+  piggyEdits: Record<string, { goal_name: string; goal_amount: number }>;
   completedPiggies: string[];
   topupEvents: SimulatedTopupEvent[];
   installments: SimulatedInstallment[];
@@ -41,6 +42,7 @@ export interface SessionOverlay {
 const EMPTY_OVERLAY: SessionOverlay = {
   extraPiggies: [],
   piggyTopups: {},
+  piggyEdits: {},
   completedPiggies: [],
   topupEvents: [],
   installments: [],
@@ -60,6 +62,7 @@ export function loadOverlay(userId: string): SessionOverlay {
     return {
       extraPiggies: parsed.extraPiggies ?? [],
       piggyTopups: parsed.piggyTopups ?? {},
+      piggyEdits: parsed.piggyEdits ?? {},
       completedPiggies: parsed.completedPiggies ?? [],
       topupEvents: parsed.topupEvents ?? [],
       installments: parsed.installments ?? [],
@@ -169,6 +172,32 @@ export function topupPiggy(
   return createdId;
 }
 
+export function updateSimulatedPiggy(
+  userId: string,
+  piggyId: string,
+  goalName: string,
+  goalAmount: number,
+): void {
+  const overlay = loadOverlay(userId);
+  const cleanName = goalName.trim();
+  const cleanAmount = Math.max(10_000, Math.round(goalAmount));
+  if (!cleanName) return;
+
+  const nextExtras = overlay.extraPiggies.map((p) =>
+    p.piggy_id === piggyId
+      ? { ...p, goal_name: cleanName, goal_amount: cleanAmount }
+      : p,
+  );
+  saveOverlay(userId, {
+    ...overlay,
+    extraPiggies: nextExtras,
+    piggyEdits: {
+      ...overlay.piggyEdits,
+      [piggyId]: { goal_name: cleanName, goal_amount: cleanAmount },
+    },
+  });
+}
+
 export function completePiggy(userId: string, piggyId: string): void {
   const overlay = loadOverlay(userId);
   if (overlay.completedPiggies.includes(piggyId)) return;
@@ -221,10 +250,15 @@ export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
   );
   const totalTransfers = overlay.transfers.reduce((s, t) => s + t.amount, 0);
 
-  const mergedPiggies = [...overlay.extraPiggies, ...base.piggybanks].map((p) => ({
-    ...p,
-    saved_amount: p.saved_amount + (overlay.piggyTopups[p.piggy_id] ?? 0),
-  }));
+  const mergedPiggies = [...overlay.extraPiggies, ...base.piggybanks].map((p) => {
+    const edited = overlay.piggyEdits[p.piggy_id];
+    return {
+      ...p,
+      goal_name: edited ? edited.goal_name : p.goal_name,
+      goal_amount: edited ? edited.goal_amount : p.goal_amount,
+      saved_amount: p.saved_amount + (overlay.piggyTopups[p.piggy_id] ?? 0),
+    };
+  });
 
   return {
     ...base,

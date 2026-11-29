@@ -11,6 +11,7 @@ import {
   removeSimulatedPiggy,
   resetOverlay,
   topupPiggy,
+  updateSimulatedPiggy,
   type SessionOverlay,
 } from "@/lib/actions";
 import { loadWallet } from "@/lib/data";
@@ -57,6 +58,10 @@ function GoalContent({ persona }: { persona: Persona }) {
   );
   const [goalName, setGoalName] = useState("");
   const [goalAmount, setGoalAmount] = useState("2000000");
+  const [customTopups, setCustomTopups] = useState<Record<string, string>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editAmount, setEditAmount] = useState("");
   const [undo, setUndo] = useState<UndoAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -120,6 +125,30 @@ function GoalContent({ persona }: { persona: Persona }) {
     setUndo(null);
     setNotice("Đã hoàn tác hành động vừa thực hiện.");
     setTimeout(() => setNotice(null), 3000);
+  }
+
+  function handleStartEdit(piggyId: string, name: string, amount: number) {
+    setEditingId(piggyId);
+    setEditName(name);
+    setEditAmount(String(amount));
+  }
+
+  function handleSaveEdit(piggyId: string) {
+    const amt = Number(editAmount);
+    if (!editName.trim() || !Number.isFinite(amt) || amt < 10_000) return;
+    updateSimulatedPiggy(persona.user_id, piggyId, editName.trim(), amt);
+    syncAfterMutation();
+    setEditingId(null);
+    setNotice(`Đã cập nhật mục tiêu "${editName.trim()}".`);
+    setTimeout(() => setNotice(null), 3000);
+  }
+
+  function handleCustomTopup(piggyId: string, name: string) {
+    const raw = customTopups[piggyId] ?? "";
+    const amt = Number(raw);
+    if (!Number.isFinite(amt) || amt < 1000) return;
+    handleTopup(piggyId, name, Math.round(amt));
+    setCustomTopups((prev) => ({ ...prev, [piggyId]: "" }));
   }
 
   function handleCompleteGoal(piggyId: string, name: string) {
@@ -236,10 +265,65 @@ function GoalContent({ persona }: { persona: Persona }) {
                   <p className="text-[15px] font-bold text-ink">
                     {completed ? "🏆" : reached ? "🎉" : "🐷"} {piggy.goal_name}
                   </p>
-                  <Badge tone={reached ? "success" : "neutral"}>
-                    {completed ? "Đã hoàn thành" : `${pct}%`}
-                  </Badge>
+                  <div className="flex items-center gap-1.5">
+                    {!completed && editingId !== piggy.piggy_id ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleStartEdit(
+                            piggy.piggy_id,
+                            piggy.goal_name,
+                            piggy.goal_amount,
+                          )
+                        }
+                        className="rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-[11px] font-semibold text-muted"
+                      >
+                        Sửa
+                      </button>
+                    ) : null}
+                    <Badge tone={reached ? "success" : "neutral"}>
+                      {completed ? "Đã hoàn thành" : `${pct}%`}
+                    </Badge>
+                  </div>
                 </div>
+
+                {editingId === piggy.piggy_id ? (
+                  <div className="mt-2.5 flex flex-col gap-2 rounded-[14px] border border-hairline bg-canvas p-3">
+                    <input
+                      type="text"
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      placeholder="Tên mục tiêu"
+                      className="h-9 rounded-[10px] border border-hairline-strong bg-white px-3 text-[13px] text-ink outline-none focus:border-rose"
+                    />
+                    <input
+                      type="number"
+                      min={10000}
+                      step={1}
+                      value={editAmount}
+                      onChange={(e) => setEditAmount(e.target.value)}
+                      placeholder="Số tiền mục tiêu (VND)"
+                      className="h-9 rounded-[10px] border border-hairline-strong bg-white px-3 text-[13px] text-ink outline-none focus:border-rose"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(null)}
+                        className="h-8 flex-1 rounded-full border border-hairline-strong bg-white text-[12px] font-semibold text-muted"
+                      >
+                        Hủy
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveEdit(piggy.piggy_id)}
+                        className="h-8 flex-1 rounded-full bg-rose text-[12px] font-semibold text-white"
+                      >
+                        Lưu mục tiêu
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+
                 <p className="mt-1 text-[12px] text-muted">
                   Đã tiết kiệm{" "}
                   <span className="font-semibold text-ink">
@@ -272,25 +356,56 @@ function GoalContent({ persona }: { persona: Persona }) {
                     </button>
                   </div>
                 ) : (
-                  <div className="mt-3 flex gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleTopup(piggy.piggy_id, piggy.goal_name, 50_000)
-                      }
-                      className="h-9 flex-1 rounded-full border border-hairline-strong bg-blush-50 text-[12px] font-semibold text-rose-deep"
-                    >
-                      + Nạp 50.000đ
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        handleTopup(piggy.piggy_id, piggy.goal_name, 100_000)
-                      }
-                      className="h-9 flex-1 rounded-full bg-rose text-[12px] font-semibold text-white"
-                    >
-                      + Nạp 100.000đ
-                    </button>
+                  <div className="mt-3 flex flex-col gap-2">
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleTopup(piggy.piggy_id, piggy.goal_name, 50_000)
+                        }
+                        className="h-9 flex-1 rounded-full border border-hairline-strong bg-blush-50 text-[12px] font-semibold text-rose-deep"
+                      >
+                        + Nạp 50.000đ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleTopup(piggy.piggy_id, piggy.goal_name, 100_000)
+                        }
+                        className="h-9 flex-1 rounded-full bg-rose text-[12px] font-semibold text-white"
+                      >
+                        + Nạp 100.000đ
+                      </button>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min={1000}
+                        step={1}
+                        value={customTopups[piggy.piggy_id] ?? ""}
+                        onChange={(e) =>
+                          setCustomTopups((prev) => ({
+                            ...prev,
+                            [piggy.piggy_id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Nhập số tiền khác (VND)"
+                        className="h-9 flex-1 rounded-full border border-hairline-strong bg-canvas px-3.5 text-[12px] text-ink outline-none focus:border-rose"
+                      />
+                      <button
+                        type="button"
+                        disabled={
+                          !customTopups[piggy.piggy_id] ||
+                          Number(customTopups[piggy.piggy_id]) < 1000
+                        }
+                        onClick={() =>
+                          handleCustomTopup(piggy.piggy_id, piggy.goal_name)
+                        }
+                        className="h-9 shrink-0 rounded-full bg-ink px-4 text-[12px] font-semibold text-white disabled:opacity-40"
+                      >
+                        Nạp
+                      </button>
+                    </div>
                   </div>
                 )}
               </section>
