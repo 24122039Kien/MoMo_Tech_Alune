@@ -3,6 +3,7 @@
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import {
   checkScam,
@@ -13,7 +14,11 @@ import {
 import { loadTransactions } from "@/lib/data";
 import { formatVND } from "@/lib/format";
 import { evaluateSavingsAndAllocation } from "@/lib/insights";
-import { getUserProfile, saveUserProfile } from "@/lib/profile";
+import {
+  EXPENSE_CATEGORY_OPTIONS,
+  getUserProfile,
+  saveUserProfile,
+} from "@/lib/profile";
 import { usePersona } from "@/lib/session";
 import { useResource } from "@/lib/useResource";
 
@@ -35,14 +40,20 @@ function PlanContent() {
   const session = usePersona();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialMode: Mode =
-    searchParams.get("tab") === "optimize"
+  const tabParam = searchParams.get("tab");
+  const resolvedMode: Mode =
+    tabParam === "optimize"
       ? "optimize"
-      : searchParams.get("tab") === "scam"
+      : tabParam === "scam"
         ? "scam"
         : "plan";
 
-  const [mode, setMode] = useState<Mode>(initialMode);
+  const [mode, setMode] = useState<Mode>(resolvedMode);
+  const [prevTabParam, setPrevTabParam] = useState(tabParam);
+  if (tabParam !== prevTabParam) {
+    setPrevTabParam(tabParam);
+    setMode(resolvedMode);
+  }
 
   // Plan state
   const [item, setItem] = useState("Tai nghe không dây");
@@ -51,8 +62,19 @@ function PlanContent() {
   const [planError, setPlanError] = useState<string | null>(null);
   const [planResult, setPlanResult] = useState<PlanResponse | null>(null);
 
-  // Optimize budget state
+  // Optimize & Custom Budget CRUD state
   const [appliedNotice, setAppliedNotice] = useState<string | null>(null);
+  const [budgetTick, setBudgetTick] = useState(0);
+  const [newBudgetCat, setNewBudgetCat] = useState<string>(EXPENSE_CATEGORY_OPTIONS[0]);
+  const [newBudgetAmt, setNewBudgetAmt] = useState("1000000");
+  const [editingBudgetCat, setEditingBudgetCat] = useState<string | null>(null);
+  const [editingBudgetAmt, setEditingBudgetAmt] = useState("");
+  const [budgetConfirm, setBudgetConfirm] = useState<
+    | { kind: "apply_all" }
+    | { kind: "edit"; cat: string; amt: number }
+    | { kind: "delete"; cat: string }
+    | null
+  >(null);
 
   // Scam Guard state
   const [scamText, setScamText] = useState("");
@@ -67,12 +89,19 @@ function PlanContent() {
     if (session.status === "none") router.replace("/");
   }, [session.status, router]);
 
+  const currentBudgets = useMemo(() => {
+    void budgetTick;
+    if (session.status !== "ready") return {} as Record<string, string>;
+    return getUserProfile(session.persona.persona_id).categoryBudgets;
+  }, [session, budgetTick]);
+
   const optSummary = useMemo(() => {
+    void budgetTick;
     if (session.status !== "ready" || txs.status !== "ready") return null;
     const profile = getUserProfile(session.persona.persona_id);
     const profIncome = profile.monthlyIncome ? Number(profile.monthlyIncome) : undefined;
     return evaluateSavingsAndAllocation(txs.data, profIncome);
-  }, [session, txs]);
+  }, [session, txs, budgetTick]);
 
   if (session.status !== "ready") {
     return (
@@ -110,22 +139,68 @@ function PlanContent() {
     }
   }
 
-  function handleApplyBudgets() {
-    if (!optSummary) return;
+  function handleCreateBudget(e: FormEvent) {
+    e.preventDefault();
+    const num = Number(newBudgetAmt);
+    if (!newBudgetCat.trim() || !Number.isFinite(num) || num < 10_000) return;
     const current = getUserProfile(persona.persona_id);
-    const nextBudgets = { ...current.categoryBudgets };
     const nextCats = new Set(current.expenseCategories);
-    for (const adj of optSummary.adjustments) {
-      nextBudgets[adj.categoryLabel] = String(adj.suggested);
-      nextCats.add(adj.categoryLabel);
-    }
+    nextCats.add(newBudgetCat);
     saveUserProfile(persona.persona_id, {
       ...current,
       expenseCategories: Array.from(nextCats),
-      categoryBudgets: nextBudgets,
+      categoryBudgets: {
+        ...current.categoryBudgets,
+        [newBudgetCat]: String(Math.round(num)),
+      },
     });
-    setAppliedNotice("Đã áp dụng ngân sách đề xuất vào Tài khoản cá nhân.");
-    setTimeout(() => setAppliedNotice(null), 4000);
+    setBudgetTick((t) => t + 1);
+    setAppliedNotice(`Đã tạo ngân sách "${newBudgetCat}": ${formatVND(Math.round(num))}.`);
+    setTimeout(() => setAppliedNotice(null), 3500);
+  }
+
+  function executeBudgetConfirm() {
+    if (!budgetConfirm) return;
+    const current = getUserProfile(persona.persona_id);
+
+    if (budgetConfirm.kind === "apply_all" && optSummary) {
+      const nextBudgets = { ...current.categoryBudgets };
+      const nextCats = new Set(current.expenseCategories);
+      for (const adj of optSummary.adjustments) {
+        nextBudgets[adj.categoryLabel] = String(adj.suggested);
+        nextCats.add(adj.categoryLabel);
+      }
+      saveUserProfile(persona.persona_id, {
+        ...current,
+        expenseCategories: Array.from(nextCats),
+        categoryBudgets: nextBudgets,
+      });
+      setAppliedNotice("Đã áp dụng ngân sách đề xuất vào Tài khoản cá nhân.");
+    } else if (budgetConfirm.kind === "edit") {
+      saveUserProfile(persona.persona_id, {
+        ...current,
+        categoryBudgets: {
+          ...current.categoryBudgets,
+          [budgetConfirm.cat]: String(budgetConfirm.amt),
+        },
+      });
+      setEditingBudgetCat(null);
+      setAppliedNotice(
+        `Đã cập nhật ngân sách "${budgetConfirm.cat}" thành ${formatVND(budgetConfirm.amt)}.`,
+      );
+    } else if (budgetConfirm.kind === "delete") {
+      const nextBudgets = { ...current.categoryBudgets };
+      delete nextBudgets[budgetConfirm.cat];
+      saveUserProfile(persona.persona_id, {
+        ...current,
+        categoryBudgets: nextBudgets,
+      });
+      setAppliedNotice(`Đã xóa ngân sách "${budgetConfirm.cat}".`);
+    }
+
+    setBudgetTick((t) => t + 1);
+    setBudgetConfirm(null);
+    setTimeout(() => setAppliedNotice(null), 3500);
   }
 
   async function handleScamSubmit(e: FormEvent) {
@@ -381,6 +456,124 @@ function PlanContent() {
                 </p>
               ) : null}
 
+              {/* 0. Tạo & Điều chỉnh ngân sách trực tiếp */}
+              <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+                <h2 className="mb-2.5 text-[15px] font-bold text-ink">
+                  Ngân sách theo danh mục
+                </h2>
+                <form
+                  onSubmit={handleCreateBudget}
+                  className="mb-3 grid grid-cols-[1fr_1fr_auto] gap-2"
+                >
+                  <select
+                    value={newBudgetCat}
+                    onChange={(e) => setNewBudgetCat(e.target.value)}
+                    className="h-9 rounded-[10px] border border-hairline-strong bg-canvas px-2 text-[12px] text-ink outline-none focus:border-rose"
+                  >
+                    {EXPENSE_CATEGORY_OPTIONS.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min={10000}
+                    step={1}
+                    value={newBudgetAmt}
+                    onChange={(e) => setNewBudgetAmt(e.target.value)}
+                    placeholder="Hạn mức (VND)"
+                    className="h-9 rounded-[10px] border border-hairline-strong bg-canvas px-2.5 text-[12px] text-ink outline-none focus:border-rose"
+                  />
+                  <button
+                    type="submit"
+                    className="h-9 rounded-full bg-rose px-3.5 text-[12px] font-semibold text-white"
+                  >
+                    + Tạo
+                  </button>
+                </form>
+
+                {Object.keys(currentBudgets).length === 0 ? (
+                  <p className="text-[12px] text-muted">
+                    Chưa có ngân sách danh mục nào. Chọn danh mục ở trên để tạo.
+                  </p>
+                ) : (
+                  <ul className="flex flex-col gap-2">
+                    {Object.entries(currentBudgets).map(([cat, val]) => (
+                      <li
+                        key={cat}
+                        className="rounded-[12px] bg-canvas px-3 py-2 text-[12px]"
+                      >
+                        {editingBudgetCat === cat ? (
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-ink">{cat}</span>
+                            <input
+                              type="number"
+                              min={10000}
+                              step={1}
+                              value={editingBudgetAmt}
+                              onChange={(e) => setEditingBudgetAmt(e.target.value)}
+                              className="h-8 flex-1 rounded-[8px] border border-hairline-strong bg-white px-2 text-[12px] text-ink"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const n = Number(editingBudgetAmt);
+                                if (Number.isFinite(n) && n >= 10_000) {
+                                  setBudgetConfirm({
+                                    kind: "edit",
+                                    cat,
+                                    amt: Math.round(n),
+                                  });
+                                }
+                              }}
+                              className="font-semibold text-rose-deep"
+                            >
+                              Lưu
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingBudgetCat(null)}
+                              className="text-muted"
+                            >
+                              Huỷ
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-medium text-ink">{cat}</span>
+                            <div className="flex items-center gap-2.5">
+                              <span className="font-bold text-ink tabular-nums">
+                                {formatVND(Number(val) || 0)}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingBudgetCat(cat);
+                                  setEditingBudgetAmt(val);
+                                }}
+                                className="font-semibold text-rose-deep"
+                              >
+                                Sửa
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setBudgetConfirm({ kind: "delete", cat })
+                                }
+                                className="font-semibold text-danger"
+                              >
+                                Xóa
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
               {/* 1. Đánh giá khả năng tiết kiệm */}
               <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
@@ -477,7 +670,7 @@ function PlanContent() {
                     </h2>
                     <button
                       type="button"
-                      onClick={handleApplyBudgets}
+                      onClick={() => setBudgetConfirm({ kind: "apply_all" })}
                       className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
                     >
                       Áp dụng vào hồ sơ
@@ -632,6 +825,25 @@ function PlanContent() {
           ) : null}
         </div>
       )}
+      <ConfirmDialog
+        open={budgetConfirm !== null}
+        title={
+          budgetConfirm?.kind === "delete"
+            ? "Xác nhận xóa ngân sách?"
+            : "Xác nhận thay đổi ngân sách?"
+        }
+        description={
+          budgetConfirm?.kind === "delete"
+            ? `Bạn có chắc muốn xóa hạn mức ngân sách cho danh mục "${budgetConfirm.cat}"?`
+            : budgetConfirm?.kind === "edit"
+              ? `Cập nhật hạn mức ngân sách "${budgetConfirm.cat}" thành ${formatVND(budgetConfirm.amt)}?`
+              : "Áp dụng toàn bộ hạn mức ngân sách đề xuất vào Tài khoản cá nhân của bạn?"
+        }
+        confirmLabel={budgetConfirm?.kind === "delete" ? "Xóa ngân sách" : "Xác nhận"}
+        tone={budgetConfirm?.kind === "delete" ? "danger" : "primary"}
+        onConfirm={executeBudgetConfirm}
+        onCancel={() => setBudgetConfirm(null)}
+      />
     </div>
   );
 }

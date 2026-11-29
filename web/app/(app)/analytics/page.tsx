@@ -12,6 +12,7 @@ import {
   buildMonthComparisons,
   buildPeriodSeries,
   computeCategoryBreakdown,
+  computeHealthScore,
   detectAnomalies,
   predictMonthEndSpending,
   type Granularity,
@@ -183,10 +184,15 @@ function AnalyticsContent() {
   const session = usePersona();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialTab: ChartTab =
-    searchParams.get("tab") === "income" ? "income" : "expense";
+  const tabParam = searchParams.get("tab");
+  const resolvedTab: ChartTab = tabParam === "income" ? "income" : "expense";
 
-  const [tab, setTab] = useState<ChartTab>(initialTab);
+  const [tab, setTab] = useState<ChartTab>(resolvedTab);
+  const [prevTabParam, setPrevTabParam] = useState(tabParam);
+  if (tabParam !== prevTabParam) {
+    setPrevTabParam(tabParam);
+    setTab(resolvedTab);
+  }
   const [granularity, setGranularity] = useState<Granularity>("day");
 
   useEffect(() => {
@@ -218,6 +224,11 @@ function AnalyticsContent() {
 
   const monthCompare = useMemo(
     () => (txs.status === "ready" ? buildMonthComparisons(txs.data) : []),
+    [txs],
+  );
+
+  const health = useMemo(
+    () => (txs.status === "ready" ? computeHealthScore(txs.data) : null),
     [txs],
   );
 
@@ -256,10 +267,42 @@ function AnalyticsContent() {
 
   const maxMonthExpense = Math.max(...monthCompare.map((m) => m.expense), 1);
 
+  function handleExportCsv() {
+    if (txs.status !== "ready") return;
+    const rows: string[][] = [
+      ["Báo cáo tài chính Alune", session.status === "ready" ? session.persona.display_name : ""],
+      ["Tổng thu nhập", String(txs.data.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0))],
+      ["Tổng chi tiêu", String(txs.data.filter((t) => t.amount < 0 && t.category !== "piggy_in").reduce((s, t) => s + Math.abs(t.amount), 0))],
+      [],
+      ["Ngày", "Đối tác", "Danh mục", "Số tiền (VND)", "Ghi chú"],
+      ...txs.data.map((t) => [
+        t.ts.slice(0, 10),
+        t.counterparty,
+        t.category,
+        String(t.amount),
+        t.note ?? "",
+      ]),
+    ];
+    const csv =
+      "\uFEFF" +
+      rows
+        .map((r) =>
+          r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","),
+        )
+        .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `alune-bao-cao-${userId ?? "user"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="flex-1 overflow-y-auto bg-canvas px-4 pb-8 pt-6">
       {/* Header */}
-      <div className="mb-4 flex items-center justify-between gap-2">
+      <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <Link
             href="/wallet"
@@ -277,6 +320,25 @@ function AnalyticsContent() {
         >
           Tối ưu ›
         </Link>
+      </div>
+
+      {/* Xuất báo cáo tài chính */}
+      <div className="mb-3 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          disabled={txs.status !== "ready"}
+          className="flex-1 rounded-full border border-hairline-strong bg-white py-2 text-[12px] font-semibold text-ink disabled:opacity-50"
+        >
+          📥 Xuất báo cáo CSV
+        </button>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="flex-1 rounded-full border border-hairline-strong bg-white py-2 text-[12px] font-semibold text-rose-deep"
+        >
+          🖨️ In / Lưu PDF
+        </button>
       </div>
 
       {/* Chi tiêu / Thu nhập tabs */}
@@ -331,6 +393,57 @@ function AnalyticsContent() {
         <ErrorNote />
       ) : (
         <div className="flex flex-col gap-4">
+          {/* 0. Điểm sức khỏe tài chính (0-100) */}
+          {health ? (
+            <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[12px] text-muted">Điểm sức khỏe tài chính</p>
+                  <p className="font-display text-[28px] font-bold leading-tight text-ink">
+                    {health.score}
+                    <span className="text-[14px] font-normal text-muted">/100</span>
+                  </p>
+                </div>
+                <Badge
+                  tone={
+                    health.grade === "Rất khỏe"
+                      ? "success"
+                      : health.grade === "Khá ổn"
+                        ? "warning"
+                        : "rose"
+                  }
+                >
+                  {health.grade}
+                </Badge>
+              </div>
+              <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-blush-100">
+                <div
+                  className={`h-full rounded-full ${
+                    health.score >= 80
+                      ? "bg-success"
+                      : health.score >= 60
+                        ? "bg-warning"
+                        : "bg-rose"
+                  }`}
+                  style={{ width: `${health.score}%` }}
+                />
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+                {health.pillars.map((p) => (
+                  <div
+                    key={p.label}
+                    className="flex items-center justify-between rounded-[10px] bg-canvas px-2.5 py-1.5"
+                  >
+                    <span className="text-muted">{p.label}</span>
+                    <strong className="text-ink">
+                      {p.score}/{p.max}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
           {/* 1. Line chart */}
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <div className="mb-2 flex items-baseline justify-between">

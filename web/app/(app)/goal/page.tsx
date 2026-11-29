@@ -3,15 +3,22 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { NotificationBell } from "@/components/NotificationBell";
 import { Badge, ProgressBar, SkeletonBlock } from "@/components/ui";
 import {
+  addReminder,
   addSimulatedPiggy,
   completePiggy,
+  deleteReminder,
   loadOverlay,
+  pushNotification,
   removeSimulatedPiggy,
   resetOverlay,
+  toggleReminder,
   topupPiggy,
   updateSimulatedPiggy,
+  type ReminderRepeat,
   type SessionOverlay,
 } from "@/lib/actions";
 import { loadWallet } from "@/lib/data";
@@ -26,6 +33,23 @@ interface UndoAction {
   delta?: number;
   label: string;
   secondsLeft: number;
+}
+
+const WEEKDAY_ITEMS = [
+  { value: 1, label: "T2" },
+  { value: 2, label: "T3" },
+  { value: 3, label: "T4" },
+  { value: 4, label: "T5" },
+  { value: 5, label: "T6" },
+  { value: 6, label: "T7" },
+  { value: 0, label: "CN" },
+] as const;
+
+const MONTH_DAYS = Array.from({ length: 31 }, (_, i) => i + 1);
+
+function todayLocalIso(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 export default function GoalPage() {
@@ -64,6 +88,23 @@ function GoalContent({ persona }: { persona: Persona }) {
   const [editAmount, setEditAmount] = useState("");
   const [undo, setUndo] = useState<UndoAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [balanceErr, setBalanceErr] = useState<string | null>(null);
+
+  // Reminder form state (visual picker: once / daily / weekly / monthly)
+  const [remTitle, setRemTitle] = useState("");
+  const [remRepeat, setRemRepeat] = useState<ReminderRepeat>("weekly");
+  const [remTime, setRemTime] = useState("20:00");
+  const [remWeekdays, setRemWeekdays] = useState<number[]>([0]); // Mặc định Chủ nhật
+  const [remMonthDays, setRemMonthDays] = useState<number[]>([1]); // Mặc định ngày 1
+  const [remOnceDate, setRemOnceDate] = useState<string>(() => todayLocalIso());
+
+  // Confirm dialog state
+  const [confirmAction, setConfirmAction] = useState<
+    | { kind: "save_goal"; piggyId: string; name: string; amount: number }
+    | { kind: "delete_reminder"; id: string; title: string }
+    | { kind: "reset_all" }
+    | null
+  >(null);
 
   useEffect(() => {
     if (!undo) return;
@@ -80,6 +121,7 @@ function GoalContent({ persona }: { persona: Persona }) {
   }, [undo]);
 
   const allPiggies = wallet.status === "ready" ? wallet.data.piggybanks : [];
+  const currentBalance = wallet.status === "ready" ? wallet.data.balance : 0;
 
   function syncAfterMutation() {
     setOverlay(loadOverlay(persona.user_id));
@@ -89,8 +131,9 @@ function GoalContent({ persona }: { persona: Persona }) {
   function handleCreate(e: FormEvent) {
     e.preventDefault();
     const amt = Number(goalAmount);
-    if (!goalName.trim() || !Number.isFinite(amt) || amt < 100_000) return;
+    if (!goalName.trim() || !Number.isFinite(amt) || amt < 10_000) return;
 
+    setBalanceErr(null);
     const created = addSimulatedPiggy(persona.user_id, goalName.trim(), amt);
     syncAfterMutation();
     setGoalName("");
@@ -103,6 +146,13 @@ function GoalContent({ persona }: { persona: Persona }) {
   }
 
   function handleTopup(piggyId: string, name: string, amount = 100_000) {
+    if (wallet.status !== "ready" || amount > currentBalance) {
+      setBalanceErr(
+        `Số dư ví khả dụng không đủ (hiện còn ${formatVND(currentBalance)}).`,
+      );
+      return;
+    }
+    setBalanceErr(null);
     topupPiggy(persona.user_id, piggyId, amount, name);
     syncAfterMutation();
     setUndo({
@@ -136,10 +186,91 @@ function GoalContent({ persona }: { persona: Persona }) {
   function handleSaveEdit(piggyId: string) {
     const amt = Number(editAmount);
     if (!editName.trim() || !Number.isFinite(amt) || amt < 10_000) return;
-    updateSimulatedPiggy(persona.user_id, piggyId, editName.trim(), amt);
+    setConfirmAction({
+      kind: "save_goal",
+      piggyId,
+      name: editName.trim(),
+      amount: Math.round(amt),
+    });
+  }
+
+  function toggleWeekday(day: number) {
+    setRemWeekdays((prev) =>
+      prev.includes(day)
+        ? prev.length > 1
+          ? prev.filter((d) => d !== day)
+          : prev
+        : [...prev, day],
+    );
+  }
+
+  function toggleMonthDay(day: number) {
+    setRemMonthDays((prev) =>
+      prev.includes(day)
+        ? prev.length > 1
+          ? prev.filter((d) => d !== day)
+          : prev
+        : [...prev, day].sort((a, b) => a - b),
+    );
+  }
+
+  function buildScheduleLabel(): string {
+    if (remRepeat === "daily") return `Hàng ngày · ${remTime}`;
+    if (remRepeat === "once") {
+      const [y, m, d] = remOnceDate.split("-");
+      return `Ngày ${d}/${m}/${y} · ${remTime}`;
+    }
+    if (remRepeat === "weekly") {
+      const names = WEEKDAY_ITEMS.filter((w) => remWeekdays.includes(w.value)).map(
+        (w) => w.label,
+      );
+      return `Hàng tuần (${names.join(", ")}) · ${remTime}`;
+    }
+    return `Hàng tháng (Ngày ${remMonthDays.join(", ")}) · ${remTime}`;
+  }
+
+  function handleAddReminder(e: FormEvent) {
+    e.preventDefault();
+    if (!remTitle.trim()) return;
+    const label = buildScheduleLabel();
+    addReminder(persona.user_id, remTitle.trim(), label, {
+      time: remTime,
+      repeatType: remRepeat,
+      weekdays: remRepeat === "weekly" ? remWeekdays : undefined,
+      monthDays: remRepeat === "monthly" ? remMonthDays : undefined,
+      onceDate: remRepeat === "once" ? remOnceDate : undefined,
+    });
     syncAfterMutation();
-    setEditingId(null);
-    setNotice(`Đã cập nhật mục tiêu "${editName.trim()}".`);
+    setRemTitle("");
+    setNotice(`Đã đặt nhắc nhở: ${label}`);
+    setTimeout(() => setNotice(null), 4000);
+  }
+
+  function executeConfirm() {
+    if (!confirmAction) return;
+    if (confirmAction.kind === "save_goal") {
+      updateSimulatedPiggy(
+        persona.user_id,
+        confirmAction.piggyId,
+        confirmAction.name,
+        confirmAction.amount,
+      );
+      syncAfterMutation();
+      setEditingId(null);
+      setNotice(`Đã cập nhật mục tiêu "${confirmAction.name}".`);
+    } else if (confirmAction.kind === "delete_reminder") {
+      deleteReminder(persona.user_id, confirmAction.id);
+      syncAfterMutation();
+      setNotice(`Đã xóa nhắc nhở "${confirmAction.title}".`);
+    } else if (confirmAction.kind === "reset_all") {
+      resetOverlay(persona.user_id);
+      syncAfterMutation();
+      setEditingId(null);
+      setBalanceErr(null);
+      setUndo(null);
+      setNotice("Đã đặt lại toàn bộ dữ liệu mô phỏng về trạng thái gốc.");
+    }
+    setConfirmAction(null);
     setTimeout(() => setNotice(null), 3000);
   }
 
@@ -159,11 +290,7 @@ function GoalContent({ persona }: { persona: Persona }) {
   }
 
   function handleReset() {
-    resetOverlay(persona.user_id);
-    syncAfterMutation();
-    setUndo(null);
-    setNotice("Đã đặt lại toàn bộ dữ liệu mô phỏng về trạng thái gốc.");
-    setTimeout(() => setNotice(null), 3000);
+    setConfirmAction({ kind: "reset_all" });
   }
 
   return (
@@ -177,13 +304,16 @@ function GoalContent({ persona }: { persona: Persona }) {
             Hành động Mức A: thực hiện ngay, cho phép Hoàn tác trong 10 giây
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleReset}
-          className="shrink-0 rounded-full border border-hairline-strong bg-white px-3 py-1.5 text-[11px] font-semibold text-muted"
-        >
-          Đặt lại
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <NotificationBell />
+          <button
+            type="button"
+            onClick={handleReset}
+            className="shrink-0 rounded-full border border-hairline-strong bg-white px-3 py-1.5 text-[11px] font-semibold text-muted"
+          >
+            Đặt lại
+          </button>
+        </div>
       </div>
 
       {undo ? (
@@ -204,6 +334,20 @@ function GoalContent({ persona }: { persona: Persona }) {
           ✓ {notice}
         </p>
       ) : null}
+
+      {balanceErr ? (
+        <p
+          role="alert"
+          className="mb-3 rounded-[14px] bg-blush-50 px-3.5 py-2 text-[12px] font-medium text-danger"
+        >
+          ⚠️ {balanceErr}
+        </p>
+      ) : null}
+
+      <p className="mb-3 text-[12px] text-muted">
+        Số dư ví khả dụng:{" "}
+        <strong className="text-ink">{formatVND(currentBalance)}</strong>
+      </p>
 
       {/* Create Piggy form */}
       <form
@@ -413,6 +557,199 @@ function GoalContent({ persona }: { persona: Persona }) {
           })
         )}
 
+        {/* Thiết lập nhắc nhở */}
+        <section className="mt-2 rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+          <h2 className="mb-2.5 text-[15px] font-bold text-ink">
+            🔔 Thiết lập nhắc nhở
+          </h2>
+          <form onSubmit={handleAddReminder} className="mb-3 flex flex-col gap-2.5">
+            <input
+              type="text"
+              value={remTitle}
+              onChange={(e) => setRemTitle(e.target.value)}
+              placeholder="Nội dung nhắc (vd: Nạp heo đất, Đóng tiền điện...)"
+              className="h-9 rounded-[10px] border border-hairline-strong bg-canvas px-3 text-[12px] text-ink outline-none focus:border-rose"
+            />
+
+            {/* Chọn kiểu lặp lại */}
+            <div className="grid grid-cols-4 gap-1 rounded-[12px] border border-hairline bg-canvas p-1">
+              {(
+                [
+                  ["once", "Một lần"],
+                  ["daily", "Hàng ngày"],
+                  ["weekly", "Hàng tuần"],
+                  ["monthly", "Hàng tháng"],
+                ] as const
+              ).map(([type, label]) => (
+                <button
+                  key={type}
+                  type="button"
+                  onClick={() => setRemRepeat(type)}
+                  className={`rounded-[8px] py-1.5 text-[11px] font-semibold transition-colors ${
+                    remRepeat === type
+                      ? "bg-rose text-white"
+                      : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {/* Bộ chọn ngày trực quan theo kiểu lặp */}
+            {remRepeat === "once" ? (
+              <div className="flex items-center justify-between gap-2 rounded-[12px] bg-canvas px-3 py-2 text-[12px]">
+                <span className="font-medium text-muted">Chọn ngày:</span>
+                <input
+                  type="date"
+                  value={remOnceDate}
+                  onChange={(e) => setRemOnceDate(e.target.value)}
+                  className="h-8 rounded-[8px] border border-hairline-strong bg-white px-2 text-[12px] font-semibold text-ink outline-none focus:border-rose"
+                />
+              </div>
+            ) : remRepeat === "weekly" ? (
+              <div className="rounded-[12px] bg-canvas p-2.5">
+                <p className="mb-1.5 text-[11px] font-medium text-muted">
+                  Chọn các ngày trong tuần (chọn nhiều):
+                </p>
+                <div className="grid grid-cols-7 gap-1">
+                  {WEEKDAY_ITEMS.map((w) => {
+                    const active = remWeekdays.includes(w.value);
+                    return (
+                      <button
+                        key={w.value}
+                        type="button"
+                        onClick={() => toggleWeekday(w.value)}
+                        className={`h-8 rounded-full text-[11px] font-bold transition-colors ${
+                          active
+                            ? "bg-rose text-white shadow-sm"
+                            : "border border-hairline bg-white text-ink"
+                        }`}
+                      >
+                        {w.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : remRepeat === "monthly" ? (
+              <div className="rounded-[12px] bg-canvas p-2.5">
+                <p className="mb-1.5 text-[11px] font-medium text-muted">
+                  Chọn ngày trong tháng (chọn nhiều):
+                </p>
+                <div className="grid grid-cols-7 gap-1">
+                  {MONTH_DAYS.map((day) => {
+                    const active = remMonthDays.includes(day);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        onClick={() => toggleMonthDay(day)}
+                        className={`h-7 rounded-[8px] text-[11px] font-semibold transition-colors ${
+                          active
+                            ? "bg-rose text-white shadow-sm"
+                            : "border border-hairline bg-white text-ink"
+                        }`}
+                      >
+                        {day}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
+            {/* Chọn giờ + Nút thêm */}
+            <div className="flex items-center gap-2">
+              <label className="text-[12px] font-medium text-muted">Giờ:</label>
+              <input
+                type="time"
+                value={remTime}
+                onChange={(e) => setRemTime(e.target.value)}
+                aria-label="Giờ nhắc nhở"
+                className="h-9 w-28 shrink-0 rounded-[10px] border border-hairline-strong bg-canvas px-2 text-[12px] font-semibold text-ink outline-none focus:border-rose"
+              />
+              <button
+                type="submit"
+                disabled={!remTitle.trim()}
+                className="h-9 flex-1 rounded-full bg-rose px-3.5 text-[12px] font-semibold text-white disabled:opacity-50"
+              >
+                + Đặt lịch nhắc
+              </button>
+            </div>
+            <p className="text-[11px] text-muted">
+              Lịch đã chọn:{" "}
+              <strong className="text-rose-deep">{buildScheduleLabel()}</strong>
+            </p>
+          </form>
+
+          {overlay.reminders.length === 0 ? (
+            <p className="text-[12px] text-muted">Chưa có lịch nhắc nào.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {overlay.reminders.map((rem) => (
+                <li
+                  key={rem.id}
+                  className="flex items-center justify-between gap-2 rounded-[12px] bg-canvas px-3 py-2.5 text-[12px]"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className={`truncate font-semibold ${
+                        rem.enabled ? "text-ink" : "text-muted line-through"
+                      }`}
+                    >
+                      {rem.title}
+                    </p>
+                    <p className="text-[11px] text-muted">{rem.schedule}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        pushNotification(persona.user_id, {
+                          title: `🔔 Nhắc nhở: ${rem.title}`,
+                          detail: `Đây là thông báo nhắc nhở theo lịch "${rem.schedule}". Hãy kiểm tra mục tiêu hoặc ghi nhận chi tiêu của bạn nhé!`,
+                          tone: "warning",
+                        });
+                      }}
+                      className="text-[11px] font-semibold text-rose-deep"
+                    >
+                      Thử
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        toggleReminder(persona.user_id, rem.id);
+                        syncAfterMutation();
+                      }}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                        rem.enabled
+                          ? "bg-success-soft text-success"
+                          : "bg-blush-50 text-muted"
+                      }`}
+                    >
+                      {rem.enabled ? "Bật" : "Tắt"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfirmAction({
+                          kind: "delete_reminder",
+                          id: rem.id,
+                          title: rem.title,
+                        })
+                      }
+                      className="text-[11px] font-semibold text-danger"
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         {/* Simulated Installments recorded from Level B */}
         {overlay.installments.length > 0 ? (
           <section className="mt-2 rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
@@ -435,6 +772,32 @@ function GoalContent({ persona }: { persona: Persona }) {
           </section>
         ) : null}
       </div>
+
+      <ConfirmDialog
+        open={confirmAction !== null}
+        title={
+          confirmAction?.kind === "delete_reminder"
+            ? "Xác nhận xóa nhắc nhở?"
+            : confirmAction?.kind === "reset_all"
+              ? "Xác nhận đặt lại dữ liệu?"
+              : "Xác nhận thay đổi mục tiêu?"
+        }
+        description={
+          confirmAction?.kind === "delete_reminder"
+            ? `Bạn có chắc muốn xóa lịch nhắc "${confirmAction.title}"?`
+            : confirmAction?.kind === "reset_all"
+              ? "Toàn bộ giao dịch tự ghi, heo đất tạo thêm và chuyển khoản mô phỏng sẽ trở về trạng thái ban đầu."
+              : confirmAction
+                ? `Cập nhật mục tiêu "${confirmAction.name}" thành ${formatVND(confirmAction.amount)}?`
+                : ""
+        }
+        confirmLabel={
+          confirmAction?.kind === "save_goal" ? "Lưu thay đổi" : "Xác nhận"
+        }
+        tone={confirmAction?.kind === "save_goal" ? "primary" : "danger"}
+        onConfirm={executeConfirm}
+        onCancel={() => setConfirmAction(null)}
+      />
     </div>
   );
 }

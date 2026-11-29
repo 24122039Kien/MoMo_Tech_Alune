@@ -7,8 +7,10 @@ import { useRouter } from "next/navigation";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { recordTransfer } from "@/lib/actions";
 import { checkScam, type ScamResult } from "@/lib/api";
+import { loadWallet } from "@/lib/data";
 import { formatVND } from "@/lib/format";
 import { usePersona } from "@/lib/session";
+import { useResource } from "@/lib/useResource";
 
 type ActionLevel = "B" | "C" | "D";
 
@@ -34,8 +36,17 @@ export default function TransferPage() {
   const [error, setError] = useState<string | null>(null);
   const [review, setReview] = useState<ReviewState | null>(null);
   const [reasonC, setReasonC] = useState("");
+  const [expectedCodeC, setExpectedCodeC] = useState("");
+  const [inputCodeC, setInputCodeC] = useState("");
   const [countdown, setCountdown] = useState(0);
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const userId = session.status === "ready" ? session.persona.user_id : null;
+  const wallet = useResource(
+    userId ? `${userId}:${refreshTick}` : null,
+    () => loadWallet(userId!),
+  );
 
   useEffect(() => {
     if (session.status === "none") router.replace("/");
@@ -57,6 +68,7 @@ export default function TransferPage() {
   }
 
   const { persona } = session;
+  const currentBalance = wallet.status === "ready" ? wallet.data.balance : 0;
 
   async function handleInspect(e: FormEvent) {
     e.preventDefault();
@@ -89,6 +101,10 @@ export default function TransferPage() {
         note: note.trim(),
       });
       setReasonC("");
+      setInputCodeC("");
+      setExpectedCodeC(
+        level === "C" ? String(1000 + Math.floor(Math.random() * 9000)) : "",
+      );
       setCountdown(level === "C" ? 10 : 0);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không kết nối được Scam Guard.");
@@ -99,7 +115,18 @@ export default function TransferPage() {
 
   function handleConfirm() {
     if (!review || review.level === "D") return;
-    if (review.level === "C" && (countdown > 0 || !reasonC.trim())) return;
+    if (
+      review.level === "C" &&
+      (countdown > 0 || !reasonC.trim() || inputCodeC.trim() !== expectedCodeC)
+    ) {
+      return;
+    }
+    if (wallet.status === "ready" && review.amount > currentBalance) {
+      setError(
+        `Số dư ví khả dụng không đủ (hiện còn ${formatVND(currentBalance)}).`,
+      );
+      return;
+    }
 
     recordTransfer(persona.user_id, {
       recipientName: review.recipientName,
@@ -108,6 +135,7 @@ export default function TransferPage() {
       note: review.note,
       level: review.level,
     });
+    setRefreshTick((t) => t + 1);
     setDoneMsg(
       `Đã ghi nhận chuyển ${formatVND(review.amount)} tới ${review.recipientName} (mô phỏng · Mức ${review.level}).`,
     );
@@ -127,6 +155,11 @@ export default function TransferPage() {
           Chuyển tiền an toàn
         </h1>
       </div>
+
+      <p className="mb-3 text-[12px] text-muted">
+        Số dư ví khả dụng:{" "}
+        <strong className="text-ink">{formatVND(currentBalance)}</strong>
+      </p>
 
       {doneMsg ? (
         <p className="mb-4 rounded-[14px] bg-success-soft px-4 py-3 text-[13px] font-medium text-success">
@@ -295,17 +328,36 @@ export default function TransferPage() {
           ) : (
             <div className="mt-3 flex flex-col gap-3">
               {review.level === "C" ? (
-                <div>
-                  <label className="mb-1 block text-[12px] font-medium text-ink">
-                    Nhập lý do chuyển khoản (bắt buộc với Mức C):
-                  </label>
-                  <input
-                    type="text"
-                    value={reasonC}
-                    onChange={(e) => setReasonC(e.target.value)}
-                    placeholder="Ví dụ: Đóng học phí / gửi người thân..."
-                    className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
-                  />
+                <div className="flex flex-col gap-2.5">
+                  <div>
+                    <label className="mb-1 block text-[12px] font-medium text-ink">
+                      Bạn chuyển khoản này để làm gì? (bắt buộc với Mức C):
+                    </label>
+                    <input
+                      type="text"
+                      value={reasonC}
+                      onChange={(e) => setReasonC(e.target.value)}
+                      placeholder="Ví dụ: Đóng học phí / gửi người thân..."
+                      className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[12px] font-medium text-ink">
+                      Nhập mã xác nhận giả lập{" "}
+                      <span className="rounded bg-blush-50 px-1.5 py-0.5 font-mono font-bold text-rose-deep">
+                        {expectedCodeC}
+                      </span>
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={4}
+                      value={inputCodeC}
+                      onChange={(e) => setInputCodeC(e.target.value)}
+                      placeholder="Nhập 4 chữ số ở trên"
+                      className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 font-mono text-[13px] tracking-widest text-ink outline-none focus:border-rose"
+                    />
+                  </div>
                 </div>
               ) : null}
 
@@ -321,7 +373,10 @@ export default function TransferPage() {
                   type="button"
                   onClick={handleConfirm}
                   disabled={
-                    review.level === "C" && (countdown > 0 || !reasonC.trim())
+                    review.level === "C" &&
+                    (countdown > 0 ||
+                      !reasonC.trim() ||
+                      inputCodeC.trim() !== expectedCodeC)
                   }
                   className="h-11 rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
                 >

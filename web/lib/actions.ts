@@ -1,6 +1,8 @@
 "use client";
 
-import type { Piggybank, Transaction, Wallet } from "@/lib/types";
+import type { Category, Piggybank, Transaction, Wallet } from "@/lib/types";
+
+export type BillItem = Wallet["upcoming_bills"][number];
 
 export interface SimulatedInstallment {
   id: string;
@@ -29,6 +31,36 @@ export interface SimulatedTopupEvent {
   createdAt: string;
 }
 
+export interface TransactionEdit {
+  counterparty: string;
+  amount: number;
+  category: Category;
+  note: string;
+}
+
+export type ReminderRepeat = "once" | "daily" | "weekly" | "monthly";
+
+export interface ReminderItem {
+  id: string;
+  title: string;
+  schedule: string;
+  time?: string; // "HH:mm"
+  repeatType?: ReminderRepeat;
+  weekdays?: number[]; // 0 = CN, 1 = T2 ... 6 = T7
+  monthDays?: number[]; // 1..31
+  onceDate?: string; // YYYY-MM-DD
+  enabled: boolean;
+}
+
+export interface AppNotification {
+  id: string;
+  title: string;
+  detail: string;
+  tone: "info" | "warning" | "danger" | "success";
+  createdAt: string;
+  read: boolean;
+}
+
 export interface SessionOverlay {
   extraPiggies: Piggybank[];
   piggyTopups: Record<string, number>;
@@ -37,7 +69,31 @@ export interface SessionOverlay {
   topupEvents: SimulatedTopupEvent[];
   installments: SimulatedInstallment[];
   transfers: SimulatedTransfer[];
+  manualTransactions: Transaction[];
+  txEdits: Record<string, TransactionEdit>;
+  deletedTxIds: string[];
+  paidBillIds: string[];
+  reminders: ReminderItem[];
+  notifications: AppNotification[];
+  triggeredReminderKeys: string[];
 }
+
+const DEFAULT_REMINDERS: ReminderItem[] = [
+  {
+    id: "rem_piggy_weekly",
+    title: "Nạp heo đất hàng tuần",
+    schedule: "Chủ nhật · 20:00",
+    time: "20:00",
+    enabled: true,
+  },
+  {
+    id: "rem_bill_monthly",
+    title: "Kiểm tra hóa đơn điện nước & nhà mạng",
+    schedule: "Hàng ngày · 09:00",
+    time: "09:00",
+    enabled: true,
+  },
+];
 
 const EMPTY_OVERLAY: SessionOverlay = {
   extraPiggies: [],
@@ -47,6 +103,13 @@ const EMPTY_OVERLAY: SessionOverlay = {
   topupEvents: [],
   installments: [],
   transfers: [],
+  manualTransactions: [],
+  txEdits: {},
+  deletedTxIds: [],
+  paidBillIds: [],
+  reminders: DEFAULT_REMINDERS,
+  notifications: [],
+  triggeredReminderKeys: [],
 };
 
 function keyOf(userId: string): string {
@@ -67,6 +130,13 @@ export function loadOverlay(userId: string): SessionOverlay {
       topupEvents: parsed.topupEvents ?? [],
       installments: parsed.installments ?? [],
       transfers: parsed.transfers ?? [],
+      manualTransactions: parsed.manualTransactions ?? [],
+      txEdits: parsed.txEdits ?? {},
+      deletedTxIds: parsed.deletedTxIds ?? [],
+      paidBillIds: parsed.paidBillIds ?? [],
+      reminders: parsed.reminders ?? DEFAULT_REMINDERS,
+      notifications: parsed.notifications ?? [],
+      triggeredReminderKeys: parsed.triggeredReminderKeys ?? [],
     };
   } catch {
     return EMPTY_OVERLAY;
@@ -82,6 +152,119 @@ export function saveOverlay(userId: string, overlay: SessionOverlay): void {
   }
 }
 
+export const NOTIFY_EVENT = "alune:notify";
+
+function emitNotify(latest?: AppNotification): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(NOTIFY_EVENT, { detail: latest ?? null }));
+}
+
+export function pushNotification(
+  userId: string,
+  item: Omit<AppNotification, "id" | "createdAt" | "read">,
+): AppNotification {
+  const overlay = loadOverlay(userId);
+  const created: AppNotification = {
+    ...item,
+    id: `ntf_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+    createdAt: new Date().toISOString(),
+    read: false,
+  };
+  saveOverlay(userId, {
+    ...overlay,
+    notifications: [created, ...overlay.notifications].slice(0, 40),
+  });
+  emitNotify(created);
+  return created;
+}
+
+export function markNotificationRead(userId: string, id: string): void {
+  const overlay = loadOverlay(userId);
+  saveOverlay(userId, {
+    ...overlay,
+    notifications: overlay.notifications.map((n) =>
+      n.id === id ? { ...n, read: true } : n,
+    ),
+  });
+  emitNotify();
+}
+
+export function markAllNotificationsRead(userId: string): void {
+  const overlay = loadOverlay(userId);
+  saveOverlay(userId, {
+    ...overlay,
+    notifications: overlay.notifications.map((n) => ({ ...n, read: true })),
+  });
+  emitNotify();
+}
+
+export function clearNotifications(userId: string): void {
+  const overlay = loadOverlay(userId);
+  saveOverlay(userId, {
+    ...overlay,
+    notifications: [],
+  });
+  emitNotify();
+}
+
+/** Kiểm tra các lịch nhắc đang bật có trùng giờ hiện tại (HH:mm) chưa. */
+export function checkDueReminders(userId: string): AppNotification | null {
+  const overlay = loadOverlay(userId);
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  const hhmm = `${hh}:${mm}`;
+  const dayKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+  let fired: AppNotification | null = null;
+  let updatedKeys = overlay.triggeredReminderKeys;
+  let changed = false;
+
+  for (const rem of overlay.reminders) {
+    if (!rem.enabled) continue;
+    const matchTime =
+      rem.time === hhmm || (!rem.time && rem.schedule.includes(hhmm));
+    if (!matchTime) continue;
+
+    // Kiểm tra thêm đúng ngày / thứ nếu có cấu hình chi tiết
+    if (rem.repeatType === "weekly" && rem.weekdays && rem.weekdays.length > 0) {
+      if (!rem.weekdays.includes(now.getDay())) continue;
+    } else if (
+      rem.repeatType === "monthly" &&
+      rem.monthDays &&
+      rem.monthDays.length > 0
+    ) {
+      if (!rem.monthDays.includes(now.getDate())) continue;
+    } else if (rem.repeatType === "once" && rem.onceDate) {
+      if (rem.onceDate !== dayKey) continue;
+    }
+
+    const triggerKey = `${rem.id}@${dayKey}_${hhmm}`;
+    if (updatedKeys.includes(triggerKey)) continue;
+
+    updatedKeys = [triggerKey, ...updatedKeys].slice(0, 60);
+    changed = true;
+    fired = {
+      id: `ntf_rem_${Date.now().toString(36)}`,
+      title: `🔔 Đến giờ nhắc: ${rem.title}`,
+      detail: `Lịch nhắc "${rem.title}" (${rem.schedule}) đã đến giờ lúc ${hhmm}. Hãy kiểm tra và thực hiện ngay nhé!`,
+      tone: "warning",
+      createdAt: now.toISOString(),
+      read: false,
+    };
+  }
+
+  if (changed && fired) {
+    saveOverlay(userId, {
+      ...overlay,
+      triggeredReminderKeys: updatedKeys,
+      notifications: [fired, ...overlay.notifications].slice(0, 40),
+    });
+    emitNotify(fired);
+  }
+  return fired;
+}
+
 export function resetOverlay(userId: string): void {
   if (typeof window === "undefined") return;
   try {
@@ -89,6 +272,7 @@ export function resetOverlay(userId: string): void {
   } catch {
     // ignore
   }
+  emitNotify();
 }
 
 export function addSimulatedPiggy(
@@ -101,7 +285,7 @@ export function addSimulatedPiggy(
   const created: Piggybank = {
     piggy_id: `pg_sim_${Date.now().toString(36)}`,
     goal_name: goalName,
-    goal_amount: Math.max(100_000, Math.round(goalAmount)),
+    goal_amount: Math.max(10_000, Math.round(goalAmount)),
     saved_amount: Math.max(0, Math.round(initialSaved)),
   };
   saveOverlay(userId, {
@@ -149,7 +333,6 @@ export function topupPiggy(
       ...overlay.topupEvents,
     ];
   } else if (delta < 0) {
-    // Hoàn tác lần nạp gần nhất của heo đất này
     const idx = overlay.topupEvents.findIndex(
       (e) => e.piggyId === piggyId && e.amount === Math.abs(delta),
     );
@@ -169,6 +352,13 @@ export function topupPiggy(
     },
     topupEvents: nextEvents,
   });
+  if (delta > 0) {
+    pushNotification(userId, {
+      title: `🐷 Nạp heo đất −${delta.toLocaleString("vi-VN")}đ`,
+      detail: `Bạn vừa nạp ${delta.toLocaleString("vi-VN")}đ vào heo đất "${piggyName}" từ số dư ví.`,
+      tone: "info",
+    });
+  }
   return createdId;
 }
 
@@ -238,10 +428,174 @@ export function recordTransfer(
     ...overlay,
     transfers: [created, ...overlay.transfers],
   });
+  pushNotification(userId, {
+    title: `💸 Biến động số dư −${tx.amount.toLocaleString("vi-VN")}đ`,
+    detail: `Đã chuyển ${tx.amount.toLocaleString("vi-VN")}đ tới ${tx.recipientName} (STK: ${tx.recipientAccount})${tx.note ? ` · Nội dung: ${tx.note}` : ""}.`,
+    tone: "warning",
+  });
   return created;
 }
 
-/** Áp lớp phủ hành động mô phỏng (nạp heo, chuyển tiền) lên số dư & danh sách heo đất. */
+export function addManualTransaction(
+  userId: string,
+  tx: Omit<Transaction, "tx_id">,
+): Transaction {
+  const overlay = loadOverlay(userId);
+  const created: Transaction = {
+    ...tx,
+    tx_id: `tx_manual_${Date.now().toString(36)}`,
+  };
+  saveOverlay(userId, {
+    ...overlay,
+    manualTransactions: [created, ...overlay.manualTransactions],
+  });
+  const abs = Math.abs(tx.amount).toLocaleString("vi-VN");
+  if (tx.amount < 0) {
+    pushNotification(userId, {
+      title: `💳 Chi tiêu mới −${abs}đ`,
+      detail: `Khoản chi "${tx.counterparty}" trị giá ${abs}đ đã được trừ vào số dư ví${tx.note ? ` (${tx.note})` : ""}.`,
+      tone: "warning",
+    });
+  } else {
+    pushNotification(userId, {
+      title: `💰 Tiền vào ví +${abs}đ`,
+      detail: `Đã ghi nhận khoản thu "${tx.counterparty}" trị giá ${abs}đ vào số dư ví.`,
+      tone: "success",
+    });
+  }
+  return created;
+}
+
+export function editTransaction(
+  userId: string,
+  txId: string,
+  patch: TransactionEdit,
+): void {
+  const overlay = loadOverlay(userId);
+  const nextManual = overlay.manualTransactions.map((t) =>
+    t.tx_id === txId ? { ...t, ...patch } : t,
+  );
+  saveOverlay(userId, {
+    ...overlay,
+    manualTransactions: nextManual,
+    txEdits: {
+      ...overlay.txEdits,
+      [txId]: patch,
+    },
+  });
+}
+
+export function deleteTransaction(userId: string, txId: string): void {
+  const overlay = loadOverlay(userId);
+  const nextEdits = { ...overlay.txEdits };
+  delete nextEdits[txId];
+
+  const isManual = overlay.manualTransactions.some((t) => t.tx_id === txId);
+  if (isManual) {
+    saveOverlay(userId, {
+      ...overlay,
+      txEdits: nextEdits,
+      manualTransactions: overlay.manualTransactions.filter(
+        (t) => t.tx_id !== txId,
+      ),
+    });
+    return;
+  }
+  if (!overlay.deletedTxIds.includes(txId)) {
+    saveOverlay(userId, {
+      ...overlay,
+      txEdits: nextEdits,
+      deletedTxIds: [...overlay.deletedTxIds, txId],
+    });
+  }
+}
+
+export function payBill(
+  userId: string,
+  bill: BillItem,
+  todayIso: string,
+): void {
+  const overlay = loadOverlay(userId);
+  if (overlay.paidBillIds.includes(bill.bill_id)) return;
+  const cat: Category = bill.biller.toLowerCase().includes("mạng")
+    ? "bill_phone"
+    : "bill_utility";
+  const tx: Transaction = {
+    tx_id: `tx_bill_${bill.bill_id}_${Date.now().toString(36)}`,
+    ts: `${todayIso}T11:00:00+07:00`,
+    amount: -Math.abs(bill.amount),
+    category: cat,
+    counterparty: bill.biller,
+    counterparty_type: "biller",
+    note: "Thanh toán hóa đơn đúng hạn (mô phỏng)",
+  };
+  saveOverlay(userId, {
+    ...overlay,
+    paidBillIds: [...overlay.paidBillIds, bill.bill_id],
+    manualTransactions: [tx, ...overlay.manualTransactions],
+  });
+  pushNotification(userId, {
+    title: `🧾 Đã trả hóa đơn −${Math.abs(bill.amount).toLocaleString("vi-VN")}đ`,
+    detail: `Hóa đơn "${bill.biller}" (${Math.abs(bill.amount).toLocaleString("vi-VN")}đ) đã được thanh toán đúng hạn từ ví.`,
+    tone: "success",
+  });
+}
+
+// ---------- Nhắc nhở ----------
+
+export function addReminder(
+  userId: string,
+  title: string,
+  schedule: string,
+  opts?: {
+    time?: string;
+    repeatType?: ReminderRepeat;
+    weekdays?: number[];
+    monthDays?: number[];
+    onceDate?: string;
+  },
+): ReminderItem {
+  const overlay = loadOverlay(userId);
+  const cleanTime = opts?.time?.trim() || undefined;
+  const created: ReminderItem = {
+    id: `rem_${Date.now().toString(36)}`,
+    title: title.trim(),
+    schedule:
+      schedule.trim() ||
+      (cleanTime ? `Hàng ngày · ${cleanTime}` : "Hàng ngày · 20:00"),
+    time: cleanTime,
+    repeatType: opts?.repeatType ?? "daily",
+    weekdays: opts?.weekdays,
+    monthDays: opts?.monthDays,
+    onceDate: opts?.onceDate,
+    enabled: true,
+  };
+  saveOverlay(userId, {
+    ...overlay,
+    reminders: [created, ...overlay.reminders],
+  });
+  return created;
+}
+
+export function toggleReminder(userId: string, id: string): void {
+  const overlay = loadOverlay(userId);
+  saveOverlay(userId, {
+    ...overlay,
+    reminders: overlay.reminders.map((r) =>
+      r.id === id ? { ...r, enabled: !r.enabled } : r,
+    ),
+  });
+}
+
+export function deleteReminder(userId: string, id: string): void {
+  const overlay = loadOverlay(userId);
+  saveOverlay(userId, {
+    ...overlay,
+    reminders: overlay.reminders.filter((r) => r.id !== id),
+  });
+}
+
+/** Áp lớp phủ hành động mô phỏng (nạp heo, chuyển tiền, thu/chi tự ghi) lên số dư & danh sách heo đất. */
 export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
   const overlay = loadOverlay(userId);
   const totalTopups = Object.values(overlay.piggyTopups).reduce(
@@ -249,6 +603,10 @@ export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
     0,
   );
   const totalTransfers = overlay.transfers.reduce((s, t) => s + t.amount, 0);
+  const manualDelta = overlay.manualTransactions.reduce(
+    (s, t) => s + t.amount,
+    0,
+  );
 
   const mergedPiggies = [...overlay.extraPiggies, ...base.piggybanks].map((p) => {
     const edited = overlay.piggyEdits[p.piggy_id];
@@ -260,21 +618,24 @@ export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
     };
   });
 
+  const paidBills = new Set(overlay.paidBillIds);
+
   return {
     ...base,
-    balance: Math.max(0, base.balance - totalTopups - totalTransfers),
+    balance: Math.max(0, base.balance + manualDelta - totalTopups - totalTransfers),
     piggybanks: mergedPiggies,
+    upcoming_bills: base.upcoming_bills.filter((b) => !paidBills.has(b.bill_id)),
   };
 }
 
-/** Chèn các giao dịch mô phỏng mới lên đầu lịch sử giao dịch. */
+/** Chèn giao dịch mới, áp chỉnh sửa và lọc bỏ các giao dịch đã xóa. */
 export function applyOverlayToTransactions(
   userId: string,
   base: Transaction[],
   todayIso: string,
 ): Transaction[] {
   const overlay = loadOverlay(userId);
-  const extra: Transaction[] = [];
+  const extra: Transaction[] = [...overlay.manualTransactions];
 
   for (const tr of overlay.transfers) {
     extra.push({
@@ -300,5 +661,11 @@ export function applyOverlayToTransactions(
     });
   }
 
-  return [...extra, ...base];
+  const deleted = new Set(overlay.deletedTxIds);
+  return [...extra, ...base]
+    .filter((tx) => !deleted.has(tx.tx_id))
+    .map((tx) => {
+      const patch = overlay.txEdits[tx.tx_id];
+      return patch ? { ...tx, ...patch } : tx;
+    });
 }
