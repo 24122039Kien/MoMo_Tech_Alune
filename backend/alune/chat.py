@@ -1,0 +1,145 @@
+"""
+What /api/chat does around the agent graph (flows.md 4 and 11):
+
+1. `prepare`: find the conversation of this session; if the previous turn asked for a price
+   (exit "clarify") and this message gives one, ask the graph the completed question.
+2. The graph runs (alune/llm/graph/build.py).
+3. `finish`: keep the evidence (for /api/evidence/{id}), remember a scam the user showed (the
+   action policy blocks a transfer to an account quoted in it), remember a pending clarify,
+   and turn the code's recommendation into a pending action the user must confirm.
+
+Database work is synchronous; the router runs it in a thread.
+"""
+
+import logging
+import re
+import uuid
+from datetime import timedelta
+
+from sqlalchemy.orm import Session
+
+from alune import clock
+from alune.actions import propose
+from alune.domain.money import parse_amount
+from alune.errors import AluneError
+from alune.llm.agents.router import rules_route
+from alune.llm.graph.build import TurnOutcome
+from alune.llm.tools import Toolbox
+from alune.models import Conversation, EvidenceRow, SessionEvent
+from alune.schemas import ActionRequest, PendingAction, ScamResult
+from alune.sessions import SessionContext
+from alune.wallet import load_view
+
+logger = logging.getLogger("alune.chat")
+
+CLARIFY_TTL = timedelta(minutes=10)
+_ACCOUNT = re.compile(r"(?<!\d)\d{8,16}(?!\d)")
+
+
+def prepare(
+    db: Session, ctx: SessionContext, conversation_id: str | None, message: str
+) -> tuple[str, str]:
+    """The conversation id, and the message to give the graph."""
+    conversation = db.get(Conversation, conversation_id) if conversation_id else None
+    if conversation is None or conversation.token_hash != ctx.token_hash:
+        conversation = Conversation(
+            conversation_id=f"c_{uuid.uuid4().hex[:12]}",
+            token_hash=ctx.token_hash,
+            pending_clarify=None,
+            updated_at=clock.now(),
+        )
+        db.add(conversation)
+        db.commit()
+        return conversation.conversation_id, message
+
+    pending = conversation.pending_clarify
+    if pending and clock.now().isoformat() <= pending["until"]:
+        alone = rules_route(message)
+        # "15 triệu" after "Mình muốn mua laptop": the price of the question asked before
+        if parse_amount(message) is not None and alone.intent not in ("scam", "purchase"):
+            message = f"{pending['message']} {message}"
+    conversation.pending_clarify = None
+    db.commit()
+    return conversation.conversation_id, message
+
+
+def record_scam(db: Session, ctx: SessionContext, scam: ScamResult, text: str) -> None:
+    """Accounts quoted in a risky message: a transfer to one of them is level D."""
+    db.add(
+        SessionEvent(
+            token_hash=ctx.token_hash,
+            kind="scam_check",
+            payload={
+                "check_id": scam.check_id,
+                "risk": scam.risk,
+                "scam_type": scam.scam_type,
+                "accounts": sorted(set(_ACCOUNT.findall(text))),
+            },
+            created_at=clock.now(),
+            undone=False,
+        )
+    )
+    db.commit()
+
+
+def _proposal(outcome: TurnOutcome, ctx: SessionContext, db: Session) -> ActionRequest | None:
+    rec = outcome.response.recommendation
+    route = outcome.route
+    if rec is None or route.amount is None:
+        return None
+    if rec.type == "installment":
+        return ActionRequest(
+            type="installment", amount=route.amount, option_id=rec.option_id, item=route.item
+        )
+    if rec.type == "snpl":
+        option = next((o for o in outcome.results.options if o.option_id == rec.option_id), None)
+        if option is None or not option.evidence_ids:
+            return None
+        detail = outcome.results.evidence[option.evidence_ids[0]].detail
+        weekly = int(detail.get("weekly") or option.monthly_payment // 4)
+        piggy_id = load_view(db, ctx).data.piggy["piggy_id"]
+        return ActionRequest(type="piggy_deposit", amount=weekly, piggy_id=piggy_id)
+    return None
+
+
+def finish(
+    db: Session,
+    ctx: SessionContext,
+    conversation_id: str,
+    graph_message: str,
+    outcome: TurnOutcome,
+    toolbox: Toolbox,
+) -> PendingAction | None:
+    now = clock.now()
+    for evidence in outcome.response.evidence.values():
+        db.merge(
+            EvidenceRow(
+                token_hash=ctx.token_hash,
+                evidence_id=evidence.evidence_id,
+                data=evidence.model_dump(mode="json"),
+                created_at=now,
+            )
+        )
+    conversation = db.get(Conversation, conversation_id)
+    if conversation is not None:
+        conversation.updated_at = now
+        if outcome.response.meta.exit == "clarify":
+            conversation.pending_clarify = {
+                "message": graph_message,
+                "until": (now + CLARIFY_TTL).isoformat(),
+            }
+    db.commit()
+
+    scam = outcome.results.scam
+    if scam is not None and scam.risk != "low":
+        record_scam(db, ctx, scam, graph_message)
+
+    request = _proposal(outcome, ctx, db)
+    if request is None:
+        return None
+    try:
+        return propose(db, ctx, request, toolbox, origin="assistant")
+    except AluneError as error:  # e.g. not enough balance for the first piggy deposit
+        logger.info("no_pending_action code=%s", error.code)
+        db.rollback()
+        return None
