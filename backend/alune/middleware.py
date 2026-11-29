@@ -12,13 +12,15 @@ from __future__ import annotations
 
 import logging
 import time
-import uuid
 from collections import defaultdict
 from dataclasses import dataclass, field
 
 from fastapi import Request, Response
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.types import ASGIApp
+
+from alune import observability
+from alune.config import get_settings
 
 logger = logging.getLogger("alune.middleware")
 
@@ -31,9 +33,20 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
     """Thêm X-Request-ID vào request (nếu chưa có) và response."""
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
-        req_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())[:8]
+        req_id = observability.new_request_id(request.headers.get("X-Request-ID"))
         request.state.request_id = req_id
-        response = await call_next(request)
+        settings = get_settings()
+        id_token = observability.request_id.set(req_id)
+        debug_token = observability.show_debug.set(
+            observability.may_see_debug(
+                settings.app_env, settings.admin_key, request.headers.get("X-Admin-Key")
+            )
+        )
+        try:
+            response = await call_next(request)
+        finally:
+            observability.request_id.reset(id_token)
+            observability.show_debug.reset(debug_token)
         response.headers["X-Request-ID"] = req_id
         return response
 

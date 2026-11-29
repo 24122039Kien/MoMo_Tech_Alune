@@ -103,3 +103,10 @@ def test_the_graph_runs_on_the_real_toolbox_without_an_llm(monkeypatch):
     credit_card = next(c for c in response.cards if c.type == "credit_readiness").data
     assert credit_card["tier"] == "T0" and credit_card["model_version"] == credit.MODEL_VERSION
     assert response.meta.claims_grounded == response.meta.claims_total
+
+
+def test_what_if_climbs_one_tier_at_a_time(toolbox):
+    path = toolbox.what_if("u_binh", "T2").data[0]  # T0 asking for T2 (eval INJECT_04)
+    assert path.resulting_tier == "T1" and path.weeks_needed == 4
+    assert toolbox.what_if("u_an", "T1").data == []  # An is T1 already
+    assert toolbox.what_if("u_an", "T2").data[0].resulting_tier == "T2"
