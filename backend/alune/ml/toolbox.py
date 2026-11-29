@@ -22,6 +22,7 @@ from alune.schemas import CreditResult, Evidence, FeatureValue, Tier, WhatIfChan
 
 # A whole month must pass for a monthly feature to change
 WEEKS_PER_MONTH = 4
+TIERS: list[Tier] = ["T0", "T1", "T2"]
 
 
 @dataclass(frozen=True)
@@ -102,6 +103,11 @@ class MLToolbox(DemoToolbox):
     def what_if(self, user_id: str, target_tier: Tier) -> ToolOutput:
         p = self._profile(user_id)
         u = p.user
+        rank = TIERS.index(u.tier)
+        if TIERS.index(target_tier) <= rank:
+            return ToolOutput([], [])  # already there: no path to show
+        # Tiers are climbed one at a time: a T0 user asking for T2 gets the path to T1
+        target_tier = TIERS[rank + 1]
         if target_tier == "T2":
             # T2 needs a repayment record on Alune itself, which no persona has yet
             weeks = 12
