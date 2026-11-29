@@ -34,6 +34,7 @@ from alune.errors import install_error_handlers
 from alune.keepalive import start_keepalive
 from alune.llm.providers.registry import get_gateway
 from alune.middleware import RateLimitMiddleware, RequestIDMiddleware
+from alune.observability import setup_logging
 from alune.routers import meta
 
 
@@ -59,6 +60,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     settings = get_settings()
+    setup_logging(settings.log_format or ("json" if settings.app_env == "prod" else "text"))
     app = FastAPI(title="Alune API", version=__version__, lifespan=lifespan)
 
     # ── Middleware (thứ tự: ngoài → trong) ───────────────────────────────────
@@ -68,6 +70,8 @@ def create_app() -> FastAPI:
         allow_origins=settings.cors_origins,
         allow_methods=["*"],
         allow_headers=["*"],
+        # the web shows it as the support code of a failed request
+        expose_headers=["X-Request-ID"],
     )
     # 2. Rate Limit — đọc từ env để dễ điều chỉnh theo Render tier
     app.add_middleware(
