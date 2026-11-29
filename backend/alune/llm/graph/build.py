@@ -19,7 +19,7 @@ import logging
 import time
 import uuid
 from dataclasses import dataclass
-from functools import lru_cache
+from functools import lru_cache, partial
 from typing import Literal
 
 from alune.errors import AluneError
@@ -32,6 +32,7 @@ from alune.llm.judge import judge, judge_passes, judge_prompt
 from alune.llm.prompts import load_prompt
 from alune.llm.tools import Toolbox, ToolRunner
 from alune.llm.verifier import VerifyReport, verify
+from alune.scam import guard
 from alune.schemas import AnswerBlock, Card, ChatMeta, ChatResponse, Recommendation
 
 logger = logging.getLogger("alune.agents")
@@ -79,7 +80,12 @@ class Orchestrator:
         state.mark(f"router[{state.route.source}]", started)
 
         runner = ToolRunner(
-            self.toolbox, user_id, state.results, state.route.amount, state.route.item
+            self.toolbox,
+            user_id,
+            state.results,
+            state.route.amount,
+            state.route.item,
+            scam_review=partial(guard.review, self.llm, state.deadline),
         )
         if state.route.agents:
             if cfg.mode == "multi":
