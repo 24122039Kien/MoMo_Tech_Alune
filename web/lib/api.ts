@@ -25,13 +25,29 @@ export function getApiUrl(): string {
 
 export const API_URL = ENV_API_URL;
 
+async function extractErrorMessage(res: Response, fallback: string): Promise<string> {
+  const headerReqId = res.headers.get("X-Request-ID");
+  try {
+    const data = (await res.json()) as {
+      detail?: string;
+      message?: string;
+      error?: { message_vi?: string; request_id?: string };
+    };
+    const msg = data.error?.message_vi ?? data.message ?? data.detail ?? fallback;
+    const reqId = data.error?.request_id ?? headerReqId;
+    return reqId ? `${msg} (mã #${reqId})` : msg;
+  } catch {
+    return headerReqId ? `${fallback} (mã #${headerReqId})` : fallback;
+  }
+}
+
 export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${getApiUrl()}${path}`, {
     ...init,
     headers: { Accept: "application/json", ...init?.headers },
   });
   if (!res.ok) {
-    throw new Error(`GET ${path} failed with status ${res.status}`);
+    throw new Error(await extractErrorMessage(res, `GET ${path} thất bại (${res.status})`));
   }
   return (await res.json()) as T;
 }
@@ -55,14 +71,7 @@ export async function apiPost<T>(
     signal,
   });
   if (!res.ok) {
-    let detail = `POST ${path} failed with status ${res.status}`;
-    try {
-      const data = (await res.json()) as { detail?: string; message?: string };
-      if (data.message || data.detail) detail = data.message ?? data.detail ?? detail;
-    } catch {
-      // ignore json parse error
-    }
-    throw new Error(detail);
+    throw new Error(await extractErrorMessage(res, `POST ${path} thất bại (${res.status})`));
   }
   return (await res.json()) as T;
 }
