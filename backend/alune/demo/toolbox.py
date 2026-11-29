@@ -78,10 +78,15 @@ def _tx_ids(user_id: str, feature: str, count: int) -> list[str]:
 
 
 class DemoToolbox:
+    """Subclasses (alune/ml/toolbox.py) replace the users and the scoring, keeping the rest."""
+
+    def _user(self, user_id: str) -> DemoUser:
+        return _user(user_id)
+
     # ----- features and score ----- #
 
     def _features(self, user_id: str) -> list[FeatureValue]:
-        u = _user(user_id)
+        u = self._user(user_id)
         rows = [
             ("income_months_active", f"{u.income_months}/6 tháng có thu nhập",
              u.income_months, "months", False, u.income_months),
@@ -114,7 +119,7 @@ class DemoToolbox:
         return ToolOutput(features, [_feature_evidence(f) for f in features])
 
     def score_user(self, user_id: str) -> ToolOutput:
-        u = _user(user_id)
+        u = self._user(user_id)
         features = {f.name: f for f in self._features(user_id)}
         factors: list[Factor] = []
 
@@ -166,7 +171,7 @@ class DemoToolbox:
     # ----- decision and plan ----- #
 
     def decide(self, user_id: str, amount: Money) -> ToolOutput:
-        u = _user(user_id)
+        u = self._user(user_id)
         limit = TIER_LIMIT[u.tier]
         reasons: list[Reason] = []
         if u.tier == "T0":
@@ -206,7 +211,7 @@ class DemoToolbox:
         return ToolOutput(decision, [evidence])
 
     def plan_purchase(self, user_id: str, amount: Money, item: str) -> ToolOutput:
-        u = _user(user_id)
+        u = self._user(user_id)
         decision: Decision = self.decide(user_id, amount).data
         income_ev = _feature_evidence(
             next(f for f in self._features(user_id) if f.name == "income_min_6m")
@@ -275,7 +280,7 @@ class DemoToolbox:
         return ToolOutput(options, evidence)
 
     def what_if(self, user_id: str, target_tier: Tier) -> ToolOutput:
-        u = _user(user_id)
+        u = self._user(user_id)
         if target_tier == "T1":
             weekly, weeks = 100_000, 6
             changes = [
@@ -313,7 +318,7 @@ class DemoToolbox:
     # ----- scam ----- #
 
     def scam_check(self, user_id: str, text: str) -> ToolOutput:
-        _user(user_id)
+        self._user(user_id)
         return guard.scam_check(text)
 
 

@@ -32,7 +32,11 @@ ENV PATH="/opt/venv/bin:$PATH" \
     APP_ENV=prod \
     PORT=8000
 
-RUN useradd --system --create-home --uid 10001 app
+# LightGBM needs the OpenMP runtime, which the slim image does not have
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --create-home --uid 10001 app
 WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 # Demo database and model artifacts, when they exist (built by scripts, see README)
