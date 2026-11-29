@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
-import { HealthBadge } from "@/components/HealthBadge";
 import { Badge, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import {
@@ -418,7 +417,6 @@ export default function ChatPage() {
             Trợ lý AI kèm bằng chứng · Dữ liệu mô phỏng
           </p>
         </div>
-        <HealthBadge />
       </header>
 
       {/* Level A Undo Toast / Confirmed Notice */}
