@@ -38,11 +38,17 @@ export interface TransactionEdit {
   note: string;
 }
 
+export type ReminderRepeat = "once" | "daily" | "weekly" | "monthly";
+
 export interface ReminderItem {
   id: string;
   title: string;
   schedule: string;
-  time?: string; // "HH:mm" để tự kích hoạt thông báo đúng giờ
+  time?: string; // "HH:mm"
+  repeatType?: ReminderRepeat;
+  weekdays?: number[]; // 0 = CN, 1 = T2 ... 6 = T7
+  monthDays?: number[]; // 1..31
+  onceDate?: string; // YYYY-MM-DD
   enabled: boolean;
 }
 
@@ -217,9 +223,21 @@ export function checkDueReminders(userId: string): AppNotification | null {
   for (const rem of overlay.reminders) {
     if (!rem.enabled) continue;
     const matchTime =
-      rem.time === hhmm ||
-      (!rem.time && rem.schedule.includes(hhmm));
+      rem.time === hhmm || (!rem.time && rem.schedule.includes(hhmm));
     if (!matchTime) continue;
+
+    // Kiểm tra thêm đúng ngày / thứ nếu có cấu hình chi tiết
+    if (rem.repeatType === "weekly" && rem.weekdays && rem.weekdays.length > 0) {
+      if (!rem.weekdays.includes(now.getDay())) continue;
+    } else if (
+      rem.repeatType === "monthly" &&
+      rem.monthDays &&
+      rem.monthDays.length > 0
+    ) {
+      if (!rem.monthDays.includes(now.getDate())) continue;
+    } else if (rem.repeatType === "once" && rem.onceDate) {
+      if (rem.onceDate !== dayKey) continue;
+    }
 
     const triggerKey = `${rem.id}@${dayKey}_${hhmm}`;
     if (updatedKeys.includes(triggerKey)) continue;
@@ -529,15 +547,27 @@ export function addReminder(
   userId: string,
   title: string,
   schedule: string,
-  time?: string,
+  opts?: {
+    time?: string;
+    repeatType?: ReminderRepeat;
+    weekdays?: number[];
+    monthDays?: number[];
+    onceDate?: string;
+  },
 ): ReminderItem {
   const overlay = loadOverlay(userId);
-  const cleanTime = time?.trim() || undefined;
+  const cleanTime = opts?.time?.trim() || undefined;
   const created: ReminderItem = {
     id: `rem_${Date.now().toString(36)}`,
     title: title.trim(),
-    schedule: schedule.trim() || (cleanTime ? `Hàng ngày · ${cleanTime}` : "Hàng ngày · 20:00"),
+    schedule:
+      schedule.trim() ||
+      (cleanTime ? `Hàng ngày · ${cleanTime}` : "Hàng ngày · 20:00"),
     time: cleanTime,
+    repeatType: opts?.repeatType ?? "daily",
+    weekdays: opts?.weekdays,
+    monthDays: opts?.monthDays,
+    onceDate: opts?.onceDate,
     enabled: true,
   };
   saveOverlay(userId, {
