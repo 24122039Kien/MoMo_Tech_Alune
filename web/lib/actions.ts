@@ -318,10 +318,14 @@ export function editTransaction(
 
 export function deleteTransaction(userId: string, txId: string): void {
   const overlay = loadOverlay(userId);
+  const nextEdits = { ...overlay.txEdits };
+  delete nextEdits[txId];
+
   const isManual = overlay.manualTransactions.some((t) => t.tx_id === txId);
   if (isManual) {
     saveOverlay(userId, {
       ...overlay,
+      txEdits: nextEdits,
       manualTransactions: overlay.manualTransactions.filter(
         (t) => t.tx_id !== txId,
       ),
@@ -331,6 +335,7 @@ export function deleteTransaction(userId: string, txId: string): void {
   if (!overlay.deletedTxIds.includes(txId)) {
     saveOverlay(userId, {
       ...overlay,
+      txEdits: nextEdits,
       deletedTxIds: [...overlay.deletedTxIds, txId],
     });
   }
