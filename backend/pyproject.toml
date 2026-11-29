@@ -18,6 +18,9 @@ dependencies = [
     # ML_IMPL=real: the credit model (alune/ml/scoring/credit.py)
     "numpy>=2.0",
     "lightgbm>=4.6",
+    # Scam Guard small model: the version it was trained and pickled with
+    "scikit-learn==1.6.1",
+    "joblib>=1.4",
 ]
 
 [project.optional-dependencies]
@@ -33,7 +36,7 @@ include = ["alune*"]
 [tool.setuptools.package-data]
 # llm_providers.yaml, the prompts and the scam rules must ship with the package (Docker
 # installs it non-editable)
-alune = ["llm/*.yaml", "llm/prompts/*.md", "scam/*.yaml", "ml/artifacts/*/*"]
+alune = ["llm/*.yaml", "llm/prompts/*.md", "scam/*.yaml", "ml/artifacts/*/*", "scam/artifacts/*"]
 
 [tool.ruff]
 line-length = 100

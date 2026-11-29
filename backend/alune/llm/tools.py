@@ -12,7 +12,7 @@ Rules the runner enforces whatever the model asks:
 import asyncio
 import json
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -129,8 +129,11 @@ class ToolRunner:
         results: ToolResults,
         amount: Money | None = None,
         item: str | None = None,
+        scam_review: Callable[[str, ToolOutput], Awaitable[ToolOutput]] | None = None,
     ):
         self.toolbox = toolbox
+        # Scam Guard's LLM and model tiers (alune/scam/guard.py review)
+        self.scam_review = scam_review
         self.user_id = user_id
         self.results = results
         self.amount = amount
@@ -143,14 +146,20 @@ class ToolRunner:
         key = f"{name}:{json.dumps(kwargs, sort_keys=True, ensure_ascii=False)}"
         task = self._cache.get(key)
         if task is None:
-            function: Callable[..., ToolOutput] = getattr(self.toolbox, name)
-            # ML may be CPU-bound (SHAP): a thread keeps the other agents running
-            task = asyncio.ensure_future(asyncio.to_thread(function, self.user_id, **kwargs))
+            task = asyncio.ensure_future(self._run(name, kwargs))
             self._cache[key] = task
             output = await task
             self._record(name, output)
             return output
         return await task
+
+    async def _run(self, name: str, kwargs: dict[str, Any]) -> ToolOutput:
+        function: Callable[..., ToolOutput] = getattr(self.toolbox, name)
+        # ML may be CPU-bound (SHAP): a thread keeps the other agents running
+        output = await asyncio.to_thread(function, self.user_id, **kwargs)
+        if name == "scam_check" and self.scam_review is not None:
+            output = await self.scam_review(kwargs["text"], output)
+        return output
 
     async def call_for_model(self, name: str, raw_arguments: str) -> tuple[str, list[str]]:
         """A tool call asked by a model: the JSON to send back, and the evidence ids."""
