@@ -1,0 +1,109 @@
+[    7.2s] environment {"python": "3.13.18", "platform": "Linux-6.18.55+-x86_64-with-glibc2.39", "cpus": 4, "numpy": "2.1.3", "pandas": "2.3.3", "pyarrow": "23.0.1", "sklearn": "1.6.1", "lightgbm": "4.6.0", "optuna": "5.1.0", "matplotlib": "3.10.0", "huggingface_hub": "1.33.0", "ram_gb": 33.7, "disk_free_gb_tmp": 2698.4, "disk_free_gb_working": 20.9}
+[   12.3s] downloaded train_002.parquet 167 MB
+[   13.8s] downloaded train_001.parquet 166 MB
+[   14.2s] downloaded train_000.parquet 165 MB
+[   15.4s] downloaded train_003.parquet 166 MB
+[   16.2s] downloaded train_004.parquet 166 MB
+[   16.9s] downloaded train_005.parquet 165 MB
+[   18.0s] downloaded train_006.parquet 165 MB
+[   19.0s] downloaded train_007.parquet 166 MB
+[   19.3s] downloaded train_008.parquet 166 MB
+[   20.3s] downloaded train_009.parquet 166 MB
+[   21.5s] downloaded train_010.parquet 166 MB
+[   21.8s] downloaded train_011.parquet 166 MB
+[   23.9s] downloaded train_012.parquet 166 MB
+[   24.0s] downloaded train_014.parquet 166 MB
+[   25.0s] downloaded train_013.parquet 166 MB
+[   25.3s] downloaded train_015.parquet 166 MB
+[   28.3s] downloaded train_016.parquet 167 MB
+[   28.3s] downloaded train_019.parquet 166 MB
+[   28.5s] downloaded train_018.parquet 166 MB
+[   28.5s] downloaded train_017.parquet 165 MB
+[   31.8s] downloaded train_021.parquet 165 MB
+[   31.8s] downloaded train_020.parquet 165 MB
+[   34.1s] downloaded train_022.parquet 167 MB
+[   34.6s] downloaded train_023.parquet 165 MB
+[   34.7s] downloaded train_025.parquet 165 MB
+[   34.8s] downloaded train_024.parquet 165 MB
+[   37.7s] downloaded train_028.parquet 165 MB
+[   37.8s] downloaded train_027.parquet 166 MB
+[   37.9s] downloaded train_026.parquet 166 MB
+[   40.4s] downloaded train_031.parquet 165 MB
+[   40.5s] downloaded train_029.parquet 166 MB
+[   40.5s] downloaded train_030.parquet 166 MB
+[   44.7s] downloaded train_033.parquet 166 MB
+[   44.8s] downloaded train_032.parquet 165 MB
+[   44.8s] downloaded train_034.parquet 165 MB
+[   44.8s] downloaded train_037.parquet 165 MB
+[   44.8s] downloaded train_035.parquet 166 MB
+[   44.9s] downloaded train_036.parquet 164 MB
+[   49.6s] downloaded train_043.parquet 164 MB
+[   49.6s] downloaded train_040.parquet 165 MB
+[   49.7s] downloaded train_038.parquet 166 MB
+[   49.7s] downloaded train_041.parquet 165 MB
+[   49.7s] downloaded train_042.parquet 164 MB
+[   49.7s] downloaded train_039.parquet 165 MB
+[   54.6s] downloaded train_047.parquet 165 MB
+[   54.6s] downloaded train_049.parquet 165 MB
+[   54.6s] downloaded train_044.parquet 165 MB
+[   54.7s] downloaded train_046.parquet 164 MB
+[   54.7s] downloaded train_048.parquet 164 MB
+[   54.7s] downloaded train_045.parquet 165 MB
+[   89.1s] features train_003.parquet 21840 apps 5408454 tx 73.1s
+[   91.2s] features train_001.parquet 22900 apps 5408970 tx 76.8s
+[   92.3s] features train_002.parquet 21827 apps 5409551 tx 79.2s
+[   93.8s] features train_000.parquet 22743 apps 5408648 tx 79.1s
+[  128.9s] features train_004.parquet 21390 apps 5409527 tx 39.2s
+[  132.5s] features train_007.parquet 19820 apps 5408835 tx 38.1s
+[  136.6s] features train_005.parquet 21542 apps 5408483 tx 44.9s
+[  138.3s] features train_006.parquet 20748 apps 5409654 tx 45.4s
+[  171.4s] features train_008.parquet 20839 apps 5408640 tx 42.0s
+[  175.2s] features train_009.parquet 19734 apps 5409238 tx 42.3s
+[  182.2s] features train_010.parquet 19801 apps 5409156 tx 44.9s
+[  183.5s] features train_011.parquet 19095 apps 5409053 tx 44.8s
+[  213.7s] features train_012.parquet 19401 apps 5408767 tx 41.7s
+[  218.8s] features train_014.parquet 21598 apps 5407024 tx 43.1s
+[  227.4s] features train_013.parquet 20264 apps 5408943 tx 44.8s
+[  228.4s] features train_015.parquet 20482 apps 5411151 tx 44.4s
+[  256.4s] features train_016.parquet 20048 apps 5408661 tx 42.2s
+[  261.2s] features train_019.parquet 19789 apps 5409148 tx 41.9s
+[  268.9s] features train_018.parquet 20306 apps 5409143 tx 41.0s
+[  270.6s] features train_017.parquet 19866 apps 5408895 tx 41.8s
+[  297.0s] features train_021.parquet 20301 apps 5408972 tx 40.1s
+[  302.8s] features train_020.parquet 20802 apps 5409235 tx 41.2s
+[  311.0s] features train_022.parquet 18921 apps 5408009 tx 41.7s
+[  313.3s] features train_023.parquet 19856 apps 5408623 tx 42.0s
+[  338.3s] features train_025.parquet 19846 apps 5408775 tx 40.8s
+[  346.0s] features train_024.parquet 19165 apps 5410141 tx 42.7s
+[  353.4s] features train_028.parquet 18956 apps 5408835 tx 41.1s
+[  355.0s] features train_027.parquet 18881 apps 5409193 tx 41.2s
+[  396.1s] features train_026.parquet 18155 apps 5409282 tx 57.3s
+[  408.7s] features train_031.parquet 18342 apps 5408997 tx 62.2s
+[  410.4s] features train_030.parquet 18895 apps 5408719 tx 55.0s
+[  411.8s] features train_029.parquet 18685 apps 5408978 tx 57.9s
+[  447.0s] features train_033.parquet 17944 apps 5408821 tx 50.5s
+[  456.6s] features train_032.parquet 21129 apps 5408930 tx 47.3s
+[  457.5s] features train_034.parquet 18065 apps 5409188 tx 46.7s
+[  459.3s] features train_037.parquet 16942 apps 5407620 tx 47.0s
+[  489.1s] features train_035.parquet 18746 apps 5409501 tx 41.6s
+[  498.7s] features train_036.parquet 17936 apps 5408918 tx 41.6s
+[  501.2s] features train_043.parquet 17625 apps 5409048 tx 43.2s
+[  502.9s] features train_040.parquet 17168 apps 5408687 tx 43.1s
+[  529.4s] features train_038.parquet 16930 apps 5409591 tx 39.9s
+[  543.5s] features train_041.parquet 17613 apps 5408494 tx 44.4s
+[  544.0s] features train_042.parquet 18687 apps 5409650 tx 42.3s
+[  545.3s] features train_039.parquet 17110 apps 5409846 tx 42.0s
+[  575.2s] features train_047.parquet 18186 apps 5409222 tx 45.3s
+[  586.4s] features train_044.parquet 18690 apps 5409068 tx 41.9s
+[  587.0s] features train_046.parquet 16068 apps 5409072 tx 41.2s
+[  587.2s] features train_049.parquet 15358 apps 5411030 tx 43.4s
+[  606.3s] features train_048.parquet 16414 apps 5407005 tx 30.8s
+[  613.1s] features train_045.parquet 18362 apps 5408674 tx 26.4s
+[  626.6s] feature table (963811, 160)
+[  626.7s] schema checks {"shards": 50, "applications": 963811, "transactions": 270450065, "default_rate": 0.027574908358588977, "duplicate_app_ids": 0, "apps_without_transactions": 0, "inner_app_id_match_min": 1.0, "hour_range": [0.0, 23.0], "days_before_range": [1.0, 359.0], "columns_in_parquet": ["app_id", "transactions", "product", "flag"], "products": {"0": 502629, "1": 263464, "2": 76485, "3": 64478, "4": 56755}, "tx_per_app_median": 177.0}
+[  634.0s] features: all 139 portable 16 dropped constant 19
+[  944.1s] logreg_all test {"auc": 0.7568198019259769, "pr_auc": 0.101281311017674, "ks": 0.3797211176644717, "brier": 0.02582650184463087, "logloss": 0.11346978047945469, "base_rate": 0.02757271883089597}
+[ 1008.3s] logreg_portable test {"auc": 0.6749406596169382, "pr_auc": 0.06331905250601016, "ks": 0.2685341837342871, "brier": 0.026454284820752856, "logloss": 0.12083764298444344, "base_rate": 0.02757271883089597}
+[ 3827.1s] optuna best {"best_params": {"num_leaves": 81, "min_child_samples": 194, "feature_fraction": 0.41235069657748147, "lambda_l2": 21.99905443150215}, "best_cv_auc": 0.780998474900886, "trials": 6}
+[24920.9s] lgbm_all test {"auc": 0.7865895456819172, "pr_auc": 0.12733904023666298, "ks": 0.4231710906501438, "brier": 0.025361050482605674, "logloss": 0.10961084247938929, "base_rate": 0.02757271883089597}
+[27620.0s] lgbm_portable test {"auc": 0.7021259189077129, "pr_auc": 0.07899969596065283, "ks": 0.2937911540913568, "brier": 0.026172188777731118, "logloss": 0.11812310932775433, "base_rate": 0.02757271883089597}

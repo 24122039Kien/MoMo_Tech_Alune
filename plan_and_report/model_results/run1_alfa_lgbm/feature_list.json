@@ -1,0 +1,558 @@
+[
+ {
+  "feature": "product",
+  "portable": false
+ },
+ {
+  "feature": "n_tx",
+  "portable": false
+ },
+ {
+  "feature": "log_n_tx",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean",
+  "portable": false
+ },
+ {
+  "feature": "amnt_std",
+  "portable": false
+ },
+ {
+  "feature": "amnt_max",
+  "portable": false
+ },
+ {
+  "feature": "amnt_min",
+  "portable": false
+ },
+ {
+  "feature": "amnt_cv",
+  "portable": true
+ },
+ {
+  "feature": "amnt_missing_share",
+  "portable": false
+ },
+ {
+  "feature": "db_min",
+  "portable": true
+ },
+ {
+  "feature": "db_max",
+  "portable": false
+ },
+ {
+  "feature": "db_span",
+  "portable": true
+ },
+ {
+  "feature": "tx_per_day",
+  "portable": true
+ },
+ {
+  "feature": "active_days",
+  "portable": false
+ },
+ {
+  "feature": "active_day_ratio",
+  "portable": true
+ },
+ {
+  "feature": "n_30",
+  "portable": false
+ },
+ {
+  "feature": "share_30",
+  "portable": true
+ },
+ {
+  "feature": "n_90",
+  "portable": false
+ },
+ {
+  "feature": "share_90",
+  "portable": true
+ },
+ {
+  "feature": "n_180",
+  "portable": false
+ },
+ {
+  "feature": "share_180",
+  "portable": false
+ },
+ {
+  "feature": "n_365",
+  "portable": false
+ },
+ {
+  "feature": "trend_30_vs_180",
+  "portable": true
+ },
+ {
+  "feature": "trend_90_vs_365",
+  "portable": true
+ },
+ {
+  "feature": "amnt_share_30",
+  "portable": true
+ },
+ {
+  "feature": "hour_mean",
+  "portable": true
+ },
+ {
+  "feature": "night_share",
+  "portable": true
+ },
+ {
+  "feature": "hd_mean",
+  "portable": false
+ },
+ {
+  "feature": "hd_cv",
+  "portable": true
+ },
+ {
+  "feature": "hd_log_mean",
+  "portable": true
+ },
+ {
+  "feature": "hd_max",
+  "portable": false
+ },
+ {
+  "feature": "burst_share",
+  "portable": true
+ },
+ {
+  "feature": "active_weeks",
+  "portable": false
+ },
+ {
+  "feature": "active_week_ratio",
+  "portable": true
+ },
+ {
+  "feature": "nuniq_mcc",
+  "portable": false
+ },
+ {
+  "feature": "nuniq_city",
+  "portable": false
+ },
+ {
+  "feature": "nuniq_country",
+  "portable": false
+ },
+ {
+  "feature": "nuniq_card_type",
+  "portable": false
+ },
+ {
+  "feature": "nuniq_operation_type",
+  "portable": false
+ },
+ {
+  "feature": "nuniq_mcc_category",
+  "portable": false
+ },
+ {
+  "feature": "nuniq_currency",
+  "portable": false
+ },
+ {
+  "feature": "share_currency_1",
+  "portable": false
+ },
+ {
+  "feature": "share_currency_2",
+  "portable": false
+ },
+ {
+  "feature": "share_currency_3",
+  "portable": false
+ },
+ {
+  "feature": "share_currency_4",
+  "portable": false
+ },
+ {
+  "feature": "share_currency_5",
+  "portable": false
+ },
+ {
+  "feature": "share_currency_other",
+  "portable": false
+ },
+ {
+  "feature": "share_operation_kind_1",
+  "portable": false
+ },
+ {
+  "feature": "share_operation_kind_2",
+  "portable": false
+ },
+ {
+  "feature": "share_operation_kind_3",
+  "portable": false
+ },
+ {
+  "feature": "share_operation_kind_4",
+  "portable": false
+ },
+ {
+  "feature": "share_operation_kind_5",
+  "portable": false
+ },
+ {
+  "feature": "share_operation_kind_6",
+  "portable": false
+ },
+ {
+  "feature": "share_operation_kind_7",
+  "portable": false
+ },
+ {
+  "feature": "share_operation_type_group_1",
+  "portable": false
+ },
+ {
+  "feature": "share_operation_type_group_2",
+  "portable": false
+ },
+ {
+  "feature": "share_operation_type_group_3",
+  "portable": false
+ },
+ {
+  "feature": "share_operation_type_group_4",
+  "portable": false
+ },
+ {
+  "feature": "share_ecommerce_flag_1",
+  "portable": false
+ },
+ {
+  "feature": "share_ecommerce_flag_2",
+  "portable": false
+ },
+ {
+  "feature": "share_ecommerce_flag_3",
+  "portable": false
+ },
+ {
+  "feature": "share_payment_system_1",
+  "portable": false
+ },
+ {
+  "feature": "share_payment_system_2",
+  "portable": false
+ },
+ {
+  "feature": "share_payment_system_3",
+  "portable": false
+ },
+ {
+  "feature": "share_payment_system_4",
+  "portable": false
+ },
+ {
+  "feature": "share_payment_system_5",
+  "portable": false
+ },
+ {
+  "feature": "share_payment_system_6",
+  "portable": false
+ },
+ {
+  "feature": "share_payment_system_7",
+  "portable": false
+ },
+ {
+  "feature": "share_income_flag_1",
+  "portable": false
+ },
+ {
+  "feature": "share_income_flag_2",
+  "portable": false
+ },
+ {
+  "feature": "share_income_flag_3",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_1",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_2",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_3",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_4",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_5",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_6",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_7",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_8",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_9",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_10",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_11",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_12",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_13",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_14",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_15",
+  "portable": false
+ },
+ {
+  "feature": "share_mcc_category_other",
+  "portable": false
+ },
+ {
+  "feature": "share_day_of_week_1",
+  "portable": false
+ },
+ {
+  "feature": "share_day_of_week_2",
+  "portable": false
+ },
+ {
+  "feature": "share_day_of_week_3",
+  "portable": false
+ },
+ {
+  "feature": "share_day_of_week_4",
+  "portable": false
+ },
+ {
+  "feature": "share_day_of_week_5",
+  "portable": false
+ },
+ {
+  "feature": "share_day_of_week_6",
+  "portable": false
+ },
+ {
+  "feature": "share_day_of_week_7",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_income_flag_0",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_income_flag_1",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_income_flag_2",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_income_flag_3",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_0",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_1",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_1",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_2",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_2",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_3",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_3",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_4",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_4",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_5",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_5",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_6",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_6",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_7",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_7",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_8",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_8",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_9",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_9",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_10",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_10",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_11",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_11",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_12",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_12",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_13",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_13",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_14",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_14",
+  "portable": false
+ },
+ {
+  "feature": "amnt_share_mcc_category_15",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_mcc_category_15",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_30",
+  "portable": false
+ },
+ {
+  "feature": "amnt_max_30",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_90",
+  "portable": false
+ },
+ {
+  "feature": "amnt_max_90",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_180",
+  "portable": false
+ },
+ {
+  "feature": "amnt_max_180",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_365",
+  "portable": false
+ },
+ {
+  "feature": "amnt_max_365",
+  "portable": false
+ },
+ {
+  "feature": "amnt_mean_30_vs_all",
+  "portable": false
+ },
+ {
+  "feature": "tx_number_max",
+  "portable": false
+ }
+]
