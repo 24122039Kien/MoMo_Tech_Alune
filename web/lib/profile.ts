@@ -347,7 +347,7 @@ export function buildRegisteredPersona(user: RegisteredUser): Persona {
     user_id: user.user_id,
     display_name: displayName,
     university: occ,
-    study_year: profile.age ? Number(profile.age) || 1 : 1,
+    study_year: 0,
     avatar: displayName.charAt(0).toUpperCase() || "A",
     story_vi: `Hồ sơ của ${displayName}`,
     suggested_questions: [

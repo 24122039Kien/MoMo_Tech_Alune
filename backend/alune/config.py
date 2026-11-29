@@ -10,6 +10,11 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
 
     app_env: Literal["dev", "test", "prod"] = "dev"
+    # Kỹ sư gửi header X-Admin-Key bằng giá trị này để thấy thông tin kỹ thuật trên prod.
+    # Để trống: prod không ai thấy qua API (chỉ còn trong log).
+    admin_key: str = ""
+    # "" = json khi APP_ENV=prod, chữ thường khi dev/test
+    log_format: Literal["", "json", "text"] = ""
 
     # SQLite khi dev/test/CI, Postgres khi deploy (answer.md mục 7).
     database_url: str = "sqlite:///./data/dev.db"

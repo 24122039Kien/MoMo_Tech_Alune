@@ -484,6 +484,55 @@
         }
       }
     },
+    "/api/credit/readiness": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Credit Readiness",
+        "operationId": "credit_readiness_api_credit_readiness_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditReadinessResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/plan": {
       "post": {
         "tags": [
@@ -1261,6 +1310,38 @@
         "title": "ChatStep",
         "description": "Một bước của graph, cho bảng \"Cách Alune hoạt động\" (decisions_2811.md 2.2)."
       },
+      "CreditReadinessResponse": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "credit": {
+            "$ref": "#/components/schemas/CreditResult"
+          },
+          "what_if": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfPath"
+            },
+            "type": "array",
+            "title": "What If"
+          },
+          "evidence": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "object",
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "credit"
+        ],
+        "title": "CreditReadinessResponse",
+        "description": "The shape the web app (web/lib/api.ts) reads; same data as /credit plus evidence."
+      },
       "CreditResponse": {
         "properties": {
           "tier": {
@@ -1309,6 +1390,48 @@
           "model_version"
         ],
         "title": "CreditResponse"
+      },
+      "CreditResult": {
+        "properties": {
+          "tier": {
+            "type": "string",
+            "enum": [
+              "T0",
+              "T1",
+              "T2"
+            ],
+            "title": "Tier"
+          },
+          "pd": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Pd"
+          },
+          "scorecard_points": {
+            "type": "integer",
+            "title": "Scorecard Points"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/Factor"
+            },
+            "type": "array",
+            "title": "Factors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tier",
+          "pd",
+          "scorecard_points",
+          "model_version"
+        ],
+        "title": "CreditResult"
       },
       "Decision": {
         "properties": {

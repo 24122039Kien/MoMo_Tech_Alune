@@ -4,50 +4,23 @@ import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { ErrorNote, SkeletonBlock } from "@/components/ui";
+import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import { loadTransactions } from "@/lib/data";
-import { formatDayMonth, formatVND, SIM_TODAY } from "@/lib/format";
+import { dayLabel, formatVND } from "@/lib/format";
+import {
+  buildMonthComparisons,
+  buildPeriodSeries,
+  computeCategoryBreakdown,
+  detectAnomalies,
+  predictMonthEndSpending,
+  type Granularity,
+  type SeriesPoint,
+} from "@/lib/insights";
 import { usePersona } from "@/lib/session";
-import type { Transaction } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 
 type ChartTab = "expense" | "income";
-
-interface DailyPoint {
-  date: string;
-  label: string;
-  expense: number;
-  income: number;
-}
-
-function buildSeries(txs: Transaction[]): DailyPoint[] {
-  const map = new Map<string, { expense: number; income: number }>();
-
-  // Lấy 14 ngày gần nhất tính từ SIM_TODAY
-  const end = new Date(`${SIM_TODAY}T00:00:00Z`);
-  for (let i = 13; i >= 0; i--) {
-    const d = new Date(end);
-    d.setUTCDate(end.getUTCDate() - i);
-    const iso = d.toISOString().slice(0, 10);
-    map.set(iso, { expense: 0, income: 0 });
-  }
-
-  for (const tx of txs) {
-    const iso = tx.ts.slice(0, 10);
-    const entry = map.get(iso);
-    if (!entry) continue;
-    if (tx.amount > 0) entry.income += tx.amount;
-    else if (tx.category !== "piggy_in") entry.expense += Math.abs(tx.amount);
-  }
-
-  return Array.from(map.entries()).map(([date, vals]) => ({
-    date,
-    label: formatDayMonth(date),
-    expense: vals.expense,
-    income: vals.income,
-  }));
-}
 
 function shortAmount(v: number): string {
   if (v === 0) return "0";
@@ -59,9 +32,11 @@ function shortAmount(v: number): string {
 function LineChart({
   points,
   tab,
+  granularity,
 }: {
-  points: DailyPoint[];
+  points: SeriesPoint[];
   tab: ChartTab;
+  granularity: Granularity;
 }) {
   const values = points.map((p) => (tab === "income" ? p.income : p.expense));
   const maxVal = Math.max(...values, 100_000);
@@ -103,7 +78,11 @@ function LineChart({
         viewBox={`0 0 ${width} ${height}`}
         className="h-auto w-full overflow-visible"
         role="img"
-        aria-label={tab === "income" ? "Đồ thị đường thu nhập 14 ngày" : "Đồ thị đường chi tiêu 14 ngày"}
+        aria-label={
+          tab === "income"
+            ? "Đồ thị đường thu nhập"
+            : "Đồ thị đường chi tiêu"
+        }
       >
         <defs>
           <linearGradient id={fillId} x1="0" y1="0" x2="0" y2="1">
@@ -112,7 +91,6 @@ function LineChart({
           </linearGradient>
         </defs>
 
-        {/* Horizontal grid lines */}
         {yTicks.map((t, i) => (
           <g key={i}>
             <line
@@ -136,7 +114,6 @@ function LineChart({
           </g>
         ))}
 
-        {/* Area & Line */}
         {areaPath ? <path d={areaPath} fill={`url(#${fillId})`} /> : null}
         {linePath ? (
           <path
@@ -149,49 +126,58 @@ function LineChart({
           />
         ) : null}
 
-        {/* Data points & X labels */}
-        {coords.map((c, idx) => (
-          <g key={idx}>
-            <circle
-              cx={c.x}
-              cy={c.y}
-              r={c.val > 0 ? 3.8 : 2}
-              fill={c.val > 0 ? "#ffffff" : strokeColor}
-              stroke={strokeColor}
-              strokeWidth="2"
-            />
-            {c.val > 0 ? (
-              <text
-                x={c.x}
-                y={c.y - 8}
-                textAnchor="middle"
-                fontSize="9.5"
-                fontWeight="600"
-                fill={strokeColor}
-                stroke="#ffffff"
-                strokeWidth="3"
-                paintOrder="stroke"
-              >
-                {shortAmount(c.val)}
-              </text>
-            ) : null}
-            {idx % 3 === 0 || idx === coords.length - 1 ? (
-              <text
-                x={c.x}
-                y={height - 6}
-                textAnchor="middle"
-                fontSize="10"
-                fill="#8a6d79"
-              >
-                {c.label}
-              </text>
-            ) : null}
-          </g>
-        ))}
+        {coords.map((c, idx) => {
+          const showX =
+            granularity !== "day" || idx % 3 === 0 || idx === coords.length - 1;
+          return (
+            <g key={idx}>
+              <circle
+                cx={c.x}
+                cy={c.y}
+                r={c.val > 0 ? 3.8 : 2}
+                fill={c.val > 0 ? "#ffffff" : strokeColor}
+                stroke={strokeColor}
+                strokeWidth="2"
+              />
+              {c.val > 0 ? (
+                <text
+                  x={c.x}
+                  y={c.y - 8}
+                  textAnchor="middle"
+                  fontSize="9.5"
+                  fontWeight="600"
+                  fill={strokeColor}
+                  stroke="#ffffff"
+                  strokeWidth="3"
+                  paintOrder="stroke"
+                >
+                  {shortAmount(c.val)}
+                </text>
+              ) : null}
+              {showX ? (
+                <text
+                  x={c.x}
+                  y={height - 6}
+                  textAnchor="middle"
+                  fontSize="10"
+                  fill="#8a6d79"
+                >
+                  {c.label}
+                </text>
+              ) : null}
+            </g>
+          );
+        })}
       </svg>
     </div>
   );
 }
+
+const GRANULARITY_LABEL: Record<Granularity, string> = {
+  day: "14 ngày gần nhất",
+  month: "6 tháng gần nhất",
+  year: "3 năm gần nhất",
+};
 
 function AnalyticsContent() {
   const session = usePersona();
@@ -199,7 +185,9 @@ function AnalyticsContent() {
   const searchParams = useSearchParams();
   const initialTab: ChartTab =
     searchParams.get("tab") === "income" ? "income" : "expense";
+
   const [tab, setTab] = useState<ChartTab>(initialTab);
+  const [granularity, setGranularity] = useState<Granularity>("day");
 
   useEffect(() => {
     if (session.status === "none") router.replace("/");
@@ -209,7 +197,27 @@ function AnalyticsContent() {
   const txs = useResource(userId, loadTransactions);
 
   const series = useMemo(
-    () => (txs.status === "ready" ? buildSeries(txs.data) : []),
+    () => (txs.status === "ready" ? buildPeriodSeries(txs.data, granularity) : []),
+    [txs, granularity],
+  );
+
+  const categories = useMemo(
+    () => (txs.status === "ready" ? computeCategoryBreakdown(txs.data) : []),
+    [txs],
+  );
+
+  const anomalies = useMemo(
+    () => (txs.status === "ready" ? detectAnomalies(txs.data) : []),
+    [txs],
+  );
+
+  const prediction = useMemo(
+    () => (txs.status === "ready" ? predictMonthEndSpending(txs.data) : null),
+    [txs],
+  );
+
+  const monthCompare = useMemo(
+    () => (txs.status === "ready" ? buildMonthComparisons(txs.data) : []),
     [txs],
   );
 
@@ -227,7 +235,7 @@ function AnalyticsContent() {
     [filteredTxs],
   );
 
-  const peakDay = useMemo(() => {
+  const peakPoint = useMemo(() => {
     if (series.length === 0) return null;
     return series.reduce((best, cur) => {
       const bestVal = tab === "income" ? best.income : best.expense;
@@ -246,30 +254,38 @@ function AnalyticsContent() {
     );
   }
 
+  const maxMonthExpense = Math.max(...monthCompare.map((m) => m.expense), 1);
+
   return (
     <div className="flex-1 overflow-y-auto bg-canvas px-4 pb-8 pt-6">
       {/* Header */}
-      <div className="mb-4 flex items-center gap-3">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <Link
+            href="/wallet"
+            className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3 text-[13px] font-medium text-ink"
+          >
+            ← Ví
+          </Link>
+          <h1 className="font-display text-[20px] font-bold text-ink">
+            Thống kê & Xu hướng
+          </h1>
+        </div>
         <Link
-          href="/wallet"
-          className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3.5 text-[13px] font-medium text-ink"
+          href="/plan?tab=optimize"
+          className="text-[12px] font-semibold text-rose-deep"
         >
-          ← Tổng quan
+          Tối ưu ›
         </Link>
-        <h1 className="font-display text-[22px] font-bold text-ink">
-          Quá trình thu chi
-        </h1>
       </div>
 
-      {/* Tabs */}
-      <div className="mb-4 grid grid-cols-2 gap-2 rounded-full border border-hairline bg-white p-1">
+      {/* Chi tiêu / Thu nhập tabs */}
+      <div className="mb-3 grid grid-cols-2 gap-2 rounded-full border border-hairline bg-white p-1">
         <button
           type="button"
           onClick={() => setTab("expense")}
           className={`rounded-full py-2 text-[13px] font-semibold transition-colors ${
-            tab === "expense"
-              ? "bg-rose text-white"
-              : "text-muted hover:text-ink"
+            tab === "expense" ? "bg-rose text-white" : "text-muted hover:text-ink"
           }`}
         >
           Chi tiêu
@@ -287,13 +303,35 @@ function AnalyticsContent() {
         </button>
       </div>
 
+      {/* Bộ lọc Ngày / Tháng / Năm */}
+      <div className="mb-4 grid grid-cols-3 gap-1.5 rounded-[14px] border border-hairline bg-white p-1">
+        {(
+          [
+            ["day", "Theo ngày"],
+            ["month", "Theo tháng"],
+            ["year", "Theo năm"],
+          ] as const
+        ).map(([g, label]) => (
+          <button
+            key={g}
+            type="button"
+            onClick={() => setGranularity(g)}
+            className={`rounded-[10px] py-1.5 text-[12px] font-semibold transition-colors ${
+              granularity === g ? "bg-blush-50 text-rose-deep" : "text-muted"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
       {txs.status === "loading" ? (
         <SkeletonBlock className="h-64" />
       ) : txs.status === "error" ? (
         <ErrorNote />
       ) : (
         <div className="flex flex-col gap-4">
-          {/* Line chart card */}
+          {/* 1. Line chart */}
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <div className="mb-2 flex items-baseline justify-between">
               <div>
@@ -307,22 +345,163 @@ function AnalyticsContent() {
                 </p>
               </div>
               <span className="rounded-full bg-blush-50 px-2.5 py-1 text-[11px] font-medium text-rose-deep">
-                14 ngày gần nhất
+                {GRANULARITY_LABEL[granularity]}
               </span>
             </div>
 
-            <LineChart points={series} tab={tab} />
+            <LineChart points={series} tab={tab} granularity={granularity} />
 
-            {peakDay ? (
+            {peakPoint ? (
               <p className="mt-2 border-t border-hairline pt-2.5 text-[12px] text-muted">
-                Ngày cao nhất:{" "}
-                <span className="font-semibold text-ink">{peakDay.label}</span> (
-                {formatVND(tab === "income" ? peakDay.income : peakDay.expense)})
+                Mốc cao nhất:{" "}
+                <span className="font-semibold text-ink">{peakPoint.label}</span> (
+                {formatVND(
+                  tab === "income" ? peakPoint.income : peakPoint.expense,
+                )}
+                )
               </p>
             ) : null}
           </section>
 
-          {/* Transactions list for selected tab */}
+          {/* 2. Dự đoán chi tiêu cuối tháng */}
+          {prediction ? (
+            <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-[14px] font-bold text-ink">
+                  Dự đoán chi tiêu cuối tháng
+                </h2>
+                <Badge tone={prediction.overBudget ? "rose" : "success"}>
+                  {prediction.overBudget ? "Nguy cơ vượt" : "Trong tầm kiểm soát"}
+                </Badge>
+              </div>
+              <div className="mt-2.5 grid grid-cols-2 gap-2.5 rounded-[14px] bg-canvas p-3 text-[12px]">
+                <div>
+                  <p className="text-muted">Tốc độ chi / ngày</p>
+                  <p className="mt-0.5 text-[14px] font-bold text-ink">
+                    {formatVND(prediction.dailyBurn)}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-muted">Dự kiến cuối tháng</p>
+                  <p
+                    className={`mt-0.5 text-[14px] font-bold ${
+                      prediction.overBudget ? "text-danger" : "text-success"
+                    }`}
+                  >
+                    {formatVND(prediction.projectedTotal)}
+                  </p>
+                </div>
+              </div>
+              <p className="mt-2 text-[12px] text-muted">
+                {prediction.overBudget
+                  ? `Nếu giữ tốc độ hiện tại, cuối tháng có thể vượt ngân sách khoảng ${formatVND(prediction.diffFromBudget)}.`
+                  : `Ước tính cuối tháng vẫn còn dư khoảng ${formatVND(Math.abs(prediction.diffFromBudget))} so với ngân sách.`}
+              </p>
+            </section>
+          ) : null}
+
+          {/* 3. So sánh chi tiêu giữa các tháng */}
+          {monthCompare.length > 0 ? (
+            <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+              <h2 className="mb-3 text-[14px] font-bold text-ink">
+                So sánh chi tiêu giữa các tháng
+              </h2>
+              <div className="flex flex-col gap-2.5">
+                {monthCompare.map((m) => {
+                  const pct = Math.round((m.expense / maxMonthExpense) * 100);
+                  return (
+                    <div key={m.month} className="text-[12px]">
+                      <div className="mb-1 flex items-center justify-between">
+                        <span className="font-semibold text-ink">
+                          Tháng {m.label.replace("T", "")}
+                        </span>
+                        <span className="tabular-nums text-muted">
+                          Chi <strong className="text-ink">{formatVND(m.expense)}</strong>
+                          {m.income > 0 ? ` · Thu ${shortAmount(m.income)}` : ""}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-blush-100">
+                        <div
+                          className="h-full rounded-full bg-rose"
+                          style={{ width: `${Math.max(pct, m.expense > 0 ? 6 : 0)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+
+          {/* 4. Tỷ trọng chi theo danh mục */}
+          {categories.length > 0 ? (
+            <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+              <h2 className="mb-3 text-[14px] font-bold text-ink">
+                Phân tích chi tiêu theo danh mục
+              </h2>
+              <div className="flex flex-col gap-2.5">
+                {categories.map((cat) => (
+                  <div key={cat.category} className="text-[12px]">
+                    <div className="mb-1 flex items-center justify-between">
+                      <span className="font-medium text-ink">
+                        {cat.label}{" "}
+                        <span className="text-muted">({cat.count} lần)</span>
+                      </span>
+                      <span className="font-semibold text-ink tabular-nums">
+                        {formatVND(cat.total)} ({cat.pct}%)
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-blush-100">
+                      <div
+                        className="h-full rounded-full bg-rose"
+                        style={{ width: `${Math.max(cat.pct, 4)}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {/* 5. Phát hiện khoản chi bất thường */}
+          <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="text-[14px] font-bold text-ink">
+                Phát hiện khoản chi bất thường
+              </h2>
+              <Badge tone={anomalies.length > 0 ? "warning" : "success"}>
+                {anomalies.length > 0 ? `${anomalies.length} khoản` : "Ổn định"}
+              </Badge>
+            </div>
+            {anomalies.length === 0 ? (
+              <p className="text-[12px] text-muted">
+                Chưa phát hiện khoản chi nào cao bất thường so với thói quen của bạn.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {anomalies.map(({ tx, ratioToAvg }) => (
+                  <li
+                    key={tx.tx_id}
+                    className="rounded-[12px] border border-warning/30 bg-warning-soft/50 p-3 text-[12px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-ink">
+                        {tx.counterparty}
+                      </span>
+                      <span className="font-bold text-danger tabular-nums">
+                        {formatVND(Math.abs(tx.amount))}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-warning">
+                      Cao gấp <strong>{ratioToAvg}×</strong> mức chi trung bình ({dayLabel(tx.ts)})
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* 6. Danh sách giao dịch thuộc tab đang chọn */}
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <h2 className="mb-2 text-[15px] font-semibold text-ink">
               {tab === "income" ? "Các khoản thu" : "Các khoản chi"} (

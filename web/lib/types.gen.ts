@@ -160,6 +160,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/credit/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Credit Readiness */
+        get: operations["credit_readiness_api_credit_readiness_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plan": {
         parameters: {
             query?: never;
@@ -419,6 +436,21 @@ export interface components {
             /** End Ms */
             end_ms: number;
         };
+        /**
+         * CreditReadinessResponse
+         * @description The shape the web app (web/lib/api.ts) reads; same data as /credit plus evidence.
+         */
+        CreditReadinessResponse: {
+            /** User Id */
+            user_id: string;
+            credit: components["schemas"]["CreditResult"];
+            /** What If */
+            what_if?: components["schemas"]["WhatIfPath"][];
+            /** Evidence */
+            evidence?: {
+                [key: string]: components["schemas"]["Evidence"];
+            };
+        };
         /** CreditResponse */
         CreditResponse: {
             /**
@@ -436,6 +468,22 @@ export interface components {
             factors?: components["schemas"]["Factor"][];
             /** What If Next */
             what_if_next?: components["schemas"]["WhatIfPath"][];
+        };
+        /** CreditResult */
+        CreditResult: {
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "T0" | "T1" | "T2";
+            /** Pd */
+            pd: number;
+            /** Scorecard Points */
+            scorecard_points: number;
+            /** Model Version */
+            model_version: string;
+            /** Factors */
+            factors?: components["schemas"]["Factor"][];
         };
         /** Decision */
         Decision: {
@@ -1134,6 +1182,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CreditResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    credit_readiness_api_credit_readiness_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditReadinessResponse"];
                 };
             };
             /** @description Validation Error */
