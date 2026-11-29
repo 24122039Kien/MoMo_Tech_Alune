@@ -27,14 +27,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from alune import __version__
+from alune import __version__, observability
 from alune.concurrency import shutdown_cpu_pool
 from alune.config import get_settings
 from alune.errors import install_error_handlers
 from alune.keepalive import start_keepalive
 from alune.llm.providers.registry import get_gateway
 from alune.middleware import RateLimitMiddleware, RequestIDMiddleware
-from alune.observability import setup_logging
 from alune.routers import meta
 
 
@@ -60,7 +59,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    setup_logging(settings.log_format or ("json" if settings.app_env == "prod" else "text"))
+    default_format = "json" if settings.app_env == "prod" else "text"
+    observability.setup_logging(settings.log_format or default_format)
     app = FastAPI(title="Alune API", version=__version__, lifespan=lifespan)
 
     # ── Middleware (thứ tự: ngoài → trong) ───────────────────────────────────
