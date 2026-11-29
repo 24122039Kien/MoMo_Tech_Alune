@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { NotificationBell } from "@/components/NotificationBell";
 import { RecentTransactions } from "@/components/wallet/RecentTransactions";
 import { ErrorNote, SkeletonBlock } from "@/components/ui";
 import { payBill, type BillItem } from "@/lib/actions";
@@ -377,16 +378,19 @@ export function WalletScreen() {
             Chào {persona.display_name} 👋
           </h1>
         </div>
-        <Link
-          href="/profile"
-          aria-label="Tài khoản cá nhân"
-          className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-hairline bg-white py-1 pl-1.5 pr-3 shadow-sm"
-        >
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blush-100 font-bold text-[18px] text-rose-deep">
-            {persona.avatar}
-          </span>
-          <span className="text-[12px] font-semibold text-ink">Cá nhân</span>
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <NotificationBell />
+          <Link
+            href="/profile"
+            aria-label="Tài khoản cá nhân"
+            className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-hairline bg-white py-1 pl-1.5 pr-3 shadow-sm"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blush-100 font-bold text-[18px] text-rose-deep">
+              {persona.avatar}
+            </span>
+            <span className="text-[12px] font-semibold text-ink">Cá nhân</span>
+          </Link>
+        </div>
       </header>
 
       {/* Body */}

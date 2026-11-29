@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { NotificationBell } from "@/components/NotificationBell";
 import { Badge, ProgressBar, SkeletonBlock } from "@/components/ui";
 import {
   addReminder,
@@ -11,6 +12,7 @@ import {
   completePiggy,
   deleteReminder,
   loadOverlay,
+  pushNotification,
   removeSimulatedPiggy,
   resetOverlay,
   toggleReminder,
@@ -72,7 +74,8 @@ function GoalContent({ persona }: { persona: Persona }) {
 
   // Reminder form state
   const [remTitle, setRemTitle] = useState("");
-  const [remSchedule, setRemSchedule] = useState("Hàng tuần · Chủ nhật 20:00");
+  const [remTime, setRemTime] = useState("20:00");
+  const [remSchedule, setRemSchedule] = useState("Hàng ngày");
 
   // Confirm dialog state
   const [confirmAction, setConfirmAction] = useState<
@@ -173,11 +176,14 @@ function GoalContent({ persona }: { persona: Persona }) {
   function handleAddReminder(e: FormEvent) {
     e.preventDefault();
     if (!remTitle.trim()) return;
-    addReminder(persona.user_id, remTitle.trim(), remSchedule.trim());
+    const label = remSchedule.trim()
+      ? `${remSchedule.trim()} · ${remTime}`
+      : `Hàng ngày · ${remTime}`;
+    addReminder(persona.user_id, remTitle.trim(), label, remTime);
     syncAfterMutation();
     setRemTitle("");
-    setNotice("Đã thêm lịch nhắc nhở mới.");
-    setTimeout(() => setNotice(null), 3000);
+    setNotice(`Đã đặt nhắc nhở lúc ${remTime}. Khi đến đúng giờ, chuông sẽ nháy thông báo.`);
+    setTimeout(() => setNotice(null), 4000);
   }
 
   function executeConfirm() {
@@ -238,13 +244,16 @@ function GoalContent({ persona }: { persona: Persona }) {
             Hành động Mức A: thực hiện ngay, cho phép Hoàn tác trong 10 giây
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleReset}
-          className="shrink-0 rounded-full border border-hairline-strong bg-white px-3 py-1.5 text-[11px] font-semibold text-muted"
-        >
-          Đặt lại
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <NotificationBell />
+          <button
+            type="button"
+            onClick={handleReset}
+            className="shrink-0 rounded-full border border-hairline-strong bg-white px-3 py-1.5 text-[11px] font-semibold text-muted"
+          >
+            Đặt lại
+          </button>
+        </div>
       </div>
 
       {undo ? (
@@ -503,16 +512,23 @@ function GoalContent({ persona }: { persona: Persona }) {
             />
             <div className="flex gap-2">
               <input
+                type="time"
+                value={remTime}
+                onChange={(e) => setRemTime(e.target.value)}
+                aria-label="Giờ nhắc nhở"
+                className="h-9 w-28 shrink-0 rounded-[10px] border border-hairline-strong bg-canvas px-2 text-[12px] font-semibold text-ink outline-none focus:border-rose"
+              />
+              <input
                 type="text"
                 value={remSchedule}
                 onChange={(e) => setRemSchedule(e.target.value)}
-                placeholder="Lịch nhắc (vd: 21:00 hàng ngày)"
-                className="h-9 flex-1 rounded-[10px] border border-hairline-strong bg-canvas px-3 text-[12px] text-ink outline-none focus:border-rose"
+                placeholder="Lặp lại (vd: Hàng ngày)"
+                className="h-9 min-w-0 flex-1 rounded-[10px] border border-hairline-strong bg-canvas px-3 text-[12px] text-ink outline-none focus:border-rose"
               />
               <button
                 type="submit"
                 disabled={!remTitle.trim()}
-                className="h-9 shrink-0 rounded-full bg-rose px-4 text-[12px] font-semibold text-white disabled:opacity-50"
+                className="h-9 shrink-0 rounded-full bg-rose px-3.5 text-[12px] font-semibold text-white disabled:opacity-50"
               >
                 + Thêm
               </button>
@@ -539,6 +555,19 @@ function GoalContent({ persona }: { persona: Persona }) {
                     <p className="text-[11px] text-muted">{rem.schedule}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        pushNotification(persona.user_id, {
+                          title: `🔔 Nhắc nhở: ${rem.title}`,
+                          detail: `Đây là thông báo nhắc nhở theo lịch "${rem.schedule}". Hãy kiểm tra mục tiêu hoặc ghi nhận chi tiêu của bạn nhé!`,
+                          tone: "warning",
+                        });
+                      }}
+                      className="text-[11px] font-semibold text-rose-deep"
+                    >
+                      Thử
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
