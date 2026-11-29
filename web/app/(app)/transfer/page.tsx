@@ -259,8 +259,13 @@ export default function TransferPage() {
                   key={`${sig.code}_${i}`}
                   className="rounded-[10px] border border-danger/20 bg-white px-3 py-2 text-[12px]"
                 >
-                  <span className="font-semibold text-danger">“{sig.quote}”</span>
-                  <span className="text-body"> — {sig.reason_vi}</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold text-danger">“{sig.quote}”</span>
+                    <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[10px] font-medium text-muted border border-hairline">
+                      {sig.source === "llm" ? "AI phát hiện" : "Quy tắc"}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-body">{sig.reason_vi}</p>
                 </li>
               ))}
             </ul>

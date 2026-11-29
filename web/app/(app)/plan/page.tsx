@@ -365,9 +365,14 @@ export default function PlanPage() {
                       key={`${sig.code}_${idx}`}
                       className="rounded-[12px] border border-hairline bg-blush-50 p-3 text-[12px]"
                     >
-                      <p className="font-semibold text-rose-deep">
-                        “{sig.quote}”
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-semibold text-rose-deep">
+                          “{sig.quote}”
+                        </p>
+                        <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-muted border border-hairline">
+                          {sig.source === "llm" ? "AI phát hiện" : "Quy tắc"}
+                        </span>
+                      </div>
                       <p className="mt-0.5 text-body">{sig.reason_vi}</p>
                     </div>
                   ))}

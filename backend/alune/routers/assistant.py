@@ -8,6 +8,8 @@ from pydantic import BaseModel, Field
 from alune.config import get_settings
 from alune.demo.toolbox import USERS
 from alune.llm.graph.build import build_toolbox, get_orchestrator
+from alune.llm.providers.registry import get_gateway
+from alune.scam.guard import review as review_scam_guard
 from alune.scam.guard import scam_check as run_scam_guard
 from alune.schemas import (
     ChatRequest,
@@ -50,7 +52,7 @@ async def chat(
 
 
 @router.post("/scam/check", response_model=ScamResult)
-def scam_check(req: ScamCheckRequest) -> ScamResult:
+async def scam_check(req: ScamCheckRequest) -> ScamResult:
     parts = [p for p in [req.text, req.recipient_name, req.recipient_account] if p]
     raw_text = " ".join(parts).strip()
     if not raw_text:
@@ -64,7 +66,11 @@ def scam_check(req: ScamCheckRequest) -> ScamResult:
             safe_alternatives=[],
             evidence_ids=[],
         )
-    return run_scam_guard(raw_text).data
+    tier1 = run_scam_guard(raw_text)
+    if tier1.data.risk == "high":
+        return tier1.data
+    final = await review_scam_guard(get_gateway(), None, raw_text, tier1)
+    return final.data
 
 
 @router.post("/plan", response_model=PlanResponse)
