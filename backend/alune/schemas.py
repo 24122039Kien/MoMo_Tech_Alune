@@ -9,7 +9,9 @@ Quy tắc:
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_serializer
+
+from alune import observability
 
 Money = int
 Tier = Literal["T0", "T1", "T2"]
@@ -169,10 +171,25 @@ class Card(BaseModel):
 class ChatMeta(BaseModel):
     claims_total: int = 0
     claims_grounded: int = 0
-    regenerated: bool = False
+    # json_schema_extra: a field serializer would otherwise drop the default from the API
+    # contract (web/lib/openapi.json)
+    regenerated: bool = Field(default=False, json_schema_extra={"default": False})
     fallback: bool = False
     tools_called: list[str] = Field(default_factory=list)
-    latency_ms: int = 0
+    latency_ms: int = Field(default=0, json_schema_extra={"default": 0})
+
+    # Technical fields are for engineers: blanked in a public prod answer
+    @field_serializer("regenerated")
+    def _public_regenerated(self, value: bool) -> bool:
+        return value and observability.show_debug.get()
+
+    @field_serializer("tools_called")
+    def _public_tools(self, value: list[str]) -> list[str]:
+        return value if observability.show_debug.get() else []
+
+    @field_serializer("latency_ms")
+    def _public_latency(self, value: int) -> int:
+        return value if observability.show_debug.get() else 0
 
 
 class ChatResponse(BaseModel):
