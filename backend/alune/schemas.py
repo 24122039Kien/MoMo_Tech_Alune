@@ -226,12 +226,25 @@ class PendingAction(BaseModel):
     confirm_after: datetime | None = None  # mức C: hết đếm ngược mới được xác nhận
     confirm_code: str | None = None  # mức C: mã xác nhận giả lập người dùng phải nhập lại
     undo_until: datetime | None = None  # mức A: còn Hoàn tác được tới lúc này
+    requires_pin: bool = False  # mức B, C: xác nhận phải kèm PIN demo của phiên
     params: dict[str, Any] = Field(default_factory=dict)  # kỳ hạn, piggy_id, option_id...
 
 
 class ActionConfirm(BaseModel):
     reason_vi: str | None = Field(default=None, max_length=300)
     confirm_code: str | None = Field(default=None, max_length=12)
+    pin: str | None = Field(default=None, max_length=6)  # PIN demo, mức B và C
+
+
+class PinStatus(BaseModel):
+    pin_set: bool
+    locked_until: datetime | None = None  # sai quá số lần: khóa xác nhận tới lúc này
+    attempts_left: int
+
+
+class PinSet(BaseModel):
+    pin: str = Field(max_length=6)
+    current_pin: str | None = Field(default=None, max_length=6)  # bắt buộc khi đổi PIN
 
 
 class ActionResult(BaseModel):

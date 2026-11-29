@@ -35,6 +35,12 @@ class _LevelC(BaseModel):
     unusual_multiplier: float
 
 
+class _Pin(BaseModel):
+    levels: list[ActionLevel]
+    max_attempts: int
+    lock_s: int
+
+
 class Policy(BaseModel):
     version: int
     action_ttl_s: int
@@ -43,6 +49,7 @@ class Policy(BaseModel):
     level_a: _LevelA
     level_b: _LevelB
     level_c: _LevelC
+    pin: _Pin
     reported_accounts: list[str]
     hotline_vi: str
 

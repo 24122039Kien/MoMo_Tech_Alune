@@ -72,6 +72,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/session/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pin Status */
+        get: operations["pin_status_api_session_pin_get"];
+        put?: never;
+        /**
+         * Set Pin
+         * @description The session's demo PIN (levels B and C). Changing it needs the current PIN.
+         */
+        post: operations["set_pin_api_session_pin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/wallet": {
         parameters: {
             query?: never;
@@ -292,6 +313,8 @@ export interface components {
             reason_vi?: string | null;
             /** Confirm Code */
             confirm_code?: string | null;
+            /** Pin */
+            pin?: string | null;
         };
         /** ActionRequest */
         ActionRequest: {
@@ -640,6 +663,11 @@ export interface components {
             confirm_code?: string | null;
             /** Undo Until */
             undo_until?: string | null;
+            /**
+             * Requires Pin
+             * @default false
+             */
+            requires_pin: boolean;
             /** Params */
             params?: {
                 [key: string]: unknown;
@@ -670,6 +698,22 @@ export interface components {
             goal_amount: number;
             /** Saved Amount */
             saved_amount: number;
+        };
+        /** PinSet */
+        PinSet: {
+            /** Pin */
+            pin: string;
+            /** Current Pin */
+            current_pin?: string | null;
+        };
+        /** PinStatus */
+        PinStatus: {
+            /** Pin Set */
+            pin_set: boolean;
+            /** Locked Until */
+            locked_until?: string | null;
+            /** Attempts Left */
+            attempts_left: number;
         };
         /** PlanOption */
         PlanOption: {
@@ -1015,6 +1059,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pin_status_api_session_pin_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinStatus"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_pin_api_session_pin_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PinStatus"];
                 };
             };
             /** @description Validation Error */

@@ -2,10 +2,17 @@
 
 from fastapi import APIRouter
 
-from alune import clock
+from alune import clock, pin
 from alune.db import DbSession
 from alune.personas import by_persona_id, list_personas
-from alune.schemas import OkResponse, Persona, SessionCreate, SessionResponse
+from alune.schemas import (
+    OkResponse,
+    Persona,
+    PinSet,
+    PinStatus,
+    SessionCreate,
+    SessionResponse,
+)
 from alune.sessions import CurrentSession, create_session, reset_session
 
 router = APIRouter(tags=["session"])
@@ -30,3 +37,14 @@ def start_session(body: SessionCreate, db: DbSession) -> SessionResponse:
 def reset(ctx: CurrentSession, db: DbSession) -> OkResponse:
     reset_session(db, ctx)
     return OkResponse()
+
+
+@router.get("/session/pin", response_model=PinStatus)
+def pin_status(ctx: CurrentSession, db: DbSession) -> PinStatus:
+    return pin.status(db, ctx)
+
+
+@router.post("/session/pin", response_model=PinStatus)
+def set_pin(body: PinSet, ctx: CurrentSession, db: DbSession) -> PinStatus:
+    """The session's demo PIN (levels B and C). Changing it needs the current PIN."""
+    return pin.set_pin(db, ctx, body.pin, body.current_pin)
