@@ -1,0 +1,47 @@
+{
+ "cat": [
+  "currency",
+  "operation_kind",
+  "card_type",
+  "operation_type",
+  "operation_type_group",
+  "ecommerce_flag",
+  "payment_system",
+  "income_flag",
+  "mcc",
+  "country",
+  "city",
+  "mcc_category",
+  "day_of_week",
+  "hour",
+  "weekofyear"
+ ],
+ "num": [
+  "amnt",
+  "hour_diff",
+  "days_before"
+ ],
+ "vocab": [
+  13,
+  9,
+  177,
+  24,
+  6,
+  5,
+  9,
+  5,
+  110,
+  26,
+  165,
+  30,
+  9,
+  25,
+  55
+ ],
+ "products": 5,
+ "seq_len": 256,
+ "n": 963811,
+ "test": 192763,
+ "val": 38552,
+ "default_rate": 0.027574908358588977
+}
