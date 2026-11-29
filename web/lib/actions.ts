@@ -1,6 +1,6 @@
 "use client";
 
-import type { Piggybank } from "@/lib/types";
+import type { Piggybank, Transaction, Wallet } from "@/lib/types";
 
 export interface SimulatedInstallment {
   id: string;
@@ -21,9 +21,18 @@ export interface SimulatedTransfer {
   createdAt: string;
 }
 
+export interface SimulatedTopupEvent {
+  id: string;
+  piggyId: string;
+  piggyName: string;
+  amount: number;
+  createdAt: string;
+}
+
 export interface SessionOverlay {
   extraPiggies: Piggybank[];
   piggyTopups: Record<string, number>;
+  topupEvents: SimulatedTopupEvent[];
   installments: SimulatedInstallment[];
   transfers: SimulatedTransfer[];
 }
@@ -31,6 +40,7 @@ export interface SessionOverlay {
 const EMPTY_OVERLAY: SessionOverlay = {
   extraPiggies: [],
   piggyTopups: {},
+  topupEvents: [],
   installments: [],
   transfers: [],
 };
@@ -48,6 +58,7 @@ export function loadOverlay(userId: string): SessionOverlay {
     return {
       extraPiggies: parsed.extraPiggies ?? [],
       piggyTopups: parsed.piggyTopups ?? {},
+      topupEvents: parsed.topupEvents ?? [],
       installments: parsed.installments ?? [],
       transfers: parsed.transfers ?? [],
     };
@@ -96,22 +107,63 @@ export function addSimulatedPiggy(
 
 export function removeSimulatedPiggy(userId: string, piggyId: string): void {
   const overlay = loadOverlay(userId);
+  const removedTopup = overlay.piggyTopups[piggyId] ?? 0;
+  const nextTopups = { ...overlay.piggyTopups };
+  if (removedTopup) delete nextTopups[piggyId];
+
   saveOverlay(userId, {
     ...overlay,
     extraPiggies: overlay.extraPiggies.filter((p) => p.piggy_id !== piggyId),
+    piggyTopups: nextTopups,
+    topupEvents: overlay.topupEvents.filter((e) => e.piggyId !== piggyId),
   });
 }
 
-export function topupPiggy(userId: string, piggyId: string, delta: number): void {
+export function topupPiggy(
+  userId: string,
+  piggyId: string,
+  delta: number,
+  piggyName = "Heo đất",
+): string | null {
   const overlay = loadOverlay(userId);
   const current = overlay.piggyTopups[piggyId] ?? 0;
+  let nextEvents = overlay.topupEvents;
+  let createdId: string | null = null;
+
+  if (delta > 0) {
+    createdId = `top_${Date.now().toString(36)}`;
+    nextEvents = [
+      {
+        id: createdId,
+        piggyId,
+        piggyName,
+        amount: delta,
+        createdAt: new Date().toISOString(),
+      },
+      ...overlay.topupEvents,
+    ];
+  } else if (delta < 0) {
+    // Hoàn tác lần nạp gần nhất của heo đất này
+    const idx = overlay.topupEvents.findIndex(
+      (e) => e.piggyId === piggyId && e.amount === Math.abs(delta),
+    );
+    if (idx !== -1) {
+      nextEvents = [
+        ...overlay.topupEvents.slice(0, idx),
+        ...overlay.topupEvents.slice(idx + 1),
+      ];
+    }
+  }
+
   saveOverlay(userId, {
     ...overlay,
     piggyTopups: {
       ...overlay.piggyTopups,
       [piggyId]: Math.max(0, current + delta),
     },
+    topupEvents: nextEvents,
   });
+  return createdId;
 }
 
 export function recordInstallment(
@@ -146,4 +198,61 @@ export function recordTransfer(
     transfers: [created, ...overlay.transfers],
   });
   return created;
+}
+
+/** Áp lớp phủ hành động mô phỏng (nạp heo, chuyển tiền) lên số dư & danh sách heo đất. */
+export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
+  const overlay = loadOverlay(userId);
+  const totalTopups = Object.values(overlay.piggyTopups).reduce(
+    (s, v) => s + v,
+    0,
+  );
+  const totalTransfers = overlay.transfers.reduce((s, t) => s + t.amount, 0);
+
+  const mergedPiggies = [...overlay.extraPiggies, ...base.piggybanks].map((p) => ({
+    ...p,
+    saved_amount: p.saved_amount + (overlay.piggyTopups[p.piggy_id] ?? 0),
+  }));
+
+  return {
+    ...base,
+    balance: Math.max(0, base.balance - totalTopups - totalTransfers),
+    piggybanks: mergedPiggies,
+  };
+}
+
+/** Chèn các giao dịch mô phỏng mới lên đầu lịch sử giao dịch. */
+export function applyOverlayToTransactions(
+  userId: string,
+  base: Transaction[],
+  todayIso: string,
+): Transaction[] {
+  const overlay = loadOverlay(userId);
+  const extra: Transaction[] = [];
+
+  for (const tr of overlay.transfers) {
+    extra.push({
+      tx_id: tr.id,
+      ts: `${todayIso}T10:00:00+07:00`,
+      amount: -tr.amount,
+      category: "p2p_out",
+      counterparty: tr.recipientName,
+      counterparty_type: "p2p",
+      note: tr.note || `Chuyển khoản (Mức ${tr.level} · mô phỏng)`,
+    });
+  }
+
+  for (const ev of overlay.topupEvents) {
+    extra.push({
+      tx_id: ev.id,
+      ts: `${todayIso}T09:30:00+07:00`,
+      amount: -ev.amount,
+      category: "piggy_in",
+      counterparty: `Heo đất ${ev.piggyName}`,
+      counterparty_type: "piggy",
+      note: "Nạp tiết kiệm (Mức A · mô phỏng)",
+    });
+  }
+
+  return [...extra, ...base];
 }

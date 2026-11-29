@@ -1,3 +1,7 @@
+import {
+  applyOverlayToTransactions,
+  applyOverlayToWallet,
+} from "@/lib/actions";
 import { SIM_TODAY } from "@/lib/format";
 import type {
   Category,
@@ -164,18 +168,17 @@ const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 /** TODO: thay bằng apiGet<Wallet>("/api/wallet") khi backend có endpoint. */
 export async function loadWallet(userId: string): Promise<Wallet> {
   await delay(250);
-  const wallet = WALLETS[userId];
-  if (wallet) return wallet;
-  // Tài khoản tự tạo mới: khởi tạo ví trống để không lỗi màn hình.
-  return {
+  const base: Wallet = WALLETS[userId] ?? {
     balance: 0,
     piggybanks: [],
     upcoming_bills: [],
   };
+  return applyOverlayToWallet(userId, base);
 }
 
 /** TODO: thay bằng apiGet<{ items: Transaction[] }>("/api/transactions") khi backend có endpoint. */
 export async function loadTransactions(userId: string): Promise<Transaction[]> {
   await delay(250);
-  return TRANSACTIONS[userId] ?? [];
+  const base = TRANSACTIONS[userId] ?? [];
+  return applyOverlayToTransactions(userId, base, SIM_TODAY);
 }

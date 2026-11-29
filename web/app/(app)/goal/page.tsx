@@ -47,7 +47,10 @@ export default function GoalPage() {
 }
 
 function GoalContent({ persona }: { persona: Persona }) {
-  const wallet = useResource(persona.user_id, loadWallet);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const wallet = useResource(`${persona.user_id}:${refreshTick}`, () =>
+    loadWallet(persona.user_id),
+  );
   const [overlay, setOverlay] = useState<SessionOverlay>(() =>
     loadOverlay(persona.user_id),
   );
@@ -70,11 +73,12 @@ function GoalContent({ persona }: { persona: Persona }) {
     return () => clearTimeout(timer);
   }, [undo]);
 
-  const basePiggies = wallet.status === "ready" ? wallet.data.piggybanks : [];
-  const allPiggies = [...overlay.extraPiggies, ...basePiggies].map((p) => ({
-    ...p,
-    saved_amount: p.saved_amount + (overlay.piggyTopups[p.piggy_id] ?? 0),
-  }));
+  const allPiggies = wallet.status === "ready" ? wallet.data.piggybanks : [];
+
+  function syncAfterMutation() {
+    setOverlay(loadOverlay(persona.user_id));
+    setRefreshTick((t) => t + 1);
+  }
 
   function handleCreate(e: FormEvent) {
     e.preventDefault();
@@ -82,7 +86,7 @@ function GoalContent({ persona }: { persona: Persona }) {
     if (!goalName.trim() || !Number.isFinite(amt) || amt < 100_000) return;
 
     const created = addSimulatedPiggy(persona.user_id, goalName.trim(), amt);
-    setOverlay(loadOverlay(persona.user_id));
+    syncAfterMutation();
     setGoalName("");
     setUndo({
       kind: "create",
@@ -93,8 +97,8 @@ function GoalContent({ persona }: { persona: Persona }) {
   }
 
   function handleTopup(piggyId: string, name: string, amount = 100_000) {
-    topupPiggy(persona.user_id, piggyId, amount);
-    setOverlay(loadOverlay(persona.user_id));
+    topupPiggy(persona.user_id, piggyId, amount, name);
+    syncAfterMutation();
     setUndo({
       kind: "topup",
       piggyId,
@@ -111,7 +115,7 @@ function GoalContent({ persona }: { persona: Persona }) {
     } else if (undo.kind === "topup" && undo.delta) {
       topupPiggy(persona.user_id, undo.piggyId, -undo.delta);
     }
-    setOverlay(loadOverlay(persona.user_id));
+    syncAfterMutation();
     setUndo(null);
     setNotice("Đã hoàn tác hành động vừa thực hiện.");
     setTimeout(() => setNotice(null), 3000);
@@ -119,7 +123,7 @@ function GoalContent({ persona }: { persona: Persona }) {
 
   function handleReset() {
     resetOverlay(persona.user_id);
-    setOverlay(loadOverlay(persona.user_id));
+    syncAfterMutation();
     setUndo(null);
     setNotice("Đã đặt lại toàn bộ dữ liệu mô phỏng về trạng thái gốc.");
     setTimeout(() => setNotice(null), 3000);
