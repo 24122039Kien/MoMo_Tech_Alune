@@ -286,21 +286,26 @@ export function WalletScreen() {
   return (
     <div className="flex-1 overflow-y-auto bg-canvas pb-6">
       {/* Header */}
-      <header className="flex items-center justify-between gap-4 px-5 pb-4 pt-6">
+      <header className="flex items-center justify-between gap-3 px-5 pb-4 pt-6">
         <div className="min-w-0">
-          <p className="text-[12px] text-muted">
-            {persona.study_year > 0
-              ? `${persona.university}, năm ${persona.study_year}`
-              : persona.university}
-          </p>
-          <h1 className="font-display text-[26px] font-bold leading-tight text-ink">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-[12px] text-muted">
+              {persona.study_year > 0
+                ? `${persona.university}, năm ${persona.study_year}`
+                : persona.university}
+            </p>
+            <span className="shrink-0 rounded-full bg-blush-50 px-2 py-0.5 text-[10px] font-semibold text-rose-deep border border-hairline">
+              Mô phỏng
+            </span>
+          </div>
+          <h1 className="font-display text-[24px] font-bold leading-tight text-ink">
             Chào {persona.display_name} 👋
           </h1>
         </div>
         <Link
           href="/profile"
           aria-label="Tài khoản cá nhân"
-          className="flex shrink-0 items-center gap-2 rounded-full border border-hairline bg-white py-1 pl-1 pr-3 shadow-sm"
+          className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-hairline bg-white py-1 pl-1.5 pr-3 shadow-sm"
         >
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blush-100 font-bold text-[18px] text-rose-deep">
             {persona.avatar}

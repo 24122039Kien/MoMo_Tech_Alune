@@ -520,7 +520,7 @@ export default function ChatPage() {
                                           key={eid}
                                           type="button"
                                           onClick={() => setActiveEvidence(ev)}
-                                          className="inline-flex items-center gap-1 rounded-full border border-hairline-strong bg-canvas px-2.5 py-1 text-[11px] font-medium text-rose-deep transition-colors hover:bg-blush-50"
+                                          className="inline-flex min-h-[36px] items-center gap-1 rounded-full border border-hairline-strong bg-canvas px-3 py-1.5 text-[11px] font-medium text-rose-deep transition-colors hover:bg-blush-50"
                                         >
                                           <span>📎</span>
                                           <span className="max-w-[220px] truncate">

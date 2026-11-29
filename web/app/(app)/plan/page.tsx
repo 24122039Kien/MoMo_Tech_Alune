@@ -244,6 +244,57 @@ export default function PlanPage() {
                         </span>
                       </div>
                     </div>
+
+                    {opt.cashflow && opt.cashflow.length > 0 ? (
+                      <div className="mt-3 border-t border-hairline pt-2.5">
+                        <p className="mb-1.5 text-[11px] font-semibold text-muted">
+                          Dòng tiền dự kiến ({opt.cashflow.length} tháng):
+                        </p>
+                        <div className="flex flex-col gap-1.5">
+                          {opt.cashflow.slice(0, 6).map((m) => {
+                            const tight = m.leftover < 0;
+                            const ratio =
+                              m.income_min > 0
+                                ? Math.min(
+                                    100,
+                                    Math.round(
+                                      ((m.essentials_avg + m.payment) / m.income_min) *
+                                        100,
+                                    ),
+                                  )
+                                : 100;
+                            return (
+                              <div key={m.month} className="text-[11px]">
+                                <div className="flex items-center justify-between">
+                                  <span className="font-medium text-ink">
+                                    {m.month}
+                                  </span>
+                                  <span
+                                    className={
+                                      tight
+                                        ? "font-semibold text-danger"
+                                        : "text-muted"
+                                    }
+                                  >
+                                    {tight
+                                      ? `Thiếu ${formatVND(Math.abs(m.leftover))}`
+                                      : `Dư ${formatVND(m.leftover)}`}
+                                  </span>
+                                </div>
+                                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-blush-100">
+                                  <div
+                                    className={`h-full rounded-full ${
+                                      tight ? "bg-danger" : "bg-rose"
+                                    }`}
+                                    style={{ width: `${ratio}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 ))}
               </section>

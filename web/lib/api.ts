@@ -98,6 +98,14 @@ export interface ChatCard {
   data: Record<string, unknown>;
 }
 
+export interface CashflowMonth {
+  month: string;
+  income_min: number;
+  essentials_avg: number;
+  payment: number;
+  leftover: number;
+}
+
 export interface PlanOption {
   option_id: string;
   type: "pay_now" | "snpl" | "installment" | "wait";
@@ -109,6 +117,7 @@ export interface PlanOption {
   down_payment: number;
   affordable: boolean;
   payment_to_min_income: number;
+  cashflow?: CashflowMonth[];
   evidence_ids?: string[];
 }
 
