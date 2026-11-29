@@ -1,6 +1,5 @@
 import Link from "next/link";
 
-import { HealthBadge } from "@/components/HealthBadge";
 import { IconChevronRight } from "@/components/icons";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Badge } from "@/components/ui";
@@ -57,11 +56,6 @@ export default function MorePage() {
           </li>
         ))}
       </ul>
-
-      <div className="mt-8 rounded-[20px] bg-blush-50 p-5">
-        <p className="mb-2 text-[13px] font-medium text-muted">Kết nối hệ thống</p>
-        <HealthBadge />
-      </div>
 
       <p className="mt-6 text-xs text-muted">
         Dữ liệu mô phỏng, không phải khoản vay thật.

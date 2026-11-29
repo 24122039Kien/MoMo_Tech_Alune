@@ -1,17 +1,440 @@
-import { ComingSoon } from "@/components/ComingSoon";
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+
+import { Badge, ProgressBar, SkeletonBlock } from "@/components/ui";
+import {
+  addSimulatedPiggy,
+  completePiggy,
+  loadOverlay,
+  removeSimulatedPiggy,
+  resetOverlay,
+  topupPiggy,
+  updateSimulatedPiggy,
+  type SessionOverlay,
+} from "@/lib/actions";
+import { loadWallet } from "@/lib/data";
+import { formatVND } from "@/lib/format";
+import { usePersona } from "@/lib/session";
+import type { Persona } from "@/lib/types";
+import { useResource } from "@/lib/useResource";
+
+interface UndoAction {
+  kind: "create" | "topup";
+  piggyId: string;
+  delta?: number;
+  label: string;
+  secondsLeft: number;
+}
 
 export default function GoalPage() {
+  const session = usePersona();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (session.status === "none") router.replace("/");
+  }, [session.status, router]);
+
+  if (session.status !== "ready") {
+    return (
+      <div className="flex flex-col gap-4 px-5 pt-6" aria-busy="true">
+        <SkeletonBlock className="h-12" />
+        <SkeletonBlock className="h-44" />
+      </div>
+    );
+  }
+
+  return <GoalContent key={session.persona.user_id} persona={session.persona} />;
+}
+
+function GoalContent({ persona }: { persona: Persona }) {
+  const [refreshTick, setRefreshTick] = useState(0);
+  const wallet = useResource(`${persona.user_id}:${refreshTick}`, () =>
+    loadWallet(persona.user_id),
+  );
+  const [overlay, setOverlay] = useState<SessionOverlay>(() =>
+    loadOverlay(persona.user_id),
+  );
+  const [goalName, setGoalName] = useState("");
+  const [goalAmount, setGoalAmount] = useState("2000000");
+  const [customTopups, setCustomTopups] = useState<Record<string, string>>({});
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+  const [undo, setUndo] = useState<UndoAction | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!undo) return;
+    if (undo.secondsLeft <= 0) {
+      const t = setTimeout(() => setUndo(null), 0);
+      return () => clearTimeout(t);
+    }
+    const timer = setTimeout(() => {
+      setUndo((prev) =>
+        prev ? { ...prev, secondsLeft: prev.secondsLeft - 1 } : null,
+      );
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, [undo]);
+
+  const allPiggies = wallet.status === "ready" ? wallet.data.piggybanks : [];
+
+  function syncAfterMutation() {
+    setOverlay(loadOverlay(persona.user_id));
+    setRefreshTick((t) => t + 1);
+  }
+
+  function handleCreate(e: FormEvent) {
+    e.preventDefault();
+    const amt = Number(goalAmount);
+    if (!goalName.trim() || !Number.isFinite(amt) || amt < 100_000) return;
+
+    const created = addSimulatedPiggy(persona.user_id, goalName.trim(), amt);
+    syncAfterMutation();
+    setGoalName("");
+    setUndo({
+      kind: "create",
+      piggyId: created.piggy_id,
+      label: `Đã tạo heo đất "${created.goal_name}" (Mức A)`,
+      secondsLeft: 10,
+    });
+  }
+
+  function handleTopup(piggyId: string, name: string, amount = 100_000) {
+    topupPiggy(persona.user_id, piggyId, amount, name);
+    syncAfterMutation();
+    setUndo({
+      kind: "topup",
+      piggyId,
+      delta: amount,
+      label: `Đã nạp ${formatVND(amount)} vào "${name}" (Mức A)`,
+      secondsLeft: 10,
+    });
+  }
+
+  function handleUndo() {
+    if (!undo) return;
+    if (undo.kind === "create") {
+      removeSimulatedPiggy(persona.user_id, undo.piggyId);
+    } else if (undo.kind === "topup" && undo.delta) {
+      topupPiggy(persona.user_id, undo.piggyId, -undo.delta);
+    }
+    syncAfterMutation();
+    setUndo(null);
+    setNotice("Đã hoàn tác hành động vừa thực hiện.");
+    setTimeout(() => setNotice(null), 3000);
+  }
+
+  function handleStartEdit(piggyId: string, name: string, amount: number) {
+    setEditingId(piggyId);
+    setEditName(name);
+    setEditAmount(String(amount));
+  }
+
+  function handleSaveEdit(piggyId: string) {
+    const amt = Number(editAmount);
+    if (!editName.trim() || !Number.isFinite(amt) || amt < 10_000) return;
+    updateSimulatedPiggy(persona.user_id, piggyId, editName.trim(), amt);
+    syncAfterMutation();
+    setEditingId(null);
+    setNotice(`Đã cập nhật mục tiêu "${editName.trim()}".`);
+    setTimeout(() => setNotice(null), 3000);
+  }
+
+  function handleCustomTopup(piggyId: string, name: string) {
+    const raw = customTopups[piggyId] ?? "";
+    const amt = Number(raw);
+    if (!Number.isFinite(amt) || amt < 1000) return;
+    handleTopup(piggyId, name, Math.round(amt));
+    setCustomTopups((prev) => ({ ...prev, [piggyId]: "" }));
+  }
+
+  function handleCompleteGoal(piggyId: string, name: string) {
+    completePiggy(persona.user_id, piggyId);
+    syncAfterMutation();
+    setNotice(`🎉 Chúc mừng! Bạn đã hoàn thành mục tiêu "${name}"!`);
+    setTimeout(() => setNotice(null), 5000);
+  }
+
+  function handleReset() {
+    resetOverlay(persona.user_id);
+    syncAfterMutation();
+    setUndo(null);
+    setNotice("Đã đặt lại toàn bộ dữ liệu mô phỏng về trạng thái gốc.");
+    setTimeout(() => setNotice(null), 3000);
+  }
+
   return (
-    <ComingSoon
-      title="Mục tiêu tiết kiệm"
-      description="Nạp tiền vào heo đất theo từng mục tiêu và theo dõi tiến độ tích lũy của bạn."
-      features={[
-        "Tạo và quản lý mục tiêu tiết kiệm",
-        "Nạp tiền nhanh từ ví chính",
-        "Theo dõi tiến độ mở khóa hạn mức",
-      ]}
-      backHref="/wallet"
-      backLabel="Tổng quan"
-    />
+    <div className="flex-1 overflow-y-auto bg-canvas px-4 pb-8 pt-6">
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <div>
+          <h1 className="font-display text-[22px] font-bold text-ink">
+            Mục tiêu & Heo đất
+          </h1>
+          <p className="text-[12px] text-muted">
+            Hành động Mức A: thực hiện ngay, cho phép Hoàn tác trong 10 giây
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleReset}
+          className="shrink-0 rounded-full border border-hairline-strong bg-white px-3 py-1.5 text-[11px] font-semibold text-muted"
+        >
+          Đặt lại
+        </button>
+      </div>
+
+      {undo ? (
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-[14px] bg-ink px-3.5 py-2.5 text-[12px] text-white shadow">
+          <span className="truncate">{undo.label}</span>
+          <button
+            type="button"
+            onClick={handleUndo}
+            className="shrink-0 rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
+          >
+            Hoàn tác ({undo.secondsLeft}s)
+          </button>
+        </div>
+      ) : null}
+
+      {notice ? (
+        <p className="mb-3 rounded-[14px] bg-success-soft px-3.5 py-2 text-[12px] font-medium text-success">
+          ✓ {notice}
+        </p>
+      ) : null}
+
+      {/* Create Piggy form */}
+      <form
+        onSubmit={handleCreate}
+        className="mb-4 flex flex-col gap-3 rounded-[20px] border border-hairline bg-white p-4 shadow-sm"
+      >
+        <p className="text-[14px] font-bold text-ink">Tạo heo đất mới</p>
+        <div className="grid grid-cols-2 gap-2.5">
+          <input
+            type="text"
+            value={goalName}
+            onChange={(e) => setGoalName(e.target.value)}
+            placeholder="Tên mục tiêu (vd: Laptop)"
+            className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
+          />
+          <input
+            type="number"
+            min={10000}
+            step={1}
+            value={goalAmount}
+            onChange={(e) => setGoalAmount(e.target.value)}
+            placeholder="Mục tiêu (VND)"
+            className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={!goalName.trim()}
+          className="inline-flex h-10 w-full items-center justify-center rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
+        >
+          Tạo heo đất (Mức A)
+        </button>
+      </form>
+
+      {/* Piggy List */}
+      <div className="flex flex-col gap-3">
+        {allPiggies.length === 0 ? (
+          <p className="rounded-[18px] border border-hairline bg-white p-5 text-center text-[13px] text-muted">
+            Chưa có mục tiêu nào. Hãy tạo heo đất đầu tiên ở trên!
+          </p>
+        ) : (
+          allPiggies.map((piggy) => {
+            const pct = Math.min(
+              100,
+              Math.round((piggy.saved_amount / Math.max(piggy.goal_amount, 1)) * 100),
+            );
+            const reached = pct >= 100;
+            const completed = overlay.completedPiggies.includes(piggy.piggy_id);
+            return (
+              <section
+                key={piggy.piggy_id}
+                className={`rounded-[18px] border p-4 shadow-sm ${
+                  reached
+                    ? "border-success/40 bg-success-soft/35"
+                    : "border-hairline bg-white"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-[15px] font-bold text-ink">
+                    {completed ? "🏆" : reached ? "🎉" : "🐷"} {piggy.goal_name}
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    {!completed && editingId !== piggy.piggy_id ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleStartEdit(
+                            piggy.piggy_id,
+                            piggy.goal_name,
+                            piggy.goal_amount,
+                          )
+                        }
+                        className="rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-[11px] font-semibold text-muted"
+                      >
+                        Sửa
+                      </button>
+                    ) : null}
+                    <Badge tone={reached ? "success" : "neutral"}>
+                      {completed ? "Đã hoàn thành" : `${pct}%`}
+                    </Badge>
+                  </div>
+                </div>
+
+                {editingId === piggy.piggy_id ? (
+                  <div className="mt-2.5 flex flex-col gap-2 rounded-[14px] border border-hairline bg-canvas p-3">
+                    <input
+                      type="text"
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      placeholder="Tên mục tiêu"
+                      className="h-9 rounded-[10px] border border-hairline-strong bg-white px-3 text-[13px] text-ink outline-none focus:border-rose"
+                    />
+                    <input
+                      type="number"
+                      min={10000}
+                      step={1}
+                      value={editAmount}
+                      onChange={(e) => setEditAmount(e.target.value)}
+                      placeholder="Số tiền mục tiêu (VND)"
+                      className="h-9 rounded-[10px] border border-hairline-strong bg-white px-3 text-[13px] text-ink outline-none focus:border-rose"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(null)}
+                        className="h-8 flex-1 rounded-full border border-hairline-strong bg-white text-[12px] font-semibold text-muted"
+                      >
+                        Hủy
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSaveEdit(piggy.piggy_id)}
+                        className="h-8 flex-1 rounded-full bg-rose text-[12px] font-semibold text-white"
+                      >
+                        Lưu mục tiêu
+                      </button>
+                    </div>
+                  </div>
+                ) : null}
+
+                <p className="mt-1 text-[12px] text-muted">
+                  Đã tiết kiệm{" "}
+                  <span className="font-semibold text-ink">
+                    {formatVND(piggy.saved_amount)}
+                  </span>{" "}
+                  / {formatVND(piggy.goal_amount)}
+                </p>
+                <ProgressBar
+                  value={pct}
+                  label={piggy.goal_name}
+                  className="mt-2.5"
+                />
+                {completed ? (
+                  <p className="mt-3 rounded-[12px] bg-white px-3 py-2 text-[12px] font-semibold text-success">
+                    🏆 Tuyệt vời! Bạn đã chinh phục mục tiêu này và sẵn sàng sử dụng khoản tiết kiệm.
+                  </p>
+                ) : reached ? (
+                  <div className="mt-3 flex flex-col gap-2">
+                    <p className="text-[12px] font-semibold text-success">
+                      🎉 Chúc mừng! Heo đất đã đạt đủ 100% mục tiêu!
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleCompleteGoal(piggy.piggy_id, piggy.goal_name)
+                      }
+                      className="h-10 w-full rounded-full bg-success text-[13px] font-semibold text-white"
+                    >
+                      🎉 Đập heo & Hoàn thành mục tiêu
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-3 flex flex-col gap-2">
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleTopup(piggy.piggy_id, piggy.goal_name, 50_000)
+                        }
+                        className="h-9 flex-1 rounded-full border border-hairline-strong bg-blush-50 text-[12px] font-semibold text-rose-deep"
+                      >
+                        + Nạp 50.000đ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleTopup(piggy.piggy_id, piggy.goal_name, 100_000)
+                        }
+                        className="h-9 flex-1 rounded-full bg-rose text-[12px] font-semibold text-white"
+                      >
+                        + Nạp 100.000đ
+                      </button>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min={1000}
+                        step={1}
+                        value={customTopups[piggy.piggy_id] ?? ""}
+                        onChange={(e) =>
+                          setCustomTopups((prev) => ({
+                            ...prev,
+                            [piggy.piggy_id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Nhập số tiền khác (VND)"
+                        className="h-9 flex-1 rounded-full border border-hairline-strong bg-canvas px-3.5 text-[12px] text-ink outline-none focus:border-rose"
+                      />
+                      <button
+                        type="button"
+                        disabled={
+                          !customTopups[piggy.piggy_id] ||
+                          Number(customTopups[piggy.piggy_id]) < 1000
+                        }
+                        onClick={() =>
+                          handleCustomTopup(piggy.piggy_id, piggy.goal_name)
+                        }
+                        className="h-9 shrink-0 rounded-full bg-ink px-4 text-[12px] font-semibold text-white disabled:opacity-40"
+                      >
+                        Nạp
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </section>
+            );
+          })
+        )}
+
+        {/* Simulated Installments recorded from Level B */}
+        {overlay.installments.length > 0 ? (
+          <section className="mt-2 rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
+            <h2 className="mb-2 text-[14px] font-bold text-ink">
+              Kế hoạch trả góp đã ghi nhận (mô phỏng)
+            </h2>
+            <ul className="flex flex-col gap-2">
+              {overlay.installments.map((ins) => (
+                <li
+                  key={ins.id}
+                  className="rounded-[12px] bg-canvas p-3 text-[12px]"
+                >
+                  <p className="font-semibold text-ink">{ins.title}</p>
+                  <p className="text-muted">
+                    {formatVND(ins.monthlyPayment)}/tháng × {ins.months} tháng
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+      </div>
+    </div>
   );
 }

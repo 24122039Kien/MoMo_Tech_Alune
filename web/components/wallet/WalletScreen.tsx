@@ -194,21 +194,63 @@ function SummaryCards({
 }
 
 function SpendingProgress({ spent, budget }: { spent: number; budget: number }) {
-  const pct = budget > 0 ? Math.min((spent / budget) * 100, 100) : 0;
+  const rawPct = budget > 0 ? (spent / budget) * 100 : 0;
+  const pct = Math.min(rawPct, 100);
+  const isOver = rawPct >= 100;
+  const isNear = !isOver && rawPct >= 80;
+
   return (
-    <div className="rounded-[16px] bg-white px-5 py-5 shadow-sm border border-hairline">
-      <p className="text-[15px] font-semibold text-ink">Chi tiêu tháng này</p>
+    <div className="rounded-[16px] border border-hairline bg-white px-5 py-5 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[15px] font-semibold text-ink">Chi tiêu tháng này</p>
+        <Link
+          href="/plan?tab=optimize"
+          className="text-[12px] font-semibold text-rose-deep"
+        >
+          Tối ưu ›
+        </Link>
+      </div>
       <div className="mt-3 flex items-center justify-between text-[12px]">
         <span className="text-muted">Đã sử dụng {trieuStr(spent)}</span>
-        <span className="font-semibold text-rose-deep">{parseFloat(pct.toFixed(1))}%</span>
+        <span
+          className={`font-semibold ${
+            isOver ? "text-danger" : isNear ? "text-warning" : "text-rose-deep"
+          }`}
+        >
+          {parseFloat(rawPct.toFixed(1))}%
+        </span>
       </div>
       <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-blush-100">
         <div
-          className="h-full rounded-full bg-rose transition-all"
+          className={`h-full rounded-full transition-all ${
+            isOver ? "bg-danger" : isNear ? "bg-warning" : "bg-rose"
+          }`}
           style={{ width: `${pct}%` }}
         />
       </div>
       <p className="mt-1.5 text-[11px] text-muted">Ngân sách {trieuStr(budget)}</p>
+
+      {isOver ? (
+        <div
+          role="alert"
+          className="mt-3 flex items-center justify-between gap-2 rounded-[12px] border border-danger/30 bg-[#fff0f2] px-3 py-2 text-[12px] text-danger"
+        >
+          <span>🚨 Đã vượt ngân sách tháng! Hãy cắt giảm chi không thiết yếu.</span>
+          <Link href="/plan?tab=optimize" className="shrink-0 font-bold underline">
+            Xem gợi ý
+          </Link>
+        </div>
+      ) : isNear ? (
+        <div
+          role="status"
+          className="mt-3 flex items-center justify-between gap-2 rounded-[12px] border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-warning"
+        >
+          <span>⚠️ Sắp vượt ngân sách ({Math.round(rawPct)}%). Cân nhắc chi tiêu cuối tháng.</span>
+          <Link href="/plan?tab=optimize" className="shrink-0 font-bold underline">
+            Điều chỉnh
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -216,9 +258,25 @@ function SpendingProgress({ spent, budget }: { spent: number; budget: number }) 
 function AIBubble({ name }: { name: string }) {
   return (
     <div className="rounded-[16px] bg-blush-50 px-5 py-4 border border-rose/20">
-      <p className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold text-rose-deep">
-        <span>✨</span> Alune nhắn bạn
-      </p>
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <p className="flex items-center gap-1.5 text-[13px] font-semibold text-rose-deep">
+          <span>✨</span> Alune nhắn bạn
+        </p>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/transfer"
+            className="text-[12px] font-semibold text-rose-deep"
+          >
+            Chuyển tiền ›
+          </Link>
+          <Link
+            href="/credit"
+            className="text-[12px] font-semibold text-rose-deep"
+          >
+            Tín dụng ›
+          </Link>
+        </div>
+      </div>
       <p className="text-[13px] leading-relaxed text-ink">
         Tháng này {name} đã tiết kiệm tốt hơn 12% rồi đó! Cố gắng duy trì nhé 🎀
       </p>
@@ -270,17 +328,26 @@ export function WalletScreen() {
   return (
     <div className="flex-1 overflow-y-auto bg-canvas pb-6">
       {/* Header */}
-      <header className="flex items-center justify-between gap-4 px-5 pb-4 pt-6">
+      <header className="flex items-center justify-between gap-3 px-5 pb-4 pt-6">
         <div className="min-w-0">
-          <p className="text-[12px] text-muted">{persona.university}, năm {persona.study_year}</p>
-          <h1 className="font-display text-[26px] font-bold leading-tight text-ink">
+          <div className="flex items-center gap-2">
+            <p className="truncate text-[12px] text-muted">
+              {persona.study_year > 0
+                ? `${persona.university}, năm ${persona.study_year}`
+                : persona.university}
+            </p>
+            <span className="shrink-0 rounded-full bg-blush-50 px-2 py-0.5 text-[10px] font-semibold text-rose-deep border border-hairline">
+              Mô phỏng
+            </span>
+          </div>
+          <h1 className="font-display text-[24px] font-bold leading-tight text-ink">
             Chào {persona.display_name} 👋
           </h1>
         </div>
         <Link
           href="/profile"
           aria-label="Tài khoản cá nhân"
-          className="flex shrink-0 items-center gap-2 rounded-full border border-hairline bg-white py-1 pl-1 pr-3 shadow-sm"
+          className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-hairline bg-white py-1 pl-1.5 pr-3 shadow-sm"
         >
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blush-100 font-bold text-[18px] text-rose-deep">
             {persona.avatar}

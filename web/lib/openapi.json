@@ -25,10 +25,665 @@
           }
         }
       }
+    },
+    "/api/chat": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Chat",
+        "operationId": "chat_api_chat_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scam/check": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Scam Check",
+        "operationId": "scam_check_api_scam_check_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScamCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScamResult"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/plan": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Plan Purchase",
+        "operationId": "plan_purchase_api_plan_post",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/credit/readiness": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "summary": "Credit Readiness",
+        "operationId": "credit_readiness_api_credit_readiness_get",
+        "parameters": [
+          {
+            "name": "X-User-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-User-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditReadinessResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AnswerBlock": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "AnswerBlock"
+      },
+      "Card": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "credit_readiness",
+              "plan_compare",
+              "scam_alert",
+              "tx_list",
+              "what_if"
+            ],
+            "title": "Type"
+          },
+          "data": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Data"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type"
+        ],
+        "title": "Card"
+      },
+      "CashflowMonth": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "income_min": {
+            "type": "integer",
+            "title": "Income Min"
+          },
+          "essentials_avg": {
+            "type": "integer",
+            "title": "Essentials Avg"
+          },
+          "payment": {
+            "type": "integer",
+            "title": "Payment"
+          },
+          "leftover": {
+            "type": "integer",
+            "title": "Leftover"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "income_min",
+          "essentials_avg",
+          "payment",
+          "leftover"
+        ],
+        "title": "CashflowMonth"
+      },
+      "ChatMeta": {
+        "properties": {
+          "claims_total": {
+            "type": "integer",
+            "title": "Claims Total",
+            "default": 0
+          },
+          "claims_grounded": {
+            "type": "integer",
+            "title": "Claims Grounded",
+            "default": 0
+          },
+          "regenerated": {
+            "type": "boolean",
+            "title": "Regenerated",
+            "default": false
+          },
+          "fallback": {
+            "type": "boolean",
+            "title": "Fallback",
+            "default": false
+          },
+          "tools_called": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tools Called"
+          },
+          "latency_ms": {
+            "type": "integer",
+            "title": "Latency Ms",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "ChatMeta"
+      },
+      "ChatRequest": {
+        "properties": {
+          "conversation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conversation Id"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "title": "ChatRequest"
+      },
+      "ChatResponse": {
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "title": "Conversation Id"
+          },
+          "answer_blocks": {
+            "items": {
+              "$ref": "#/components/schemas/AnswerBlock"
+            },
+            "type": "array",
+            "title": "Answer Blocks"
+          },
+          "recommendation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recommendation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/PlanOption"
+            },
+            "type": "array",
+            "title": "Alternatives"
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/Card"
+            },
+            "type": "array",
+            "title": "Cards"
+          },
+          "evidence": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "object",
+            "title": "Evidence"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ChatMeta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "conversation_id",
+          "answer_blocks"
+        ],
+        "title": "ChatResponse"
+      },
+      "CreditReadinessResponse": {
+        "properties": {
+          "user_id": {
+            "type": "string",
+            "title": "User Id"
+          },
+          "credit": {
+            "$ref": "#/components/schemas/CreditResult"
+          },
+          "what_if": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfPath"
+            },
+            "type": "array",
+            "title": "What If"
+          },
+          "evidence": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/Evidence"
+            },
+            "type": "object",
+            "title": "Evidence"
+          }
+        },
+        "type": "object",
+        "required": [
+          "user_id",
+          "credit"
+        ],
+        "title": "CreditReadinessResponse"
+      },
+      "CreditResult": {
+        "properties": {
+          "tier": {
+            "type": "string",
+            "enum": [
+              "T0",
+              "T1",
+              "T2"
+            ],
+            "title": "Tier"
+          },
+          "pd": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Pd"
+          },
+          "scorecard_points": {
+            "type": "integer",
+            "title": "Scorecard Points"
+          },
+          "model_version": {
+            "type": "string",
+            "title": "Model Version"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/Factor"
+            },
+            "type": "array",
+            "title": "Factors"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tier",
+          "pd",
+          "scorecard_points",
+          "model_version"
+        ],
+        "title": "CreditResult"
+      },
+      "Decision": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "counter_offer",
+              "save_first"
+            ],
+            "title": "Status"
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "T0",
+              "T1",
+              "T2"
+            ],
+            "title": "Tier"
+          },
+          "max_limit": {
+            "type": "integer",
+            "title": "Max Limit"
+          },
+          "allowed_tenors": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Allowed Tenors"
+          },
+          "min_down_payment": {
+            "type": "integer",
+            "title": "Min Down Payment",
+            "default": 0
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/Reason"
+            },
+            "type": "array",
+            "title": "Reasons"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "tier",
+          "max_limit"
+        ],
+        "title": "Decision"
+      },
+      "Evidence": {
+        "properties": {
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "feature",
+              "transactions",
+              "calculation",
+              "model_factor",
+              "scam_signal"
+            ],
+            "title": "Kind"
+          },
+          "label_vi": {
+            "type": "string",
+            "title": "Label Vi"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "tx_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tx Ids"
+          },
+          "detail": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "evidence_id",
+          "kind",
+          "label_vi"
+        ],
+        "title": "Evidence"
+      },
+      "Factor": {
+        "properties": {
+          "feature": {
+            "type": "string",
+            "title": "Feature"
+          },
+          "label_vi": {
+            "type": "string",
+            "title": "Label Vi"
+          },
+          "direction": {
+            "type": "string",
+            "enum": [
+              "+",
+              "-"
+            ],
+            "title": "Direction"
+          },
+          "impact": {
+            "type": "number",
+            "title": "Impact"
+          },
+          "sentence_vi": {
+            "type": "string",
+            "title": "Sentence Vi"
+          },
+          "evidence_id": {
+            "type": "string",
+            "title": "Evidence Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feature",
+          "label_vi",
+          "direction",
+          "impact",
+          "sentence_vi",
+          "evidence_id"
+        ],
+        "title": "Factor"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
       "HealthResponse": {
         "properties": {
           "ok": {
@@ -55,6 +710,471 @@
           "ml_impl"
         ],
         "title": "HealthResponse"
+      },
+      "PlanOption": {
+        "properties": {
+          "option_id": {
+            "type": "string",
+            "title": "Option Id"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "pay_now",
+              "snpl",
+              "installment",
+              "wait"
+            ],
+            "title": "Type"
+          },
+          "title_vi": {
+            "type": "string",
+            "title": "Title Vi"
+          },
+          "monthly_payment": {
+            "type": "integer",
+            "title": "Monthly Payment"
+          },
+          "months": {
+            "type": "integer",
+            "title": "Months"
+          },
+          "total_cost": {
+            "type": "integer",
+            "title": "Total Cost"
+          },
+          "fee": {
+            "type": "integer",
+            "title": "Fee",
+            "default": 0
+          },
+          "down_payment": {
+            "type": "integer",
+            "title": "Down Payment",
+            "default": 0
+          },
+          "affordable": {
+            "type": "boolean",
+            "title": "Affordable"
+          },
+          "payment_to_min_income": {
+            "type": "number",
+            "title": "Payment To Min Income"
+          },
+          "cashflow": {
+            "items": {
+              "$ref": "#/components/schemas/CashflowMonth"
+            },
+            "type": "array",
+            "title": "Cashflow"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "option_id",
+          "type",
+          "title_vi",
+          "monthly_payment",
+          "months",
+          "total_cost",
+          "affordable",
+          "payment_to_min_income"
+        ],
+        "title": "PlanOption"
+      },
+      "PlanRequest": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Amount"
+          },
+          "item": {
+            "type": "string",
+            "title": "Item"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "item"
+        ],
+        "title": "PlanRequest"
+      },
+      "PlanResponse": {
+        "properties": {
+          "decision": {
+            "$ref": "#/components/schemas/Decision"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/PlanOption"
+            },
+            "type": "array",
+            "title": "Options"
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision",
+          "options"
+        ],
+        "title": "PlanResponse"
+      },
+      "Reason": {
+        "properties": {
+          "text_vi": {
+            "type": "string",
+            "title": "Text Vi"
+          },
+          "evidence_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Evidence Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text_vi"
+        ],
+        "title": "Reason"
+      },
+      "Recommendation": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "installment",
+              "pay_now",
+              "snpl",
+              "wait",
+              "block_transfer",
+              "info"
+            ],
+            "title": "Type"
+          },
+          "title_vi": {
+            "type": "string",
+            "title": "Title Vi"
+          },
+          "option_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Option Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "title_vi"
+        ],
+        "title": "Recommendation"
+      },
+      "SafeAlternative": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "open_plan",
+              "call_hotline",
+              "ask_family"
+            ],
+            "title": "Type"
+          },
+          "title_vi": {
+            "type": "string",
+            "title": "Title Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "type",
+          "title_vi"
+        ],
+        "title": "SafeAlternative"
+      },
+      "ScamCheckRequest": {
+        "properties": {
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 5000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          },
+          "recipient_account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Account"
+          },
+          "recipient_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Name"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "title": "ScamCheckRequest"
+      },
+      "ScamResult": {
+        "properties": {
+          "check_id": {
+            "type": "string",
+            "title": "Check Id"
+          },
+          "risk": {
+            "type": "string",
+            "enum": [
+              "low",
+              "medium",
+              "high"
+            ],
+            "title": "Risk"
+          },
+          "score": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Score"
+          },
+          "scam_type": {
+            "type": "string",
+            "enum": [
+              "advance_fee_loan",
+              "job_scam",
+              "fake_shop",
+              "impersonation_authority",
+              "phishing_link",
+              "other",
+              "none"
+            ],
+            "title": "Scam Type"
+          },
+          "signals": {
+            "items": {
+              "$ref": "#/components/schemas/ScamSignal"
+            },
+            "type": "array",
+            "title": "Signals"
+          },
+          "advice_vi": {
+            "type": "string",
+            "title": "Advice Vi"
+          },
+          "safe_alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/SafeAlternative"
+            },
+            "type": "array",
+            "title": "Safe Alternatives"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "check_id",
+          "risk",
+          "score",
+          "scam_type",
+          "advice_vi"
+        ],
+        "title": "ScamResult"
+      },
+      "ScamSignal": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "rule",
+              "llm"
+            ],
+            "title": "Source"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "quote": {
+            "type": "string",
+            "title": "Quote"
+          },
+          "reason_vi": {
+            "type": "string",
+            "title": "Reason Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "code",
+          "quote",
+          "reason_vi"
+        ],
+        "title": "ScamSignal"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WhatIfChange": {
+        "properties": {
+          "feature": {
+            "type": "string",
+            "title": "Feature"
+          },
+          "label_vi": {
+            "type": "string",
+            "title": "Label Vi"
+          },
+          "from_value": {
+            "type": "number",
+            "title": "From Value"
+          },
+          "to_value": {
+            "type": "number",
+            "title": "To Value"
+          },
+          "action_vi": {
+            "type": "string",
+            "title": "Action Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "feature",
+          "label_vi",
+          "from_value",
+          "to_value",
+          "action_vi"
+        ],
+        "title": "WhatIfChange"
+      },
+      "WhatIfPath": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/WhatIfChange"
+            },
+            "type": "array",
+            "title": "Changes"
+          },
+          "weeks_needed": {
+            "type": "integer",
+            "title": "Weeks Needed"
+          },
+          "resulting_tier": {
+            "type": "string",
+            "enum": [
+              "T0",
+              "T1",
+              "T2"
+            ],
+            "title": "Resulting Tier"
+          },
+          "resulting_pd": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Resulting Pd"
+          }
+        },
+        "type": "object",
+        "required": [
+          "changes",
+          "weeks_needed",
+          "resulting_tier",
+          "resulting_pd"
+        ],
+        "title": "WhatIfPath"
       }
     }
   }

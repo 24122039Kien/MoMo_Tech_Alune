@@ -118,6 +118,36 @@ def _stop_process(proc: subprocess.Popen[str] | None, name: str) -> None:
             proc.kill()
 
 
+def _cleanup_existing_next_dev() -> None:
+    """Tự động tắt tiến trình `next dev` cũ của chính thư mục `web` nếu đang giữ file lock."""
+    lock_file = WEB_DIR / ".next" / "dev" / "lock"
+    if not lock_file.exists():
+        return
+
+    if sys.platform == "win32":
+        web_marker = str(WEB_DIR).replace("'", "''")
+        ps_cmd = (
+            "Get-CimInstance Win32_Process -Filter \"Name='node.exe'\" | "
+            f"Where-Object {{ $_.CommandLine -like '*next*' -and $_.CommandLine -like '*{web_marker}*' }} | "
+            "ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue; $_.ProcessId }"
+        )
+        res = subprocess.run(
+            ["powershell", "-NoProfile", "-Command", ps_cmd],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        killed = [line.strip() for line in res.stdout.splitlines() if line.strip().isdigit()]
+        if killed:
+            print(f"[DEV] Đã tự động tắt tiến trình next dev cũ (PID: {', '.join(killed)})")
+            threading.Event().wait(0.8)
+
+    try:
+        lock_file.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Chạy Backend + Frontend Alune cùng lúc.")
     parser.add_argument("--api-port", type=int, default=8000, help="Port backend (mặc định 8000)")
@@ -128,6 +158,7 @@ def _parse_args() -> argparse.Namespace:
 def main() -> int:
     args = _parse_args()
     _ensure_env_files()
+    _cleanup_existing_next_dev()
 
     if not (WEB_DIR / "node_modules").is_dir():
         print("[DEV] Thiếu web/node_modules. Hãy chạy trước:")
