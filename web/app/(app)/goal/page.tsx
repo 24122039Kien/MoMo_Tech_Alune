@@ -34,6 +34,17 @@ interface UndoAction {
   secondsLeft: number;
 }
 
+const REPEAT_OPTIONS = [
+  "Hàng ngày",
+  "Hàng tuần · Thứ 2",
+  "Hàng tuần · Thứ 6",
+  "Hàng tuần · Chủ nhật",
+  "Hàng tháng · Ngày 01",
+  "Hàng tháng · Ngày 15",
+  "Hàng tháng · Ngày 28",
+  "Một lần hôm nay",
+] as const;
+
 export default function GoalPage() {
   const session = usePersona();
   const router = useRouter();
@@ -518,13 +529,18 @@ function GoalContent({ persona }: { persona: Persona }) {
                 aria-label="Giờ nhắc nhở"
                 className="h-9 w-28 shrink-0 rounded-[10px] border border-hairline-strong bg-canvas px-2 text-[12px] font-semibold text-ink outline-none focus:border-rose"
               />
-              <input
-                type="text"
+              <select
                 value={remSchedule}
                 onChange={(e) => setRemSchedule(e.target.value)}
-                placeholder="Lặp lại (vd: Hàng ngày)"
-                className="h-9 min-w-0 flex-1 rounded-[10px] border border-hairline-strong bg-canvas px-3 text-[12px] text-ink outline-none focus:border-rose"
-              />
+                aria-label="Tần suất lặp lại"
+                className="h-9 min-w-0 flex-1 rounded-[10px] border border-hairline-strong bg-canvas px-2.5 text-[12px] text-ink outline-none focus:border-rose"
+              >
+                {REPEAT_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
               <button
                 type="submit"
                 disabled={!remTitle.trim()}
