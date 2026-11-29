@@ -4,3 +4,4 @@
 
 # Model files are data: keep their bytes (LightGBM cannot read CRLF model text)
 backend/alune/ml/artifacts/** -text
+backend/alune/scam/artifacts/** -text
