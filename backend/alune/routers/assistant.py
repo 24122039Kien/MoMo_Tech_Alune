@@ -5,12 +5,15 @@ from __future__ import annotations
 import json
 import os
 import re
+from pathlib import Path
 from typing import Literal
 
 import httpx
+from dotenv import dotenv_values
 from fastapi import APIRouter, Header
 from pydantic import BaseModel, Field
 
+from alune.config import get_settings
 from alune.demo.toolbox import USERS
 from alune.llm.graph.build import get_orchestrator
 from alune.llm.providers.registry import get_gateway
@@ -147,11 +150,24 @@ class ReceiptScanResponse(BaseModel):
 
 
 def _first_gemini_key() -> str | None:
-    raw = os.environ.get("GEMINI_API_KEYS") or os.environ.get("GEMINI_API_KEY") or ""
-    for part in raw.split(","):
-        key = part.strip()
-        if key:
-            return key
+    """Đọc key Gemini từ cả file backend/.env lẫn os.environ (hỗ trợ GEMINI_API_KEY_1..10 và GEMINI_API_KEY)."""
+    env_path = Path(__file__).resolve().parents[2] / ".env"
+    merged: dict[str, str] = {}
+    if env_path.is_file():
+        merged.update({k: v for k, v in dotenv_values(env_path).items() if v})
+    merged.update({k: v for k, v in os.environ.items() if v})
+
+    candidate_names = [
+        *(f"GEMINI_API_KEY_{i}" for i in range(1, 11)),
+        "GEMINI_API_KEY",
+        "GEMINI_API_KEYS",
+    ]
+    for name in candidate_names:
+        raw = merged.get(name, "")
+        for part in raw.split(","):
+            key = part.strip()
+            if key:
+                return key
     return None
 
 
@@ -238,39 +254,41 @@ async def _scan_with_gemini(
         ],
         "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
     }
-    url = (
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-2.5-flash:generateContent?key={api_key}"
-    )
-    try:
-        async with httpx.AsyncClient(timeout=20.0) as client:
-            res = await client.post(url, json=payload)
-            if res.status_code != 200:
-                return None
-            body = res.json()
-        parts = body["candidates"][0]["content"]["parts"]
-        raw_text = "".join(p.get("text", "") for p in parts).strip()
-        raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.IGNORECASE)
-        parsed = json.loads(raw_text)
-        kind = "income" if parsed.get("kind") == "income" else "expense"
-        amount = max(0, int(round(float(parsed.get("amount") or 0))))
-        cat = str(parsed.get("category") or "other")
-        if cat not in ALLOWED_CATEGORIES:
-            cat = "other"
-        items = [str(x)[:80] for x in (parsed.get("items") or [])][:5]
-        conf = max(0.0, min(1.0, float(parsed.get("confidence") or 0.85)))
-        return ReceiptScanResponse(
-            kind=kind,
-            amount=amount,
-            counterparty=str(parsed.get("counterparty") or "Hóa đơn").strip()[:80],
-            category=cat,
-            note=str(parsed.get("note") or "").strip()[:160],
-            items=items,
-            confidence=round(conf, 2),
-            source="gemini_vision",
+    for model in ("gemini-2.5-flash", "gemini-2.0-flash"):
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model}:generateContent?key={api_key}"
         )
-    except Exception:
-        return None
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                res = await client.post(url, json=payload)
+                if res.status_code != 200:
+                    continue
+                body = res.json()
+            parts = body["candidates"][0]["content"]["parts"]
+            raw_text = "".join(p.get("text", "") for p in parts).strip()
+            raw_text = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw_text, flags=re.IGNORECASE)
+            parsed = json.loads(raw_text)
+            kind = "income" if parsed.get("kind") == "income" else "expense"
+            amount = max(0, int(round(float(parsed.get("amount") or 0))))
+            cat = str(parsed.get("category") or "other")
+            if cat not in ALLOWED_CATEGORIES:
+                cat = "other"
+            items = [str(x)[:80] for x in (parsed.get("items") or [])][:5]
+            conf = max(0.0, min(1.0, float(parsed.get("confidence") or 0.85)))
+            return ReceiptScanResponse(
+                kind=kind,
+                amount=amount,
+                counterparty=str(parsed.get("counterparty") or "Hóa đơn").strip()[:80],
+                category=cat,
+                note=str(parsed.get("note") or "").strip()[:160],
+                items=items,
+                confidence=round(conf, 2),
+                source="gemini_vision",
+            )
+        except Exception:
+            continue
+    return None
 
 
 @router.post("/receipt/scan", response_model=ReceiptScanResponse)
@@ -278,7 +296,7 @@ async def scan_receipt(req: ReceiptScanRequest) -> ReceiptScanResponse:
     # Cắt bỏ tiền tố data:image/...;base64, nếu client gửi kèm
     raw_b64 = req.image_base64.split(",", 1)[-1].strip()
     api_key = _first_gemini_key()
-    if api_key and not os.environ.get("LLM_DISABLED"):
+    if api_key and not get_settings().llm_disabled:
         result = await _scan_with_gemini(api_key, raw_b64, req.mime_type)
         if result is not None and result.amount > 0:
             return result
