@@ -7,8 +7,10 @@ import { useRouter } from "next/navigation";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { recordTransfer } from "@/lib/actions";
 import { checkScam, type ScamResult } from "@/lib/api";
+import { loadWallet } from "@/lib/data";
 import { formatVND } from "@/lib/format";
 import { usePersona } from "@/lib/session";
+import { useResource } from "@/lib/useResource";
 
 type ActionLevel = "B" | "C" | "D";
 
@@ -36,6 +38,13 @@ export default function TransferPage() {
   const [reasonC, setReasonC] = useState("");
   const [countdown, setCountdown] = useState(0);
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  const userId = session.status === "ready" ? session.persona.user_id : null;
+  const wallet = useResource(
+    userId ? `${userId}:${refreshTick}` : null,
+    () => loadWallet(userId!),
+  );
 
   useEffect(() => {
     if (session.status === "none") router.replace("/");
@@ -57,6 +66,7 @@ export default function TransferPage() {
   }
 
   const { persona } = session;
+  const currentBalance = wallet.status === "ready" ? wallet.data.balance : 0;
 
   async function handleInspect(e: FormEvent) {
     e.preventDefault();
@@ -100,6 +110,12 @@ export default function TransferPage() {
   function handleConfirm() {
     if (!review || review.level === "D") return;
     if (review.level === "C" && (countdown > 0 || !reasonC.trim())) return;
+    if (wallet.status === "ready" && review.amount > currentBalance) {
+      setError(
+        `Số dư ví khả dụng không đủ (hiện còn ${formatVND(currentBalance)}).`,
+      );
+      return;
+    }
 
     recordTransfer(persona.user_id, {
       recipientName: review.recipientName,
@@ -108,6 +124,7 @@ export default function TransferPage() {
       note: review.note,
       level: review.level,
     });
+    setRefreshTick((t) => t + 1);
     setDoneMsg(
       `Đã ghi nhận chuyển ${formatVND(review.amount)} tới ${review.recipientName} (mô phỏng · Mức ${review.level}).`,
     );
@@ -127,6 +144,11 @@ export default function TransferPage() {
           Chuyển tiền an toàn
         </h1>
       </div>
+
+      <p className="mb-3 text-[12px] text-muted">
+        Số dư ví khả dụng:{" "}
+        <strong className="text-ink">{formatVND(currentBalance)}</strong>
+      </p>
 
       {doneMsg ? (
         <p className="mb-4 rounded-[14px] bg-success-soft px-4 py-3 text-[13px] font-medium text-success">

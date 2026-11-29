@@ -5,9 +5,8 @@ from __future__ import annotations
 from fastapi import APIRouter, Header
 from pydantic import BaseModel, Field
 
-from alune.config import get_settings
 from alune.demo.toolbox import USERS
-from alune.llm.graph.build import build_toolbox, get_orchestrator
+from alune.llm.graph.build import get_orchestrator
 from alune.llm.providers.registry import get_gateway
 from alune.scam.guard import review as review_scam_guard
 from alune.scam.guard import scam_check as run_scam_guard
@@ -79,7 +78,7 @@ def plan_purchase(
     x_user_id: str | None = Header(default=None, alias="X-User-Id"),
 ) -> PlanResponse:
     user_id = _resolve_user_id(x_user_id)
-    toolbox = build_toolbox(get_settings().ml_impl)
+    toolbox = get_orchestrator().toolbox
     decision_out = toolbox.decide(user_id, req.amount)
     plan_out = toolbox.plan_purchase(user_id, req.amount, req.item)
     return PlanResponse(decision=decision_out.data, options=plan_out.data)
@@ -90,7 +89,7 @@ def credit_readiness(
     x_user_id: str | None = Header(default=None, alias="X-User-Id"),
 ) -> CreditReadinessResponse:
     user_id = _resolve_user_id(x_user_id)
-    toolbox = build_toolbox(get_settings().ml_impl)
+    toolbox = get_orchestrator().toolbox
     score_out = toolbox.score_user(user_id)
     credit: CreditResult = score_out.data
 

@@ -183,10 +183,15 @@ function AnalyticsContent() {
   const session = usePersona();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialTab: ChartTab =
-    searchParams.get("tab") === "income" ? "income" : "expense";
+  const tabParam = searchParams.get("tab");
+  const resolvedTab: ChartTab = tabParam === "income" ? "income" : "expense";
 
-  const [tab, setTab] = useState<ChartTab>(initialTab);
+  const [tab, setTab] = useState<ChartTab>(resolvedTab);
+  const [prevTabParam, setPrevTabParam] = useState(tabParam);
+  if (tabParam !== prevTabParam) {
+    setPrevTabParam(tabParam);
+    setTab(resolvedTab);
+  }
   const [granularity, setGranularity] = useState<Granularity>("day");
 
   useEffect(() => {

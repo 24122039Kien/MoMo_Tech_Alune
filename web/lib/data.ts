@@ -3,6 +3,7 @@ import {
   applyOverlayToWallet,
 } from "@/lib/actions";
 import { SIM_TODAY } from "@/lib/format";
+import { getRegisteredUsers, getUserProfile } from "@/lib/profile";
 import type {
   Category,
   CounterpartyType,
@@ -168,11 +169,21 @@ const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 /** TODO: thay bằng apiGet<Wallet>("/api/wallet") khi backend có endpoint. */
 export async function loadWallet(userId: string): Promise<Wallet> {
   await delay(250);
-  const base: Wallet = WALLETS[userId] ?? {
-    balance: 0,
-    piggybanks: [],
-    upcoming_bills: [],
-  };
+  let base: Wallet | undefined = WALLETS[userId];
+  if (!base) {
+    // Tài khoản tự tạo: khởi tạo số dư từ thu nhập tháng đã khai báo ở Onboarding (nếu có)
+    const reg = getRegisteredUsers().find((u) => u.user_id === userId);
+    const prof = reg ? getUserProfile(reg.persona_id) : null;
+    const initBalance =
+      prof && prof.monthlyIncome && Number(prof.monthlyIncome) > 0
+        ? Math.round(Number(prof.monthlyIncome))
+        : 0;
+    base = {
+      balance: initBalance,
+      piggybanks: [],
+      upcoming_bills: [],
+    };
+  }
   return applyOverlayToWallet(userId, base);
 }
 
