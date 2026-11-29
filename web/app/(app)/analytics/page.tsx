@@ -261,10 +261,42 @@ function AnalyticsContent() {
 
   const maxMonthExpense = Math.max(...monthCompare.map((m) => m.expense), 1);
 
+  function handleExportCsv() {
+    if (txs.status !== "ready") return;
+    const rows: string[][] = [
+      ["Báo cáo tài chính Alune", session.status === "ready" ? session.persona.display_name : ""],
+      ["Tổng thu nhập", String(txs.data.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0))],
+      ["Tổng chi tiêu", String(txs.data.filter((t) => t.amount < 0 && t.category !== "piggy_in").reduce((s, t) => s + Math.abs(t.amount), 0))],
+      [],
+      ["Ngày", "Đối tác", "Danh mục", "Số tiền (VND)", "Ghi chú"],
+      ...txs.data.map((t) => [
+        t.ts.slice(0, 10),
+        t.counterparty,
+        t.category,
+        String(t.amount),
+        t.note ?? "",
+      ]),
+    ];
+    const csv =
+      "\uFEFF" +
+      rows
+        .map((r) =>
+          r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(","),
+        )
+        .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `alune-bao-cao-${userId ?? "user"}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   return (
     <div className="flex-1 overflow-y-auto bg-canvas px-4 pb-8 pt-6">
       {/* Header */}
-      <div className="mb-4 flex items-center justify-between gap-2">
+      <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <Link
             href="/wallet"
@@ -282,6 +314,25 @@ function AnalyticsContent() {
         >
           Tối ưu ›
         </Link>
+      </div>
+
+      {/* Xuất báo cáo tài chính */}
+      <div className="mb-3 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          disabled={txs.status !== "ready"}
+          className="flex-1 rounded-full border border-hairline-strong bg-white py-2 text-[12px] font-semibold text-ink disabled:opacity-50"
+        >
+          📥 Xuất báo cáo CSV
+        </button>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          className="flex-1 rounded-full border border-hairline-strong bg-white py-2 text-[12px] font-semibold text-rose-deep"
+        >
+          🖨️ In / Lưu PDF
+        </button>
       </div>
 
       {/* Chi tiêu / Thu nhập tabs */}

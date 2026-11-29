@@ -1,6 +1,6 @@
 "use client";
 
-import type { Piggybank, Transaction, Wallet } from "@/lib/types";
+import type { Category, Piggybank, Transaction, Wallet } from "@/lib/types";
 
 export interface SimulatedInstallment {
   id: string;
@@ -29,6 +29,20 @@ export interface SimulatedTopupEvent {
   createdAt: string;
 }
 
+export interface TransactionEdit {
+  counterparty: string;
+  amount: number;
+  category: Category;
+  note: string;
+}
+
+export interface ReminderItem {
+  id: string;
+  title: string;
+  schedule: string;
+  enabled: boolean;
+}
+
 export interface SessionOverlay {
   extraPiggies: Piggybank[];
   piggyTopups: Record<string, number>;
@@ -37,7 +51,26 @@ export interface SessionOverlay {
   topupEvents: SimulatedTopupEvent[];
   installments: SimulatedInstallment[];
   transfers: SimulatedTransfer[];
+  manualTransactions: Transaction[];
+  txEdits: Record<string, TransactionEdit>;
+  deletedTxIds: string[];
+  reminders: ReminderItem[];
 }
+
+const DEFAULT_REMINDERS: ReminderItem[] = [
+  {
+    id: "rem_piggy_weekly",
+    title: "Nạp heo đất hàng tuần",
+    schedule: "Chủ nhật · 20:00",
+    enabled: true,
+  },
+  {
+    id: "rem_bill_monthly",
+    title: "Kiểm tra hóa đơn điện nước & nhà mạng",
+    schedule: "Ngày 01 hàng tháng · 09:00",
+    enabled: true,
+  },
+];
 
 const EMPTY_OVERLAY: SessionOverlay = {
   extraPiggies: [],
@@ -47,6 +80,10 @@ const EMPTY_OVERLAY: SessionOverlay = {
   topupEvents: [],
   installments: [],
   transfers: [],
+  manualTransactions: [],
+  txEdits: {},
+  deletedTxIds: [],
+  reminders: DEFAULT_REMINDERS,
 };
 
 function keyOf(userId: string): string {
@@ -67,6 +104,10 @@ export function loadOverlay(userId: string): SessionOverlay {
       topupEvents: parsed.topupEvents ?? [],
       installments: parsed.installments ?? [],
       transfers: parsed.transfers ?? [],
+      manualTransactions: parsed.manualTransactions ?? [],
+      txEdits: parsed.txEdits ?? {},
+      deletedTxIds: parsed.deletedTxIds ?? [],
+      reminders: parsed.reminders ?? DEFAULT_REMINDERS,
     };
   } catch {
     return EMPTY_OVERLAY;
@@ -101,7 +142,7 @@ export function addSimulatedPiggy(
   const created: Piggybank = {
     piggy_id: `pg_sim_${Date.now().toString(36)}`,
     goal_name: goalName,
-    goal_amount: Math.max(100_000, Math.round(goalAmount)),
+    goal_amount: Math.max(10_000, Math.round(goalAmount)),
     saved_amount: Math.max(0, Math.round(initialSaved)),
   };
   saveOverlay(userId, {
@@ -149,7 +190,6 @@ export function topupPiggy(
       ...overlay.topupEvents,
     ];
   } else if (delta < 0) {
-    // Hoàn tác lần nạp gần nhất của heo đất này
     const idx = overlay.topupEvents.findIndex(
       (e) => e.piggyId === piggyId && e.amount === Math.abs(delta),
     );
@@ -241,7 +281,106 @@ export function recordTransfer(
   return created;
 }
 
-/** Áp lớp phủ hành động mô phỏng (nạp heo, chuyển tiền) lên số dư & danh sách heo đất. */
+export function addManualTransaction(
+  userId: string,
+  tx: Omit<Transaction, "tx_id">,
+): Transaction {
+  const overlay = loadOverlay(userId);
+  const created: Transaction = {
+    ...tx,
+    tx_id: `tx_manual_${Date.now().toString(36)}`,
+  };
+  saveOverlay(userId, {
+    ...overlay,
+    manualTransactions: [created, ...overlay.manualTransactions],
+  });
+  return created;
+}
+
+export function editTransaction(
+  userId: string,
+  txId: string,
+  patch: TransactionEdit,
+): void {
+  const overlay = loadOverlay(userId);
+  const nextManual = overlay.manualTransactions.map((t) =>
+    t.tx_id === txId ? { ...t, ...patch } : t,
+  );
+  saveOverlay(userId, {
+    ...overlay,
+    manualTransactions: nextManual,
+    txEdits: {
+      ...overlay.txEdits,
+      [txId]: patch,
+    },
+  });
+}
+
+export function deleteTransaction(userId: string, txId: string): void {
+  const overlay = loadOverlay(userId);
+  const nextEdits = { ...overlay.txEdits };
+  delete nextEdits[txId];
+
+  const isManual = overlay.manualTransactions.some((t) => t.tx_id === txId);
+  if (isManual) {
+    saveOverlay(userId, {
+      ...overlay,
+      txEdits: nextEdits,
+      manualTransactions: overlay.manualTransactions.filter(
+        (t) => t.tx_id !== txId,
+      ),
+    });
+    return;
+  }
+  if (!overlay.deletedTxIds.includes(txId)) {
+    saveOverlay(userId, {
+      ...overlay,
+      txEdits: nextEdits,
+      deletedTxIds: [...overlay.deletedTxIds, txId],
+    });
+  }
+}
+
+// ---------- Nhắc nhở ----------
+
+export function addReminder(
+  userId: string,
+  title: string,
+  schedule: string,
+): ReminderItem {
+  const overlay = loadOverlay(userId);
+  const created: ReminderItem = {
+    id: `rem_${Date.now().toString(36)}`,
+    title: title.trim(),
+    schedule: schedule.trim() || "Hàng ngày · 20:00",
+    enabled: true,
+  };
+  saveOverlay(userId, {
+    ...overlay,
+    reminders: [created, ...overlay.reminders],
+  });
+  return created;
+}
+
+export function toggleReminder(userId: string, id: string): void {
+  const overlay = loadOverlay(userId);
+  saveOverlay(userId, {
+    ...overlay,
+    reminders: overlay.reminders.map((r) =>
+      r.id === id ? { ...r, enabled: !r.enabled } : r,
+    ),
+  });
+}
+
+export function deleteReminder(userId: string, id: string): void {
+  const overlay = loadOverlay(userId);
+  saveOverlay(userId, {
+    ...overlay,
+    reminders: overlay.reminders.filter((r) => r.id !== id),
+  });
+}
+
+/** Áp lớp phủ hành động mô phỏng (nạp heo, chuyển tiền, thu/chi tự ghi) lên số dư & danh sách heo đất. */
 export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
   const overlay = loadOverlay(userId);
   const totalTopups = Object.values(overlay.piggyTopups).reduce(
@@ -249,6 +388,10 @@ export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
     0,
   );
   const totalTransfers = overlay.transfers.reduce((s, t) => s + t.amount, 0);
+  const manualDelta = overlay.manualTransactions.reduce(
+    (s, t) => s + t.amount,
+    0,
+  );
 
   const mergedPiggies = [...overlay.extraPiggies, ...base.piggybanks].map((p) => {
     const edited = overlay.piggyEdits[p.piggy_id];
@@ -262,19 +405,19 @@ export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
 
   return {
     ...base,
-    balance: Math.max(0, base.balance - totalTopups - totalTransfers),
+    balance: Math.max(0, base.balance + manualDelta - totalTopups - totalTransfers),
     piggybanks: mergedPiggies,
   };
 }
 
-/** Chèn các giao dịch mô phỏng mới lên đầu lịch sử giao dịch. */
+/** Chèn giao dịch mới, áp chỉnh sửa và lọc bỏ các giao dịch đã xóa. */
 export function applyOverlayToTransactions(
   userId: string,
   base: Transaction[],
   todayIso: string,
 ): Transaction[] {
   const overlay = loadOverlay(userId);
-  const extra: Transaction[] = [];
+  const extra: Transaction[] = [...overlay.manualTransactions];
 
   for (const tr of overlay.transfers) {
     extra.push({
@@ -300,5 +443,11 @@ export function applyOverlayToTransactions(
     });
   }
 
-  return [...extra, ...base];
+  const deleted = new Set(overlay.deletedTxIds);
+  return [...extra, ...base]
+    .filter((tx) => !deleted.has(tx.tx_id))
+    .map((tx) => {
+      const patch = overlay.txEdits[tx.tx_id];
+      return patch ? { ...tx, ...patch } : tx;
+    });
 }
