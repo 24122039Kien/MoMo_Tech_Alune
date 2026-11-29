@@ -1,0 +1,332 @@
+import { CATEGORY_LABEL } from "@/lib/categories";
+import { formatDayMonth, SIM_TODAY } from "@/lib/format";
+import type { Category, Transaction } from "@/lib/types";
+
+export type Granularity = "day" | "month" | "year";
+
+export interface SeriesPoint {
+  key: string;
+  label: string;
+  expense: number;
+  income: number;
+}
+
+export interface CategorySlice {
+  category: Category;
+  label: string;
+  total: number;
+  pct: number;
+  count: number;
+}
+
+export interface AnomalyItem {
+  tx: Transaction;
+  ratioToAvg: number;
+}
+
+export interface MonthPrediction {
+  spentSoFar: number;
+  dayOfMonth: number;
+  daysInMonth: number;
+  dailyBurn: number;
+  projectedTotal: number;
+  budget: number;
+  overBudget: boolean;
+  diffFromBudget: number;
+}
+
+export interface MonthComparison {
+  month: string;
+  label: string;
+  expense: number;
+  income: number;
+}
+
+export interface BudgetAdjustment {
+  categoryLabel: string;
+  actual: number;
+  suggested: number;
+  reason: string;
+}
+
+export interface OptimizationSummary {
+  monthlyIncome: number;
+  monthlyExpense: number;
+  savingsAmount: number;
+  savingsRatePct: number;
+  savingsGrade: "Tốt" | "Trung bình" | "Cần cải thiện";
+  allocation: {
+    needs: number; // 50%
+    wants: number; // 30%
+    savings: number; // 20%
+  };
+  cutSuggestions: { label: string; current: number; cutAmount: number; tip: string }[];
+  adjustments: BudgetAdjustment[];
+  habitTips: string[];
+}
+
+function isExpense(tx: Transaction): boolean {
+  return tx.amount < 0 && tx.category !== "piggy_in";
+}
+
+export function buildPeriodSeries(
+  txs: Transaction[],
+  granularity: Granularity,
+): SeriesPoint[] {
+  const end = new Date(`${SIM_TODAY}T00:00:00Z`);
+  const map = new Map<string, { label: string; expense: number; income: number }>();
+
+  if (granularity === "day") {
+    for (let i = 13; i >= 0; i--) {
+      const d = new Date(end);
+      d.setUTCDate(end.getUTCDate() - i);
+      const iso = d.toISOString().slice(0, 10);
+      map.set(iso, { label: formatDayMonth(iso), expense: 0, income: 0 });
+    }
+    for (const tx of txs) {
+      const entry = map.get(tx.ts.slice(0, 10));
+      if (!entry) continue;
+      if (tx.amount > 0) entry.income += tx.amount;
+      else if (isExpense(tx)) entry.expense += Math.abs(tx.amount);
+    }
+  } else if (granularity === "month") {
+    const endYear = end.getUTCFullYear();
+    const endMonth = end.getUTCMonth(); // 0-based
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(Date.UTC(endYear, endMonth - i, 1));
+      const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+      const label = `T${d.getUTCMonth() + 1}`;
+      map.set(key, { label, expense: 0, income: 0 });
+    }
+    for (const tx of txs) {
+      const entry = map.get(tx.ts.slice(0, 7));
+      if (!entry) continue;
+      if (tx.amount > 0) entry.income += tx.amount;
+      else if (isExpense(tx)) entry.expense += Math.abs(tx.amount);
+    }
+  } else {
+    const endYear = end.getUTCFullYear();
+    for (let y = endYear - 2; y <= endYear; y++) {
+      map.set(String(y), { label: String(y), expense: 0, income: 0 });
+    }
+    for (const tx of txs) {
+      const entry = map.get(tx.ts.slice(0, 4));
+      if (!entry) continue;
+      if (tx.amount > 0) entry.income += tx.amount;
+      else if (isExpense(tx)) entry.expense += Math.abs(tx.amount);
+    }
+  }
+
+  return Array.from(map.entries()).map(([key, v]) => ({
+    key,
+    label: v.label,
+    expense: v.expense,
+    income: v.income,
+  }));
+}
+
+export function computeCategoryBreakdown(txs: Transaction[]): CategorySlice[] {
+  const totals = new Map<Category, { total: number; count: number }>();
+  let grandTotal = 0;
+
+  for (const tx of txs) {
+    if (!isExpense(tx)) continue;
+    const abs = Math.abs(tx.amount);
+    grandTotal += abs;
+    const prev = totals.get(tx.category) ?? { total: 0, count: 0 };
+    totals.set(tx.category, { total: prev.total + abs, count: prev.count + 1 });
+  }
+
+  return Array.from(totals.entries())
+    .map(([category, v]) => ({
+      category,
+      label: CATEGORY_LABEL[category] ?? category,
+      total: v.total,
+      pct: grandTotal > 0 ? Math.round((v.total / grandTotal) * 100) : 0,
+      count: v.count,
+    }))
+    .sort((a, b) => b.total - a.total);
+}
+
+export function detectAnomalies(txs: Transaction[]): AnomalyItem[] {
+  const expenses = txs.filter(isExpense);
+  if (expenses.length < 3) return [];
+  const avg =
+    expenses.reduce((s, t) => s + Math.abs(t.amount), 0) / expenses.length;
+  const threshold = Math.max(avg * 1.9, 200_000);
+
+  return expenses
+    .filter((t) => Math.abs(t.amount) >= threshold)
+    .map((tx) => ({
+      tx,
+      ratioToAvg: Number((Math.abs(tx.amount) / Math.max(avg, 1)).toFixed(1)),
+    }))
+    .sort((a, b) => Math.abs(b.tx.amount) - Math.abs(a.tx.amount))
+    .slice(0, 4);
+}
+
+export function predictMonthEndSpending(
+  txs: Transaction[],
+  budgetOverride?: number,
+): MonthPrediction {
+  const thisMonth = SIM_TODAY.slice(0, 7);
+  const [y, m, d] = SIM_TODAY.split("-").map(Number);
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const dayOfMonth = Math.max(1, d);
+
+  let spentSoFar = 0;
+  let incomeThisMonth = 0;
+  for (const tx of txs) {
+    if (tx.ts.slice(0, 7) !== thisMonth) continue;
+    if (tx.amount > 0) incomeThisMonth += tx.amount;
+    else if (isExpense(tx)) spentSoFar += Math.abs(tx.amount);
+  }
+
+  const dailyBurn = Math.round(spentSoFar / dayOfMonth);
+  const projectedTotal = Math.round(dailyBurn * daysInMonth);
+  const budget = budgetOverride && budgetOverride > 0 ? budgetOverride : incomeThisMonth || 3_000_000;
+  const diffFromBudget = projectedTotal - budget;
+
+  return {
+    spentSoFar,
+    dayOfMonth,
+    daysInMonth,
+    dailyBurn,
+    projectedTotal,
+    budget,
+    overBudget: projectedTotal > budget,
+    diffFromBudget,
+  };
+}
+
+export function buildMonthComparisons(txs: Transaction[]): MonthComparison[] {
+  return buildPeriodSeries(txs, "month")
+    .slice(-4)
+    .map((p) => ({
+      month: p.key,
+      label: p.label,
+      expense: p.expense,
+      income: p.income,
+    }));
+}
+
+export function evaluateSavingsAndAllocation(
+  txs: Transaction[],
+  profileMonthlyIncome?: number,
+): OptimizationSummary {
+  const thisMonth = SIM_TODAY.slice(0, 7);
+  let monthIncome = 0;
+  let monthExpense = 0;
+  let piggyCount = 0;
+  let smallExpenseCount = 0;
+
+  for (const tx of txs) {
+    if (tx.category === "piggy_in") piggyCount += 1;
+    if (tx.ts.slice(0, 7) !== thisMonth) continue;
+    if (tx.amount > 0) monthIncome += tx.amount;
+    else if (isExpense(tx)) {
+      const abs = Math.abs(tx.amount);
+      monthExpense += abs;
+      if (abs <= 80_000) smallExpenseCount += 1;
+    }
+  }
+
+  const monthlyIncome =
+    monthIncome > 0
+      ? monthIncome
+      : profileMonthlyIncome && profileMonthlyIncome > 0
+        ? profileMonthlyIncome
+        : 3_000_000;
+  const savingsAmount = monthlyIncome - monthExpense;
+  const savingsRatePct =
+    monthlyIncome > 0 ? Math.round((savingsAmount / monthlyIncome) * 100) : 0;
+
+  const savingsGrade: OptimizationSummary["savingsGrade"] =
+    savingsRatePct >= 20
+      ? "Tốt"
+      : savingsRatePct >= 10
+        ? "Trung bình"
+        : "Cần cải thiện";
+
+  const allocation = {
+    needs: Math.round(monthlyIncome * 0.5),
+    wants: Math.round(monthlyIncome * 0.3),
+    savings: Math.round(monthlyIncome * 0.2),
+  };
+
+  const breakdown = computeCategoryBreakdown(txs);
+  const discretionary: Category[] = ["shopping", "entertainment", "food", "p2p_out"];
+  const cutSuggestions = breakdown
+    .filter((b) => discretionary.includes(b.category) && b.total > 0)
+    .slice(0, 3)
+    .map((b) => {
+      const rate = b.category === "shopping" || b.category === "entertainment" ? 0.25 : 0.15;
+      const cutAmount = Math.round((b.total * rate) / 10_000) * 10_000;
+      const tip =
+        b.category === "shopping"
+          ? "Áp dụng quy tắc chờ 48 giờ trước khi đặt mua các món không cấp thiết."
+          : b.category === "entertainment"
+            ? "Đặt hạn mức cố định cho giải trí mỗi tuần thay vì chi theo cảm hứng."
+            : b.category === "food"
+              ? "Tự nấu hoặc mang nước 3–4 buổi/tuần để giảm chi ăn ngoài."
+              : "Rà soát lại các khoản chuyển khoản nhỏ lẻ trong tháng.";
+      return {
+        label: b.label,
+        current: b.total,
+        cutAmount: Math.max(cutAmount, 20_000),
+        tip,
+      };
+    });
+
+  const adjustments: BudgetAdjustment[] = breakdown.slice(0, 4).map((b) => {
+    const isWant = discretionary.includes(b.category);
+    const suggested = isWant
+      ? Math.max(50_000, Math.round((b.total * 0.85) / 50_000) * 50_000)
+      : Math.max(50_000, Math.round((b.total * 1.05) / 50_000) * 50_000);
+    return {
+      categoryLabel: b.label,
+      actual: b.total,
+      suggested,
+      reason: isWant
+        ? "Giảm 15% so với mức chi hiện tại để tăng phần tiết kiệm."
+        : "Giữ thêm 5% đệm an toàn cho chi phí thiết yếu.",
+    };
+  });
+
+  const habitTips: string[] = [];
+  if (smallExpenseCount >= 3) {
+    habitTips.push(
+      `Bạn có ${smallExpenseCount} khoản chi nhỏ (≤ 80k) trong tháng — gộp ngân sách tiêu vặt theo tuần sẽ dễ kiểm soát hơn.`,
+    );
+  }
+  if (piggyCount === 0) {
+    habitTips.push(
+      "Chưa có lần nạp heo đất nào gần đây: hãy trích tự động 50k–100k ngay khi vừa nhận thu nhập.",
+    );
+  } else {
+    habitTips.push(
+      `Bạn đã nạp heo đất ${piggyCount} lần — hãy giữ nhịp đều mỗi tuần để vừa tăng quỹ dự phòng vừa cải thiện bậc tín dụng.`,
+    );
+  }
+  if (savingsRatePct < 20) {
+    habitTips.push(
+      "Tỷ lệ tiết kiệm hiện dưới mốc 20% khuyến nghị — ưu tiên trích tiền tiết kiệm trước khi chi cho mua sắm.",
+    );
+  } else {
+    habitTips.push(
+      `Tỷ lệ tiết kiệm đạt ${savingsRatePct}% (≥ 20%) — bạn đang duy trì kỷ luật tài chính rất tốt.`,
+    );
+  }
+
+  return {
+    monthlyIncome,
+    monthlyExpense: monthExpense,
+    savingsAmount,
+    savingsRatePct,
+    savingsGrade,
+    allocation,
+    cutSuggestions,
+    adjustments,
+    habitTips,
+  };
+}

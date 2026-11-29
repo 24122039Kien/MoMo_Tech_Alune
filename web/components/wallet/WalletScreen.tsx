@@ -194,21 +194,63 @@ function SummaryCards({
 }
 
 function SpendingProgress({ spent, budget }: { spent: number; budget: number }) {
-  const pct = budget > 0 ? Math.min((spent / budget) * 100, 100) : 0;
+  const rawPct = budget > 0 ? (spent / budget) * 100 : 0;
+  const pct = Math.min(rawPct, 100);
+  const isOver = rawPct >= 100;
+  const isNear = !isOver && rawPct >= 80;
+
   return (
-    <div className="rounded-[16px] bg-white px-5 py-5 shadow-sm border border-hairline">
-      <p className="text-[15px] font-semibold text-ink">Chi tiêu tháng này</p>
+    <div className="rounded-[16px] border border-hairline bg-white px-5 py-5 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[15px] font-semibold text-ink">Chi tiêu tháng này</p>
+        <Link
+          href="/plan?tab=optimize"
+          className="text-[12px] font-semibold text-rose-deep"
+        >
+          Tối ưu ›
+        </Link>
+      </div>
       <div className="mt-3 flex items-center justify-between text-[12px]">
         <span className="text-muted">Đã sử dụng {trieuStr(spent)}</span>
-        <span className="font-semibold text-rose-deep">{parseFloat(pct.toFixed(1))}%</span>
+        <span
+          className={`font-semibold ${
+            isOver ? "text-danger" : isNear ? "text-warning" : "text-rose-deep"
+          }`}
+        >
+          {parseFloat(rawPct.toFixed(1))}%
+        </span>
       </div>
       <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-blush-100">
         <div
-          className="h-full rounded-full bg-rose transition-all"
+          className={`h-full rounded-full transition-all ${
+            isOver ? "bg-danger" : isNear ? "bg-warning" : "bg-rose"
+          }`}
           style={{ width: `${pct}%` }}
         />
       </div>
       <p className="mt-1.5 text-[11px] text-muted">Ngân sách {trieuStr(budget)}</p>
+
+      {isOver ? (
+        <div
+          role="alert"
+          className="mt-3 flex items-center justify-between gap-2 rounded-[12px] border border-danger/30 bg-[#fff0f2] px-3 py-2 text-[12px] text-danger"
+        >
+          <span>🚨 Đã vượt ngân sách tháng! Hãy cắt giảm chi không thiết yếu.</span>
+          <Link href="/plan?tab=optimize" className="shrink-0 font-bold underline">
+            Xem gợi ý
+          </Link>
+        </div>
+      ) : isNear ? (
+        <div
+          role="status"
+          className="mt-3 flex items-center justify-between gap-2 rounded-[12px] border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-warning"
+        >
+          <span>⚠️ Sắp vượt ngân sách ({Math.round(rawPct)}%). Cân nhắc chi tiêu cuối tháng.</span>
+          <Link href="/plan?tab=optimize" className="shrink-0 font-bold underline">
+            Điều chỉnh
+          </Link>
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import {
@@ -10,10 +10,14 @@ import {
   type PlanResponse,
   type ScamResult,
 } from "@/lib/api";
+import { loadTransactions } from "@/lib/data";
 import { formatVND } from "@/lib/format";
+import { evaluateSavingsAndAllocation } from "@/lib/insights";
+import { getUserProfile, saveUserProfile } from "@/lib/profile";
 import { usePersona } from "@/lib/session";
+import { useResource } from "@/lib/useResource";
 
-type Mode = "plan" | "scam";
+type Mode = "plan" | "optimize" | "scam";
 
 const STATUS_META = {
   approve: { label: "Đủ điều kiện", tone: "success" as const },
@@ -27,10 +31,18 @@ const RISK_META = {
   high: { label: "Nguy cơ lừa đảo cao", tone: "rose" as const },
 };
 
-export default function PlanPage() {
+function PlanContent() {
   const session = usePersona();
   const router = useRouter();
-  const [mode, setMode] = useState<Mode>("plan");
+  const searchParams = useSearchParams();
+  const initialMode: Mode =
+    searchParams.get("tab") === "optimize"
+      ? "optimize"
+      : searchParams.get("tab") === "scam"
+        ? "scam"
+        : "plan";
+
+  const [mode, setMode] = useState<Mode>(initialMode);
 
   // Plan state
   const [item, setItem] = useState("Tai nghe không dây");
@@ -39,15 +51,28 @@ export default function PlanPage() {
   const [planError, setPlanError] = useState<string | null>(null);
   const [planResult, setPlanResult] = useState<PlanResponse | null>(null);
 
+  // Optimize budget state
+  const [appliedNotice, setAppliedNotice] = useState<string | null>(null);
+
   // Scam Guard state
   const [scamText, setScamText] = useState("");
   const [scamLoading, setScamLoading] = useState(false);
   const [scamError, setScamError] = useState<string | null>(null);
   const [scamResult, setScamResult] = useState<ScamResult | null>(null);
 
+  const userId = session.status === "ready" ? session.persona.user_id : null;
+  const txs = useResource(userId, loadTransactions);
+
   useEffect(() => {
     if (session.status === "none") router.replace("/");
   }, [session.status, router]);
+
+  const optSummary = useMemo(() => {
+    if (session.status !== "ready" || txs.status !== "ready") return null;
+    const profile = getUserProfile(session.persona.persona_id);
+    const profIncome = profile.monthlyIncome ? Number(profile.monthlyIncome) : undefined;
+    return evaluateSavingsAndAllocation(txs.data, profIncome);
+  }, [session, txs]);
 
   if (session.status !== "ready") {
     return (
@@ -70,13 +95,37 @@ export default function PlanPage() {
     setPlanError(null);
     setPlanLoading(true);
     try {
-      const res = await createPurchasePlan(persona.user_id, Math.round(numeric), item.trim());
+      const res = await createPurchasePlan(
+        persona.user_id,
+        Math.round(numeric),
+        item.trim(),
+      );
       setPlanResult(res);
     } catch (err) {
-      setPlanError(err instanceof Error ? err.message : "Không thể tính kế hoạch mua.");
+      setPlanError(
+        err instanceof Error ? err.message : "Không thể tính kế hoạch mua.",
+      );
     } finally {
       setPlanLoading(false);
     }
+  }
+
+  function handleApplyBudgets() {
+    if (!optSummary) return;
+    const current = getUserProfile(persona.persona_id);
+    const nextBudgets = { ...current.categoryBudgets };
+    const nextCats = new Set(current.expenseCategories);
+    for (const adj of optSummary.adjustments) {
+      nextBudgets[adj.categoryLabel] = String(adj.suggested);
+      nextCats.add(adj.categoryLabel);
+    }
+    saveUserProfile(persona.persona_id, {
+      ...current,
+      expenseCategories: Array.from(nextCats),
+      categoryBudgets: nextBudgets,
+    });
+    setAppliedNotice("Đã áp dụng ngân sách đề xuất vào Tài khoản cá nhân.");
+    setTimeout(() => setAppliedNotice(null), 4000);
   }
 
   async function handleScamSubmit(e: FormEvent) {
@@ -91,7 +140,9 @@ export default function PlanPage() {
       const res = await checkScam(scamText.trim());
       setScamResult(res);
     } catch (err) {
-      setScamError(err instanceof Error ? err.message : "Không thể kiểm tra tin nhắn.");
+      setScamError(
+        err instanceof Error ? err.message : "Không thể kiểm tra tin nhắn.",
+      );
     } finally {
       setScamLoading(false);
     }
@@ -103,29 +154,29 @@ export default function PlanPage() {
         Ngân sách & An toàn
       </h1>
       <p className="mt-1 text-[13px] text-muted">
-        Lập kế hoạch mua sắm hoặc kiểm tra tin nhắn lừa đảo bằng backend Alune.
+        Lập kế hoạch mua, tối ưu phân bổ thu nhập và kiểm tra tin nhắn lừa đảo.
       </p>
 
-      {/* Mode Switch */}
-      <div className="mt-4 grid grid-cols-2 gap-1.5 rounded-full border border-hairline bg-white p-1">
-        <button
-          type="button"
-          onClick={() => setMode("plan")}
-          className={`rounded-full py-2 text-[13px] font-semibold transition-colors ${
-            mode === "plan" ? "bg-rose text-white" : "text-muted"
-          }`}
-        >
-          Kế hoạch mua
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode("scam")}
-          className={`rounded-full py-2 text-[13px] font-semibold transition-colors ${
-            mode === "scam" ? "bg-rose text-white" : "text-muted"
-          }`}
-        >
-          Kiểm tra lừa đảo
-        </button>
+      {/* 3 Mode Switch */}
+      <div className="mt-4 grid grid-cols-3 gap-1 rounded-full border border-hairline bg-white p-1">
+        {(
+          [
+            ["plan", "Kế hoạch mua"],
+            ["optimize", "Tối ưu ngân sách"],
+            ["scam", "Scam Guard"],
+          ] as const
+        ).map(([m, label]) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => setMode(m)}
+            className={`rounded-full py-2 text-[12px] font-semibold transition-colors ${
+              mode === m ? "bg-rose text-white" : "text-muted"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       {mode === "plan" ? (
@@ -318,6 +369,188 @@ export default function PlanPage() {
             </>
           ) : null}
         </div>
+      ) : mode === "optimize" ? (
+        <div className="mt-4 flex flex-col gap-4">
+          {!optSummary ? (
+            <SkeletonBlock className="h-48" />
+          ) : (
+            <>
+              {appliedNotice ? (
+                <p className="rounded-[14px] bg-success-soft px-4 py-2.5 text-[12px] font-semibold text-success">
+                  ✓ {appliedNotice}
+                </p>
+              ) : null}
+
+              {/* 1. Đánh giá khả năng tiết kiệm */}
+              <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-[15px] font-bold text-ink">
+                    Đánh giá khả năng tiết kiệm
+                  </h2>
+                  <Badge
+                    tone={
+                      optSummary.savingsGrade === "Tốt"
+                        ? "success"
+                        : optSummary.savingsGrade === "Trung bình"
+                          ? "warning"
+                          : "rose"
+                    }
+                  >
+                    {optSummary.savingsGrade} ({optSummary.savingsRatePct}%)
+                  </Badge>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-[14px] bg-canvas p-3 text-[12px]">
+                  <div>
+                    <p className="text-muted">Thu nhập tháng</p>
+                    <p className="mt-0.5 font-bold text-ink">
+                      {formatVND(optSummary.monthlyIncome)}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-muted">Còn dư / tiết kiệm</p>
+                    <p
+                      className={`mt-0.5 font-bold ${
+                        optSummary.savingsAmount >= 0 ? "text-success" : "text-danger"
+                      }`}
+                    >
+                      {optSummary.savingsAmount >= 0
+                        ? formatVND(optSummary.savingsAmount)
+                        : `−${formatVND(Math.abs(optSummary.savingsAmount))}`}
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              {/* 2. Gợi ý phân bổ thu nhập 50/30/20 */}
+              <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+                <h2 className="text-[15px] font-bold text-ink">
+                  Gợi ý phân bổ thu nhập (50 / 30 / 20)
+                </h2>
+                <p className="mt-0.5 text-[12px] text-muted">
+                  Dựa trên thu nhập {formatVND(optSummary.monthlyIncome)}/tháng
+                </p>
+                <div className="mt-3 flex flex-col gap-2.5 text-[12px]">
+                  {[
+                    {
+                      label: "50% Thiết yếu (ăn uống, nhà ở, học tập, hóa đơn)",
+                      amount: optSummary.allocation.needs,
+                      pct: 50,
+                      bar: "bg-rose",
+                    },
+                    {
+                      label: "30% Mong muốn (mua sắm, giải trí, cà phê)",
+                      amount: optSummary.allocation.wants,
+                      pct: 30,
+                      bar: "bg-warning",
+                    },
+                    {
+                      label: "20% Tiết kiệm & Quỹ khẩn cấp (heo đất)",
+                      amount: optSummary.allocation.savings,
+                      pct: 20,
+                      bar: "bg-success",
+                    },
+                  ].map((row) => (
+                    <div key={row.label}>
+                      <div className="mb-1 flex items-center justify-between gap-2">
+                        <span className="text-ink">{row.label}</span>
+                        <span className="shrink-0 font-bold text-ink tabular-nums">
+                          {formatVND(row.amount)}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full overflow-hidden rounded-full bg-blush-100">
+                        <div
+                          className={`h-full rounded-full ${row.bar}`}
+                          style={{ width: `${row.pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              {/* 3. Đề xuất điều chỉnh ngân sách */}
+              {optSummary.adjustments.length > 0 ? (
+                <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+                  <div className="mb-2.5 flex items-center justify-between gap-2">
+                    <h2 className="text-[15px] font-bold text-ink">
+                      Đề xuất điều chỉnh ngân sách
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={handleApplyBudgets}
+                      className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
+                    >
+                      Áp dụng vào hồ sơ
+                    </button>
+                  </div>
+                  <ul className="flex flex-col gap-2">
+                    {optSummary.adjustments.map((adj) => (
+                      <li
+                        key={adj.categoryLabel}
+                        className="rounded-[12px] bg-canvas p-3 text-[12px]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-ink">
+                            {adj.categoryLabel}
+                          </span>
+                          <span className="tabular-nums">
+                            <span className="text-muted line-through">
+                              {formatVND(adj.actual)}
+                            </span>{" "}
+                            →{" "}
+                            <strong className="text-rose-deep">
+                              {formatVND(adj.suggested)}
+                            </strong>
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-muted">{adj.reason}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+
+              {/* 4. Gợi ý cắt giảm các khoản chi */}
+              {optSummary.cutSuggestions.length > 0 ? (
+                <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+                  <h2 className="mb-2.5 text-[15px] font-bold text-ink">
+                    Gợi ý cắt giảm chi tiêu
+                  </h2>
+                  <ul className="flex flex-col gap-2">
+                    {optSummary.cutSuggestions.map((c) => (
+                      <li
+                        key={c.label}
+                        className="rounded-[12px] border border-hairline bg-blush-50/70 p-3 text-[12px]"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-ink">{c.label}</span>
+                          <Badge tone="success">
+                            Tiết kiệm ~{formatVND(c.cutAmount)}/tháng
+                          </Badge>
+                        </div>
+                        <p className="mt-1 text-body">{c.tip}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+
+              {/* 5. Gợi ý thay đổi thói quen chi tiêu */}
+              <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+                <h2 className="mb-2 text-[15px] font-bold text-ink">
+                  Gợi ý thay đổi thói quen chi tiêu
+                </h2>
+                <ul className="flex flex-col gap-2 text-[12px] leading-relaxed text-body">
+                  {optSummary.habitTips.map((tip, idx) => (
+                    <li key={idx} className="rounded-[12px] bg-canvas px-3 py-2">
+                      ✨ {tip}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </>
+          )}
+        </div>
       ) : (
         <div className="mt-4 flex flex-col gap-4">
           <form
@@ -386,7 +619,7 @@ export default function PlanPage() {
                         <p className="font-semibold text-rose-deep">
                           “{sig.quote}”
                         </p>
-                        <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-muted border border-hairline">
+                        <span className="shrink-0 rounded-full border border-hairline bg-white px-2 py-0.5 text-[10px] font-medium text-muted">
                           {sig.source === "llm" ? "AI phát hiện" : "Quy tắc"}
                         </span>
                       </div>
@@ -400,5 +633,20 @@ export default function PlanPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function PlanPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-4 px-5 pt-6">
+          <SkeletonBlock className="h-12" />
+          <SkeletonBlock className="h-44" />
+        </div>
+      }
+    >
+      <PlanContent />
+    </Suspense>
   );
 }
