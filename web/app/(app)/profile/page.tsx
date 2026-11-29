@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { resetOverlay } from "@/lib/actions";
 import {
   CURRENCY_OPTIONS,
   EXPENSE_CATEGORY_OPTIONS,
@@ -533,11 +534,23 @@ function ProfileContent({ persona }: { persona: Persona }) {
           )}
         </section>
 
-        {/* Logout */}
+        {/* Reset & Logout */}
+        <button
+          type="button"
+          onClick={() => {
+            resetOverlay(persona.user_id);
+            setSavedNotice(true);
+            setTimeout(() => setSavedNotice(false), 3000);
+          }}
+          className="mt-2 inline-flex h-11 w-full items-center justify-center rounded-full border border-hairline-strong bg-white text-[14px] font-semibold text-ink"
+        >
+          Đặt lại dữ liệu mô phỏng
+        </button>
+
         <button
           type="button"
           onClick={handleLogout}
-          className="mt-2 inline-flex h-11 w-full items-center justify-center rounded-full border border-hairline-strong bg-white text-[14px] font-semibold text-danger"
+          className="inline-flex h-11 w-full items-center justify-center rounded-full border border-hairline-strong bg-white text-[14px] font-semibold text-danger"
         >
           Đăng xuất / Đổi tài khoản
         </button>

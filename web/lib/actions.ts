@@ -37,6 +37,7 @@ export interface SessionOverlay {
   topupEvents: SimulatedTopupEvent[];
   installments: SimulatedInstallment[];
   transfers: SimulatedTransfer[];
+  manualTransactions: Transaction[];
 }
 
 const EMPTY_OVERLAY: SessionOverlay = {
@@ -47,6 +48,7 @@ const EMPTY_OVERLAY: SessionOverlay = {
   topupEvents: [],
   installments: [],
   transfers: [],
+  manualTransactions: [],
 };
 
 function keyOf(userId: string): string {
@@ -67,6 +69,7 @@ export function loadOverlay(userId: string): SessionOverlay {
       topupEvents: parsed.topupEvents ?? [],
       installments: parsed.installments ?? [],
       transfers: parsed.transfers ?? [],
+      manualTransactions: parsed.manualTransactions ?? [],
     };
   } catch {
     return EMPTY_OVERLAY;
@@ -241,7 +244,31 @@ export function recordTransfer(
   return created;
 }
 
-/** Áp lớp phủ hành động mô phỏng (nạp heo, chuyển tiền) lên số dư & danh sách heo đất. */
+export function addManualTransaction(
+  userId: string,
+  tx: Omit<Transaction, "tx_id">,
+): Transaction {
+  const overlay = loadOverlay(userId);
+  const created: Transaction = {
+    ...tx,
+    tx_id: `tx_manual_${Date.now().toString(36)}`,
+  };
+  saveOverlay(userId, {
+    ...overlay,
+    manualTransactions: [created, ...overlay.manualTransactions],
+  });
+  return created;
+}
+
+export function removeManualTransaction(userId: string, txId: string): void {
+  const overlay = loadOverlay(userId);
+  saveOverlay(userId, {
+    ...overlay,
+    manualTransactions: overlay.manualTransactions.filter((t) => t.tx_id !== txId),
+  });
+}
+
+/** Áp lớp phủ hành động mô phỏng (nạp heo, chuyển tiền, thu/chi tự ghi) lên số dư & danh sách heo đất. */
 export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
   const overlay = loadOverlay(userId);
   const totalTopups = Object.values(overlay.piggyTopups).reduce(
@@ -249,6 +276,10 @@ export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
     0,
   );
   const totalTransfers = overlay.transfers.reduce((s, t) => s + t.amount, 0);
+  const manualDelta = overlay.manualTransactions.reduce(
+    (s, t) => s + t.amount,
+    0,
+  );
 
   const mergedPiggies = [...overlay.extraPiggies, ...base.piggybanks].map((p) => {
     const edited = overlay.piggyEdits[p.piggy_id];
@@ -262,7 +293,7 @@ export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
 
   return {
     ...base,
-    balance: Math.max(0, base.balance - totalTopups - totalTransfers),
+    balance: Math.max(0, base.balance + manualDelta - totalTopups - totalTransfers),
     piggybanks: mergedPiggies,
   };
 }
@@ -274,7 +305,7 @@ export function applyOverlayToTransactions(
   todayIso: string,
 ): Transaction[] {
   const overlay = loadOverlay(userId);
-  const extra: Transaction[] = [];
+  const extra: Transaction[] = [...overlay.manualTransactions];
 
   for (const tr of overlay.transfers) {
     extra.push({
