@@ -171,10 +171,12 @@ class Card(BaseModel):
 class ChatMeta(BaseModel):
     claims_total: int = 0
     claims_grounded: int = 0
-    regenerated: bool = False
+    # json_schema_extra: a field serializer would otherwise drop the default from the API
+    # contract (web/lib/openapi.json)
+    regenerated: bool = Field(default=False, json_schema_extra={"default": False})
     fallback: bool = False
     tools_called: list[str] = Field(default_factory=list)
-    latency_ms: int = 0
+    latency_ms: int = Field(default=0, json_schema_extra={"default": 0})
 
     # Technical fields are for engineers: blanked in a public prod answer
     @field_serializer("regenerated")

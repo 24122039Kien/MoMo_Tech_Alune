@@ -99,3 +99,10 @@ def test_setup_logging_does_not_stack_handlers():
     observability.setup_logging("json")
     ours = [h for h in logging.getLogger("alune").handlers if getattr(h, "_alune", False)]
     assert len(ours) == 1
+
+
+def test_hiding_fields_does_not_change_the_api_contract():
+    sent, received = (
+        ChatMeta.model_json_schema(mode=m)["properties"] for m in ("serialization", "validation")
+    )
+    assert sent == received
