@@ -1,116 +1,132 @@
-"""API endpoints chính kết nối Frontend với LLM Orchestrator, Scam Guard và ML/Demo Toolbox."""
-
-from __future__ import annotations
+"""
+The assistant: chat (the agent graph), credit, plan and Scam Guard (implementation_plan.md
+3.6, flows.md 4 and 10). The user is always the one of the session, never a client header.
+"""
 
 import json
 import os
 import re
+import time
 from pathlib import Path
 from typing import Literal
 
 import httpx
 from dotenv import dotenv_values
-from fastapi import APIRouter, Header
+from fastapi import APIRouter
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from alune import chat as chat_service
 from alune.config import get_settings
-from alune.demo.toolbox import USERS
+from alune.db import DbSession
+from alune.llm.agents.subagents import NEXT_TIER
 from alune.llm.graph.build import get_orchestrator
-from alune.llm.providers.registry import get_gateway
-from alune.scam.guard import review as review_scam_guard
-from alune.scam.guard import scam_check as run_scam_guard
+from alune.scam import guard
 from alune.schemas import (
     ChatRequest,
     ChatResponse,
+    CreditResponse,
     CreditResult,
     Evidence,
     PlanRequest,
     PlanResponse,
     ScamCheckRequest,
     ScamResult,
-    Tier,
     WhatIfPath,
 )
+from alune.sessions import CurrentSession
 
 router = APIRouter(tags=["assistant"])
 
+SCAM_CHECK_DEADLINE_S = 12.0
+EMPTY_SCAM_RESULT = ScamResult(
+    check_id="sc_empty",
+    risk="low",
+    score=0.0,
+    scam_type="none",
+    advice_vi="Vui lòng nhập nội dung tin nhắn hoặc thông tin cần kiểm tra.",
+)
 
-def _resolve_user_id(x_user_id: str | None) -> str:
-    """Map user_id về một demo user hợp lệ khi dùng DemoToolbox."""
-    if x_user_id and x_user_id in USERS:
-        return x_user_id
-    return "u_an"
+
+@router.post("/chat", response_model=ChatResponse)
+async def chat(
+    body: ChatRequest,
+    ctx: CurrentSession,
+    db: DbSession,
+) -> ChatResponse:
+    orchestrator = get_orchestrator()
+    conversation_id, message = await run_in_threadpool(
+        chat_service.prepare, db, ctx, body.conversation_id, body.message
+    )
+    outcome = await orchestrator.run(ctx.user_id, message, conversation_id)
+    outcome.response.pending_action = await run_in_threadpool(
+        chat_service.finish, db, ctx, conversation_id, message, outcome, orchestrator.toolbox
+    )
+    return outcome.response
+
+
+@router.get("/credit", response_model=CreditResponse)
+async def credit(ctx: CurrentSession) -> CreditResponse:
+    toolbox = get_orchestrator().toolbox
+    result = (await run_in_threadpool(toolbox.score_user, ctx.user_id)).data
+    paths = []
+    if target := NEXT_TIER.get(result.tier):
+        paths = (await run_in_threadpool(toolbox.what_if, ctx.user_id, target)).data
+    return CreditResponse(**result.model_dump(), what_if_next=paths)
 
 
 class CreditReadinessResponse(BaseModel):
+    """The shape the web app (web/lib/api.ts) reads; same data as /credit plus evidence."""
+
     user_id: str
     credit: CreditResult
     what_if: list[WhatIfPath] = Field(default_factory=list)
     evidence: dict[str, Evidence] = Field(default_factory=dict)
 
 
-@router.post("/chat", response_model=ChatResponse)
-async def chat(
-    req: ChatRequest,
-    x_user_id: str | None = Header(default=None, alias="X-User-Id"),
-) -> ChatResponse:
-    user_id = _resolve_user_id(x_user_id)
-    orchestrator = get_orchestrator()
-    return await orchestrator.run_turn(user_id, req.message, req.conversation_id)
-
-
-@router.post("/scam/check", response_model=ScamResult)
-async def scam_check(req: ScamCheckRequest) -> ScamResult:
-    raw_text = (req.text or "").strip()
-    if not raw_text:
-        return ScamResult(
-            check_id="sc_empty",
-            risk="low",
-            score=0.0,
-            scam_type="none",
-            signals=[],
-            advice_vi="Chưa thấy dấu hiệu lừa đảo rõ ràng, nhưng vẫn kiểm tra kỹ người nhận trước khi chuyển.",
-            safe_alternatives=[],
-            evidence_ids=[],
-        )
-    tier1 = run_scam_guard(raw_text)
-    if tier1.data.risk == "high":
-        return tier1.data
-    final = await review_scam_guard(get_gateway(), None, raw_text, tier1)
-    return final.data
+@router.get("/credit/readiness", response_model=CreditReadinessResponse)
+async def credit_readiness(ctx: CurrentSession) -> CreditReadinessResponse:
+    toolbox = get_orchestrator().toolbox
+    score = await run_in_threadpool(toolbox.score_user, ctx.user_id)
+    outputs = [score]
+    if target := NEXT_TIER.get(score.data.tier):
+        outputs.append(await run_in_threadpool(toolbox.what_if, ctx.user_id, target))
+    return CreditReadinessResponse(
+        user_id=ctx.user_id,
+        credit=score.data,
+        what_if=outputs[1].data if len(outputs) > 1 else [],
+        evidence={e.evidence_id: e for out in outputs for e in out.evidence},
+    )
 
 
 @router.post("/plan", response_model=PlanResponse)
-def plan_purchase(
-    req: PlanRequest,
-    x_user_id: str | None = Header(default=None, alias="X-User-Id"),
-) -> PlanResponse:
-    user_id = _resolve_user_id(x_user_id)
+async def plan(body: PlanRequest, ctx: CurrentSession) -> PlanResponse:
     toolbox = get_orchestrator().toolbox
-    decision_out = toolbox.decide(user_id, req.amount)
-    plan_out = toolbox.plan_purchase(user_id, req.amount, req.item)
-    return PlanResponse(decision=decision_out.data, options=plan_out.data)
+    decision = (await run_in_threadpool(toolbox.decide, ctx.user_id, body.amount)).data
+    options = (
+        await run_in_threadpool(toolbox.plan_purchase, ctx.user_id, body.amount, body.item)
+    ).data
+    return PlanResponse(decision=decision, options=options)
 
 
-@router.get("/credit/readiness", response_model=CreditReadinessResponse)
-def credit_readiness(
-    x_user_id: str | None = Header(default=None, alias="X-User-Id"),
-) -> CreditReadinessResponse:
-    user_id = _resolve_user_id(x_user_id)
-    toolbox = get_orchestrator().toolbox
-    score_out = toolbox.score_user(user_id)
-    credit: CreditResult = score_out.data
-
-    target_tier: Tier = "T1" if credit.tier == "T0" else "T2"
-    what_if_out = toolbox.what_if(user_id, target_tier)
-
-    evidence = {e.evidence_id: e for e in [*score_out.evidence, *what_if_out.evidence]}
-    return CreditReadinessResponse(
-        user_id=user_id,
-        credit=credit,
-        what_if=what_if_out.data,
-        evidence=evidence,
-    )
+@router.post("/scam/check", response_model=ScamResult)
+async def scam_check(
+    body: ScamCheckRequest,
+    ctx: CurrentSession,
+    db: DbSession,
+) -> ScamResult:
+    text = body.text or " ".join(x for x in (body.recipient_name, body.recipient_account) if x)
+    if not text.strip():
+        return EMPTY_SCAM_RESULT  # the web app shows this as a hint, not an error
+    found = await run_in_threadpool(guard.scam_check, text)
+    result: ScamResult = found.data
+    if result.risk != "high":  # tier 1 already sure of a scam: no model call needed
+        deadline = time.monotonic() + SCAM_CHECK_DEADLINE_S
+        result = (await guard.review(get_orchestrator().llm, deadline, text, found)).data
+    if result.risk != "low":
+        quoted = f"{text} {body.recipient_account or ''}"
+        await run_in_threadpool(chat_service.record_scam, db, ctx, result, quoted)
+    return result
 
 
 # ---------- AI Scan Hóa đơn / Ảnh giao dịch (Gemini Vision + fallback) ----------
@@ -221,7 +237,10 @@ def _demo_scan_fallback(filename: str | None) -> ReceiptScanResponse:
         amount=125_000,
         counterparty="Hóa đơn mua sắm",
         category="food",
-        note="Quét từ ảnh hóa đơn (mô phỏng OCR — cấu hình GEMINI_API_KEY để đọc chính xác nội dung ảnh)",
+        note=(
+            "Quét từ ảnh hóa đơn (mô phỏng OCR — cấu hình GEMINI_API_KEY để đọc chính xác "
+            "nội dung ảnh)"
+        ),
         items=["Món chính · 95.000đ", "Đồ uống · 30.000đ"],
         confidence=0.78,
         source="demo_ocr",
@@ -237,7 +256,9 @@ async def _scan_with_gemini(
         '{"kind": "expense" hoặc "income", '
         '"amount": số nguyên VND (ví dụ 65000), '
         '"counterparty": tên cửa hàng/người gửi/người nhận ngắn gọn, '
-        '"category": một trong ["food","shopping","transport","entertainment","bill_utility","bill_phone","tuition","p2p_in","p2p_out","income_parttime","income_family","other"], '
+        '"category": một trong ["food","shopping","transport","entertainment",'
+        '"bill_utility","bill_phone","tuition","p2p_in","p2p_out","income_parttime",'
+        '"income_family","other"], '
         '"note": tóm tắt ngắn gọn nội dung hóa đơn, '
         '"items": danh sách tối đa 4 dòng món hàng hoặc chi tiết ngắn, '
         '"confidence": số thực từ 0 đến 1}.'

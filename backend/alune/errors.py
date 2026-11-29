@@ -11,6 +11,7 @@ import logging
 import uuid
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 logger = logging.getLogger("alune.errors")
@@ -58,6 +59,17 @@ def _body(code: str, message_vi: str, request_id: str) -> dict:
 
 
 def install_error_handlers(app: FastAPI) -> None:
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
+        """Bad input, in the same shape. Only the field names, never the input itself."""
+        request_id = uuid.uuid4().hex[:12]
+        fields = sorted({".".join(str(p) for p in e.get("loc", ())[1:]) for e in exc.errors()})
+        logger.info("api_invalid request_id=%s path=%s fields=%s", request_id,
+                    request.url.path, fields)  # fmt: skip
+        body = _body("invalid_request", "Dữ liệu gửi lên chưa hợp lệ.", request_id)
+        body["error"]["fields"] = fields
+        return JSONResponse(status_code=422, content=body)
+
     @app.exception_handler(AluneError)
     async def expected(request: Request, exc: AluneError) -> JSONResponse:
         request_id = uuid.uuid4().hex[:12]

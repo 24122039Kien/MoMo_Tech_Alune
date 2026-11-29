@@ -31,9 +31,44 @@ _MONEY_UNITS = {
     "₫": 1,
     "vnđ": 1,
     "vnd": 1,
+    # written without diacritics or in slang (flows.md RT-08)
+    "trieu": 1_000_000,
+    "củ": 1_000_000,
+    "nghin": 1_000,
+    "ngan": 1_000,
 }
 _UNIT_ALT = "|".join(sorted((re.escape(u) for u in _MONEY_UNITS), key=len, reverse=True))
 _MONEY_RE = re.compile(rf"(?<![\w.,])({_NUM})\s*({_UNIT_ALT})(?!\w)")
+# "1tr8" = 1.800.000, "2tr5" = 2.500.000 (flows.md RT-08)
+_SLANG_RE = re.compile(r"(?<![\w.,])(\d+)\s*(?:tr|triệu|trieu|củ)(\d{1,2})(?![\w])")
+# "một triệu rưỡi", "1 triệu rưỡi", "hai trăm nghìn" (flows.md RT-09)
+_WORD_NUMBERS = {
+    "một": 1,
+    "mốt": 1,
+    "hai": 2,
+    "ba": 3,
+    "bốn": 4,
+    "tư": 4,
+    "năm": 5,
+    "lăm": 5,
+    "sáu": 6,
+    "bảy": 7,
+    "tám": 8,
+    "chín": 9,
+    "mười": 10,
+}
+_WORD_ALT = "|".join(sorted(_WORD_NUMBERS, key=len, reverse=True))
+_WORD_UNITS = {
+    "triệu": 1_000_000,
+    "trieu": 1_000_000,
+    "trăm nghìn": 100_000,
+    "trăm ngàn": 100_000,
+    "trăm k": 100_000,
+    "nghìn": 1_000,
+    "ngàn": 1_000,
+}
+_WORD_UNIT_ALT = "|".join(sorted((re.escape(u) for u in _WORD_UNITS), key=len, reverse=True))
+_WORDS_RE = re.compile(rf"(?<![\w.,])({_WORD_ALT}|\d+)\s+({_WORD_UNIT_ALT})(\s+rưỡi)?(?!\w)")
 _PERCENT_RE = re.compile(rf"(?<![\w.,])({_NUM})\s*(?:%|phần trăm)")
 _COUNT_UNITS = "tháng|tuần|ngày|kỳ|lần|hóa đơn|hoá đơn|khoản"
 _COUNT_RE = re.compile(rf"(?<![\w.,/])(\d+)(?:\s*/\s*(\d+))?\s*(?:{_COUNT_UNITS})(?!\w)")
@@ -65,7 +100,26 @@ def find_mentions(text: str) -> list[Mention]:
     found: list[Mention] = []
     taken: list[tuple[int, int]] = []
 
+    def free(span: tuple[int, int]) -> bool:
+        return not any(start < span[1] and span[0] < end for start, end in taken)
+
+    for match in _SLANG_RE.finditer(text):
+        whole, tenths = match.group(1), match.group(2)
+        value = (int(whole) + int(tenths) / 10 ** len(tenths)) * 1_000_000
+        found.append(Mention(match.group(0), value, "money", 1_000_000 / 10 ** len(tenths) / 2))
+        taken.append(match.span())
+    for match in _WORDS_RE.finditer(text):
+        word, unit_text, half = match.groups()
+        if not word.isdigit() and not half and _WORD_UNITS[unit_text] == 1_000:
+            continue  # "năm nghìn" alone is too close to ordinary words; digits are clearer
+        number = int(word) if word.isdigit() else _WORD_NUMBERS[word]
+        unit = _WORD_UNITS[unit_text]
+        value = number * unit + (unit / 2 if half else 0)
+        found.append(Mention(match.group(0), value, "money", unit / 4 if half else unit / 2))
+        taken.append(match.span())
     for match in _MONEY_RE.finditer(text):
+        if not free(match.span()):
+            continue
         multiplier = _MONEY_UNITS[match.group(2)]
         value, unit = _number(match.group(1), multiplier)
         found.append(Mention(match.group(0), value * multiplier, "money", unit * multiplier / 2))

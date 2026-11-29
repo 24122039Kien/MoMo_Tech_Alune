@@ -1,12 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
+import { PinPad } from "@/components/PinPad";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { recordTransfer } from "@/lib/actions";
-import { checkScam, type ScamResult } from "@/lib/api";
+import {
+  ApiError,
+  cancelAction,
+  checkScam,
+  confirmAction,
+  createTransfer,
+  getPinStatus,
+  setPin,
+  type PendingAction,
+  type ScamResult,
+} from "@/lib/api";
 import { loadWallet } from "@/lib/data";
 import { formatVND } from "@/lib/format";
 import { usePersona } from "@/lib/session";
@@ -16,12 +27,18 @@ type ActionLevel = "B" | "C" | "D";
 
 interface ReviewState {
   level: ActionLevel;
+  // Hành động chờ xác nhận trên server: server xếp mức và kiểm PIN, không phải trình duyệt
+  action: PendingAction;
   scam: ScamResult;
   recipientName: string;
   recipientAccount: string;
   amount: number;
   note: string;
 }
+
+// Lỗi xử lý ngay trong ô PIN; lỗi kết thúc lệnh thì đóng thẻ xác nhận
+const PIN_ERRORS = new Set(["wrong_pin", "pin_locked", "pin_format", "pin_too_easy", "pin_not_set"]);
+const ENDED = new Set(["expired", "blocked", "already_used", "needs_strong_confirm", "not_found"]);
 
 export default function TransferPage() {
   const session = usePersona();
@@ -36,8 +53,10 @@ export default function TransferPage() {
   const [error, setError] = useState<string | null>(null);
   const [review, setReview] = useState<ReviewState | null>(null);
   const [reasonC, setReasonC] = useState("");
-  const [expectedCodeC, setExpectedCodeC] = useState("");
   const [inputCodeC, setInputCodeC] = useState("");
+  const [pinMode, setPinMode] = useState<"set" | "verify" | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinError, setPinError] = useState<string | null>(null);
   const [countdown, setCountdown] = useState(0);
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -51,6 +70,11 @@ export default function TransferPage() {
   useEffect(() => {
     if (session.status === "none") router.replace("/");
   }, [session.status, router]);
+
+  const closePin = useCallback(() => {
+    setPinMode(null);
+    setPinError(null);
+  }, []);
 
   useEffect(() => {
     if (countdown <= 0) return;
@@ -82,21 +106,23 @@ export default function TransferPage() {
     setDoneMsg(null);
     setChecking(true);
     try {
+      // Quét trước: chỉ gửi nội dung người dùng nhập (không tự gắn "chuyển vào STK"), rồi mới tạo lệnh
       const scam = await checkScam(note.trim(), {
         recipientName: recipientName.trim(),
         recipientAccount: recipientAccount.trim(),
         amount: Math.round(numeric),
       });
-
-      let level: ActionLevel = "B";
-      if (scam.risk === "high") {
-        level = "D";
-      } else if (scam.risk === "medium" || numeric > 2_000_000) {
-        level = "C";
-      }
+      const action = await createTransfer(persona.user_id, {
+        amount: Math.round(numeric),
+        recipient_name: recipientName.trim(),
+        recipient_account: recipientAccount.trim(),
+        note: note.trim() || null,
+      });
+      const level: ActionLevel = action.level === "A" ? "B" : action.level;
 
       setReview({
         level,
+        action,
         scam,
         recipientName: recipientName.trim(),
         recipientAccount: recipientAccount.trim(),
@@ -105,10 +131,8 @@ export default function TransferPage() {
       });
       setReasonC("");
       setInputCodeC("");
-      setExpectedCodeC(
-        level === "C" ? String(1000 + Math.floor(Math.random() * 9000)) : "",
-      );
-      setCountdown(level === "C" ? 10 : 0);
+      const waitMs = action.confirm_after ? Date.parse(action.confirm_after) - Date.now() : 0;
+      setCountdown(level === "C" ? Math.max(0, Math.ceil(waitMs / 1000)) : 0);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không kết nối được Scam Guard.");
     } finally {
@@ -116,32 +140,80 @@ export default function TransferPage() {
     }
   }
 
-  function handleConfirm() {
-    if (!review || review.level === "D") return;
-    if (
+  const expectedCodeC = review?.action.confirm_code ?? "";
+  const formReady =
+    review !== null &&
+    review.level !== "D" &&
+    !(
       review.level === "C" &&
       (countdown > 0 || !reasonC.trim() || inputCodeC.trim() !== expectedCodeC)
-    ) {
-      return;
-    }
-    if (wallet.status === "ready" && review.amount > currentBalance) {
-      setError(
-        `Số dư ví khả dụng không đủ (hiện còn ${formatVND(currentBalance)}).`,
-      );
-      return;
-    }
-
-    recordTransfer(persona.user_id, {
-      recipientName: review.recipientName,
-      recipientAccount: review.recipientAccount,
-      amount: review.amount,
-      note: review.note,
-      level: review.level,
-    });
-    setRefreshTick((t) => t + 1);
-    setDoneMsg(
-      `Đã ghi nhận chuyển ${formatVND(review.amount)} tới ${review.recipientName} (mô phỏng · Mức ${review.level}).`,
     );
+
+  async function handleConfirm() {
+    if (!review || !formReady) return;
+    if (wallet.status === "ready" && review.amount > currentBalance) {
+      setError(`Số dư ví khả dụng không đủ (hiện còn ${formatVND(currentBalance)}).`);
+      return;
+    }
+    setError(null);
+    try {
+      const status = await getPinStatus(persona.user_id);
+      setPinError(null);
+      setPinMode(status.pin_set ? "verify" : "set");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Không kết nối được máy chủ.");
+    }
+  }
+
+  async function handlePin(pin: string) {
+    if (!review) return;
+    setPinBusy(true);
+    setPinError(null);
+    let pinIsSet = pinMode === "verify";
+    try {
+      if (!pinIsSet) {
+        await setPin(persona.user_id, pin);
+        pinIsSet = true;
+      }
+      const result = await confirmAction(persona.user_id, review.action.action_id, {
+        pin,
+        reason_vi: review.level === "C" ? reasonC.trim() : undefined,
+        confirm_code: review.level === "C" ? inputCodeC.trim() : undefined,
+      });
+      // Ví trên web vẫn là dữ liệu demo cục bộ: ghi lại để số dư và lịch sử cập nhật
+      recordTransfer(persona.user_id, {
+        recipientName: review.recipientName,
+        recipientAccount: review.recipientAccount,
+        amount: review.amount,
+        note: review.note,
+        level: review.level === "C" ? "C" : "B",
+      });
+      setRefreshTick((t) => t + 1);
+      setDoneMsg(`${result.message_vi} Người nhận: ${review.recipientName}.`);
+      setReview(null);
+      closePin();
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : undefined;
+      const message = err instanceof Error ? err.message : "Không kết nối được máy chủ.";
+      if (code && PIN_ERRORS.has(code)) {
+        // Sai PIN, bị khóa, hoặc PIN mới không hợp lệ: giữ ô PIN mở và báo lỗi
+        setPinMode(pinIsSet ? "verify" : "set");
+        setPinError(message);
+      } else {
+        // Hết hạn, bị chặn khi kiểm tra lại, đã dùng...: đóng ô PIN, báo trên trang
+        closePin();
+        setError(message);
+        if (code && ENDED.has(code)) setReview(null);
+      }
+    } finally {
+      setPinBusy(false);
+    }
+  }
+
+  function handleCancel() {
+    if (review && review.action.status === "pending") {
+      cancelAction(persona.user_id, review.action.action_id).catch(() => undefined);
+    }
     setReview(null);
   }
 
@@ -354,10 +426,10 @@ export default function TransferPage() {
                     <input
                       type="text"
                       inputMode="numeric"
-                      maxLength={4}
+                      maxLength={6}
                       value={inputCodeC}
                       onChange={(e) => setInputCodeC(e.target.value)}
-                      placeholder="Nhập 4 chữ số ở trên"
+                      placeholder="Nhập 6 chữ số ở trên"
                       className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 font-mono text-[13px] tracking-widest text-ink outline-none focus:border-rose"
                     />
                   </div>
@@ -367,7 +439,7 @@ export default function TransferPage() {
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
-                  onClick={() => setReview(null)}
+                  onClick={handleCancel}
                   className="h-11 rounded-full border border-hairline-strong bg-white text-[13px] font-semibold text-ink"
                 >
                   Huỷ
@@ -375,22 +447,29 @@ export default function TransferPage() {
                 <button
                   type="button"
                   onClick={handleConfirm}
-                  disabled={
-                    review.level === "C" &&
-                    (countdown > 0 ||
-                      !reasonC.trim() ||
-                      inputCodeC.trim() !== expectedCodeC)
-                  }
+                  disabled={!formReady}
                   className="h-11 rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
                 >
                   {review.level === "C" && countdown > 0
                     ? `Chờ ${countdown}s để xác nhận`
-                    : "Xác nhận chuyển"}
+                    : "Xác nhận bằng PIN"}
                 </button>
               </div>
             </div>
           )}
         </section>
+      ) : null}
+
+      {review && pinMode ? (
+        <PinPad
+          key={`${pinMode}:${pinError ?? ""}`}
+          mode={pinMode}
+          summary={`Chuyển ${formatVND(review.amount)} tới ${review.recipientName}`}
+          busy={pinBusy}
+          error={pinError}
+          onSubmit={handlePin}
+          onCancel={closePin}
+        />
       ) : null}
     </div>
   );

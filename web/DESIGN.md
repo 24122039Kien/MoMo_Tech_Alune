@@ -150,6 +150,8 @@ The assistant never acts on its own. Each `pending_action` has a level (decided 
 | C. Tăng cường | `ConfirmCard` warning | `warning-bg` + `warning-line` border, ⚠️ "Cần xác nhận"; the reasons; a required question "Bạn chuyển khoản này để làm gì?"; the confirm button enables after a 10 s countdown shown on the button |
 | D. Chặn | `ScamAlert` | `danger-bg`, ⛔ "Nguy hiểm — Alune đã chặn"; warning signs quoted from the message; the safe options (block, report, call a relative or the bank hotline). **No button to continue** |
 
+Levels B and C end with `PinPad`: the session's 6-digit demo PIN (set on first use, entered twice), checked by the server, 5 wrong tries lock confirmation for 5 minutes. It always says it is a demo PIN, never a bank PIN.
+
 ### 6.5 Notifications: always 4 parts
 1. **Chuyện gì** — one sentence, decision first.
 2. **Vì sao** — 1–3 signs or numbers, with evidence chips.

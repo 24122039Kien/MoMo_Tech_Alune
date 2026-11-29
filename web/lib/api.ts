@@ -25,29 +25,148 @@ export function getApiUrl(): string {
 
 export const API_URL = ENV_API_URL;
 
-async function extractErrorMessage(res: Response, fallback: string): Promise<string> {
+/** Lỗi API có mã của backend (errors.py), ví dụ "wrong_pin", để giao diện xử lý theo mã. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+async function errorFrom(res: Response, fallback: string): Promise<ApiError> {
   const headerReqId = res.headers.get("X-Request-ID");
   try {
     const data = (await res.json()) as {
       detail?: string;
       message?: string;
-      error?: { message_vi?: string; request_id?: string };
+      error?: { code?: string; message_vi?: string; request_id?: string };
     };
     const msg = data.error?.message_vi ?? data.message ?? data.detail ?? fallback;
     const reqId = data.error?.request_id ?? headerReqId;
-    return reqId ? `${msg} (mã #${reqId})` : msg;
+    return new ApiError(reqId ? `${msg} (mã #${reqId})` : msg, res.status, data.error?.code);
   } catch {
-    return headerReqId ? `${fallback} (mã #${headerReqId})` : fallback;
+    return new ApiError(
+      headerReqId ? `${fallback} (mã #${headerReqId})` : fallback,
+      res.status,
+    );
   }
 }
 
-export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${getApiUrl()}${path}`, {
-    ...init,
-    headers: { Accept: "application/json", ...init?.headers },
-  });
+async function extractErrorMessage(res: Response, fallback: string): Promise<string> {
+  return (await errorFrom(res, fallback)).message;
+}
+
+// ── Phiên backend (flows.md mục 11) ──────────────────────────────────────────
+// Backend lấy người dùng từ Bearer token của phiên, không tin header do client gửi.
+// Mỗi nhân vật demo có 1 phiên, xin tự động ở lần gọi đầu và lưu trong sessionStorage
+// (mỗi tab một phiên, nên 2 giám khảo không thấy hành động của nhau). Hết hạn thì xin lại.
+const SESSION_STORAGE_PREFIX = "alune.session.";
+const DEFAULT_USER_ID = "u_an";
+const pendingSessions = new Map<string, Promise<string>>();
+let personaIdsPromise: Promise<Map<string, string>> | null = null;
+let lastUserId: string | undefined;
+
+function readStoredToken(userId: string): string | null {
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_STORAGE_PREFIX + userId);
+    if (!raw) return null;
+    const { token, expiresAt } = JSON.parse(raw) as { token: string; expiresAt: string };
+    return Date.parse(expiresAt) - Date.now() > 60_000 ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeToken(userId: string, token: string, expiresAt: string): void {
+  try {
+    window.sessionStorage.setItem(
+      SESSION_STORAGE_PREFIX + userId,
+      JSON.stringify({ token, expiresAt }),
+    );
+  } catch {
+    // Trình duyệt chặn sessionStorage: vẫn dùng được token trong bộ nhớ của tab.
+  }
+}
+
+function forgetToken(userId: string): void {
+  pendingSessions.delete(userId);
+  try {
+    window.sessionStorage.removeItem(SESSION_STORAGE_PREFIX + userId);
+  } catch {
+    // bỏ qua
+  }
+}
+
+/** persona_id của một user_id demo (u_an → p_an), lấy từ /api/personas. */
+async function personaIdFor(userId: string): Promise<string> {
+  personaIdsPromise ??= fetch(`${getApiUrl()}/api/personas`, {
+    headers: { Accept: "application/json" },
+  })
+    .then((res) => (res.ok ? res.json() : []))
+    .then(
+      (list: { persona_id: string; user_id: string }[]) =>
+        new Map(list.map((p) => [p.user_id, p.persona_id])),
+    )
+    .catch(() => {
+      personaIdsPromise = null;
+      return new Map<string, string>();
+    });
+  return (await personaIdsPromise).get(userId) ?? `p_${userId.replace(/^u_/, "")}`;
+}
+
+async function sessionToken(userId: string): Promise<string> {
+  const stored = readStoredToken(userId);
+  if (stored) return stored;
+  let pending = pendingSessions.get(userId);
+  if (!pending) {
+    pending = (async () => {
+      const res = await fetch(`${getApiUrl()}/api/session`, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ persona_id: await personaIdFor(userId) }),
+      });
+      if (!res.ok) {
+        throw new Error(await extractErrorMessage(res, `Không mở được phiên (${res.status})`));
+      }
+      const data = (await res.json()) as { token: string; expires_at: string };
+      storeToken(userId, data.token, data.expires_at);
+      return data.token;
+    })();
+    pendingSessions.set(userId, pending);
+    pending.catch(() => pendingSessions.delete(userId));
+  }
+  return pending;
+}
+
+/** Gọi API kèm Bearer token của nhân vật; token hết hạn (401) thì xin phiên mới 1 lần. */
+async function authorizedFetch(path: string, init: RequestInit, userId?: string): Promise<Response> {
+  const who = userId ?? lastUserId ?? DEFAULT_USER_ID;
+  if (userId) lastUserId = userId;
+  const send = async () =>
+    fetch(`${getApiUrl()}${path}`, {
+      ...init,
+      headers: {
+        Accept: "application/json",
+        ...init.headers,
+        Authorization: `Bearer ${await sessionToken(who)}`,
+      },
+    });
+  let res = await send();
+  if (res.status === 401) {
+    forgetToken(who);
+    res = await send();
+  }
+  return res;
+}
+
+export async function apiGet<T>(path: string, init?: RequestInit, userId?: string): Promise<T> {
+  const res = await authorizedFetch(path, init ?? {}, userId);
   if (!res.ok) {
-    throw new Error(await extractErrorMessage(res, `GET ${path} thất bại (${res.status})`));
+    throw await errorFrom(res, `GET ${path} thất bại (${res.status})`);
   }
   return (await res.json()) as T;
 }
@@ -58,26 +177,32 @@ export async function apiPost<T>(
   userId?: string,
   signal?: AbortSignal,
 ): Promise<T> {
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-    "Content-Type": "application/json",
-  };
-  if (userId) headers["X-User-Id"] = userId;
-
-  const res = await fetch(`${getApiUrl()}${path}`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-    signal,
-  });
+  const res = await authorizedFetch(
+    path,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    },
+    userId,
+  );
   if (!res.ok) {
-    throw new Error(await extractErrorMessage(res, `POST ${path} thất bại (${res.status})`));
+    throw await errorFrom(res, `POST ${path} thất bại (${res.status})`);
   }
   return (await res.json()) as T;
 }
 
-export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  return apiGet<HealthResponse>("/api/health", { signal });
+export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  // Công khai: không cần phiên
+  const res = await fetch(`${getApiUrl()}/api/health`, {
+    headers: { Accept: "application/json" },
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(await extractErrorMessage(res, `GET /api/health thất bại (${res.status})`));
+  }
+  return (await res.json()) as HealthResponse;
 }
 
 // ---------- Backend contract types (alune/schemas.py) ----------
@@ -265,9 +390,45 @@ export function createPurchasePlan(
 }
 
 export function getCreditReadiness(userId: string): Promise<CreditReadinessResponse> {
-  return apiGet<CreditReadinessResponse>("/api/credit/readiness", {
-    headers: { "X-User-Id": userId },
-  });
+  return apiGet<CreditReadinessResponse>("/api/credit/readiness", undefined, userId);
+}
+
+// ---------- Hành động có tiền và PIN demo (alune/actions.py, alune/pin.py) ----------
+// Server xếp mức A–D và kiểm PIN; giao diện chỉ hiển thị. Tiền là tiền mô phỏng.
+
+export type PendingAction = components["schemas"]["PendingAction"];
+export type ActionResult = components["schemas"]["ActionResult"];
+export type PinStatus = components["schemas"]["PinStatus"];
+
+export interface TransferRequest {
+  amount: number;
+  recipient_name: string;
+  recipient_account: string;
+  note?: string | null;
+}
+
+export function createTransfer(userId: string, body: TransferRequest): Promise<PendingAction> {
+  return apiPost<PendingAction>("/api/actions", { type: "transfer", ...body }, userId);
+}
+
+export function confirmAction(
+  userId: string,
+  actionId: string,
+  body: { pin: string; reason_vi?: string; confirm_code?: string | null },
+): Promise<ActionResult> {
+  return apiPost<ActionResult>(`/api/actions/${encodeURIComponent(actionId)}/confirm`, body, userId);
+}
+
+export function cancelAction(userId: string, actionId: string): Promise<PendingAction> {
+  return apiPost<PendingAction>(`/api/actions/${encodeURIComponent(actionId)}/cancel`, {}, userId);
+}
+
+export function getPinStatus(userId: string): Promise<PinStatus> {
+  return apiGet<PinStatus>("/api/session/pin", undefined, userId);
+}
+
+export function setPin(userId: string, pin: string, currentPin?: string): Promise<PinStatus> {
+  return apiPost<PinStatus>("/api/session/pin", { pin, current_pin: currentPin ?? null }, userId);
 }
 
 export interface ReceiptScanResponse {

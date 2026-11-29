@@ -6,7 +6,7 @@ Quy tắc:
 - Sửa file này = sửa hợp đồng: báo cả nhóm, sinh lại web/lib/openapi.json trong cùng PR.
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_serializer
@@ -146,6 +146,113 @@ class PlanResponse(BaseModel):
     options: list[PlanOption]
 
 
+# ---------- Session, ví (mục 3.6, flows.md mục 11) ----------
+class SessionCreate(BaseModel):
+    persona_id: str = Field(min_length=1, max_length=40)
+
+
+class SessionResponse(BaseModel):
+    token: str
+    expires_at: datetime
+    persona: Persona
+
+
+class OkResponse(BaseModel):
+    ok: bool = True
+
+
+class Piggybank(BaseModel):
+    piggy_id: str
+    goal_name: str
+    goal_amount: Money
+    saved_amount: Money
+
+
+class UpcomingBill(BaseModel):
+    bill_id: str
+    biller: str
+    category: str
+    amount: Money
+    due_date: date
+
+
+class WalletResponse(BaseModel):
+    balance: Money
+    piggybanks: list[Piggybank] = Field(default_factory=list)
+    upcoming_bills: list[UpcomingBill] = Field(default_factory=list)
+    simulated: bool = True  # dữ liệu mô phỏng, không phải tiền thật
+
+
+class TransactionPage(BaseModel):
+    items: list[Transaction]
+    next_cursor: str | None = None
+
+
+class EvidenceDetail(Evidence):
+    transactions: list[Transaction] = Field(default_factory=list)
+
+
+class CreditResponse(CreditResult):
+    what_if_next: list[WhatIfPath] = Field(default_factory=list)
+
+
+# ---------- Hành động có tiền, mức A–D (decisions_2811.md 2.2, flows.md mục 9) ----------
+ActionType = Literal["transfer", "installment", "piggy_deposit"]
+ActionLevel = Literal["A", "B", "C", "D"]
+ActionStatus = Literal["pending", "done", "cancelled", "expired", "blocked", "undone"]
+
+
+class ActionRequest(BaseModel):
+    type: ActionType
+    amount: Money = Field(gt=0)
+    recipient_account: str | None = Field(default=None, max_length=32)
+    recipient_name: str | None = Field(default=None, max_length=80)
+    note: str | None = Field(default=None, max_length=500)
+    piggy_id: str | None = None
+    option_id: str | None = None  # trả góp: phương án do /plan hoặc /chat đưa ra
+    item: str | None = Field(default=None, max_length=80)
+
+
+class PendingAction(BaseModel):
+    action_id: str
+    type: ActionType
+    amount: Money
+    recipient: str | None = None
+    level: ActionLevel
+    expires_at: datetime
+    reasons_vi: list[str] = Field(default_factory=list)
+    status: ActionStatus = "pending"
+    requires_reason: bool = False  # mức C: phải trả lời lý do chuyển tiền
+    confirm_after: datetime | None = None  # mức C: hết đếm ngược mới được xác nhận
+    confirm_code: str | None = None  # mức C: mã xác nhận giả lập người dùng phải nhập lại
+    undo_until: datetime | None = None  # mức A: còn Hoàn tác được tới lúc này
+    requires_pin: bool = False  # mức B, C: xác nhận phải kèm PIN demo của phiên
+    params: dict[str, Any] = Field(default_factory=dict)  # kỳ hạn, piggy_id, option_id...
+
+
+class ActionConfirm(BaseModel):
+    reason_vi: str | None = Field(default=None, max_length=300)
+    confirm_code: str | None = Field(default=None, max_length=12)
+    pin: str | None = Field(default=None, max_length=6)  # PIN demo, mức B và C
+
+
+class PinStatus(BaseModel):
+    pin_set: bool
+    locked_until: datetime | None = None  # sai quá số lần: khóa xác nhận tới lúc này
+    attempts_left: int
+
+
+class PinSet(BaseModel):
+    pin: str = Field(max_length=6)
+    current_pin: str | None = Field(default=None, max_length=6)  # bắt buộc khi đổi PIN
+
+
+class ActionResult(BaseModel):
+    action: PendingAction
+    message_vi: str
+    transaction: Transaction | None = None
+
+
 # ---------- Chat (mục 3.7) ----------
 class ChatRequest(BaseModel):
     conversation_id: str | None = None
@@ -168,6 +275,18 @@ class Card(BaseModel):
     data: dict[str, Any] = Field(default_factory=dict)
 
 
+ChatExit = Literal["answered", "revised", "partial", "clarify", "template", "handoff"]
+
+
+class ChatStep(BaseModel):
+    """Một bước của graph, cho bảng "Cách Alune hoạt động" (decisions_2811.md 2.2)."""
+
+    name: str
+    status: str
+    start_ms: int
+    end_ms: int
+
+
 class ChatMeta(BaseModel):
     claims_total: int = 0
     claims_grounded: int = 0
@@ -177,6 +296,9 @@ class ChatMeta(BaseModel):
     fallback: bool = False
     tools_called: list[str] = Field(default_factory=list)
     latency_ms: int = Field(default=0, json_schema_extra={"default": 0})
+    exit: ChatExit = "answered"  # lối ra của thang thoát (decisions_2811.md 2.1)
+    revisions: int = 0  # số lần composer phải sửa (tối đa 2)
+    steps: list[ChatStep] = Field(default_factory=list)
 
     # Technical fields are for engineers: blanked in a public prod answer
     @field_serializer("regenerated")
@@ -200,6 +322,8 @@ class ChatResponse(BaseModel):
     cards: list[Card] = Field(default_factory=list)
     evidence: dict[str, Evidence] = Field(default_factory=dict)
     meta: ChatMeta = Field(default_factory=ChatMeta)
+    # Hành động trợ lý đề xuất; chỉ thực hiện khi người dùng xác nhận qua /api/actions
+    pending_action: PendingAction | None = None
 
 
 # ---------- Scam Guard (mục 3.8) ----------

@@ -1,0 +1,30 @@
+# Mức tự chủ A–D của hành động có tiền (decisions_2811.md 2.2, flows.md mục 9).
+# Code xếp mức theo file này, lúc tạo VÀ lúc xác nhận. Đổi ngưỡng ở đây, không sửa code.
+version: 1
+
+action_ttl_s: 300          # pending_action hết hạn sau 5 phút
+undo_window_s: 10          # mức A: Hoàn tác trong 10 giây
+countdown_s: 10            # mức C: đếm ngược trước khi được xác nhận
+
+level_a:
+  piggy_deposit_max: 200000      # nạp heo đất của chính mình ≤ mức này
+
+level_b:
+  known_recipient_max: 2000000   # chuyển cho người đã từng nhận ≤ mức này
+
+level_c:
+  unusual_multiplier: 3          # > 3 lần mức chuyển thường lệ là bất thường
+
+# PIN demo khi xác nhận (alune/pin.py). Mức A (nạp heo đất nhỏ, có Hoàn tác) không cần PIN.
+pin:
+  levels: [B, C]
+  max_attempts: 5          # sai đủ số lần này thì khóa xác nhận
+  lock_s: 300              # khóa 5 phút
+
+# Danh sách giả lập "tài khoản bị cộng đồng báo cáo" cho bản demo
+reported_accounts:
+  - "0123456789"
+  - "9876543210"
+
+hotline_vi: >-
+  Nếu nghi bị lừa, gọi ngay tổng đài chính thức của ví hoặc ngân hàng, và báo công an qua số 113.

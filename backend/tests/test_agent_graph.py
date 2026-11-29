@@ -304,7 +304,8 @@ def test_single_mode_has_no_router_and_one_agent() -> None:
     assert response.recommendation and response.recommendation.type == "installment"
 
 
-def test_online_judge_objection_uses_the_one_retry() -> None:
+def test_online_judge_objection_is_revised_and_the_grounded_answer_kept() -> None:
+    # decisions_2811.md 2.1: the revision is judged again; same number of problems -> stop
     composer = composer_says([RIGHT], [PROSE, RIGHT])
 
     def script(role: str, request: ChatRequest) -> ChatResult:
@@ -319,8 +320,9 @@ def test_online_judge_objection_uses_the_one_retry() -> None:
 
     llm = FakeLLM(script)
     response = run(llm, AN, judge_online=True)
-    assert llm.calls.count("judge") == 1 and llm.calls.count("composer_retry") == 1
+    assert llm.calls.count("judge") == 2 and llm.calls.count("composer_retry") == 1
     assert response.meta.regenerated and len(response.answer_blocks) == 2
+    assert response.meta.exit == "revised" and response.meta.revisions == 1
 
 
 # ----- money parsing and the verifier ----- #
