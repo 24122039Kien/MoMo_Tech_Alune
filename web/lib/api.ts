@@ -422,3 +422,26 @@ export function getPinStatus(userId: string): Promise<PinStatus> {
 export function setPin(userId: string, pin: string, currentPin?: string): Promise<PinStatus> {
   return apiPost<PinStatus>("/api/session/pin", { pin, current_pin: currentPin ?? null }, userId);
 }
+
+export interface ReceiptScanResponse {
+  kind: "expense" | "income";
+  amount: number;
+  counterparty: string;
+  category: string;
+  note: string;
+  items: string[];
+  confidence: number;
+  source: "gemini_vision" | "demo_ocr";
+}
+
+export function scanReceipt(
+  imageBase64: string,
+  mimeType: string,
+  filename?: string,
+): Promise<ReceiptScanResponse> {
+  return apiPost<ReceiptScanResponse>("/api/receipt/scan", {
+    image_base64: imageBase64,
+    mime_type: mimeType,
+    filename: filename ?? null,
+  });
+}
