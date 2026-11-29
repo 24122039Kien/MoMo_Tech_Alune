@@ -12,6 +12,7 @@ import {
   buildMonthComparisons,
   buildPeriodSeries,
   computeCategoryBreakdown,
+  computeHealthScore,
   detectAnomalies,
   predictMonthEndSpending,
   type Granularity,
@@ -226,6 +227,11 @@ function AnalyticsContent() {
     [txs],
   );
 
+  const health = useMemo(
+    () => (txs.status === "ready" ? computeHealthScore(txs.data) : null),
+    [txs],
+  );
+
   const filteredTxs = useMemo(() => {
     if (txs.status !== "ready") return [];
     return txs.data.filter((tx) =>
@@ -387,6 +393,57 @@ function AnalyticsContent() {
         <ErrorNote />
       ) : (
         <div className="flex flex-col gap-4">
+          {/* 0. Điểm sức khỏe tài chính (0-100) */}
+          {health ? (
+            <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[12px] text-muted">Điểm sức khỏe tài chính</p>
+                  <p className="font-display text-[28px] font-bold leading-tight text-ink">
+                    {health.score}
+                    <span className="text-[14px] font-normal text-muted">/100</span>
+                  </p>
+                </div>
+                <Badge
+                  tone={
+                    health.grade === "Rất khỏe"
+                      ? "success"
+                      : health.grade === "Khá ổn"
+                        ? "warning"
+                        : "rose"
+                  }
+                >
+                  {health.grade}
+                </Badge>
+              </div>
+              <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-blush-100">
+                <div
+                  className={`h-full rounded-full ${
+                    health.score >= 80
+                      ? "bg-success"
+                      : health.score >= 60
+                        ? "bg-warning"
+                        : "bg-rose"
+                  }`}
+                  style={{ width: `${health.score}%` }}
+                />
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 text-[11px]">
+                {health.pillars.map((p) => (
+                  <div
+                    key={p.label}
+                    className="flex items-center justify-between rounded-[10px] bg-canvas px-2.5 py-1.5"
+                  >
+                    <span className="text-muted">{p.label}</span>
+                    <strong className="text-ink">
+                      {p.score}/{p.max}
+                    </strong>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
           {/* 1. Line chart */}
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <div className="mb-2 flex items-baseline justify-between">

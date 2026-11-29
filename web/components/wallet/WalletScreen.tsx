@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { RecentTransactions } from "@/components/wallet/RecentTransactions";
 import { ErrorNote, SkeletonBlock } from "@/components/ui";
+import { payBill, type BillItem } from "@/lib/actions";
 import { loadTransactions, loadWallet } from "@/lib/data";
-import { formatVND, SIM_TODAY } from "@/lib/format";
+import { dayDiff, formatDayMonth, formatVND, SIM_TODAY } from "@/lib/format";
 import { usePersona } from "@/lib/session";
 import { useResource } from "@/lib/useResource";
 import type { Transaction } from "@/lib/types";
@@ -115,22 +117,37 @@ function TotalAssetsCard({
   balance,
   piggyTotal,
   momPct,
+  hidden,
+  onToggleHidden,
 }: {
   balance: number;
   piggyTotal: number;
   momPct: number;
+  hidden: boolean;
+  onToggleHidden: () => void;
 }) {
   const total = balance + piggyTotal;
   const sign = momPct >= 0 ? "+" : "";
   return (
-    <div className="rounded-[20px] bg-white px-5 py-5 shadow-sm border border-hairline">
-      <p className="text-[13px] text-muted">Tổng tài sản của bạn 💗</p>
-      <p className="mt-1 font-display text-[32px] font-bold leading-tight text-ink">
-        {formatVND(total)}
+    <div className="rounded-[20px] border border-hairline bg-white px-5 py-5 shadow-sm">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[13px] text-muted">Tổng tài sản của bạn 💗</p>
+        <button
+          type="button"
+          onClick={onToggleHidden}
+          aria-label={hidden ? "Hiện số dư" : "Ẩn số dư"}
+          className="inline-flex h-8 items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 text-[11px] font-semibold text-muted"
+        >
+          <span>{hidden ? "🙈" : "👁️"}</span>
+          <span>{hidden ? "Hiện" : "Ẩn"}</span>
+        </button>
+      </div>
+      <p className="mt-1 font-display text-[32px] font-bold leading-tight tabular-nums text-ink">
+        {hidden ? "•••••••• đ" : formatVND(total)}
       </p>
       <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-0.5 text-[12px] font-medium text-success">
         {sign}{parseFloat(momPct.toFixed(1))}%
-        <span className="text-muted font-normal">So với tháng trước</span>
+        <span className="font-normal text-muted">So với tháng trước</span>
       </span>
     </div>
   );
@@ -140,10 +157,12 @@ function SummaryCards({
   income,
   expense,
   txs,
+  hidden,
 }: {
   income: number;
   expense: number;
   txs: Transaction[];
+  hidden: boolean;
 }) {
   const incBars = useMemo(() => weeklyBars(txs, true), [txs]);
   const expBars = useMemo(() => weeklyBars(txs, false), [txs]);
@@ -164,7 +183,9 @@ function SummaryCards({
           </span>
           <span className="text-[11px] font-medium text-rose-deep">Chi tiết ›</span>
         </div>
-        <p className="text-[16px] font-bold text-ink">{trieuStr(income)}</p>
+        <p className="text-[16px] font-bold text-ink">
+          {hidden ? "••••••" : trieuStr(income)}
+        </p>
         <div className="mt-2 flex justify-end">
           <MiniBarChart amounts={incBars} color="#22a65a" />
         </div>
@@ -184,7 +205,9 @@ function SummaryCards({
           </span>
           <span className="text-[11px] font-medium text-rose-deep">Chi tiết ›</span>
         </div>
-        <p className="text-[16px] font-bold text-ink">{trieuStr(expense)}</p>
+        <p className="text-[16px] font-bold text-ink">
+          {hidden ? "••••••" : trieuStr(expense)}
+        </p>
         <div className="mt-2 flex justify-end">
           <MiniBarChart amounts={expBars} color="#c93b6b" />
         </div>
@@ -291,14 +314,24 @@ function AIBubble({ name }: { name: string }) {
 export function WalletScreen() {
   const session = usePersona();
   const router = useRouter();
+  const [hideBalance, setHideBalance] = useState(false);
+  const [refreshTick, setRefreshTick] = useState(0);
+  const [pendingBill, setPendingBill] = useState<BillItem | null>(null);
+  const [billNotice, setBillNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (session.status === "none") router.replace("/");
   }, [session.status, router]);
 
   const userId = session.status === "ready" ? session.persona.user_id : null;
-  const wallet = useResource(userId, loadWallet);
-  const txs = useResource(userId, loadTransactions);
+  const wallet = useResource(
+    userId ? `${userId}:${refreshTick}` : null,
+    () => loadWallet(userId!),
+  );
+  const txs = useResource(
+    userId ? `${userId}:${refreshTick}` : null,
+    () => loadTransactions(userId!),
+  );
 
   const stats = useMemo(
     () => (txs.status === "ready" ? computeStats(txs.data) : null),
@@ -371,19 +404,71 @@ export function WalletScreen() {
         {wallet.status === "error" && <ErrorNote />}
 
         {/* Content */}
+        {billNotice ? (
+          <p className="rounded-[14px] bg-success-soft px-4 py-2 text-[12px] font-medium text-success">
+            ✓ {billNotice}
+          </p>
+        ) : null}
+
         {wallet.status === "ready" && stats && (
           <>
             <TotalAssetsCard
               balance={wallet.data.balance}
               piggyTotal={piggyTotal}
               momPct={stats.momPct}
+              hidden={hideBalance}
+              onToggleHidden={() => setHideBalance((v) => !v)}
             />
             <SummaryCards
               income={stats.income}
               expense={stats.expense}
               txs={txs.status === "ready" ? txs.data : []}
+              hidden={hideBalance}
             />
             <SpendingProgress spent={stats.expense} budget={stats.budget} />
+
+            {/* Hóa đơn sắp đến hạn */}
+            {wallet.data.upcoming_bills.length > 0 ? (
+              <section className="rounded-[16px] border border-hairline bg-white px-4 py-4 shadow-sm">
+                <p className="mb-2.5 text-[14px] font-bold text-ink">
+                  🧾 Hóa đơn sắp đến hạn ({wallet.data.upcoming_bills.length})
+                </p>
+                <ul className="flex flex-col gap-2">
+                  {wallet.data.upcoming_bills.map((bill) => {
+                    const daysLeft = dayDiff(SIM_TODAY, bill.due_date);
+                    return (
+                      <li
+                        key={bill.bill_id}
+                        className="flex items-center justify-between gap-2 rounded-[12px] bg-canvas px-3 py-2.5 text-[12px]"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-ink">
+                            {bill.biller}
+                          </p>
+                          <p className="text-[11px] text-muted">
+                            Hạn {formatDayMonth(bill.due_date)}
+                            {daysLeft >= 0 ? ` (còn ${daysLeft} ngày)` : " (quá hạn)"}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="font-bold text-ink tabular-nums">
+                            {formatVND(bill.amount)}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setPendingBill(bill)}
+                            className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
+                          >
+                            Trả ngay
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ) : null}
+
             <AIBubble name={persona.display_name} />
           </>
         )}
@@ -395,6 +480,36 @@ export function WalletScreen() {
           Dữ liệu mô phỏng · Không phải khoản vay thật
         </p>
       </div>
+
+      <ConfirmDialog
+        open={pendingBill !== null}
+        title="Xác nhận thanh toán hóa đơn?"
+        description={
+          pendingBill
+            ? `Thanh toán hóa đơn "${pendingBill.biller}" số tiền ${formatVND(pendingBill.amount)} từ số dư ví?`
+            : ""
+        }
+        confirmLabel="Thanh toán"
+        onConfirm={() => {
+          if (!pendingBill || !userId) return;
+          if (wallet.status === "ready" && pendingBill.amount > wallet.data.balance) {
+            setPendingBill(null);
+            setBillNotice(
+              `Số dư ví không đủ để trả hóa đơn ${pendingBill.biller}.`,
+            );
+            setTimeout(() => setBillNotice(null), 3500);
+            return;
+          }
+          payBill(userId, pendingBill, SIM_TODAY);
+          setBillNotice(
+            `Đã thanh toán hóa đơn "${pendingBill.biller}" (${formatVND(pendingBill.amount)}).`,
+          );
+          setPendingBill(null);
+          setRefreshTick((t) => t + 1);
+          setTimeout(() => setBillNotice(null), 3500);
+        }}
+        onCancel={() => setPendingBill(null)}
+      />
     </div>
   );
 }

@@ -7,7 +7,9 @@ import { useRouter } from "next/navigation";
 import { Badge, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import {
+  addManualTransaction,
   addSimulatedPiggy,
+  deleteTransaction,
   recordInstallment,
   removeSimulatedPiggy,
 } from "@/lib/actions";
@@ -22,16 +24,88 @@ import {
   type ScamResult,
   type WhatIfPath,
 } from "@/lib/api";
+import { CATEGORY_LABEL } from "@/lib/categories";
 import { loadTransactions } from "@/lib/data";
-import { formatVND } from "@/lib/format";
+import { formatVND, SIM_TODAY } from "@/lib/format";
 import { usePersona } from "@/lib/session";
+import type { Category } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
+
+interface QuickExpenseDraft {
+  kind: "expense" | "income";
+  amount: number;
+  counterparty: string;
+  category: Category;
+  recordedTxId?: string;
+}
+
+function parseQuickTransaction(text: string): QuickExpenseDraft | null {
+  const lower = text.toLowerCase();
+  // Không kích hoạt khi đang hỏi mua trả góp hoặc kiểm tra lừa đảo
+  if (
+    /trả góp|được không|duyệt|phí hồ sơ|stk|lừa đảo|vay|tín dụng|hạn mức/.test(
+      lower,
+    )
+  ) {
+    return null;
+  }
+  const hasAction =
+    /(vừa|mới|đã|chi|ăn|uống|cà phê|cafe|trà sữa|mua|đổ xăng|grab|be|xem phim|nhận lương|lương|mẹ gửi|bố gửi)/.test(
+      lower,
+    );
+  if (!hasAction) return null;
+
+  const match = lower.match(/(\d+(?:[.,]\d+)?)\s*(triệu|tr|k|nghìn|ngàn|đ|vnd)?\b/);
+  if (!match) return null;
+  const rawNum = Number(match[1].replace(",", "."));
+  const unit = match[2] ?? "";
+  let amount = rawNum;
+  if (unit === "triệu" || unit === "tr") amount = rawNum * 1_000_000;
+  else if (unit === "k" || unit === "nghìn" || unit === "ngàn") amount = rawNum * 1_000;
+  amount = Math.round(amount);
+  if (!Number.isFinite(amount) || amount < 1000 || amount > 50_000_000) return null;
+
+  const isIncome = /(nhận lương|lương|mẹ gửi|bố gửi|gia đình gửi|thưởng|nhận tiền)/.test(
+    lower,
+  );
+  let category: Category = isIncome ? "income_parttime" : "other";
+  let label = isIncome ? "Khoản thu mới" : "Khoản chi mới";
+
+  if (isIncome) {
+    if (/mẹ|bố|gia đình/.test(lower)) {
+      category = "income_family";
+      label = "Gia đình gửi";
+    } else {
+      category = "income_parttime";
+      label = "Lương làm thêm";
+    }
+  } else if (/ăn|uống|cà phê|cafe|trà sữa|bún|phở|cơm/.test(lower)) {
+    category = "food";
+    label = /cà phê|cafe/.test(lower)
+      ? "Cà phê"
+      : /trà sữa/.test(lower)
+        ? "Trà sữa"
+        : "Ăn uống";
+  } else if (/grab|be|xăng|xe buýt|đi lại/.test(lower)) {
+    category = "transport";
+    label = "Di chuyển";
+  } else if (/phim|game|giải trí|du lịch/.test(lower)) {
+    category = "entertainment";
+    label = "Giải trí";
+  } else if (/mua|sách|áo|quần|giày/.test(lower)) {
+    category = "shopping";
+    label = "Mua sắm";
+  }
+
+  return { kind: isIncome ? "income" : "expense", amount, counterparty: label, category };
+}
 
 interface ChatTurn {
   id: string;
   role: "user" | "assistant";
   text: string;
   response?: ChatResponse;
+  quickDraft?: QuickExpenseDraft;
   error?: string;
 }
 
@@ -43,7 +117,8 @@ interface PendingLevelB {
 }
 
 interface UndoBanner {
-  piggyId: string;
+  kind: "piggy" | "tx";
+  targetId: string;
   label: string;
   secondsLeft: number;
 }
@@ -111,6 +186,7 @@ export default function ChatPage() {
     const text = rawText.trim();
     if (!text || sending) return;
 
+    const quickDraft = parseQuickTransaction(text);
     setMessages((prev) => [
       ...prev,
       { id: `u_${Date.now()}`, role: "user", text },
@@ -132,6 +208,7 @@ export default function ChatPage() {
           role: "assistant",
           text: combinedText,
           response: res,
+          quickDraft: quickDraft ?? undefined,
         },
       ]);
     } catch (err) {
@@ -160,17 +237,48 @@ export default function ChatPage() {
   function handleCreatePiggyLevelA(goalName: string, goalAmount: number) {
     const created = addSimulatedPiggy(persona.user_id, goalName, goalAmount);
     setUndoBanner({
-      piggyId: created.piggy_id,
+      kind: "piggy",
+      targetId: created.piggy_id,
       label: `Đã tạo heo đất "${created.goal_name}" (Mức A)`,
+      secondsLeft: 10,
+    });
+  }
+
+  function handleRecordQuickTx(turnId: string, draft: QuickExpenseDraft) {
+    const signed = draft.kind === "income" ? draft.amount : -draft.amount;
+    const created = addManualTransaction(persona.user_id, {
+      ts: `${SIM_TODAY}T12:30:00+07:00`,
+      amount: signed,
+      category: draft.category,
+      counterparty: draft.counterparty,
+      counterparty_type: draft.kind === "income" ? "employer" : "merchant",
+      note: "Ghi nhanh qua AI Chat",
+    });
+    setMessages((prev) =>
+      prev.map((m) =>
+        m.id === turnId && m.quickDraft
+          ? { ...m, quickDraft: { ...m.quickDraft, recordedTxId: created.tx_id } }
+          : m,
+      ),
+    );
+    setUndoBanner({
+      kind: "tx",
+      targetId: created.tx_id,
+      label: `Đã ghi ${draft.counterparty} ${formatVND(draft.amount)} (Mức A)`,
       secondsLeft: 10,
     });
   }
 
   function handleUndoPiggy() {
     if (!undoBanner) return;
-    removeSimulatedPiggy(persona.user_id, undoBanner.piggyId);
+    if (undoBanner.kind === "piggy") {
+      removeSimulatedPiggy(persona.user_id, undoBanner.targetId);
+      setConfirmedNote("Đã hoàn tác việc tạo heo đất.");
+    } else {
+      deleteTransaction(persona.user_id, undoBanner.targetId);
+      setConfirmedNote("Đã hoàn tác giao dịch vừa ghi.");
+    }
     setUndoBanner(null);
-    setConfirmedNote("Đã hoàn tác việc tạo heo đất.");
     setTimeout(() => setConfirmedNote(null), 3000);
   }
 
@@ -499,6 +607,40 @@ export default function ChatPage() {
                             </span>
                           ) : null}
                         </div>
+
+                        {/* Quick-add transaction card parsed from natural language */}
+                        {turn.quickDraft ? (
+                          <div className="mb-2.5 rounded-[14px] border border-rose/30 bg-blush-50/70 p-3 text-[12px]">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-rose-deep">
+                                📝 Ghi nhanh vào sổ giao dịch
+                              </span>
+                              <span className="font-bold text-ink tabular-nums">
+                                {turn.quickDraft.kind === "income" ? "+" : "−"}
+                                {formatVND(turn.quickDraft.amount)}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-body">
+                              {turn.quickDraft.counterparty} ·{" "}
+                              {CATEGORY_LABEL[turn.quickDraft.category]}
+                            </p>
+                            {turn.quickDraft.recordedTxId ? (
+                              <p className="mt-2 font-semibold text-success">
+                                ✓ Đã lưu vào lịch sử giao dịch
+                              </p>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleRecordQuickTx(turn.id, turn.quickDraft!)
+                                }
+                                className="mt-2 inline-flex h-8 items-center rounded-full bg-rose px-3.5 text-[11px] font-semibold text-white"
+                              >
+                                Ghi ngay (Mức A)
+                              </button>
+                            )}
+                          </div>
+                        ) : null}
 
                         {/* Natural conversational answer text */}
                         <div className="flex flex-col gap-2 text-[14px] leading-relaxed text-ink">

@@ -2,6 +2,8 @@
 
 import type { Category, Piggybank, Transaction, Wallet } from "@/lib/types";
 
+export type BillItem = Wallet["upcoming_bills"][number];
+
 export interface SimulatedInstallment {
   id: string;
   title: string;
@@ -54,6 +56,7 @@ export interface SessionOverlay {
   manualTransactions: Transaction[];
   txEdits: Record<string, TransactionEdit>;
   deletedTxIds: string[];
+  paidBillIds: string[];
   reminders: ReminderItem[];
 }
 
@@ -83,6 +86,7 @@ const EMPTY_OVERLAY: SessionOverlay = {
   manualTransactions: [],
   txEdits: {},
   deletedTxIds: [],
+  paidBillIds: [],
   reminders: DEFAULT_REMINDERS,
 };
 
@@ -107,6 +111,7 @@ export function loadOverlay(userId: string): SessionOverlay {
       manualTransactions: parsed.manualTransactions ?? [],
       txEdits: parsed.txEdits ?? {},
       deletedTxIds: parsed.deletedTxIds ?? [],
+      paidBillIds: parsed.paidBillIds ?? [],
       reminders: parsed.reminders ?? DEFAULT_REMINDERS,
     };
   } catch {
@@ -341,6 +346,32 @@ export function deleteTransaction(userId: string, txId: string): void {
   }
 }
 
+export function payBill(
+  userId: string,
+  bill: BillItem,
+  todayIso: string,
+): void {
+  const overlay = loadOverlay(userId);
+  if (overlay.paidBillIds.includes(bill.bill_id)) return;
+  const cat: Category = bill.biller.toLowerCase().includes("mạng")
+    ? "bill_phone"
+    : "bill_utility";
+  const tx: Transaction = {
+    tx_id: `tx_bill_${bill.bill_id}_${Date.now().toString(36)}`,
+    ts: `${todayIso}T11:00:00+07:00`,
+    amount: -Math.abs(bill.amount),
+    category: cat,
+    counterparty: bill.biller,
+    counterparty_type: "biller",
+    note: "Thanh toán hóa đơn đúng hạn (mô phỏng)",
+  };
+  saveOverlay(userId, {
+    ...overlay,
+    paidBillIds: [...overlay.paidBillIds, bill.bill_id],
+    manualTransactions: [tx, ...overlay.manualTransactions],
+  });
+}
+
 // ---------- Nhắc nhở ----------
 
 export function addReminder(
@@ -403,10 +434,13 @@ export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
     };
   });
 
+  const paidBills = new Set(overlay.paidBillIds);
+
   return {
     ...base,
     balance: Math.max(0, base.balance + manualDelta - totalTopups - totalTransfers),
     piggybanks: mergedPiggies,
+    upcoming_bills: base.upcoming_bills.filter((b) => !paidBills.has(b.bill_id)),
   };
 }
 

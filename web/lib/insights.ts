@@ -330,3 +330,51 @@ export function evaluateSavingsAndAllocation(
     habitTips,
   };
 }
+
+export interface FinancialHealthScore {
+  score: number;
+  grade: "Rất khỏe" | "Khá ổn" | "Cần chú ý";
+  pillars: { label: string; score: number; max: number }[];
+}
+
+export function computeHealthScore(txs: Transaction[]): FinancialHealthScore {
+  const opt = evaluateSavingsAndAllocation(txs);
+  const pred = predictMonthEndSpending(txs);
+  const anomalies = detectAnomalies(txs);
+  const piggyCount = txs.filter((t) => t.category === "piggy_in").length;
+
+  const savingsPts =
+    opt.savingsRatePct >= 20
+      ? 25
+      : opt.savingsRatePct >= 10
+        ? 18
+        : opt.savingsRatePct > 0
+          ? 12
+          : 5;
+
+  const budgetPts = !pred.overBudget
+    ? 25
+    : pred.diffFromBudget <= pred.budget * 0.15
+      ? 15
+      : 6;
+
+  const stabilityPts =
+    anomalies.length === 0 ? 25 : anomalies.length === 1 ? 18 : 10;
+
+  const habitPts = piggyCount >= 3 ? 25 : piggyCount >= 1 ? 17 : 8;
+
+  const score = savingsPts + budgetPts + stabilityPts + habitPts;
+  const grade: FinancialHealthScore["grade"] =
+    score >= 80 ? "Rất khỏe" : score >= 60 ? "Khá ổn" : "Cần chú ý";
+
+  return {
+    score,
+    grade,
+    pillars: [
+      { label: "Tỷ lệ tiết kiệm", score: savingsPts, max: 25 },
+      { label: "Tuân thủ ngân sách", score: budgetPts, max: 25 },
+      { label: "Chi tiêu ổn định", score: stabilityPts, max: 25 },
+      { label: "Kỷ luật heo đất", score: habitPts, max: 25 },
+    ],
+  };
+}
