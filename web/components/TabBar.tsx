@@ -4,53 +4,121 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactElement } from "react";
 
-import { IconWallet } from "@/components/icons";
-
 type IconProps = { className?: string };
 
+/** Tổng quan: Ngôi nhà sắc nét */
 function IconHome({ className }: IconProps): ReactElement {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M3 12L12 4l9 8" />
-      <path d="M5 10v9a1 1 0 001 1h4v-5h4v5h4a1 1 0 001-1v-9" />
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3 10.5L12 3l9 7.5" />
+      <path d="M5.5 9.5V19a1.5 1.5 0 0 0 1.5 1.5h3.5v-5a1.5 1.5 0 0 1 3 0v5H17a1.5 1.5 0 0 0 1.5-1.5V9.5" />
     </svg>
   );
 }
 
-function IconSwap({ className }: IconProps): ReactElement {
+/** Giao dịch: Tờ biên lai / lịch sử giao dịch (không giống icon 4G) */
+function IconReceipt({ className }: IconProps): ReactElement {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M7 16V4m0 0L4 7m3-3l3 3" />
-      <path d="M17 8v12m0 0l3-3m-3 3l-3-3" />
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3h11A1.5 1.5 0 0 1 19 4.5V21l-2.5-1.5L14 21l-2-1.5L10 21l-2.5-1.5L5 21V4.5z" />
+      <path d="M8.5 8.5h7" />
+      <path d="M8.5 12.5h7" />
+      <path d="M8.5 16h4" />
     </svg>
   );
 }
 
-function IconTarget({ className }: IconProps): ReactElement {
+/** Ngân sách: Chiếc ví tài chính rõ nét */
+function IconBudgetWallet({ className }: IconProps): ReactElement {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="9" />
-      <circle cx="12" cy="12" r="5" />
-      <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M3.5 7.5A2.5 2.5 0 0 1 6 5h12.5a1 1 0 0 1 1 1v2.5" />
+      <rect x="3.5" y="7.5" width="17" height="12" rx="2.5" />
+      <path d="M15.5 12h5v3h-5a1.5 1.5 0 0 1 0-3z" />
     </svg>
   );
 }
 
+/** Mục tiêu: Con heo đất tiết kiệm */
+function IconPiggyBank({ className }: IconProps): ReactElement {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M19 11a5.5 5.5 0 0 0-5.5-5H10a5.5 5.5 0 0 0-5.2 3.8A3 3 0 0 0 3 12.5v1a2 2 0 0 0 2 2h.5l.8 3.2A1 1 0 0 0 7.3 19.5h1.4a1 1 0 0 0 1-.8l.3-1.2h4l.3 1.2a1 1 0 0 0 1 .8h1.4a1 1 0 0 0 1-.8l.7-2.7A5.4 5.4 0 0 0 19 11z" />
+      <path d="M16 6.2l1.8-1.7a.7.7 0 0 1 1.2.5v2.4" />
+      <path d="M10.5 9h3" />
+      <circle cx="8" cy="11.5" r="0.8" fill="currentColor" stroke="none" />
+      <path d="M19 11.5h1.5a1 1 0 0 1 0 2H19" />
+    </svg>
+  );
+}
+
+/** AI Chat: Bong bóng trò chuyện kèm sao AI */
 function IconAIChat({ className }: IconProps): ReactElement {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z" />
+    <svg
+      className={className}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.1"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M20.5 14.5a2 2 0 0 1-2 2H8l-4 3.5V6a2 2 0 0 1 2-2h12.5a2 2 0 0 1 2 2v8.5z" />
+      <path d="M12 7.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2z" fill="currentColor" stroke="none" />
     </svg>
   );
 }
 
-type Tab = { href: string; label: string; Icon: (p: IconProps) => ReactElement; also?: string[] };
+type Tab = {
+  href: string;
+  label: string;
+  Icon: (p: IconProps) => ReactElement;
+  also?: string[];
+};
 
 const TABS: Tab[] = [
-  { href: "/wallet", label: "Tổng quan", Icon: IconHome, also: ["/credit"] },
-  { href: "/transactions", label: "Giao dịch", Icon: IconSwap },
-  { href: "/plan", label: "Ngân sách", Icon: IconWallet },
-  { href: "/goal", label: "Mục tiêu", Icon: IconTarget },
+  { href: "/wallet", label: "Tổng quan", Icon: IconHome, also: ["/credit", "/transfer", "/analytics", "/profile"] },
+  { href: "/transactions", label: "Giao dịch", Icon: IconReceipt },
+  { href: "/plan", label: "Ngân sách", Icon: IconBudgetWallet },
+  { href: "/goal", label: "Mục tiêu", Icon: IconPiggyBank, also: ["/piggy"] },
   { href: "/chat", label: "AI Chat", Icon: IconAIChat },
 ];
 
@@ -66,9 +134,9 @@ export function TabBar() {
   return (
     <nav
       aria-label="Điều hướng chính"
-      className="border-t border-hairline bg-canvas pb-[env(safe-area-inset-bottom)]"
+      className="border-t border-hairline-strong bg-white shadow-[0_-4px_16px_rgba(43,23,34,0.06)] pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="grid grid-cols-5">
+      <ul className="grid grid-cols-5 px-1">
         {TABS.map((tab) => {
           const active = isActive(pathname, tab);
           return (
@@ -76,18 +144,20 @@ export function TabBar() {
               <Link
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
-                className="flex flex-col items-center gap-1 pb-3 pt-2.5"
+                className="flex min-h-[58px] flex-col items-center justify-center gap-1 py-2"
               >
                 <span
-                  className={`flex items-center justify-center rounded-full px-3 py-0.5 transition-colors ${
-                    active ? "bg-blush-50 text-rose-deep" : "text-muted"
+                  className={`flex items-center justify-center rounded-full px-3.5 py-1 transition-all ${
+                    active
+                      ? "bg-rose text-white shadow-sm"
+                      : "text-ink/75 hover:bg-blush-50 hover:text-rose-deep"
                   }`}
                 >
-                  <tab.Icon className="h-5 w-5" />
+                  <tab.Icon className="h-[21px] w-[21px]" />
                 </span>
                 <span
-                  className={`text-[10px] font-medium transition-colors ${
-                    active ? "text-rose-deep" : "text-muted"
+                  className={`text-[11px] leading-none transition-colors ${
+                    active ? "font-bold text-rose-deep" : "font-medium text-ink/70"
                   }`}
                 >
                   {tab.label}
