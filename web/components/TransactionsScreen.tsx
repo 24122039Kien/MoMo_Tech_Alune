@@ -3,12 +3,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { ErrorNote, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import {
   addManualTransaction,
-  removeManualTransaction,
+  deleteTransaction,
+  editTransaction,
 } from "@/lib/actions";
 import { CATEGORY_LABEL, TX_FILTERS, type FilterId } from "@/lib/categories";
 import { loadTransactions } from "@/lib/data";
@@ -25,6 +27,7 @@ const EXPENSE_CATS: Category[] = [
   "bill_utility",
   "bill_phone",
   "tuition",
+  "p2p_out",
   "other",
 ];
 
@@ -33,6 +36,20 @@ const INCOME_CATS: Category[] = [
   "income_family",
   "p2p_in",
 ];
+
+type PendingConfirm =
+  | {
+      kind: "delete";
+      tx: Transaction;
+    }
+  | {
+      kind: "edit";
+      txId: string;
+      counterparty: string;
+      amount: number;
+      category: Category;
+      note: string;
+    };
 
 export function TransactionsScreen() {
   const session = usePersona();
@@ -50,6 +67,17 @@ export function TransactionsScreen() {
   const [note, setNote] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Edit transaction state
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [editKind, setEditKind] = useState<"expense" | "income">("expense");
+  const [editAmount, setEditAmount] = useState("");
+  const [editCounterparty, setEditCounterparty] = useState("");
+  const [editCategory, setEditCategory] = useState<Category>("food");
+  const [editNote, setEditNote] = useState("");
+
+  // Confirm dialog state
+  const [pending, setPending] = useState<PendingConfirm | null>(null);
+
   useEffect(() => {
     if (session.status === "none") router.replace("/");
   }, [session.status, router]);
@@ -59,6 +87,11 @@ export function TransactionsScreen() {
     userId ? `${userId}:${refreshTick}` : null,
     () => loadTransactions(userId!),
   );
+
+  function showSuccess(msg: string) {
+    setNotice(msg);
+    setTimeout(() => setNotice(null), 3500);
+  }
 
   function switchKind(next: "expense" | "income") {
     setKind(next);
@@ -93,16 +126,57 @@ export function TransactionsScreen() {
     setNote("");
     setShowAdd(false);
     setRefreshTick((t) => t + 1);
-    setNotice(
-      `Đã ghi ${kind === "income" ? "thu nhập" : "chi tiêu"} ${formatVND(Math.abs(signed))}.`,
+    showSuccess(
+      `Đã tạo giao dịch ${kind === "income" ? "thu nhập" : "chi tiêu"} ${formatVND(Math.abs(signed))}.`,
     );
-    setTimeout(() => setNotice(null), 3500);
   }
 
-  function handleDeleteManual(txId: string) {
-    if (!userId) return;
-    removeManualTransaction(userId, txId);
-    setRefreshTick((t) => t + 1);
+  function startEdit(tx: Transaction) {
+    setShowAdd(false);
+    setEditingTx(tx);
+    const isInc = tx.amount > 0;
+    setEditKind(isInc ? "income" : "expense");
+    setEditAmount(String(Math.abs(tx.amount)));
+    setEditCounterparty(tx.counterparty);
+    setEditCategory(tx.category);
+    setEditNote(tx.note ?? "");
+  }
+
+  function requestSaveEdit(e: FormEvent) {
+    e.preventDefault();
+    if (!editingTx) return;
+    const numeric = Number(editAmount);
+    if (!editCounterparty.trim() || !Number.isFinite(numeric) || numeric < 1000) return;
+    const signed = editKind === "income" ? Math.round(numeric) : -Math.round(numeric);
+    setPending({
+      kind: "edit",
+      txId: editingTx.tx_id,
+      counterparty: editCounterparty.trim(),
+      amount: signed,
+      category: editCategory,
+      note: editNote.trim(),
+    });
+  }
+
+  function executePending() {
+    if (!pending || !userId) return;
+    if (pending.kind === "delete") {
+      deleteTransaction(userId, pending.tx.tx_id);
+      if (editingTx?.tx_id === pending.tx.tx_id) setEditingTx(null);
+      setRefreshTick((t) => t + 1);
+      showSuccess(`Đã xóa giao dịch "${pending.tx.counterparty}".`);
+    } else {
+      editTransaction(userId, pending.txId, {
+        counterparty: pending.counterparty,
+        amount: pending.amount,
+        category: pending.category,
+        note: pending.note,
+      });
+      setEditingTx(null);
+      setRefreshTick((t) => t + 1);
+      showSuccess(`Đã cập nhật giao dịch "${pending.counterparty}".`);
+    }
+    setPending(null);
   }
 
   return (
@@ -115,7 +189,10 @@ export function TransactionsScreen() {
         />
         <button
           type="button"
-          onClick={() => setShowAdd((v) => !v)}
+          onClick={() => {
+            setEditingTx(null);
+            setShowAdd((v) => !v);
+          }}
           className="mt-1 inline-flex h-9 shrink-0 items-center rounded-full bg-rose px-3.5 text-[12px] font-semibold text-white"
         >
           {showAdd ? "Đóng" : "+ Ghi thu/chi"}
@@ -134,6 +211,7 @@ export function TransactionsScreen() {
           onSubmit={handleAddSubmit}
           className="mx-5 mb-4 flex flex-col gap-3 rounded-[20px] border border-hairline bg-white p-4 shadow-sm"
         >
+          <p className="text-[14px] font-bold text-ink">Tạo giao dịch mới</p>
           <div className="grid grid-cols-2 gap-1.5 rounded-full border border-hairline bg-canvas p-1">
             <button
               type="button"
@@ -208,6 +286,100 @@ export function TransactionsScreen() {
         </form>
       ) : null}
 
+      {/* Form chỉnh sửa giao dịch */}
+      {editingTx ? (
+        <form
+          onSubmit={requestSaveEdit}
+          className="mx-5 mb-4 flex flex-col gap-3 rounded-[20px] border border-rose/40 bg-white p-4 shadow-sm"
+        >
+          <div className="flex items-center justify-between">
+            <p className="text-[14px] font-bold text-rose-deep">
+              Chỉnh sửa giao dịch
+            </p>
+            <button
+              type="button"
+              onClick={() => setEditingTx(null)}
+              className="text-[12px] font-semibold text-muted"
+            >
+              Hủy
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5 rounded-full border border-hairline bg-canvas p-1">
+            <button
+              type="button"
+              onClick={() => {
+                setEditKind("expense");
+                if (!EXPENSE_CATS.includes(editCategory)) setEditCategory("food");
+              }}
+              className={`rounded-full py-1.5 text-[12px] font-semibold ${
+                editKind === "expense" ? "bg-rose text-white" : "text-muted"
+              }`}
+            >
+              Chi tiêu
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditKind("income");
+                if (!INCOME_CATS.includes(editCategory))
+                  setEditCategory("income_parttime");
+              }}
+              className={`rounded-full py-1.5 text-[12px] font-semibold ${
+                editKind === "income" ? "bg-[#22a65a] text-white" : "text-muted"
+              }`}
+            >
+              Thu nhập
+            </button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <input
+              type="number"
+              min={1000}
+              step={1}
+              value={editAmount}
+              onChange={(e) => setEditAmount(e.target.value)}
+              className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
+            />
+            <select
+              value={editCategory}
+              onChange={(e) => setEditCategory(e.target.value as Category)}
+              className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-2.5 text-[13px] text-ink outline-none focus:border-rose"
+            >
+              {(editKind === "expense" ? EXPENSE_CATS : INCOME_CATS).map((c) => (
+                <option key={c} value={c}>
+                  {CATEGORY_LABEL[c]}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <input
+            type="text"
+            value={editCounterparty}
+            onChange={(e) => setEditCounterparty(e.target.value)}
+            className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
+          />
+
+          <input
+            type="text"
+            value={editNote}
+            onChange={(e) => setEditNote(e.target.value)}
+            placeholder="Ghi chú"
+            className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
+          />
+
+          <button
+            type="submit"
+            disabled={!editCounterparty.trim() || Number(editAmount) < 1000}
+            className="h-10 w-full rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
+          >
+            Lưu thay đổi
+          </button>
+        </form>
+      ) : null}
+
       {/* Thanh tìm kiếm nhanh */}
       <div className="mb-3 px-5">
         <input
@@ -258,10 +430,32 @@ export function TransactionsScreen() {
             all={txs.data}
             active={active}
             query={query}
-            onDeleteManual={handleDeleteManual}
+            onEdit={startEdit}
+            onRequestDelete={(tx) => setPending({ kind: "delete", tx })}
           />
         ) : null}
       </div>
+
+      {/* Hộp thoại xác nhận trước khi sửa / xóa */}
+      <ConfirmDialog
+        open={pending !== null}
+        title={
+          pending?.kind === "delete"
+            ? "Xác nhận xóa giao dịch?"
+            : "Xác nhận chỉnh sửa giao dịch?"
+        }
+        description={
+          pending?.kind === "delete"
+            ? `Giao dịch "${pending.tx.counterparty}" (${formatVND(Math.abs(pending.tx.amount))}) sẽ bị xóa khỏi lịch sử và thống kê của bạn.`
+            : pending
+              ? `Lưu thay đổi cho "${pending.counterparty}" với số tiền ${formatVND(Math.abs(pending.amount))}?`
+              : ""
+        }
+        confirmLabel={pending?.kind === "delete" ? "Xóa giao dịch" : "Lưu thay đổi"}
+        tone={pending?.kind === "delete" ? "danger" : "primary"}
+        onConfirm={executePending}
+        onCancel={() => setPending(null)}
+      />
     </div>
   );
 }
@@ -270,12 +464,14 @@ function TransactionList({
   all,
   active,
   query,
-  onDeleteManual,
+  onEdit,
+  onRequestDelete,
 }: {
   all: Transaction[];
   active: FilterId;
   query: string;
-  onDeleteManual: (txId: string) => void;
+  onEdit: (tx: Transaction) => void;
+  onRequestDelete: (tx: Transaction) => void;
 }) {
   const filter = TX_FILTERS.find((f) => f.id === active) ?? TX_FILTERS[0];
   const q = query.trim().toLowerCase();
@@ -342,25 +538,29 @@ function TransactionList({
             </h2>
             <ul>
               {group.items.map((tx) => (
-                <TransactionRow key={tx.tx_id} tx={tx} />
+                <li key={tx.tx_id} className="border-b border-hairline last:border-b-0">
+                  <ul>
+                    <TransactionRow tx={tx} />
+                  </ul>
+                  <div className="mb-2.5 flex justify-end gap-3 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => onEdit(tx)}
+                      className="font-semibold text-rose-deep"
+                    >
+                      Sửa
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onRequestDelete(tx)}
+                      className="font-semibold text-danger"
+                    >
+                      Xóa
+                    </button>
+                  </div>
+                </li>
               ))}
             </ul>
-            {group.items.some((tx) => tx.tx_id.startsWith("tx_manual_")) ? (
-              <div className="mt-1 flex flex-wrap gap-2">
-                {group.items
-                  .filter((tx) => tx.tx_id.startsWith("tx_manual_"))
-                  .map((tx) => (
-                    <button
-                      key={tx.tx_id}
-                      type="button"
-                      onClick={() => onDeleteManual(tx.tx_id)}
-                      className="text-[11px] font-medium text-danger underline"
-                    >
-                      Xóa “{tx.counterparty}”
-                    </button>
-                  ))}
-              </div>
-            ) : null}
           </section>
         ))
       )}

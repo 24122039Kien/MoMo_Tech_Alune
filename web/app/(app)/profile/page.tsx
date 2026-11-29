@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { resetOverlay } from "@/lib/actions";
 import {
   CURRENCY_OPTIONS,
@@ -43,7 +44,8 @@ export default function ProfilePage() {
 function ProfileContent({ persona }: { persona: Persona }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [confirmKind, setConfirmKind] = useState<"save" | "reset" | null>(null);
   const [profile, setProfile] = useState<UserProfile>(() =>
     getUserProfile(persona.persona_id),
   );
@@ -62,13 +64,23 @@ function ProfileContent({ persona }: { persona: Persona }) {
   }
 
   function handleSave() {
-    saveUserProfile(persona.persona_id, {
-      ...profile,
-      onboarded: true,
-    });
-    setEditing(false);
-    setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 3000);
+    setConfirmKind("save");
+  }
+
+  function executeConfirm() {
+    if (confirmKind === "save") {
+      saveUserProfile(persona.persona_id, {
+        ...profile,
+        onboarded: true,
+      });
+      setEditing(false);
+      setSavedNotice("Đã lưu thay đổi thông tin cá nhân.");
+    } else if (confirmKind === "reset") {
+      resetOverlay(persona.user_id);
+      setSavedNotice("Đã đặt lại toàn bộ dữ liệu mô phỏng về trạng thái ban đầu.");
+    }
+    setConfirmKind(null);
+    setTimeout(() => setSavedNotice(null), 3000);
   }
 
   function handleLogout() {
@@ -101,7 +113,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
           <button
             type="button"
             onClick={() => {
-              setSavedNotice(false);
+              setSavedNotice(null);
               setEditing(true);
             }}
             className="inline-flex h-9 items-center rounded-full bg-rose px-4 text-[13px] font-semibold text-white"
@@ -133,7 +145,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
 
       {savedNotice ? (
         <p className="mb-3 rounded-[14px] bg-success-soft px-4 py-2.5 text-[13px] text-success">
-          Đã lưu thay đổi thông tin cá nhân.
+          {savedNotice}
         </p>
       ) : null}
 
@@ -537,11 +549,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
         {/* Reset & Logout */}
         <button
           type="button"
-          onClick={() => {
-            resetOverlay(persona.user_id);
-            setSavedNotice(true);
-            setTimeout(() => setSavedNotice(false), 3000);
-          }}
+          onClick={() => setConfirmKind("reset")}
           className="mt-2 inline-flex h-11 w-full items-center justify-center rounded-full border border-hairline-strong bg-white text-[14px] font-semibold text-ink"
         >
           Đặt lại dữ liệu mô phỏng
@@ -555,6 +563,24 @@ function ProfileContent({ persona }: { persona: Persona }) {
           Đăng xuất / Đổi tài khoản
         </button>
       </div>
+
+      <ConfirmDialog
+        open={confirmKind !== null}
+        title={
+          confirmKind === "reset"
+            ? "Xác nhận đặt lại dữ liệu?"
+            : "Xác nhận lưu thông tin cá nhân?"
+        }
+        description={
+          confirmKind === "reset"
+            ? "Toàn bộ giao dịch tự ghi, chỉnh sửa/xóa, heo đất và chuyển khoản mô phỏng sẽ quay về trạng thái gốc."
+            : "Lưu các thay đổi hồ sơ tài chính cá nhân của bạn?"
+        }
+        confirmLabel={confirmKind === "reset" ? "Đặt lại" : "Lưu thay đổi"}
+        tone={confirmKind === "reset" ? "danger" : "primary"}
+        onConfirm={executeConfirm}
+        onCancel={() => setConfirmKind(null)}
+      />
     </div>
   );
 }
