@@ -7,7 +7,9 @@ import { useEffect, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { resetOverlay } from "@/lib/actions";
 import {
+  changeUserPin,
   CURRENCY_OPTIONS,
+  DEFAULT_PIN,
   EXPENSE_CATEGORY_OPTIONS,
   GOAL_OPTIONS,
   getUserProfile,
@@ -49,6 +51,31 @@ function ProfileContent({ persona }: { persona: Persona }) {
   const [profile, setProfile] = useState<UserProfile>(() =>
     getUserProfile(persona.persona_id),
   );
+  // Đổi mã PIN giao dịch
+  const [showPinForm, setShowPinForm] = useState(false);
+  const [currentPin, setCurrentPin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [confirmNewPin, setConfirmNewPin] = useState("");
+  const [pinErr, setPinErr] = useState<string | null>(null);
+
+  function handleChangePin() {
+    setPinErr(null);
+    if (newPin !== confirmNewPin) {
+      setPinErr("Mã PIN mới nhập lại không khớp.");
+      return;
+    }
+    const res = changeUserPin(persona.persona_id, currentPin, newPin);
+    if (!res.ok) {
+      setPinErr(res.error);
+      return;
+    }
+    setCurrentPin("");
+    setNewPin("");
+    setConfirmNewPin("");
+    setShowPinForm(false);
+    setSavedNotice("Đã cập nhật mã PIN giao dịch thành công.");
+    setTimeout(() => setSavedNotice(null), 3500);
+  }
 
   function toggleItem(
     field: "incomeSources" | "expenseCategories" | "goals",
@@ -544,6 +571,121 @@ function ProfileContent({ persona }: { persona: Persona }) {
               </div>
             </div>
           )}
+        </section>
+
+        {/* 5. Bảo mật & Mã PIN giao dịch */}
+        <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-[15px] font-bold text-ink">
+                5. Mã PIN giao dịch
+              </h2>
+              <p className="mt-0.5 text-[12px] text-muted">
+                Dùng khi xác nhận trả góp, nạp heo đất &gt; 200.000đ hoặc đập heo.
+              </p>
+            </div>
+            {!showPinForm ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPinForm(true);
+                  setPinErr(null);
+                }}
+                className="shrink-0 rounded-full border border-rose bg-blush-50 px-3.5 py-1.5 text-[12px] font-semibold text-rose-deep"
+              >
+                Đổi mã PIN
+              </button>
+            ) : null}
+          </div>
+
+          {showPinForm ? (
+            <div className="mt-3 flex flex-col gap-2.5 border-t border-hairline pt-3">
+              <div>
+                <label className="mb-1 block text-[12px] font-medium text-muted">
+                  Mã PIN hiện tại (mặc định: {DEFAULT_PIN})
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={currentPin}
+                  onChange={(e) =>
+                    setCurrentPin(e.target.value.replace(/\D/g, "").slice(0, 6))
+                  }
+                  placeholder="••••••"
+                  className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[15px] tracking-[0.3em] text-ink outline-none focus:border-rose"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[12px] font-medium text-muted">
+                  Mã PIN mới (6 chữ số)
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={newPin}
+                  onChange={(e) =>
+                    setNewPin(e.target.value.replace(/\D/g, "").slice(0, 6))
+                  }
+                  placeholder="••••••"
+                  className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[15px] tracking-[0.3em] text-ink outline-none focus:border-rose"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[12px] font-medium text-muted">
+                  Nhập lại mã PIN mới
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={confirmNewPin}
+                  onChange={(e) =>
+                    setConfirmNewPin(e.target.value.replace(/\D/g, "").slice(0, 6))
+                  }
+                  placeholder="••••••"
+                  className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[15px] tracking-[0.3em] text-ink outline-none focus:border-rose"
+                />
+              </div>
+
+              {pinErr ? (
+                <p role="alert" className="text-[12px] font-medium text-danger">
+                  {pinErr}
+                </p>
+              ) : null}
+
+              <div className="mt-1 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowPinForm(false);
+                    setCurrentPin("");
+                    setNewPin("");
+                    setConfirmNewPin("");
+                    setPinErr(null);
+                  }}
+                  className="h-10 rounded-full border border-hairline-strong bg-white text-[13px] font-semibold text-muted"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    currentPin.length !== 6 ||
+                    newPin.length !== 6 ||
+                    confirmNewPin.length !== 6
+                  }
+                  onClick={handleChangePin}
+                  className="h-10 rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
+                >
+                  Lưu mã PIN
+                </button>
+              </div>
+            </div>
+          ) : null}
         </section>
 
         {/* Reset & Logout */}
