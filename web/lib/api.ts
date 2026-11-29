@@ -244,8 +244,16 @@ export function sendChat(
   );
 }
 
-export function checkScam(text: string): Promise<ScamResult> {
-  return apiPost<ScamResult>("/api/scam/check", { text });
+export function checkScam(
+  text: string,
+  extra?: { recipientName?: string; recipientAccount?: string; amount?: number },
+): Promise<ScamResult> {
+  return apiPost<ScamResult>("/api/scam/check", {
+    text,
+    recipient_name: extra?.recipientName ?? null,
+    recipient_account: extra?.recipientAccount ?? null,
+    amount: extra?.amount ?? null,
+  });
 }
 
 export function createPurchasePlan(

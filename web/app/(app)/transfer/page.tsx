@@ -82,8 +82,11 @@ export default function TransferPage() {
     setDoneMsg(null);
     setChecking(true);
     try {
-      const textToScan = `${note.trim()} chuyển vào STK ${recipientAccount.trim()} ${recipientName.trim()}`;
-      const scam = await checkScam(textToScan);
+      const scam = await checkScam(note.trim(), {
+        recipientName: recipientName.trim(),
+        recipientAccount: recipientAccount.trim(),
+        amount: Math.round(numeric),
+      });
 
       let level: ActionLevel = "B";
       if (scam.risk === "high") {

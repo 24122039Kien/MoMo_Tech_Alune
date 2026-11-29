@@ -23,6 +23,7 @@ import {
 } from "@/lib/actions";
 import { loadWallet } from "@/lib/data";
 import { formatVND } from "@/lib/format";
+import { DEFAULT_PIN, verifyUserPin } from "@/lib/profile";
 import { usePersona } from "@/lib/session";
 import type { Persona } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
@@ -106,6 +107,15 @@ function GoalContent({ persona }: { persona: Persona }) {
     | null
   >(null);
 
+  // PIN confirmation modal for Level B piggy actions (top-up > 200k or breaking piggy)
+  const [pinPrompt, setPinPrompt] = useState<
+    | { kind: "topup"; piggyId: string; name: string; amount: number }
+    | { kind: "complete"; piggyId: string; name: string }
+    | null
+  >(null);
+  const [pinInput, setPinInput] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
+
   useEffect(() => {
     if (!undo) return;
     if (undo.secondsLeft <= 0) {
@@ -153,6 +163,12 @@ function GoalContent({ persona }: { persona: Persona }) {
       return;
     }
     setBalanceErr(null);
+    if (amount > 200_000) {
+      setPinInput("");
+      setPinError(null);
+      setPinPrompt({ kind: "topup", piggyId, name, amount });
+      return;
+    }
     topupPiggy(persona.user_id, piggyId, amount, name);
     syncAfterMutation();
     setUndo({
@@ -283,10 +299,33 @@ function GoalContent({ persona }: { persona: Persona }) {
   }
 
   function handleCompleteGoal(piggyId: string, name: string) {
-    completePiggy(persona.user_id, piggyId);
-    syncAfterMutation();
-    setNotice(`🎉 Chúc mừng! Bạn đã hoàn thành mục tiêu "${name}"!`);
-    setTimeout(() => setNotice(null), 5000);
+    setPinInput("");
+    setPinError(null);
+    setPinPrompt({ kind: "complete", piggyId, name });
+  }
+
+  function handleConfirmPin() {
+    if (!pinPrompt) return;
+    if (!verifyUserPin(persona.persona_id, pinInput)) {
+      setPinError(`Mã PIN không đúng (mặc định: ${DEFAULT_PIN}).`);
+      return;
+    }
+    if (pinPrompt.kind === "topup") {
+      topupPiggy(persona.user_id, pinPrompt.piggyId, pinPrompt.amount, pinPrompt.name);
+      syncAfterMutation();
+      setNotice(
+        `Đã xác thực PIN và nạp ${formatVND(pinPrompt.amount)} vào "${pinPrompt.name}" (Mức B).`,
+      );
+      setTimeout(() => setNotice(null), 4000);
+    } else {
+      completePiggy(persona.user_id, pinPrompt.piggyId);
+      syncAfterMutation();
+      setNotice(`🎉 Chúc mừng! Bạn đã hoàn thành mục tiêu "${pinPrompt.name}"!`);
+      setTimeout(() => setNotice(null), 5000);
+    }
+    setPinPrompt(null);
+    setPinInput("");
+    setPinError(null);
   }
 
   function handleReset() {
@@ -798,6 +837,81 @@ function GoalContent({ persona }: { persona: Persona }) {
         onConfirm={executeConfirm}
         onCancel={() => setConfirmAction(null)}
       />
+
+      {/* PIN Modal for Level B piggy bank actions */}
+      {pinPrompt ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
+          onClick={() => {
+            setPinPrompt(null);
+            setPinInput("");
+            setPinError(null);
+          }}
+        >
+          <div
+            className="w-full max-w-[360px] rounded-[22px] bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Badge tone="warning">Xác thực Mức B · Mã PIN</Badge>
+            <h2 className="mt-2 font-display text-[17px] font-bold text-ink">
+              {pinPrompt.kind === "topup"
+                ? `Nạp ${formatVND(pinPrompt.amount)} vào heo đất`
+                : `Đập heo "${pinPrompt.name}"`}
+            </h2>
+            <p className="mt-1 text-[12px] text-muted">
+              {pinPrompt.kind === "topup"
+                ? `Giao dịch nạp heo đất trên 200.000đ cần nhập mã PIN 6 chữ số để xác nhận.`
+                : `Xác nhận hoàn thành và mở khóa khoản tiết kiệm từ heo đất "${pinPrompt.name}".`}
+            </p>
+            <div className="mt-3">
+              <label className="mb-1 block text-[12px] font-semibold text-ink">
+                Nhập mã PIN giao dịch (6 chữ số)
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={pinInput}
+                onChange={(e) => {
+                  setPinInput(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  setPinError(null);
+                }}
+                placeholder="••••••"
+                className="h-11 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-center text-[18px] font-bold tracking-[0.4em] text-ink outline-none focus:border-rose"
+              />
+              <p className="mt-1 text-[11px] text-muted">
+                Mã PIN mặc định: <strong className="text-ink">{DEFAULT_PIN}</strong> (đổi trong Tài khoản cá nhân).
+              </p>
+              {pinError ? (
+                <p role="alert" className="mt-1 text-[12px] font-medium text-danger">
+                  {pinError}
+                </p>
+              ) : null}
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setPinPrompt(null);
+                  setPinInput("");
+                  setPinError(null);
+                }}
+                className="h-10 rounded-full border border-hairline-strong bg-white text-[13px] font-semibold text-ink"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={pinInput.length !== 6}
+                onClick={handleConfirmPin}
+                className="h-10 rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
+              >
+                Xác nhận
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

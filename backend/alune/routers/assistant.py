@@ -61,8 +61,7 @@ async def chat(
 
 @router.post("/scam/check", response_model=ScamResult)
 async def scam_check(req: ScamCheckRequest) -> ScamResult:
-    parts = [p for p in [req.text, req.recipient_name, req.recipient_account] if p]
-    raw_text = " ".join(parts).strip()
+    raw_text = (req.text or "").strip()
     if not raw_text:
         return ScamResult(
             check_id="sc_empty",
@@ -70,7 +69,7 @@ async def scam_check(req: ScamCheckRequest) -> ScamResult:
             score=0.0,
             scam_type="none",
             signals=[],
-            advice_vi="Vui lòng nhập nội dung tin nhắn hoặc thông tin cần kiểm tra.",
+            advice_vi="Chưa thấy dấu hiệu lừa đảo rõ ràng, nhưng vẫn kiểm tra kỹ người nhận trước khi chuyển.",
             safe_alternatives=[],
             evidence_ids=[],
         )
@@ -257,11 +256,15 @@ async def _scan_with_gemini(
     for model in ("gemini-2.5-flash", "gemini-2.0-flash"):
         url = (
             "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent?key={api_key}"
+            f"{model}:generateContent"
         )
         try:
             async with httpx.AsyncClient(timeout=20.0) as client:
-                res = await client.post(url, json=payload)
+                res = await client.post(
+                    url,
+                    json=payload,
+                    headers={"x-goog-api-key": api_key},
+                )
                 if res.status_code != 200:
                     continue
                 body = res.json()

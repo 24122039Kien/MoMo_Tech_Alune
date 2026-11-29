@@ -27,6 +27,7 @@ import {
 import { CATEGORY_LABEL } from "@/lib/categories";
 import { loadTransactions } from "@/lib/data";
 import { formatVND, SIM_TODAY } from "@/lib/format";
+import { DEFAULT_PIN, verifyUserPin } from "@/lib/profile";
 import { usePersona } from "@/lib/session";
 import type { Category } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
@@ -139,6 +140,8 @@ export default function ChatPage() {
 
   // Level B confirm modal (An: Chọn trả góp)
   const [pendingB, setPendingB] = useState<PendingLevelB | null>(null);
+  const [pinB, setPinB] = useState("");
+  const [pinBErr, setPinBErr] = useState<string | null>(null);
   const [confirmedNote, setConfirmedNote] = useState<string | null>(null);
 
   // Level A undo toast (Bình: Tạo heo đất -> Hoàn tác 10s)
@@ -284,9 +287,15 @@ export default function ChatPage() {
 
   function handleConfirmLevelB() {
     if (!pendingB) return;
+    if (!verifyUserPin(persona.persona_id, pinB)) {
+      setPinBErr(`Mã PIN không đúng (mặc định: ${DEFAULT_PIN}).`);
+      return;
+    }
     recordInstallment(persona.user_id, pendingB);
     setPendingB(null);
-    setConfirmedNote(`Đã ghi nhận "${pendingB.title}" (mô phỏng · Mức B).`);
+    setPinB("");
+    setPinBErr(null);
+    setConfirmedNote(`Đã xác thực PIN và ghi nhận "${pendingB.title}" (Mức B).`);
     setTimeout(() => setConfirmedNote(null), 4000);
   }
 
@@ -429,14 +438,16 @@ export default function ChatPage() {
                 {opt.type === "installment" && opt.affordable ? (
                   <button
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
+                      setPinB("");
+                      setPinBErr(null);
                       setPendingB({
                         title: opt.title_vi,
                         monthlyPayment: opt.monthly_payment,
                         months: opt.months,
                         totalCost: opt.total_cost,
-                      })
-                    }
+                      });
+                    }}
                     className="mt-2 inline-flex h-8 items-center rounded-full bg-rose px-3.5 text-[11px] font-semibold text-white"
                   >
                     Chọn {opt.title_vi} (Mức B)
@@ -807,13 +818,17 @@ export default function ChatPage() {
       {pendingB ? (
         <div
           className="absolute inset-0 z-30 flex items-end bg-black/35"
-          onClick={() => setPendingB(null)}
+          onClick={() => {
+            setPendingB(null);
+            setPinB("");
+            setPinBErr(null);
+          }}
         >
           <div
             className="w-full rounded-t-[24px] bg-white p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <Badge tone="warning">Xác nhận Mức B</Badge>
+            <Badge tone="warning">Xác nhận Mức B · Yêu cầu PIN</Badge>
             <h2 className="mt-2 font-display text-[18px] font-bold text-ink">
               {pendingB.title}
             </h2>
@@ -831,6 +846,31 @@ export default function ChatPage() {
                 {formatVND(pendingB.totalCost)}
               </dd>
             </dl>
+            <div className="mt-3">
+              <label className="mb-1 block text-[12px] font-semibold text-ink">
+                Nhập mã PIN giao dịch (6 chữ số)
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={6}
+                value={pinB}
+                onChange={(e) => {
+                  setPinB(e.target.value.replace(/\D/g, "").slice(0, 6));
+                  setPinBErr(null);
+                }}
+                placeholder="••••••"
+                className="h-11 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-center text-[18px] font-bold tracking-[0.4em] text-ink outline-none focus:border-rose"
+              />
+              <p className="mt-1 text-[11px] text-muted">
+                Mã PIN mặc định: <strong className="text-ink">{DEFAULT_PIN}</strong> (có thể đổi trong Tài khoản cá nhân).
+              </p>
+              {pinBErr ? (
+                <p role="alert" className="mt-1 text-[12px] font-medium text-danger">
+                  {pinBErr}
+                </p>
+              ) : null}
+            </div>
             <p className="mt-2.5 text-[11px] text-muted">
               Hành động mô phỏng để minh họa quy trình xác nhận Mức B — không phát
               sinh khoản vay thật.
@@ -838,15 +878,20 @@ export default function ChatPage() {
             <div className="mt-4 grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                onClick={() => setPendingB(null)}
+                onClick={() => {
+                  setPendingB(null);
+                  setPinB("");
+                  setPinBErr(null);
+                }}
                 className="h-11 rounded-full border border-hairline-strong bg-white text-[13px] font-semibold text-ink"
               >
                 Huỷ
               </button>
               <button
                 type="button"
+                disabled={pinB.length !== 6}
                 onClick={handleConfirmLevelB}
-                className="h-11 rounded-full bg-rose text-[13px] font-semibold text-white"
+                className="h-11 rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
               >
                 Xác nhận
               </button>

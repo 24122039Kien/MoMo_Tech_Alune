@@ -78,6 +78,35 @@ export interface UserProfile {
 const USERS_KEY = "alune.users";
 const PROFILES_KEY = "alune.profiles";
 const PASSWORDS_KEY = "alune.passwords";
+const PINS_KEY = "alune.pins";
+
+export const DEFAULT_PIN = "123456";
+
+export function getUserPin(personaId: string): string {
+  const pins = readJson<Record<string, string>>(PINS_KEY, {});
+  return pins[personaId] ?? DEFAULT_PIN;
+}
+
+export function verifyUserPin(personaId: string, pin: string): boolean {
+  return pin.trim() === getUserPin(personaId);
+}
+
+export function changeUserPin(
+  personaId: string,
+  currentPin: string,
+  newPin: string,
+): { ok: true } | { ok: false; error: string } {
+  if (!verifyUserPin(personaId, currentPin)) {
+    return { ok: false, error: "Mã PIN hiện tại không đúng." };
+  }
+  if (!/^\d{6}$/.test(newPin.trim())) {
+    return { ok: false, error: "Mã PIN mới phải gồm đúng 6 chữ số." };
+  }
+  const pins = readJson<Record<string, string>>(PINS_KEY, {});
+  pins[personaId] = newPin.trim();
+  writeJson(PINS_KEY, pins);
+  return { ok: true };
+}
 
 const DEMO_ACCOUNT_MAP: Record<string, string> = {
   an: "p_an",
