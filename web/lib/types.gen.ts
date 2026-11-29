@@ -21,10 +21,515 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/personas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Personas */
+        get: operations["personas_api_personas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start Session */
+        post: operations["start_session_api_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/session/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reset */
+        post: operations["reset_api_session_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wallet */
+        get: operations["wallet_api_wallet_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transactions */
+        get: operations["transactions_api_transactions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/evidence/{evidence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Evidence
+         * @description A proof chip opened in the drawer: the evidence and its original transactions.
+         */
+        get: operations["evidence_api_evidence__evidence_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Chat */
+        post: operations["chat_api_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Credit */
+        get: operations["credit_api_credit_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Plan */
+        post: operations["plan_api_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scam/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Scam Check */
+        post: operations["scam_check_api_scam_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create
+         * @description An action the user starts: level A runs at once (with undo), the others wait.
+         */
+        post: operations["create_api_actions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/actions/{action_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Confirm */
+        post: operations["confirm_api_actions__action_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/actions/{action_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel */
+        post: operations["cancel_api_actions__action_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/actions/{action_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo */
+        post: operations["undo_api_actions__action_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActionConfirm */
+        ActionConfirm: {
+            /** Reason Vi */
+            reason_vi?: string | null;
+            /** Confirm Code */
+            confirm_code?: string | null;
+        };
+        /** ActionRequest */
+        ActionRequest: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "transfer" | "installment" | "piggy_deposit";
+            /** Amount */
+            amount: number;
+            /** Recipient Account */
+            recipient_account?: string | null;
+            /** Recipient Name */
+            recipient_name?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Piggy Id */
+            piggy_id?: string | null;
+            /** Option Id */
+            option_id?: string | null;
+            /** Item */
+            item?: string | null;
+        };
+        /** ActionResult */
+        ActionResult: {
+            action: components["schemas"]["PendingAction"];
+            /** Message Vi */
+            message_vi: string;
+            transaction?: components["schemas"]["Transaction"] | null;
+        };
+        /** AnswerBlock */
+        AnswerBlock: {
+            /** Text */
+            text: string;
+            /** Evidence Ids */
+            evidence_ids?: string[];
+        };
+        /** Card */
+        Card: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "credit_readiness" | "plan_compare" | "scam_alert" | "tx_list" | "what_if";
+            /** Data */
+            data?: {
+                [key: string]: unknown;
+            };
+        };
+        /** CashflowMonth */
+        CashflowMonth: {
+            /** Month */
+            month: string;
+            /** Income Min */
+            income_min: number;
+            /** Essentials Avg */
+            essentials_avg: number;
+            /** Payment */
+            payment: number;
+            /** Leftover */
+            leftover: number;
+        };
+        /** ChatMeta */
+        ChatMeta: {
+            /**
+             * Claims Total
+             * @default 0
+             */
+            claims_total: number;
+            /**
+             * Claims Grounded
+             * @default 0
+             */
+            claims_grounded: number;
+            /**
+             * Regenerated
+             * @default false
+             */
+            regenerated: boolean;
+            /**
+             * Fallback
+             * @default false
+             */
+            fallback: boolean;
+            /** Tools Called */
+            tools_called?: string[];
+            /**
+             * Latency Ms
+             * @default 0
+             */
+            latency_ms: number;
+            /**
+             * Exit
+             * @default answered
+             * @enum {string}
+             */
+            exit: "answered" | "revised" | "partial" | "clarify" | "template" | "handoff";
+            /**
+             * Revisions
+             * @default 0
+             */
+            revisions: number;
+            /** Steps */
+            steps?: components["schemas"]["ChatStep"][];
+        };
+        /** ChatRequest */
+        ChatRequest: {
+            /** Conversation Id */
+            conversation_id?: string | null;
+            /** Message */
+            message: string;
+        };
+        /** ChatResponse */
+        ChatResponse: {
+            /** Conversation Id */
+            conversation_id: string;
+            /** Answer Blocks */
+            answer_blocks: components["schemas"]["AnswerBlock"][];
+            recommendation?: components["schemas"]["Recommendation"] | null;
+            /** Alternatives */
+            alternatives?: components["schemas"]["PlanOption"][];
+            /** Cards */
+            cards?: components["schemas"]["Card"][];
+            /** Evidence */
+            evidence?: {
+                [key: string]: components["schemas"]["Evidence"];
+            };
+            meta?: components["schemas"]["ChatMeta"];
+            pending_action?: components["schemas"]["PendingAction"] | null;
+        };
+        /**
+         * ChatStep
+         * @description Một bước của graph, cho bảng "Cách Alune hoạt động" (decisions_2811.md 2.2).
+         */
+        ChatStep: {
+            /** Name */
+            name: string;
+            /** Status */
+            status: string;
+            /** Start Ms */
+            start_ms: number;
+            /** End Ms */
+            end_ms: number;
+        };
+        /** CreditResponse */
+        CreditResponse: {
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "T0" | "T1" | "T2";
+            /** Pd */
+            pd: number;
+            /** Scorecard Points */
+            scorecard_points: number;
+            /** Model Version */
+            model_version: string;
+            /** Factors */
+            factors?: components["schemas"]["Factor"][];
+            /** What If Next */
+            what_if_next?: components["schemas"]["WhatIfPath"][];
+        };
+        /** Decision */
+        Decision: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "approve" | "counter_offer" | "save_first";
+            /**
+             * Tier
+             * @enum {string}
+             */
+            tier: "T0" | "T1" | "T2";
+            /** Max Limit */
+            max_limit: number;
+            /** Allowed Tenors */
+            allowed_tenors?: number[];
+            /**
+             * Min Down Payment
+             * @default 0
+             */
+            min_down_payment: number;
+            /** Reasons */
+            reasons?: components["schemas"]["Reason"][];
+        };
+        /** Evidence */
+        Evidence: {
+            /** Evidence Id */
+            evidence_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "feature" | "transactions" | "calculation" | "model_factor" | "scam_signal";
+            /** Label Vi */
+            label_vi: string;
+            /** Value */
+            value?: number | string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Tx Ids */
+            tx_ids?: string[];
+            /** Detail */
+            detail?: {
+                [key: string]: unknown;
+            };
+        };
+        /** EvidenceDetail */
+        EvidenceDetail: {
+            /** Evidence Id */
+            evidence_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "feature" | "transactions" | "calculation" | "model_factor" | "scam_signal";
+            /** Label Vi */
+            label_vi: string;
+            /** Value */
+            value?: number | string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Tx Ids */
+            tx_ids?: string[];
+            /** Detail */
+            detail?: {
+                [key: string]: unknown;
+            };
+            /** Transactions */
+            transactions?: components["schemas"]["Transaction"][];
+        };
+        /** Factor */
+        Factor: {
+            /** Feature */
+            feature: string;
+            /** Label Vi */
+            label_vi: string;
+            /**
+             * Direction
+             * @enum {string}
+             */
+            direction: "+" | "-";
+            /** Impact */
+            impact: number;
+            /** Sentence Vi */
+            sentence_vi: string;
+            /** Evidence Id */
+            evidence_id: string;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /** HealthResponse */
         HealthResponse: {
             /** Ok */
@@ -36,6 +541,331 @@ export interface components {
              * @enum {string}
              */
             ml_impl: "stub" | "real";
+        };
+        /** OkResponse */
+        OkResponse: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+        };
+        /** PendingAction */
+        PendingAction: {
+            /** Action Id */
+            action_id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "transfer" | "installment" | "piggy_deposit";
+            /** Amount */
+            amount: number;
+            /** Recipient */
+            recipient?: string | null;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "A" | "B" | "C" | "D";
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Reasons Vi */
+            reasons_vi?: string[];
+            /**
+             * Status
+             * @default pending
+             * @enum {string}
+             */
+            status: "pending" | "done" | "cancelled" | "expired" | "blocked" | "undone";
+            /**
+             * Requires Reason
+             * @default false
+             */
+            requires_reason: boolean;
+            /** Confirm After */
+            confirm_after?: string | null;
+            /** Confirm Code */
+            confirm_code?: string | null;
+            /** Undo Until */
+            undo_until?: string | null;
+            /** Params */
+            params?: {
+                [key: string]: unknown;
+            };
+        };
+        /** Persona */
+        Persona: {
+            /** Persona Id */
+            persona_id: string;
+            /** User Id */
+            user_id: string;
+            /** Display Name */
+            display_name: string;
+            /** Avatar */
+            avatar?: string | null;
+            /** Story Vi */
+            story_vi: string;
+            /** Suggested Questions */
+            suggested_questions?: string[];
+        };
+        /** Piggybank */
+        Piggybank: {
+            /** Piggy Id */
+            piggy_id: string;
+            /** Goal Name */
+            goal_name: string;
+            /** Goal Amount */
+            goal_amount: number;
+            /** Saved Amount */
+            saved_amount: number;
+        };
+        /** PlanOption */
+        PlanOption: {
+            /** Option Id */
+            option_id: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "pay_now" | "snpl" | "installment" | "wait";
+            /** Title Vi */
+            title_vi: string;
+            /** Monthly Payment */
+            monthly_payment: number;
+            /** Months */
+            months: number;
+            /** Total Cost */
+            total_cost: number;
+            /**
+             * Fee
+             * @default 0
+             */
+            fee: number;
+            /**
+             * Down Payment
+             * @default 0
+             */
+            down_payment: number;
+            /** Affordable */
+            affordable: boolean;
+            /** Payment To Min Income */
+            payment_to_min_income: number;
+            /** Cashflow */
+            cashflow?: components["schemas"]["CashflowMonth"][];
+            /** Evidence Ids */
+            evidence_ids?: string[];
+        };
+        /** PlanRequest */
+        PlanRequest: {
+            /** Amount */
+            amount: number;
+            /** Item */
+            item: string;
+        };
+        /** PlanResponse */
+        PlanResponse: {
+            decision: components["schemas"]["Decision"];
+            /** Options */
+            options: components["schemas"]["PlanOption"][];
+        };
+        /** Reason */
+        Reason: {
+            /** Text Vi */
+            text_vi: string;
+            /** Evidence Id */
+            evidence_id?: string | null;
+        };
+        /** Recommendation */
+        Recommendation: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "installment" | "pay_now" | "snpl" | "wait" | "block_transfer" | "info";
+            /** Title Vi */
+            title_vi: string;
+            /** Option Id */
+            option_id?: string | null;
+        };
+        /** SafeAlternative */
+        SafeAlternative: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "open_plan" | "call_hotline" | "ask_family";
+            /** Title Vi */
+            title_vi: string;
+        };
+        /** ScamCheckRequest */
+        ScamCheckRequest: {
+            /** Text */
+            text?: string | null;
+            /** Recipient Account */
+            recipient_account?: string | null;
+            /** Recipient Name */
+            recipient_name?: string | null;
+            /** Amount */
+            amount?: number | null;
+        };
+        /** ScamResult */
+        ScamResult: {
+            /** Check Id */
+            check_id: string;
+            /**
+             * Risk
+             * @enum {string}
+             */
+            risk: "low" | "medium" | "high";
+            /** Score */
+            score: number;
+            /**
+             * Scam Type
+             * @enum {string}
+             */
+            scam_type: "advance_fee_loan" | "job_scam" | "fake_shop" | "impersonation_authority" | "phishing_link" | "other" | "none";
+            /** Signals */
+            signals?: components["schemas"]["ScamSignal"][];
+            /** Advice Vi */
+            advice_vi: string;
+            /** Safe Alternatives */
+            safe_alternatives?: components["schemas"]["SafeAlternative"][];
+            /** Evidence Ids */
+            evidence_ids?: string[];
+        };
+        /** ScamSignal */
+        ScamSignal: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "rule" | "llm";
+            /** Code */
+            code: string;
+            /** Quote */
+            quote: string;
+            /** Reason Vi */
+            reason_vi: string;
+        };
+        /** SessionCreate */
+        SessionCreate: {
+            /** Persona Id */
+            persona_id: string;
+        };
+        /** SessionResponse */
+        SessionResponse: {
+            /** Token */
+            token: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            persona: components["schemas"]["Persona"];
+        };
+        /** Transaction */
+        Transaction: {
+            /** Tx Id */
+            tx_id: string;
+            /**
+             * Ts
+             * Format: date-time
+             */
+            ts: string;
+            /** Amount */
+            amount: number;
+            /** Category */
+            category: string;
+            /** Counterparty */
+            counterparty: string;
+            /**
+             * Counterparty Type
+             * @enum {string}
+             */
+            counterparty_type: "employer" | "family" | "merchant" | "biller" | "p2p" | "piggy";
+            /** Note */
+            note?: string | null;
+        };
+        /** TransactionPage */
+        TransactionPage: {
+            /** Items */
+            items: components["schemas"]["Transaction"][];
+            /** Next Cursor */
+            next_cursor?: string | null;
+        };
+        /** UpcomingBill */
+        UpcomingBill: {
+            /** Bill Id */
+            bill_id: string;
+            /** Biller */
+            biller: string;
+            /** Category */
+            category: string;
+            /** Amount */
+            amount: number;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
+        };
+        /** WalletResponse */
+        WalletResponse: {
+            /** Balance */
+            balance: number;
+            /** Piggybanks */
+            piggybanks?: components["schemas"]["Piggybank"][];
+            /** Upcoming Bills */
+            upcoming_bills?: components["schemas"]["UpcomingBill"][];
+            /**
+             * Simulated
+             * @default true
+             */
+            simulated: boolean;
+        };
+        /** WhatIfChange */
+        WhatIfChange: {
+            /** Feature */
+            feature: string;
+            /** Label Vi */
+            label_vi: string;
+            /** From Value */
+            from_value: number;
+            /** To Value */
+            to_value: number;
+            /** Action Vi */
+            action_vi: string;
+        };
+        /** WhatIfPath */
+        WhatIfPath: {
+            /** Changes */
+            changes: components["schemas"]["WhatIfChange"][];
+            /** Weeks Needed */
+            weeks_needed: number;
+            /**
+             * Resulting Tier
+             * @enum {string}
+             */
+            resulting_tier: "T0" | "T1" | "T2";
+            /** Resulting Pd */
+            resulting_pd: number;
         };
     };
     responses: never;
@@ -62,6 +892,465 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    personas_api_personas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Persona"][];
+                };
+            };
+        };
+    };
+    start_session_api_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_api_session_reset_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wallet_api_wallet_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transactions_api_transactions_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+                from?: string | null;
+                to?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransactionPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    evidence_api_evidence__evidence_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                evidence_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_api_chat_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    credit_api_credit_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreditResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_api_plan_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scam_check_api_scam_check_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScamCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScamResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_api_actions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingAction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_api_actions__action_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                action_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionConfirm"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_api_actions__action_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                action_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingAction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_api_actions__action_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                action_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingAction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
