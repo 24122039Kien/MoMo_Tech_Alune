@@ -35,14 +35,20 @@ function PlanContent() {
   const session = usePersona();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialMode: Mode =
-    searchParams.get("tab") === "optimize"
+  const tabParam = searchParams.get("tab");
+  const resolvedMode: Mode =
+    tabParam === "optimize"
       ? "optimize"
-      : searchParams.get("tab") === "scam"
+      : tabParam === "scam"
         ? "scam"
         : "plan";
 
-  const [mode, setMode] = useState<Mode>(initialMode);
+  const [mode, setMode] = useState<Mode>(resolvedMode);
+  const [prevTabParam, setPrevTabParam] = useState(tabParam);
+  if (tabParam !== prevTabParam) {
+    setPrevTabParam(tabParam);
+    setMode(resolvedMode);
+  }
 
   // Plan state
   const [item, setItem] = useState("Tai nghe không dây");

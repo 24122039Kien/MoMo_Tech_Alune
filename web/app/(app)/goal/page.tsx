@@ -64,6 +64,7 @@ function GoalContent({ persona }: { persona: Persona }) {
   const [editAmount, setEditAmount] = useState("");
   const [undo, setUndo] = useState<UndoAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [balanceErr, setBalanceErr] = useState<string | null>(null);
 
   useEffect(() => {
     if (!undo) return;
@@ -80,6 +81,7 @@ function GoalContent({ persona }: { persona: Persona }) {
   }, [undo]);
 
   const allPiggies = wallet.status === "ready" ? wallet.data.piggybanks : [];
+  const currentBalance = wallet.status === "ready" ? wallet.data.balance : 0;
 
   function syncAfterMutation() {
     setOverlay(loadOverlay(persona.user_id));
@@ -89,8 +91,9 @@ function GoalContent({ persona }: { persona: Persona }) {
   function handleCreate(e: FormEvent) {
     e.preventDefault();
     const amt = Number(goalAmount);
-    if (!goalName.trim() || !Number.isFinite(amt) || amt < 100_000) return;
+    if (!goalName.trim() || !Number.isFinite(amt) || amt < 10_000) return;
 
+    setBalanceErr(null);
     const created = addSimulatedPiggy(persona.user_id, goalName.trim(), amt);
     syncAfterMutation();
     setGoalName("");
@@ -103,6 +106,13 @@ function GoalContent({ persona }: { persona: Persona }) {
   }
 
   function handleTopup(piggyId: string, name: string, amount = 100_000) {
+    if (wallet.status !== "ready" || amount > currentBalance) {
+      setBalanceErr(
+        `Số dư ví khả dụng không đủ (hiện còn ${formatVND(currentBalance)}).`,
+      );
+      return;
+    }
+    setBalanceErr(null);
     topupPiggy(persona.user_id, piggyId, amount, name);
     syncAfterMutation();
     setUndo({
@@ -161,6 +171,8 @@ function GoalContent({ persona }: { persona: Persona }) {
   function handleReset() {
     resetOverlay(persona.user_id);
     syncAfterMutation();
+    setEditingId(null);
+    setBalanceErr(null);
     setUndo(null);
     setNotice("Đã đặt lại toàn bộ dữ liệu mô phỏng về trạng thái gốc.");
     setTimeout(() => setNotice(null), 3000);
@@ -204,6 +216,20 @@ function GoalContent({ persona }: { persona: Persona }) {
           ✓ {notice}
         </p>
       ) : null}
+
+      {balanceErr ? (
+        <p
+          role="alert"
+          className="mb-3 rounded-[14px] bg-blush-50 px-3.5 py-2 text-[12px] font-medium text-danger"
+        >
+          ⚠️ {balanceErr}
+        </p>
+      ) : null}
+
+      <p className="mb-3 text-[12px] text-muted">
+        Số dư ví khả dụng:{" "}
+        <strong className="text-ink">{formatVND(currentBalance)}</strong>
+      </p>
 
       {/* Create Piggy form */}
       <form
