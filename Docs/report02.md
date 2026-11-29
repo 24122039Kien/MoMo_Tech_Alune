@@ -23,7 +23,7 @@
 
 | Nhánh | Trạng thái |
 |---|---|
-| `main` | Có 21 commit mới của Tu (PR #4 → #8). Đã pull, local ngang với GitHub |
+| `main` | Có các PR #4 → #8 của Tu (từ lần merge 27/11 tới nay: 43 commit của Tu, 15 merge). Đã pull, local ngang với GitHub |
 | `feat/tai/frontend-ui` | 11 commit mới chưa merge. Đã tạo nhánh local theo dõi. **Không merge** vì là việc đang làm của Tài |
 | Các nhánh khác | Không còn gì chưa merge |
 
