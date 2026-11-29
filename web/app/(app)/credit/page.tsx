@@ -65,9 +65,9 @@ export default function CreditPage() {
               <span className="text-[14px] font-normal text-muted">điểm</span>
             </p>
             <p className="mt-1 text-[12px] text-muted">
-              Mô hình: {readiness.data.credit.model_version} · Xác suất rủi ro:{" "}
-              <span className="font-semibold text-ink">
-                {Math.round(readiness.data.credit.pd * 100)}%
+              Khả năng trả đúng hạn:{" "}
+              <span className="font-semibold text-success">
+                {Math.round((1 - readiness.data.credit.pd) * 100)}%
               </span>
             </p>
           </section>

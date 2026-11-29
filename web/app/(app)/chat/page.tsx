@@ -579,6 +579,25 @@ export default function ChatPage() {
         )}
       </div>
 
+      {/* QuickReplies bar when chatting (DESIGN.md 6.3) */}
+      {messages.length > 0 && !sending ? (
+        <div
+          aria-label="Câu hỏi gợi ý nhanh"
+          className="flex gap-1.5 overflow-x-auto border-t border-hairline bg-canvas px-4 py-2 [scrollbar-width:none]"
+        >
+          {suggestions.map((q) => (
+            <button
+              key={q}
+              type="button"
+              onClick={() => void handleSend(q)}
+              className="shrink-0 rounded-full border border-hairline bg-white px-3 py-1.5 text-[11px] font-medium text-rose-deep"
+            >
+              {q.length > 42 ? `${q.slice(0, 42)}…` : q}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       {/* Input form */}
       <form
         onSubmit={onSubmit}
