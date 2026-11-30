@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
+import { ChatMicButton } from "@/components/chat/ChatMicButton";
+import { SpeakReplyButton } from "@/components/chat/SpeakReplyButton";
+import { TypingBubble } from "@/components/chat/TypingBubble";
 import { PinPad } from "@/components/PinPad";
 import { Badge, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
@@ -31,11 +34,12 @@ import {
   type WhatIfPath,
 } from "@/lib/api";
 import { CATEGORY_LABEL } from "@/lib/categories";
+import { followUpQuestions } from "@/lib/chatFollowUps";
 import { loadTransactions } from "@/lib/data";
 import { removeRecord, saveRecord } from "@/lib/records";
 import { formatVND } from "@/lib/format";
 import { usePersona } from "@/lib/session";
-import type { Category } from "@/lib/types";
+import type { Category, Persona } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 
 interface QuickExpenseDraft {
@@ -46,60 +50,68 @@ interface QuickExpenseDraft {
   recordedTxId?: string;
 }
 
+function foldVi(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d");
+}
+
 function parseQuickTransaction(text: string): QuickExpenseDraft | null {
-  const lower = text.toLowerCase();
+  const lower = foldVi(text);
   // Không kích hoạt khi đang hỏi mua trả góp hoặc kiểm tra lừa đảo
   if (
-    /trả góp|được không|duyệt|phí hồ sơ|stk|lừa đảo|vay|tín dụng|hạn mức/.test(
+    /tra\s*gop|duoc khong|dc ko|duyet|phi ho so|stk|lua dao|vay|tin dung|han muc/.test(
       lower,
     )
   ) {
     return null;
   }
   const hasAction =
-    /(vừa|mới|đã|chi|ăn|uống|cà phê|cafe|trà sữa|mua|đổ xăng|grab|be|xem phim|nhận lương|lương|mẹ gửi|bố gửi)/.test(
+    /(vua|moi|da|chi|an|uong|ca phe|cafe|tra sua|mua|do xang|grab|be|xem phim|nhan luong|luong|me gui|bo gui)/.test(
       lower,
     );
   if (!hasAction) return null;
 
-  const match = lower.match(/(\d+(?:[.,]\d+)?)\s*(triệu|tr|k|nghìn|ngàn|đ|vnd)?\b/);
+  const match = lower.match(/(\d+(?:[.,]\d+)?)\s*(trieu|tr|cu|k|nghin|ngan|dong|d|vnd)?\b/);
   if (!match) return null;
   const rawNum = Number(match[1].replace(",", "."));
   const unit = match[2] ?? "";
   let amount = rawNum;
-  if (unit === "triệu" || unit === "tr") amount = rawNum * 1_000_000;
-  else if (unit === "k" || unit === "nghìn" || unit === "ngàn") amount = rawNum * 1_000;
+  if (unit === "trieu" || unit === "tr" || unit === "cu") amount = rawNum * 1_000_000;
+  else if (unit === "k" || unit === "nghin" || unit === "ngan") amount = rawNum * 1_000;
   amount = Math.round(amount);
   if (!Number.isFinite(amount) || amount < 1000 || amount > 50_000_000) return null;
 
-  const isIncome = /(nhận lương|lương|mẹ gửi|bố gửi|gia đình gửi|thưởng|nhận tiền)/.test(
+  const isIncome = /(nhan luong|luong|me gui|bo gui|gia dinh gui|thuong|nhan tien)/.test(
     lower,
   );
   let category: Category = isIncome ? "income_parttime" : "other";
   let label = isIncome ? "Khoản thu mới" : "Khoản chi mới";
 
   if (isIncome) {
-    if (/mẹ|bố|gia đình/.test(lower)) {
+    if (/me|bo|gia dinh/.test(lower)) {
       category = "income_family";
       label = "Gia đình gửi";
     } else {
       category = "income_parttime";
       label = "Lương làm thêm";
     }
-  } else if (/ăn|uống|cà phê|cafe|trà sữa|bún|phở|cơm/.test(lower)) {
+  } else if (/an|uong|ca phe|cafe|tra sua|bun|pho|com/.test(lower)) {
     category = "food";
-    label = /cà phê|cafe/.test(lower)
+    label = /ca phe|cafe/.test(lower)
       ? "Cà phê"
-      : /trà sữa/.test(lower)
+      : /tra sua/.test(lower)
         ? "Trà sữa"
         : "Ăn uống";
-  } else if (/grab|be|xăng|xe buýt|đi lại/.test(lower)) {
+  } else if (/grab|be|xang|xe buyt|di lai/.test(lower)) {
     category = "transport";
     label = "Di chuyển";
-  } else if (/phim|game|giải trí|du lịch/.test(lower)) {
+  } else if (/phim|game|giai tri|du lich/.test(lower)) {
     category = "entertainment";
     label = "Giải trí";
-  } else if (/mua|sách|áo|quần|giày/.test(lower)) {
+  } else if (/mua|sach|ao|quan|giay/.test(lower)) {
     category = "shopping";
     label = "Mua sắm";
   }
@@ -111,9 +123,50 @@ interface ChatTurn {
   id: string;
   role: "user" | "assistant";
   text: string;
+  time?: string;
   response?: ChatResponse;
   quickDraft?: QuickExpenseDraft;
   error?: string;
+}
+
+interface StoredChat {
+  conversationId?: string;
+  messages: ChatTurn[];
+}
+
+function nowTimeLabel(): string {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function loadSavedChat(userId: string): StoredChat {
+  if (typeof window === "undefined") return { messages: [] };
+  try {
+    const raw = window.sessionStorage.getItem(`alune.chat.${userId}`);
+    if (!raw) return { messages: [] };
+    const parsed = JSON.parse(raw) as Partial<StoredChat>;
+    return {
+      conversationId: typeof parsed.conversationId === "string" ? parsed.conversationId : undefined,
+      messages: Array.isArray(parsed.messages) ? parsed.messages.slice(-30) : [],
+    };
+  } catch {
+    return { messages: [] };
+  }
+}
+
+function saveChat(userId: string, data: StoredChat): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(
+      `alune.chat.${userId}`,
+      JSON.stringify({
+        conversationId: data.conversationId,
+        messages: data.messages.slice(-30),
+      }),
+    );
+  } catch {
+    // ignore storage quota errors
+  }
 }
 
 interface PendingLevelB {
@@ -138,13 +191,41 @@ interface UndoBanner {
 const SCAM_SAMPLE =
   "Kiểm tra tin nhắn này giúp mình: Vay duyệt trong 5 phút không cần thẩm định, chuyển phí hồ sơ 500k vào STK cá nhân để giải ngân ngay";
 
+const EVERYDAY_SAMPLES = [
+  "Tháng này mình chi nhiều nhất vào việc gì?",
+  "Tuần này mình còn được tiêu bao nhiêu?",
+];
+
 export default function ChatPage() {
   const session = usePersona();
   const router = useRouter();
-  const [messages, setMessages] = useState<ChatTurn[]>([]);
+
+  useEffect(() => {
+    if (session.status === "none") router.replace("/");
+  }, [session.status, router]);
+
+  if (session.status !== "ready") {
+    return (
+      <div className="flex flex-col gap-4 px-5 pt-6" aria-busy="true">
+        <SkeletonBlock className="h-12" />
+        <SkeletonBlock className="h-48" />
+      </div>
+    );
+  }
+
+  return <ChatContent key={session.persona.user_id} persona={session.persona} />;
+}
+
+function ChatContent({ persona }: { persona: Persona }) {
+  const [messages, setMessages] = useState<ChatTurn[]>(
+    () => loadSavedChat(persona.user_id).messages,
+  );
+  const [conversationId, setConversationId] = useState<string | undefined>(
+    () => loadSavedChat(persona.user_id).conversationId,
+  );
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
-  const [conversationId, setConversationId] = useState<string | undefined>(undefined);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Evidence Drawer (UI-03)
   const [activeEvidence, setActiveEvidence] = useState<EvidenceItem | null>(null);
@@ -166,12 +247,11 @@ export default function ChatPage() {
   const [undoBanner, setUndoBanner] = useState<UndoBanner | null>(null);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
-  const userId = session.status === "ready" ? session.persona.user_id : null;
-  const txs = useResource(userId, loadTransactions);
+  const txs = useResource(persona.user_id, loadTransactions);
 
   useEffect(() => {
-    if (session.status === "none") router.replace("/");
-  }, [session.status, router]);
+    saveChat(persona.user_id, { conversationId, messages });
+  }, [persona.user_id, conversationId, messages]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -191,26 +271,41 @@ export default function ChatPage() {
     return () => clearTimeout(timer);
   }, [undoBanner]);
 
-  if (session.status !== "ready") {
-    return (
-      <div className="flex flex-col gap-4 px-5 pt-6" aria-busy="true">
-        <SkeletonBlock className="h-12" />
-        <SkeletonBlock className="h-48" />
-      </div>
-    );
+  const suggestions = [
+    ...persona.suggested_questions,
+    ...EVERYDAY_SAMPLES,
+    SCAM_SAMPLE,
+  ];
+  const lastTurn = messages[messages.length - 1];
+  const followUps = lastTurn?.role === "assistant" ? followUpQuestions(lastTurn.response) : [];
+  const quickReplies = followUps.length > 0 ? followUps : suggestions;
+  const lastUserQuestion = [...messages].reverse().find((m) => m.role === "user")?.text ?? "";
+
+  function handleNewChat() {
+    setMessages([]);
+    setConversationId(undefined);
+    setActionErr(null);
+    setActiveEvidence(null);
+    saveChat(persona.user_id, { conversationId: undefined, messages: [] });
   }
 
-  const { persona } = session;
-  const suggestions = [...persona.suggested_questions, SCAM_SAMPLE];
+  function handleCopy(turnId: string, text: string) {
+    if (typeof navigator !== "undefined" && navigator.clipboard) {
+      navigator.clipboard.writeText(text).catch(() => undefined);
+      setCopiedId(turnId);
+      setTimeout(() => setCopiedId((prev) => (prev === turnId ? null : prev)), 2000);
+    }
+  }
 
   async function handleSend(rawText: string) {
     const text = rawText.trim();
     if (!text || sending) return;
 
     const quickDraft = parseQuickTransaction(text);
+    const time = nowTimeLabel();
     setMessages((prev) => [
       ...prev,
-      { id: `u_${Date.now()}`, role: "user", text },
+      { id: `u_${Date.now()}`, role: "user", text, time },
     ]);
     setInput("");
     setSending(true);
@@ -228,6 +323,7 @@ export default function ChatPage() {
           id: `a_${Date.now()}`,
           role: "assistant",
           text: combinedText,
+          time: nowTimeLabel(),
           response: res,
           quickDraft: quickDraft ?? undefined,
         },
@@ -239,6 +335,7 @@ export default function ChatPage() {
           id: `e_${Date.now()}`,
           role: "assistant",
           text: "",
+          time: nowTimeLabel(),
           error:
             err instanceof Error
               ? err.message
@@ -614,7 +711,7 @@ export default function ChatPage() {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-canvas">
       {/* Header */}
-      <header className="flex items-center justify-between border-b border-hairline bg-white px-5 py-3.5">
+      <header className="flex items-center justify-between gap-2 border-b border-hairline bg-white px-5 py-3.5">
         <div>
           <h1 className="font-display text-[18px] font-bold text-ink">
             Trò chuyện với Alune
@@ -623,6 +720,16 @@ export default function ChatPage() {
             Trợ lý AI kèm bằng chứng · Dữ liệu mô phỏng
           </p>
         </div>
+        {messages.length > 0 ? (
+          <button
+            type="button"
+            onClick={handleNewChat}
+            disabled={sending}
+            className="shrink-0 rounded-full border border-hairline-strong bg-blush-50 px-3 py-1.5 text-[11px] font-semibold text-rose-deep disabled:opacity-50"
+          >
+            ✨ Chat mới
+          </button>
+        ) : null}
       </header>
 
       {/* Level A Undo Toast / Confirmed Notice */}
@@ -792,6 +899,25 @@ export default function ChatPage() {
                           </details>
                         ) : null}
 
+                        {/* Actions footer: nghe đọc, sao chép, giờ gửi */}
+                        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2">
+                          <div className="flex items-center gap-1.5">
+                            <SpeakReplyButton userId={persona.user_id} text={turn.text} />
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(turn.id, turn.text)}
+                              className="inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-muted hover:text-ink"
+                            >
+                              {copiedId === turn.id ? "✓ Đã chép" : "Sao chép"}
+                            </button>
+                          </div>
+                          {turn.time ? (
+                            <span className="text-[10px] text-muted tabular-nums">
+                              {turn.time}
+                            </span>
+                          ) : null}
+                        </div>
+
                       </>
                     )}
                   </div>
@@ -799,25 +925,24 @@ export default function ChatPage() {
               ),
             )}
 
-            {sending ? (
-              <div className="flex justify-start">
-                <div className="rounded-[18px] border border-hairline bg-white px-4 py-2.5 text-[13px] text-muted">
-                  Đang kiểm tra giao dịch & quy tắc an toàn…
-                </div>
-              </div>
-            ) : null}
+            {sending ? <TypingBubble question={lastUserQuestion} /> : null}
             <div ref={bottomRef} />
           </div>
         )}
       </div>
 
-      {/* QuickReplies bar when chatting (DESIGN.md 6.3) */}
+      {/* Câu hỏi nối tiếp theo ngữ cảnh câu trả lời gần nhất (DESIGN.md 6.3) */}
       {messages.length > 0 && !sending ? (
         <div
-          aria-label="Câu hỏi gợi ý nhanh"
+          aria-label={followUps.length > 0 ? "Câu hỏi nối tiếp" : "Câu hỏi gợi ý nhanh"}
           className="flex gap-1.5 overflow-x-auto border-t border-hairline bg-canvas px-4 py-2 [scrollbar-width:none]"
         >
-          {suggestions.map((q) => (
+          {followUps.length > 0 ? (
+            <span className="shrink-0 self-center text-[11px] font-semibold text-muted">
+              Hỏi tiếp:
+            </span>
+          ) : null}
+          {quickReplies.map((q) => (
             <button
               key={q}
               type="button"
@@ -835,13 +960,18 @@ export default function ChatPage() {
         onSubmit={onSubmit}
         className="flex items-center gap-2 border-t border-hairline bg-white px-4 py-3"
       >
+        <ChatMicButton
+          userId={persona.user_id}
+          disabled={sending}
+          onSentence={(text) => void handleSend(text)}
+        />
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Hỏi Alune hoặc dán tin nhắn cần kiểm tra..."
           disabled={sending}
-          className="h-11 flex-1 rounded-full border border-hairline-strong bg-canvas px-4 text-[13px] text-ink outline-none focus:border-rose disabled:opacity-60"
+          className="h-11 min-w-0 flex-1 rounded-full border border-hairline-strong bg-canvas px-4 text-[13px] text-ink outline-none focus:border-rose disabled:opacity-60"
         />
         <button
           type="submit"

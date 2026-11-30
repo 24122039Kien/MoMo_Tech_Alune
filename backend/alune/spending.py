@@ -16,7 +16,7 @@ from datetime import date, timedelta
 from alune import clock
 from alune.domain.money import format_vnd, parse_amount
 from alune.llm.agents.router import rules_route
-from alune.llm.text import normalise
+from alune.llm.text import fold_vi
 from alune.schemas import AnswerBlock, Evidence, SafeToSpend, Transaction
 from alune.voice_records import CATEGORY_VI
 from alune.wallet import WalletView
@@ -26,43 +26,47 @@ DEFAULT_HORIZON_DAYS = 14
 # Money moved into the piggy bank is saved, not spent
 NOT_SPENDING = {"piggy_in", "piggy_out"}
 
-_SAVE = re.compile(r"để dành|tiết kiệm|dành dụm|gom")
-_DURATION = re.compile(r"(\d{1,3}|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười) (tuần|tháng)")
+# Regex chạy trên văn bản đã bỏ dấu (fold_vi) để hiểu tốt khi gõ thiếu dấu hoặc viết tắt
+# (dc, bn, ko)
+_SAVE = re.compile(r"de danh|tiet kiem|danh dum|gom")
+_DURATION = re.compile(r"(\d{1,3}|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi) (tuan|thang)")
 _COUNT = {
-    "một": 1, "hai": 2, "ba": 3, "bốn": 4, "năm": 5, "sáu": 6, "bảy": 7, "tám": 8, "chín": 9,
-    "mười": 10,
+    "mot": 1, "hai": 2, "ba": 3, "bon": 4, "nam": 5, "sau": 6, "bay": 7, "tam": 8, "chin": 9,
+    "muoi": 10,
 }  # fmt: skip
-# Every verb is a whole word: "chi" is not in "chiều" or "chiếc", "thu" not in "thuê",
-# and "tiêu" in "mục tiêu" is a goal, not spending
-_SPEND_VERB = r"(?<!\w)(?<!mục )(?:chi|tiêu|xài)(?!\w)"
+# Every verb is a whole word: "chi" is not in "chieu" or "chiec", "thu" not in "thue",
+# and "tieu" in "muc tieu" is a goal, not spending
+_SPEND_VERB = r"(?<!\w)(?<!muc )(?:chi|tieu|xai)(?!\w)"
+_HOW_MUCH = r"(?:bao nhieu|\bbn\b)"
 _SAFE = re.compile(
-    rf"(?<!\w)còn (?:được |có thể )?{_SPEND_VERB}|{_SPEND_VERB} (?:được|thêm) bao nhiêu|"
-    rf"(?<!\w)(?:được|nên) (?:tiêu|xài) bao nhiêu"
+    rf"(?<!\w)con (?:duoc |dc |co the )?{_SPEND_VERB}|{_SPEND_VERB} (?:duoc|dc|them) {_HOW_MUCH}|"
+    rf"(?<!\w)(?:duoc|dc|nen) (?:tieu|xai) {_HOW_MUCH}"
 )
 _BILLS = re.compile(
-    r"(?<!\w)sắp (?:tới |đến )?(?:mình |tôi |tui |em )?(?:phải )?"
-    r"(?:đóng|trả|thanh toán)(?! trước| góp)(?!\w)|"
-    r"(?<!\w)(?:đóng|trả|thanh toán) (?:khoản|hóa đơn) (?:nào|gì)(?!\w)|"
-    r"(?<!\w)hóa đơn(?!\w).*(?<!\w)(?:nào|gì|sắp|bao nhiêu|đến hạn)(?!\w)|"
-    r"(?<!\w)khoản (?:nào|gì)(?!\w).*(?<!\w)(?:đóng|đến hạn)(?!\w)"
+    r"(?<!\w)sap (?:toi |den )?(?:minh |toi |tui |em )?(?:phai )?"
+    r"(?:dong|tra|thanh toan)(?! truoc| gop)(?!\w)|"
+    r"(?<!\w)(?:dong|tra|thanh toan) (?:khoan|hoa don) (?:nao|gi)(?!\w)|"
+    rf"(?<!\w)hoa don(?!\w).*(?<!\w)(?:nao|gi|sap|{_HOW_MUCH}|den han)(?!\w)|"
+    r"(?<!\w)khoan (?:nao|gi)(?!\w).*(?<!\w)(?:dong|den han)(?!\w)"
 )
 _INCOME = re.compile(
-    r"(?<!\w)(?:thu nhập|thu được|nhận được|kiếm được|thu)(?!\w).*(?<!\w)bao nhiêu(?!\w)"
+    rf"(?<!\w)(?:thu nhap|thu duoc|thu dc|nhan duoc|nhan dc|kiem duoc|kiem dc|thu)(?!\w).*(?<!\w){_HOW_MUCH}(?!\w)"  # noqa: E501
 )
 _SPENT = re.compile(
-    rf"{_SPEND_VERB}(?! phí hồ sơ).*(?<!\w)(?:bao nhiêu|(?:việc |cái )?gì|nhiều nhất|đâu)(?!\w)|"
-    rf"(?<!\w)(?:bao nhiêu|nhiều nhất)(?!\w).*{_SPEND_VERB}|(?<!\w)tiền(?!\w).*đi đâu|"
-    r"(?<!\w)(?:xem|tổng|thống kê) chi tiêu|(?<!\w)chi tiêu (?:tháng|tuần|hôm)"
+    rf"{_SPEND_VERB}(?! phi ho so).*(?<!\w)(?:{_HOW_MUCH}|(?:viec |cai )?gi|nhieu nhat|dau)(?!\w)|"
+    rf"(?<!\w)(?:{_HOW_MUCH}|nhieu nhat)(?!\w).*{_SPEND_VERB}|(?<!\w)tien(?!\w).*di dau|"
+    rf"(?<!\w)(?:het|ton|mat) {_HOW_MUCH}(?!\w)|"
+    r"(?<!\w)(?:xem|tong|thong ke) chi tieu|(?<!\w)chi tieu (?:thang|tuan|hom)"
 )
-_BALANCE = re.compile(r"số dư|còn bao nhiêu tiền|trong ví còn")
+_BALANCE = re.compile(rf"so du|con {_HOW_MUCH} tien|trong vi con")
 _CATEGORY = [
-    ("food", r"ăn uống|ăn|cà phê|trà sữa"),
-    ("transport", r"di chuyển|đi lại|xăng|xe"),
-    ("shopping", r"mua sắm|quần áo"),
-    ("entertainment", r"giải trí|xem phim|game"),
-    ("bill_utility", r"điện nước|tiền nhà"),
-    ("bill_phone", r"điện thoại|cước"),
-    ("tuition", r"học phí"),
+    ("food", r"an uong|\ban\b|ca phe|cafe|tra sua"),
+    ("transport", r"di chuyen|di lai|xang|\bxe\b"),
+    ("shopping", r"mua sam|quan ao"),
+    ("entertainment", r"giai tri|xem phim|game"),
+    ("bill_utility", r"dien nuoc|tien nha"),
+    ("bill_phone", r"dien thoai|cuoc"),
+    ("tuition", r"hoc phi"),
 ]
 
 
@@ -77,17 +81,17 @@ def _day(t: Transaction) -> date:
 
 
 def _period(text: str, today: date) -> tuple[date, date, str]:
-    if "hôm qua" in text:
+    if "hom qua" in text:
         day = today - timedelta(days=1)
         return day, day, "Hôm qua"
-    if "hôm nay" in text:
+    if "hom nay" in text:
         return today, today, "Hôm nay"
-    if "tuần trước" in text:
+    if "tuan truoc" in text:
         start = today - timedelta(days=today.weekday() + 7)
         return start, start + timedelta(days=6), "Tuần trước"
-    if "tuần" in text:
+    if "tuan" in text:
         return today - timedelta(days=today.weekday()), today, "Tuần này"
-    if "tháng trước" in text:
+    if "thang truoc" in text:
         end = today.replace(day=1) - timedelta(days=1)
         return end.replace(day=1), end, f"Tháng {end.month}"
     return today.replace(day=1), today, f"Tháng {today.month}"
@@ -303,9 +307,9 @@ def _saving(view: WalletView, goal: int, count: int, unit: str, today: date) -> 
 
 def answer(view: WalletView, message: str, today: date) -> SpendingAnswer | None:
     """The answer, or None when the question belongs to the agent graph."""
-    text = normalise(message)
+    text = fold_vi(message)
     route = rules_route(message)
-    if route.intent in ("scam", "forbidden", "credit") or "trả góp" in text:
+    if route.intent in ("scam", "forbidden", "credit") or "tra gop" in text or "tragop" in text:
         return None
 
     duration = _DURATION.search(text)
@@ -313,7 +317,8 @@ def answer(view: WalletView, message: str, today: date) -> SpendingAnswer | None
     if _SAVE.search(text) and duration and goal:
         raw = duration.group(1)
         count = int(raw) if raw.isdigit() else _COUNT[raw]
-        return _saving(view, goal, count, duration.group(2), today) if count else None
+        unit = "tuần" if duration.group(2) == "tuan" else "tháng"
+        return _saving(view, goal, count, unit, today) if count else None
     if route.intent == "purchase" and route.amount:
         return None
     if _SAFE.search(text):

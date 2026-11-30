@@ -34,41 +34,59 @@ _MONEY_UNITS = {
     # written without diacritics or in slang (flows.md RT-08)
     "trieu": 1_000_000,
     "củ": 1_000_000,
+    "cu": 1_000_000,
     "nghin": 1_000,
     "ngan": 1_000,
+    "dong": 1,
 }
 _UNIT_ALT = "|".join(sorted((re.escape(u) for u in _MONEY_UNITS), key=len, reverse=True))
 _MONEY_RE = re.compile(rf"(?<![\w.,])({_NUM})\s*({_UNIT_ALT})(?!\w)")
 # "1tr8" = 1.800.000, "2tr5" = 2.500.000 (flows.md RT-08)
-_SLANG_RE = re.compile(r"(?<![\w.,])(\d+)\s*(?:tr|triệu|trieu|củ)(\d{1,2})(?![\w])")
-# "một triệu rưỡi", "1 triệu rưỡi", "hai trăm nghìn" (flows.md RT-09)
+_SLANG_RE = re.compile(r"(?<![\w.,])(\d+)\s*(?:tr|triệu|trieu|củ|cu)(\d{1,2})(?![\w])")
+# "một triệu rưỡi", "1 triệu rưỡi", "hai trăm nghìn", "mot trieu ruoi" (flows.md RT-09)
 _WORD_NUMBERS = {
     "một": 1,
+    "mot": 1,
     "mốt": 1,
     "hai": 2,
     "ba": 3,
     "bốn": 4,
+    "bon": 4,
     "tư": 4,
+    "tu": 4,
     "năm": 5,
+    "nam": 5,
     "lăm": 5,
     "sáu": 6,
+    "sau": 6,
     "bảy": 7,
+    "bay": 7,
     "tám": 8,
+    "tam": 8,
     "chín": 9,
+    "chin": 9,
     "mười": 10,
+    "muoi": 10,
 }
 _WORD_ALT = "|".join(sorted(_WORD_NUMBERS, key=len, reverse=True))
 _WORD_UNITS = {
     "triệu": 1_000_000,
     "trieu": 1_000_000,
     "trăm nghìn": 100_000,
+    "tram nghin": 100_000,
     "trăm ngàn": 100_000,
+    "tram ngan": 100_000,
     "trăm k": 100_000,
+    "tram k": 100_000,
     "nghìn": 1_000,
+    "nghin": 1_000,
     "ngàn": 1_000,
+    "ngan": 1_000,
 }
 _WORD_UNIT_ALT = "|".join(sorted((re.escape(u) for u in _WORD_UNITS), key=len, reverse=True))
-_WORDS_RE = re.compile(rf"(?<![\w.,])({_WORD_ALT}|\d+)\s+({_WORD_UNIT_ALT})(\s+rưỡi)?(?!\w)")
+_WORDS_RE = re.compile(
+    rf"(?<![\w.,])({_WORD_ALT}|\d+)\s+({_WORD_UNIT_ALT})(\s+(?:rưỡi|ruoi))?(?!\w)"
+)
 _PERCENT_RE = re.compile(rf"(?<![\w.,])({_NUM})\s*(?:%|phần trăm)")
 _COUNT_UNITS = "tháng|tuần|ngày|kỳ|lần|hóa đơn|hoá đơn|khoản"
 _COUNT_RE = re.compile(rf"(?<![\w.,/])(\d+)(?:\s*/\s*(\d+))?\s*(?:{_COUNT_UNITS})(?!\w)")

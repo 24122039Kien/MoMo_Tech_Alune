@@ -77,6 +77,8 @@ class Conversation(Base):
     token_hash: Mapped[str] = mapped_column(String(64), _session_fk(), index=True)
     # A purchase question waiting for its price (exit "clarify"): {"message", "until"}
     pending_clarify: Mapped[dict[str, Any] | None] = mapped_column(JSON)
+    # The last turns, for follow-up questions: [{"role": "user" | "assistant", "text": ...}]
+    history: Mapped[list[dict[str, Any]] | None] = mapped_column(JSON, nullable=True)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime())
 
 

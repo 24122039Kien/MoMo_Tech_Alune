@@ -13,6 +13,7 @@ import time
 from pydantic import BaseModel, Field
 
 from alune.llm.agents.base import LLM
+from alune.llm.agents.router import transcript
 from alune.llm.graph.state import TurnState
 from alune.llm.prompts import load_prompt
 from alune.llm.providers.types import ChatRequest
@@ -84,7 +85,25 @@ def facts(state: TurnState, recommendation: Recommendation | None) -> dict:
     data["agent_notes"] = {f.agent: f.notes_vi for f in state.findings if f.notes_vi}
     if state.route and state.route.need_amount:
         data["missing"] = "Người dùng muốn mua nhưng chưa nói giá. Hãy hỏi giá món hàng."
+    if state.user_name:
+        data["ten_nguoi_dung"] = state.user_name
+    if state.route:
+        data["y_dinh"] = state.route.intent
     return data
+
+
+def _user_content(state: TurnState, recommendation: Recommendation | None) -> str:
+    parts = [
+        "DỮ LIỆU DO CODE TÍNH:\n" + json.dumps(facts(state, recommendation), ensure_ascii=False)
+    ]
+    context = transcript(state.history)
+    if context:
+        parts.append(
+            "HỘI THOẠI TRƯỚC ĐÓ (chỉ để hiểu ngữ cảnh và nối mạch, KHÔNG phải nguồn số liệu; "
+            "đừng nhắc lại số từ đây nếu dữ liệu ở trên không có):\n" + context
+        )
+    parts.append(f"TIN NHẮN NGƯỜI DÙNG:\n{state.message}")
+    return "\n\n".join(parts)
 
 
 async def compose(
@@ -97,12 +116,7 @@ async def compose(
     """The model's answer blocks, or None when the composer chain ended with the template."""
     messages: list[dict] = [
         {"role": "system", "content": load_prompt("composer")},
-        {
-            "role": "user",
-            "content": "DỮ LIỆU DO CODE TÍNH:\n"
-            + json.dumps(facts(state, recommendation), ensure_ascii=False)
-            + f"\n\nTIN NHẮN NGƯỜI DÙNG:\n{state.message}",
-        },
+        {"role": "user", "content": _user_content(state, recommendation)},
     ]
     if problems and previous is not None:
         messages.append(
@@ -214,5 +228,7 @@ def template_blocks(state: TurnState, recommendation: Recommendation | None) -> 
     if not blocks:
         intent = route.intent if route else "other"
         text = {"greeting": GREETING, "forbidden": FORBIDDEN}.get(intent, OTHER)
+        if intent == "greeting" and state.user_name:
+            text = text.replace("Chào bạn!", f"Chào {state.user_name}!", 1)
         blocks.append(AnswerBlock(text=text))
     return blocks
