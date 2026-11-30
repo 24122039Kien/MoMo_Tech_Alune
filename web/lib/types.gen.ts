@@ -120,8 +120,30 @@ export interface paths {
         /** Transactions */
         get: operations["transactions_api_transactions_get"];
         put?: never;
-        post?: never;
+        /**
+         * Record
+         * @description Writes down a spending or an income. It never sends money to anyone.
+         */
+        post: operations["record_api_transactions_post"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transactions/{tx_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit Transaction */
+        put: operations["edit_transaction_api_transactions__tx_id__put"];
+        post?: never;
+        /** Delete Transaction */
+        delete: operations["delete_transaction_api_transactions__tx_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -334,6 +356,26 @@ export interface paths {
          * @description Fills the transfer form only. Scam Guard, levels A-D and the PIN still apply.
          */
         post: operations["parse_api_voice_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record
+         * @description A draft to confirm; saving it is POST /api/transactions.
+         */
+        post: operations["record_api_voice_record_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -925,6 +967,25 @@ export interface components {
             /** Title Vi */
             title_vi: string;
         };
+        /**
+         * SafeToSpend
+         * @description Còn được tiêu bao nhiêu mỗi ngày: (số dư - hóa đơn đến hạn) / số ngày.
+         */
+        SafeToSpend: {
+            /** Per Day */
+            per_day: number;
+            /** Days */
+            days: number;
+            /**
+             * Until
+             * Format: date
+             */
+            until: string;
+            /** Balance */
+            balance: number;
+            /** Bills Total */
+            bills_total: number;
+        };
         /** ScamCheckRequest */
         ScamCheckRequest: {
             /** Text */
@@ -1013,6 +1074,40 @@ export interface components {
             counterparty_type: "employer" | "family" | "merchant" | "biller" | "p2p" | "piggy";
             /** Note */
             note?: string | null;
+            /**
+             * Cash
+             * @default false
+             */
+            cash: boolean;
+        };
+        /** TransactionCreate */
+        TransactionCreate: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "income";
+            /** Amount */
+            amount: number;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "income_parttime" | "income_family" | "p2p_in" | "food" | "shopping" | "transport" | "entertainment" | "bill_utility" | "bill_phone" | "tuition" | "p2p_out" | "other";
+            /** Counterparty */
+            counterparty: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Source
+             * @default cash
+             * @enum {string}
+             */
+            source: "cash" | "wallet";
+            /** Date */
+            date?: string | null;
+            /** Bill Id */
+            bill_id?: string | null;
         };
         /** TransactionPage */
         TransactionPage: {
@@ -1020,6 +1115,25 @@ export interface components {
             items: components["schemas"]["Transaction"][];
             /** Next Cursor */
             next_cursor?: string | null;
+        };
+        /** TransactionUpdate */
+        TransactionUpdate: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "income";
+            /** Amount */
+            amount: number;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "income_parttime" | "income_family" | "p2p_in" | "food" | "shopping" | "transport" | "entertainment" | "bill_utility" | "bill_phone" | "tuition" | "p2p_out" | "other";
+            /** Counterparty */
+            counterparty: string;
+            /** Note */
+            note?: string | null;
         };
         /** UpcomingBill */
         UpcomingBill: {
@@ -1099,6 +1213,50 @@ export interface components {
             /** Text */
             text: string;
         };
+        /**
+         * VoiceRecordDraft
+         * @description A spoken note about money, to confirm before it is saved (alune/voice_records.py).
+         */
+        VoiceRecordDraft: {
+            /** Transcript */
+            transcript: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "expense" | "income" | "split" | "transfer" | "unknown";
+            /** Amount */
+            amount?: number | null;
+            /** Category */
+            category?: string | null;
+            /** Counterparty */
+            counterparty?: string | null;
+            /**
+             * Source
+             * @default cash
+             * @enum {string}
+             */
+            source: "cash" | "wallet";
+            /** Date */
+            date?: string | null;
+            /** Total */
+            total?: number | null;
+            /** Shares */
+            shares?: components["schemas"]["VoiceShare"][];
+            /** Missing */
+            missing?: string[];
+            /** Readback Vi */
+            readback_vi: string;
+            /** Spoken Vi */
+            spoken_vi: string;
+        };
+        /** VoiceShare */
+        VoiceShare: {
+            /** Name */
+            name: string;
+            /** Amount */
+            amount: number;
+        };
         /** VoiceSpeakRequest */
         VoiceSpeakRequest: {
             /** Text */
@@ -1112,6 +1270,7 @@ export interface components {
             piggybanks?: components["schemas"]["Piggybank"][];
             /** Upcoming Bills */
             upcoming_bills?: components["schemas"]["UpcomingBill"][];
+            safe_to_spend?: components["schemas"]["SafeToSpend"] | null;
             /**
              * Simulated
              * @default true
@@ -1379,6 +1538,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransactionPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_api_transactions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transaction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    edit_transaction_api_transactions__tx_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                tx_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransactionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transaction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_transaction_api_transactions__tx_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                tx_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
                 };
             };
             /** @description Validation Error */
@@ -1785,6 +2049,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoiceDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_api_voice_record_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceParseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceRecordDraft"];
                 };
             };
             /** @description Validation Error */

@@ -8,8 +8,9 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { NotificationBell } from "@/components/NotificationBell";
 import { RecentTransactions } from "@/components/wallet/RecentTransactions";
 import { ErrorNote, SkeletonBlock } from "@/components/ui";
+import { createRecord } from "@/lib/api";
 import { payBill, type BillItem } from "@/lib/actions";
-import { loadTransactions, loadWallet } from "@/lib/data";
+import { isServerUser, loadTransactions, loadWallet } from "@/lib/data";
 import { dayDiff, formatDayMonth, formatVND, SIM_TODAY } from "@/lib/format";
 import { usePersona } from "@/lib/session";
 import { useResource } from "@/lib/useResource";
@@ -456,6 +457,20 @@ export function WalletScreen() {
               </Link>
             </div>
 
+            {wallet.data.safe_to_spend ? (
+              <section className="rounded-[16px] border border-hairline bg-white px-4 py-4 shadow-sm">
+                <p className="text-[12px] text-muted">Nên tiêu tối đa mỗi ngày</p>
+                <p className="font-display text-[24px] font-bold text-ink tabular-nums">
+                  {hideBalance ? "••••••" : formatVND(wallet.data.safe_to_spend.per_day)}
+                </p>
+                <p className="mt-1 text-[11px] text-muted">
+                  {hideBalance
+                    ? `Trong ${wallet.data.safe_to_spend.days} ngày tới.`
+                    : `(Số dư ${formatVND(wallet.data.safe_to_spend.balance)} − hóa đơn đến hạn ${formatVND(wallet.data.safe_to_spend.bills_total)}) ÷ ${wallet.data.safe_to_spend.days} ngày, đến ${formatDayMonth(wallet.data.safe_to_spend.until)}.`}
+                </p>
+              </section>
+            ) : null}
+
             <SummaryCards
               income={stats.income}
               expense={stats.expense}
@@ -527,7 +542,7 @@ export function WalletScreen() {
             : ""
         }
         confirmLabel="Thanh toán"
-        onConfirm={() => {
+        onConfirm={async () => {
           if (!pendingBill || !userId) return;
           if (wallet.status === "ready" && pendingBill.amount > wallet.data.balance) {
             setPendingBill(null);
@@ -536,6 +551,25 @@ export function WalletScreen() {
             );
             setTimeout(() => setBillNotice(null), 3500);
             return;
+          }
+          if (isServerUser(userId)) {
+            const bill = pendingBill;
+            setPendingBill(null); // đóng ngay để không bấm trả hai lần
+            try {
+              await createRecord(userId, {
+                kind: "expense",
+                amount: bill.amount,
+                category: bill.biller.toLowerCase().includes("mạng") ? "bill_phone" : "bill_utility",
+                counterparty: bill.biller,
+                note: "Thanh toán hóa đơn (mô phỏng)",
+                source: "wallet",
+                bill_id: bill.bill_id,
+              });
+            } catch (err) {
+              setBillNotice(err instanceof Error ? err.message : "Không trả được hóa đơn.");
+              setTimeout(() => setBillNotice(null), 3500);
+              return;
+            }
           }
           payBill(userId, pendingBill, SIM_TODAY);
           setBillNotice(

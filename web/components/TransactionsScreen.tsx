@@ -4,18 +4,15 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "r
 import { useRouter } from "next/navigation";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { VoiceRecord } from "@/components/VoiceRecord";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
-import {
-  addManualTransaction,
-  deleteTransaction,
-  editTransaction,
-} from "@/lib/actions";
 import { scanReceipt, type ReceiptScanResponse } from "@/lib/api";
 import { CATEGORY_LABEL, TX_FILTERS, type FilterId } from "@/lib/categories";
-import { loadTransactions } from "@/lib/data";
-import { dayLabel, formatVND, SIM_TODAY } from "@/lib/format";
+import { isServerUser, loadTransactions } from "@/lib/data";
+import { dayLabel, formatVND } from "@/lib/format";
+import { changeRecord, removeRecord, saveRecord } from "@/lib/records";
 import { usePersona } from "@/lib/session";
 import type { Category, Transaction } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
@@ -101,6 +98,8 @@ export function TransactionsScreen() {
   const [counterparty, setCounterparty] = useState("");
   const [category, setCategory] = useState<Category>("food");
   const [note, setNote] = useState("");
+  const [fromWallet, setFromWallet] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   // AI Receipt Scanner state
@@ -182,28 +181,26 @@ export function TransactionsScreen() {
     }
   }
 
-  function handleAddSubmit(e: FormEvent) {
+  async function handleAddSubmit(e: FormEvent) {
     e.preventDefault();
     if (!userId) return;
     const numeric = Number(amount);
     if (!counterparty.trim() || !Number.isFinite(numeric) || numeric < 1000) return;
 
     const signed = kind === "income" ? Math.round(numeric) : -Math.round(numeric);
-    addManualTransaction(userId, {
-      ts: `${SIM_TODAY}T12:00:00+07:00`,
-      amount: signed,
-      category,
-      counterparty: counterparty.trim(),
-      counterparty_type:
-        kind === "income"
-          ? category === "income_family"
-            ? "family"
-            : "employer"
-          : category.startsWith("bill")
-            ? "biller"
-            : "merchant",
-      note: note.trim(),
-    });
+    setSaveError(null);
+    try {
+      await saveRecord(userId, {
+        amount: signed,
+        category,
+        counterparty: counterparty.trim(),
+        note: note.trim(),
+        source: fromWallet ? "wallet" : "cash",
+      });
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Không lưu được giao dịch.");
+      return;
+    }
 
     setAmount("");
     setCounterparty("");
@@ -245,25 +242,30 @@ export function TransactionsScreen() {
     });
   }
 
-  function executePending() {
+  async function executePending() {
     if (!pending || !userId) return;
-    if (pending.kind === "delete") {
-      deleteTransaction(userId, pending.tx.tx_id);
-      if (editingTx?.tx_id === pending.tx.tx_id) setEditingTx(null);
-      setRefreshTick((t) => t + 1);
-      showSuccess(`Đã xóa giao dịch "${pending.tx.counterparty}".`);
-    } else {
-      editTransaction(userId, pending.txId, {
-        counterparty: pending.counterparty,
-        amount: pending.amount,
-        category: pending.category,
-        note: pending.note,
-      });
-      setEditingTx(null);
-      setRefreshTick((t) => t + 1);
-      showSuccess(`Đã cập nhật giao dịch "${pending.counterparty}".`);
-    }
+    const current = pending;
     setPending(null);
+    setSaveError(null);
+    try {
+      if (current.kind === "delete") {
+        await removeRecord(userId, current.tx.tx_id);
+        if (editingTx?.tx_id === current.tx.tx_id) setEditingTx(null);
+        showSuccess(`Đã xóa giao dịch "${current.tx.counterparty}".`);
+      } else {
+        await changeRecord(userId, current.txId, {
+          counterparty: current.counterparty,
+          amount: current.amount,
+          category: current.category,
+          note: current.note,
+        });
+        setEditingTx(null);
+        showSuccess(`Đã cập nhật giao dịch "${current.counterparty}".`);
+      }
+      setRefreshTick((t) => t + 1);
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Không thực hiện được.");
+    }
   }
 
   return (
@@ -298,6 +300,23 @@ export function TransactionsScreen() {
           </button>
         </div>
       </div>
+
+      {userId && isServerUser(userId) ? (
+        <VoiceRecord
+          key={userId}
+          userId={userId}
+          onSaved={(message) => {
+            setRefreshTick((t) => t + 1);
+            showSuccess(message);
+          }}
+        />
+      ) : null}
+
+      {saveError ? (
+        <p role="alert" className="mx-5 mb-3 rounded-[14px] bg-danger-bg px-3.5 py-2 text-[12px] text-ink">
+          {saveError}
+        </p>
+      ) : null}
 
       {/* Khu vực AI Scan hóa đơn / ảnh giao dịch */}
       {showScanner ? (
@@ -492,6 +511,18 @@ export function TransactionsScreen() {
             placeholder="Ghi chú (không bắt buộc)"
             className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
+
+          {userId && isServerUser(userId) ? (
+            <label className="flex items-center gap-2 text-[12px] text-body">
+              <input
+                type="checkbox"
+                checked={fromWallet}
+                onChange={(e) => setFromWallet(e.target.checked)}
+                className="accent-rose"
+              />
+              Tính vào số dư ví (bỏ chọn nếu là tiền mặt)
+            </label>
+          ) : null}
 
           <button
             type="submit"

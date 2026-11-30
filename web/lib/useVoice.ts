@@ -1,0 +1,181 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+import { fetchSpeech, getVoiceEngine } from "@/lib/api";
+
+// Web Speech API: Chrome và Edge có (tên webkitSpeechRecognition), Firefox chưa có.
+// Khai báo tối thiểu ở đây vì lib.dom của TypeScript chưa có SpeechRecognition.
+interface RecognitionResultList {
+  length: number;
+  [index: number]: { isFinal: boolean; 0: { transcript: string } };
+}
+interface Recognition {
+  lang: string;
+  interimResults: boolean;
+  continuous: boolean;
+  maxAlternatives: number;
+  onresult: ((event: { results: RecognitionResultList }) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+type RecognitionCtor = new () => Recognition;
+
+function recognitionCtor(): RecognitionCtor | null {
+  if (typeof window === "undefined") return null;
+  const w = window as unknown as {
+    SpeechRecognition?: RecognitionCtor;
+    webkitSpeechRecognition?: RecognitionCtor;
+  };
+  return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
+}
+
+const MIC_ERRORS: Record<string, string> = {
+  "not-allowed": "Trình duyệt chưa được cấp quyền micro. Bạn bật quyền micro cho trang này rồi thử lại.",
+  "service-not-allowed": "Trình duyệt chưa được cấp quyền micro. Bạn bật quyền micro cho trang này rồi thử lại.",
+  "no-speech": "Mình chưa nghe thấy gì. Bạn thử nói lại nhé.",
+  "audio-capture": "Không tìm thấy micro trên thiết bị này.",
+  network: "Nhận giọng nói cần có mạng. Bạn kiểm tra kết nối rồi thử lại.",
+};
+
+/** Nghe một câu tiếng Việt và đọc lại câu trả lời; dùng chung cho các ô giọng nói. */
+export function useVoice(userId: string, onSentence: (text: string) => void) {
+  const [supported, setSupported] = useState<boolean | null>(null);
+  const [listening, setListening] = useState(false);
+  const [heard, setHeard] = useState("");
+  const [micError, setMicError] = useState<string | null>(null);
+  const [readAloud, setReadAloud] = useState(true);
+  const [noVietnameseVoice, setNoVietnameseVoice] = useState(false);
+  // "vieneu": server đọc bằng VieNeu-TTS (bật khi chạy local); mặc định trình duyệt tự đọc
+  const [serverVoice, setServerVoice] = useState(false);
+  const recognition = useRef<Recognition | null>(null);
+  const playing = useRef<{ audio: HTMLAudioElement; url: string } | null>(null);
+  const speechRequest = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    // Chỉ kiểm tra sau khi vào trình duyệt, để HTML lúc render server và client giống nhau
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSupported(recognitionCtor() !== null);
+    // Danh sách giọng đọc tải chậm: gọi một lần để trình duyệt bắt đầu nạp
+    if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+    let alive = true;
+    getVoiceEngine(userId)
+      .then((r) => alive && setServerVoice(r.engine === "vieneu"))
+      .catch(() => undefined); // không hỏi được thì dùng giọng trình duyệt
+    return () => {
+      alive = false;
+      recognition.current?.abort();
+      stopSpeaking();
+    };
+  }, [userId]);
+
+  function stopSpeaking() {
+    speechRequest.current?.abort();
+    speechRequest.current = null;
+    if (playing.current) {
+      playing.current.audio.pause();
+      URL.revokeObjectURL(playing.current.url);
+      playing.current = null;
+    }
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }
+
+  async function speak(text: string) {
+    if (!readAloud) return;
+    stopSpeaking();
+    if (serverVoice) {
+      const request = new AbortController();
+      speechRequest.current = request;
+      try {
+        const blob = await fetchSpeech(userId, text, request.signal);
+        if (request.signal.aborted) return;
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        playing.current = { audio, url };
+        audio.onended = () => {
+          URL.revokeObjectURL(url);
+          if (playing.current?.audio === audio) playing.current = null;
+        };
+        await audio.play();
+        return;
+      } catch {
+        if (request.signal.aborted) return;
+        // Server lỗi hoặc tắt VieNeu: đọc bằng giọng trình duyệt bên dưới
+      }
+    }
+    speakInBrowser(text);
+  }
+
+  function speakInBrowser(text: string) {
+    if (!("speechSynthesis" in window)) return;
+    const voice = window.speechSynthesis
+      .getVoices()
+      .find((v) => v.lang.toLowerCase().replace("_", "-").startsWith("vi"));
+    if (!voice) {
+      // Không có giọng tiếng Việt thì thôi, đọc bằng giọng tiếng Anh sẽ sai hết
+      setNoVietnameseVoice(true);
+      return;
+    }
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function start() {
+    const Ctor = recognitionCtor();
+    if (!Ctor) return;
+    stopSpeaking(); // không để micro nghe lại chính giọng đọc của app
+    const rec = new Ctor();
+    rec.lang = "vi-VN";
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+    let finalText = "";
+    rec.onresult = (event) => {
+      let text = "";
+      for (let i = 0; i < event.results.length; i++) {
+        text += event.results[i][0].transcript;
+        if (event.results[i].isFinal) finalText = text;
+      }
+      setHeard(text);
+    };
+    rec.onerror = (event) => {
+      if (event.error !== "aborted") {
+        setMicError(MIC_ERRORS[event.error] ?? "Không nhận được giọng nói. Bạn thử lại hoặc gõ câu lệnh nhé.");
+      }
+    };
+    rec.onend = () => {
+      setListening(false);
+      recognition.current = null;
+      if (finalText) onSentence(finalText);
+    };
+    recognition.current = rec;
+    setHeard("");
+    setMicError(null);
+    setListening(true);
+    rec.start();
+  }
+
+  function stop() {
+    recognition.current?.stop();
+  }
+
+  return {
+    supported,
+    listening,
+    heard,
+    setHeard,
+    micError,
+    readAloud,
+    setReadAloud,
+    noVietnameseVoice,
+    serverVoice,
+    start,
+    stop,
+    speak,
+  };
+}

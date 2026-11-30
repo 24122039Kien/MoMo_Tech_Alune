@@ -18,7 +18,8 @@ import {
   type SubscriptionCycle,
   type SubscriptionItem,
 } from "@/lib/actions";
-import { loadTransactions, loadWallet } from "@/lib/data";
+import { createRecord } from "@/lib/api";
+import { isServerUser, loadTransactions, loadWallet } from "@/lib/data";
 import { dayDiff, formatDayMonth, formatVND, SIM_TODAY } from "@/lib/format";
 import {
   detectRecurringSubscriptions,
@@ -194,7 +195,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
     sync();
   }
 
-  function executeConfirm() {
+  async function executeConfirm() {
     if (!confirmState) return;
     setErrorMsg(null);
     const { sub } = confirmState;
@@ -216,6 +217,22 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
         );
         setConfirmState(null);
         return;
+      }
+      if (isServerUser(persona.user_id)) {
+        setConfirmState(null); // đóng ngay để không bấm trả hai lần
+        try {
+          await createRecord(persona.user_id, {
+            kind: "expense",
+            amount: sub.amount,
+            category: sub.category === "Viễn thông" ? "bill_phone" : sub.category === "Học tập" ? "tuition" : sub.category === "Giải trí" ? "entertainment" : "bill_utility",
+            counterparty: sub.name,
+            note: "Gia hạn gói định kỳ (mô phỏng)",
+            source: "wallet",
+          });
+        } catch (err) {
+          setErrorMsg(err instanceof Error ? err.message : "Không ghi được khoản gia hạn.");
+          return;
+        }
       }
       paySubscription(persona.user_id, sub, SIM_TODAY);
       sync();

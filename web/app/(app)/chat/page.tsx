@@ -8,9 +8,7 @@ import { PinPad } from "@/components/PinPad";
 import { Badge, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import {
-  addManualTransaction,
   addSimulatedPiggy,
-  deleteTransaction,
   recordInstallment,
   removeSimulatedPiggy,
 } from "@/lib/actions";
@@ -34,7 +32,8 @@ import {
 } from "@/lib/api";
 import { CATEGORY_LABEL } from "@/lib/categories";
 import { loadTransactions } from "@/lib/data";
-import { formatVND, SIM_TODAY } from "@/lib/format";
+import { removeRecord, saveRecord } from "@/lib/records";
+import { formatVND } from "@/lib/format";
 import { usePersona } from "@/lib/session";
 import type { Category } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
@@ -266,26 +265,33 @@ export default function ChatPage() {
     });
   }
 
-  function handleRecordQuickTx(turnId: string, draft: QuickExpenseDraft) {
+  async function handleRecordQuickTx(turnId: string, draft: QuickExpenseDraft) {
     const signed = draft.kind === "income" ? draft.amount : -draft.amount;
-    const created = addManualTransaction(persona.user_id, {
-      ts: `${SIM_TODAY}T12:30:00+07:00`,
-      amount: signed,
-      category: draft.category,
-      counterparty: draft.counterparty,
-      counterparty_type: draft.kind === "income" ? "employer" : "merchant",
-      note: "Ghi nhanh qua AI Chat",
-    });
+    setActionErr(null);
+    let txId: string;
+    try {
+      txId = await saveRecord(persona.user_id, {
+        amount: signed,
+        category: draft.category,
+        counterparty: draft.counterparty,
+        note: "Ghi nhanh qua AI Chat",
+        // Như tài khoản tự tạo (lưu trong trình duyệt): ghi nhanh luôn tính vào số dư ví
+        source: "wallet",
+      });
+    } catch (err) {
+      setActionErr(err instanceof Error ? err.message : "Không ghi được giao dịch.");
+      return;
+    }
     setMessages((prev) =>
       prev.map((m) =>
         m.id === turnId && m.quickDraft
-          ? { ...m, quickDraft: { ...m.quickDraft, recordedTxId: created.tx_id } }
+          ? { ...m, quickDraft: { ...m.quickDraft, recordedTxId: txId } }
           : m,
       ),
     );
     setUndoBanner({
       kind: "tx",
-      targetId: created.tx_id,
+      targetId: txId,
       label: `Đã ghi ${draft.counterparty} ${formatVND(draft.amount)} (Mức A)`,
       secondsLeft: 10,
     });
@@ -297,7 +303,9 @@ export default function ChatPage() {
       removeSimulatedPiggy(persona.user_id, undoBanner.targetId);
       setConfirmedNote("Đã hoàn tác việc tạo heo đất.");
     } else {
-      deleteTransaction(persona.user_id, undoBanner.targetId);
+      removeRecord(persona.user_id, undoBanner.targetId).catch(() =>
+        setActionErr("Không hoàn tác được, bạn xóa ở màn Giao dịch nhé."),
+      );
       setConfirmedNote("Đã hoàn tác giao dịch vừa ghi.");
     }
     setUndoBanner(null);
