@@ -55,6 +55,7 @@ export interface OptimizationSummary {
   savingsAmount: number;
   savingsRatePct: number;
   savingsGrade: "Tốt" | "Trung bình" | "Cần cải thiện";
+  isBudgetOptimal: boolean;
   allocation: {
     needs: number; // 50%
     wants: number; // 30%
@@ -256,42 +257,60 @@ export function evaluateSavingsAndAllocation(
 
   const breakdown = computeCategoryBreakdown(txs);
   const discretionary: Category[] = ["shopping", "entertainment", "food", "p2p_out"];
-  const cutSuggestions = breakdown
-    .filter((b) => discretionary.includes(b.category) && b.total > 0)
-    .slice(0, 3)
-    .map((b) => {
-      const rate = b.category === "shopping" || b.category === "entertainment" ? 0.25 : 0.15;
-      const cutAmount = Math.round((b.total * rate) / 10_000) * 10_000;
-      const tip =
-        b.category === "shopping"
-          ? "Áp dụng quy tắc chờ 48 giờ trước khi đặt mua các món không cấp thiết."
-          : b.category === "entertainment"
-            ? "Đặt hạn mức cố định cho giải trí mỗi tuần thay vì chi theo cảm hứng."
-            : b.category === "food"
-              ? "Tự nấu hoặc mang nước 3–4 buổi/tuần để giảm chi ăn ngoài."
-              : "Rà soát lại các khoản chuyển khoản nhỏ lẻ trong tháng.";
-      return {
-        label: b.label,
-        current: b.total,
-        cutAmount: Math.max(cutAmount, 20_000),
-        tip,
-      };
-    });
+  const wantCategories: Category[] = ["shopping", "entertainment", "p2p_out"];
+  const wantsSpent = breakdown
+    .filter((b) => wantCategories.includes(b.category))
+    .reduce((sum, b) => sum + b.total, 0);
 
-  const adjustments: BudgetAdjustment[] = breakdown.slice(0, 4).map((b) => {
-    const isWant = discretionary.includes(b.category);
-    const suggested = isWant
-      ? Math.max(50_000, Math.round((b.total * 0.85) / 50_000) * 50_000)
-      : Math.max(50_000, Math.round((b.total * 1.05) / 50_000) * 50_000);
-    return {
-      categoryLabel: b.label,
-      actual: b.total,
-      suggested,
-      reason: isWant
-        ? "Giảm 15% so với mức chi hiện tại để tăng phần tiết kiệm."
-        : "Giữ thêm 5% đệm an toàn cho chi phí thiết yếu.",
-    };
-  });
+  // Ngân sách đã tối ưu nếu tiết kiệm >= 20%, tổng chi <= 80% thu nhập, và chi không thiết yếu <= 30%
+  const isBudgetOptimal =
+    savingsRatePct >= 20 &&
+    monthExpense <= monthlyIncome * 0.8 &&
+    wantsSpent <= allocation.wants;
+
+  const cutSuggestions = isBudgetOptimal
+    ? []
+    : breakdown
+        .filter((b) => discretionary.includes(b.category) && b.total > 0)
+        .slice(0, 3)
+        .map((b) => {
+          const rate = b.category === "shopping" || b.category === "entertainment" ? 0.25 : 0.15;
+          const cutAmount = Math.round((b.total * rate) / 10_000) * 10_000;
+          const tip =
+            b.category === "shopping"
+              ? "Áp dụng quy tắc chờ 48 giờ trước khi đặt mua các món không cấp thiết."
+              : b.category === "entertainment"
+                ? "Đặt hạn mức cố định cho giải trí mỗi tuần thay vì chi theo cảm hứng."
+                : b.category === "food"
+                  ? "Tự nấu hoặc mang nước 3–4 buổi/tuần để giảm chi ăn ngoài."
+                  : "Rà soát lại các khoản chuyển khoản nhỏ lẻ trong tháng.";
+          return {
+            label: b.label,
+            current: b.total,
+            cutAmount: Math.max(cutAmount, 20_000),
+            tip,
+          };
+        });
+
+  const adjustments: BudgetAdjustment[] = isBudgetOptimal
+    ? []
+    : breakdown
+        .slice(0, 4)
+        .map((b) => {
+          const isWant = discretionary.includes(b.category);
+          const suggested = isWant
+            ? Math.max(50_000, Math.round((b.total * 0.85) / 50_000) * 50_000)
+            : Math.max(50_000, Math.round((b.total * 1.05) / 50_000) * 50_000);
+          return {
+            categoryLabel: b.label,
+            actual: b.total,
+            suggested,
+            reason: isWant
+              ? "Giảm 15% so với mức chi hiện tại để tăng phần tiết kiệm."
+              : "Giữ thêm 5% đệm an toàn cho chi phí thiết yếu.",
+          };
+        })
+        .filter((adj) => Math.abs(adj.suggested - adj.actual) >= 50_000);
 
   const habitTips: string[] = [];
   if (smallExpenseCount >= 3) {
@@ -324,6 +343,7 @@ export function evaluateSavingsAndAllocation(
     savingsAmount,
     savingsRatePct,
     savingsGrade,
+    isBudgetOptimal,
     allocation,
     cutSuggestions,
     adjustments,
@@ -377,4 +397,92 @@ export function computeHealthScore(txs: Transaction[]): FinancialHealthScore {
       { label: "Kỷ luật heo đất", score: habitPts, max: 25 },
     ],
   };
+}
+
+export interface DetectedSubscription {
+  key: string;
+  name: string;
+  avgAmount: number;
+  monthsCount: number;
+  category: string;
+  estimatedNextDate: string;
+}
+
+/** Tự động phát hiện các khoản chi định kỳ lặp lại từ lịch sử giao dịch (≥ 2 tháng khác nhau). */
+export function detectRecurringSubscriptions(
+  txs: Transaction[],
+): DetectedSubscription[] {
+  const groups = new Map<
+    string,
+    {
+      name: string;
+      months: Set<string>;
+      amounts: number[];
+      latestTs: string;
+      category: Category;
+    }
+  >();
+
+  for (const tx of txs) {
+    if (!isExpense(tx)) continue;
+    if (
+      tx.category === "food" ||
+      tx.category === "transport" ||
+      tx.category === "p2p_out"
+    ) {
+      continue;
+    }
+    const norm = tx.counterparty.trim().toLowerCase();
+    if (!norm) continue;
+    const mo = tx.ts.slice(0, 7);
+    const entry = groups.get(norm) ?? {
+      name: tx.counterparty.trim(),
+      months: new Set<string>(),
+      amounts: [],
+      latestTs: tx.ts,
+      category: tx.category,
+    };
+    entry.months.add(mo);
+    entry.amounts.push(Math.abs(tx.amount));
+    if (tx.ts > entry.latestTs) entry.latestTs = tx.ts;
+    groups.set(norm, entry);
+  }
+
+  const detected: DetectedSubscription[] = [];
+  for (const [key, g] of groups.entries()) {
+    if (g.months.size < 2) continue;
+    const avg =
+      Math.round(
+        g.amounts.reduce((s, a) => s + a, 0) / g.amounts.length / 1000,
+      ) * 1000;
+    if (avg < 10_000) continue;
+
+    const lastDate = new Date(`${g.latestTs.slice(0, 10)}T00:00:00Z`);
+    if (!Number.isNaN(lastDate.getTime())) {
+      lastDate.setUTCMonth(lastDate.getUTCMonth() + 1);
+    }
+    const estimatedNextDate = !Number.isNaN(lastDate.getTime())
+      ? lastDate.toISOString().slice(0, 10)
+      : SIM_TODAY;
+
+    const catLabel =
+      g.category === "bill_phone"
+        ? "Viễn thông"
+        : g.category === "entertainment"
+          ? "Giải trí"
+          : g.category === "tuition"
+            ? "Học tập"
+            : "Tiện ích";
+
+    detected.push({
+      key,
+      name: g.name,
+      avgAmount: avg,
+      monthsCount: g.months.size,
+      category: catLabel,
+      estimatedNextDate,
+    });
+  }
+
+  return detected.sort((a, b) => b.avgAmount - a.avgAmount);
 }

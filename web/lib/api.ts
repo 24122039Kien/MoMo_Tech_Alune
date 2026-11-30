@@ -372,13 +372,18 @@ export function sendChat(
 export function checkScam(
   text: string,
   extra?: { recipientName?: string; recipientAccount?: string; amount?: number },
+  userId?: string,
 ): Promise<ScamResult> {
-  return apiPost<ScamResult>("/api/scam/check", {
-    text,
-    recipient_name: extra?.recipientName ?? null,
-    recipient_account: extra?.recipientAccount ?? null,
-    amount: extra?.amount ?? null,
-  });
+  return apiPost<ScamResult>(
+    "/api/scam/check",
+    {
+      text,
+      recipient_name: extra?.recipientName ?? null,
+      recipient_account: extra?.recipientAccount ?? null,
+      amount: extra?.amount ?? null,
+    },
+    userId,
+  );
 }
 
 export function createPurchasePlan(

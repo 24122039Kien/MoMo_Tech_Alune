@@ -109,11 +109,15 @@ export default function TransferPage() {
     setChecking(true);
     try {
       // Quét trước: chỉ gửi nội dung người dùng nhập (không tự gắn "chuyển vào STK"), rồi mới tạo lệnh
-      const scam = await checkScam(note.trim(), {
-        recipientName: recipientName.trim(),
-        recipientAccount: recipientAccount.trim(),
-        amount: Math.round(numeric),
-      });
+      const scam = await checkScam(
+        note.trim(),
+        {
+          recipientName: recipientName.trim(),
+          recipientAccount: recipientAccount.trim(),
+          amount: Math.round(numeric),
+        },
+        persona.user_id,
+      );
       const action = await createTransfer(persona.user_id, {
         amount: Math.round(numeric),
         recipient_name: recipientName.trim(),
@@ -374,25 +378,55 @@ export default function TransferPage() {
             </Badge>
           </div>
 
-          <p className="mt-2 text-[13px] text-ink">{review.scam.advice_vi}</p>
+          {!(review.level === "D" && review.scam.risk === "low") ? (
+            <p className="mt-2 text-[13px] text-ink">
+              {review.scam.check_id === "sc_empty"
+                ? "Chưa phát hiện dấu hiệu rủi ro. Vui lòng kiểm tra kỹ thông tin người nhận trước khi xác nhận bằng PIN."
+                : review.scam.advice_vi}
+            </p>
+          ) : null}
+
+          {/* Lý do cụ thể từ hệ thống kiểm soát rủi ro (server policy) */}
+          {review.action.reasons_vi && review.action.reasons_vi.length > 0 ? (
+            <div className="mt-2.5 rounded-[12px] border border-danger/25 bg-white p-3">
+              <p className="text-[12px] font-bold text-ink">
+                {review.level === "D"
+                  ? "Lý do cụ thể giao dịch bị chặn:"
+                  : "Lý do cần xác nhận thêm:"}
+              </p>
+              <ul className="mt-1.5 flex flex-col gap-1 text-[12px] text-body">
+                {review.action.reasons_vi.map((reason, idx) => (
+                  <li key={idx} className="flex items-start gap-1.5">
+                    <span className="font-bold text-danger">•</span>
+                    <span>{reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
 
           {review.scam.signals.length > 0 ? (
-            <ul className="mt-2.5 flex flex-col gap-1.5">
-              {review.scam.signals.map((sig, i) => (
-                <li
-                  key={`${sig.code}_${i}`}
-                  className="rounded-[10px] border border-danger/20 bg-white px-3 py-2 text-[12px]"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-danger">“{sig.quote}”</span>
-                    <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[10px] font-medium text-muted border border-hairline">
-                      {sig.source === "llm" ? "AI phát hiện" : "Quy tắc"}
-                    </span>
-                  </div>
-                  <p className="mt-0.5 text-body">{sig.reason_vi}</p>
-                </li>
-              ))}
-            </ul>
+            <div className="mt-2.5">
+              <p className="mb-1.5 text-[12px] font-bold text-danger">
+                Dấu hiệu phát hiện trong nội dung:
+              </p>
+              <ul className="flex flex-col gap-1.5">
+                {review.scam.signals.map((sig, i) => (
+                  <li
+                    key={`${sig.code}_${i}`}
+                    className="rounded-[10px] border border-danger/20 bg-white px-3 py-2 text-[12px]"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-semibold text-danger">“{sig.quote}”</span>
+                      <span className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[10px] font-medium text-muted border border-hairline">
+                        {sig.source === "llm" ? "AI phát hiện" : "Quy tắc"}
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-body">{sig.reason_vi}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
           ) : null}
 
           {review.level === "D" ? (

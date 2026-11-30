@@ -423,6 +423,39 @@ export function WalletScreen() {
               hidden={hideBalance}
               onToggleHidden={() => setHideBalance((v) => !v)}
             />
+
+            {/* Thanh thao tác nhanh nổi bật bên ngoài */}
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href="/transfer"
+                className="flex items-center justify-center gap-1.5 rounded-[16px] bg-rose px-3 py-3 text-[13px] font-bold text-white shadow-sm transition-transform active:scale-[0.98]"
+              >
+                <span aria-hidden>💸</span>
+                <span>Chuyển tiền</span>
+              </Link>
+              <Link
+                href="/subscriptions"
+                className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-3 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
+              >
+                <span aria-hidden>🔄</span>
+                <span>Đăng ký định kỳ</span>
+              </Link>
+              <Link
+                href="/goal"
+                className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-2.5 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
+              >
+                <span aria-hidden>🐷</span>
+                <span>Heo đất</span>
+              </Link>
+              <Link
+                href="/plan?tab=scam"
+                className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-2.5 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
+              >
+                <span aria-hidden>🛡️</span>
+                <span>Quét lừa đảo</span>
+              </Link>
+            </div>
+
             <SummaryCards
               income={stats.income}
               expense={stats.expense}
