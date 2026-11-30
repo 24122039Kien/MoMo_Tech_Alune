@@ -147,7 +147,21 @@ function TotalAssetsCard({
       <p className="mt-1 font-display text-[32px] font-bold leading-tight tabular-nums text-ink">
         {hidden ? "•••••••• đ" : formatVND(total)}
       </p>
-      <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-0.5 text-[12px] font-medium text-success">
+      <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-[14px] bg-canvas px-3 py-2 text-[12px]">
+        <div>
+          <p className="text-[11px] text-muted">Số dư ví khả dụng</p>
+          <p className="font-bold tabular-nums text-rose-deep">
+            {hidden ? "••••••" : formatVND(balance)}
+          </p>
+        </div>
+        <div className="border-l border-hairline pl-2.5">
+          <p className="text-[11px] text-muted">Đang trong heo đất</p>
+          <p className="font-bold tabular-nums text-ink">
+            {hidden ? "••••••" : formatVND(piggyTotal)}
+          </p>
+        </div>
+      </div>
+      <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-0.5 text-[12px] font-medium text-success">
         {sign}{parseFloat(momPct.toFixed(1))}%
         <span className="font-normal text-muted">So với tháng trước</span>
       </span>
@@ -518,8 +532,8 @@ export function WalletScreen() {
                 </p>
                 <p className="mt-1 text-[11px] text-muted">
                   {hideBalance
-                    ? `Trong ${wallet.data.safe_to_spend.days} ngày tới.`
-                    : `(Số dư ${formatVND(wallet.data.safe_to_spend.balance)} − hóa đơn đến hạn ${formatVND(wallet.data.safe_to_spend.bills_total)}) ÷ ${wallet.data.safe_to_spend.days} ngày, đến ${formatDayMonth(wallet.data.safe_to_spend.until)}.`}
+                    ? `Trong ${wallet.data.safe_to_spend.days} ngày tới (giữ lại 20% dự phòng).`
+                    : `80% × (Ví khả dụng ${formatVND(wallet.data.safe_to_spend.balance)} − hóa đơn ${formatVND(wallet.data.safe_to_spend.bills_total)}) ÷ ${wallet.data.safe_to_spend.days} ngày (giữ lại 20% dự phòng).`}
                 </p>
               </section>
             ) : null}

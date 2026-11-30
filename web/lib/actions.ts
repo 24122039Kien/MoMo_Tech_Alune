@@ -727,10 +727,27 @@ export function applyLocalPiggies(userId: string, server: Wallet): Wallet {
   ]
     .filter((p) => !deletedPiggies.has(p.piggy_id))
     .map((p) => ({ ...p, ...overlay.piggyEdits[p.piggy_id] }));
+  const updatedBalance = Math.max(0, server.balance + totalWithdrawn);
+  const updatedSafe = server.safe_to_spend
+    ? (() => {
+        const days = Math.max(server.safe_to_spend.days, 14);
+        const bills = server.safe_to_spend.bills_total;
+        const spendable = Math.max(0, Math.floor((updatedBalance - bills) * 0.8));
+        const per_day = Math.floor(spendable / days / 1000) * 1000;
+        return {
+          ...server.safe_to_spend,
+          days,
+          balance: updatedBalance,
+          per_day,
+        };
+      })()
+    : server.safe_to_spend;
+
   return {
     ...server,
-    balance: Math.max(0, server.balance + totalWithdrawn),
+    balance: updatedBalance,
     piggybanks,
+    safe_to_spend: updatedSafe,
   };
 }
 
