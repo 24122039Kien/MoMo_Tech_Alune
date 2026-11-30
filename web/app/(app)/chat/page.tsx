@@ -792,23 +792,6 @@ export default function ChatPage() {
                           </details>
                         ) : null}
 
-                        {/* Meta info (chỉ hiện khi backend trả dữ liệu debug, tránh hiện 0ms ở prod) */}
-                        {turn.response?.meta &&
-                        (turn.response.meta.tools_called.length > 0 ||
-                          turn.response.meta.latency_ms > 0) ? (
-                          <p className="mt-2.5 text-[10px] text-muted">
-                            {turn.response.meta.tools_called.length > 0
-                              ? `Công cụ: ${turn.response.meta.tools_called.join(", ")}`
-                              : ""}
-                            {turn.response.meta.tools_called.length > 0 &&
-                            turn.response.meta.latency_ms > 0
-                              ? " · "
-                              : ""}
-                            {turn.response.meta.latency_ms > 0
-                              ? `${turn.response.meta.latency_ms}ms`
-                              : ""}
-                          </p>
-                        ) : null}
                       </>
                     )}
                   </div>
