@@ -13,6 +13,7 @@ import uuid
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger("alune.errors")
 
@@ -58,6 +59,12 @@ def _body(code: str, message_vi: str, request_id: str) -> dict:
     return {"error": {"code": code, "message_vi": message_vi, "request_id": request_id}}
 
 
+_HTTP_ERRORS = {
+    404: ("not_found", "Không tìm thấy đường dẫn này."),
+    405: ("method_not_allowed", "Phương thức này không được hỗ trợ."),
+}
+
+
 def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
@@ -69,6 +76,19 @@ def install_error_handlers(app: FastAPI) -> None:
         body = _body("invalid_request", "Dữ liệu gửi lên chưa hợp lệ.", request_id)
         body["error"]["fields"] = fields
         return JSONResponse(status_code=422, content=body)
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
+        """404, 405... from the framework, in the same shape as every other error."""
+        request_id = uuid.uuid4().hex[:12]
+        code, message = _HTTP_ERRORS.get(
+            exc.status_code, ("http_error", "Yêu cầu không thực hiện được.")
+        )
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=_body(code, message, request_id),
+            headers=getattr(exc, "headers", None),
+        )
 
     @app.exception_handler(AluneError)
     async def expected(request: Request, exc: AluneError) -> JSONResponse:

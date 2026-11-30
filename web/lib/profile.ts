@@ -46,13 +46,79 @@ export const GOAL_OPTIONS = [
   "Xây dựng quỹ khẩn cấp",
 ] as const;
 
+/** Mật khẩu đã băm (PBKDF2-SHA256), không bao giờ lưu nguyên văn. */
+export interface PasswordHash {
+  salt: string; // base64
+  hash: string; // base64
+}
+
 export interface RegisteredUser {
   persona_id: string;
   user_id: string;
   username: string;
-  password: string;
+  password_hash?: PasswordHash;
+  /** Bản cũ lưu nguyên văn: tự chuyển sang `password_hash` ở lần đăng nhập đúng kế tiếp. */
+  password?: string;
   created_at: string;
 }
+
+/**
+ * Bản demo chỉ dùng 3 tài khoản mẫu: backend chỉ có dữ liệu của An, Bình, Chi, nên trợ lý AI,
+ * Scam Guard và chuyển tiền không chạy được với tài khoản tự tạo. Đặt `true` khi backend hỗ
+ * trợ tài khoản mới.
+ */
+export const ALLOW_SIGN_UP = false;
+export const DEMO_PASSWORD = "123456";
+const SIGN_UP_CLOSED =
+  "Bản demo chỉ dùng 3 tài khoản mẫu (An, Bình, Chi). Bạn chọn một tài khoản ở bên dưới nhé.";
+
+// ── Mật khẩu: chỉ là mật khẩu mô phỏng chạy trên trình duyệt, nhưng vẫn không lưu nguyên
+// văn, vì người dùng có thể gõ mật khẩu thật họ hay dùng.
+const PBKDF2_ITERATIONS = 100_000;
+
+function toBase64(bytes: Uint8Array): string {
+  return btoa(String.fromCharCode(...bytes));
+}
+
+function fromBase64(text: string): Uint8Array {
+  return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+}
+
+function subtleCrypto(): SubtleCrypto | null {
+  // WebCrypto chỉ có trên HTTPS hoặc localhost
+  return typeof window !== "undefined" && window.crypto?.subtle ? window.crypto.subtle : null;
+}
+
+async function derive(password: string, salt: Uint8Array): Promise<string> {
+  const subtle = subtleCrypto();
+  if (!subtle) throw new Error("no-webcrypto");
+  const key = await subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, [
+    "deriveBits",
+  ]);
+  const bits = await subtle.deriveBits(
+    { name: "PBKDF2", hash: "SHA-256", salt: salt as BufferSource, iterations: PBKDF2_ITERATIONS },
+    key,
+    256,
+  );
+  return toBase64(new Uint8Array(bits));
+}
+
+async function hashPassword(password: string): Promise<PasswordHash> {
+  const salt = window.crypto.getRandomValues(new Uint8Array(16));
+  return { salt: toBase64(salt), hash: await derive(password, salt) };
+}
+
+async function passwordMatches(
+  password: string,
+  stored: PasswordHash | string | undefined,
+  fallback?: string,
+): Promise<boolean> {
+  if (stored === undefined) return fallback !== undefined && password === fallback;
+  if (typeof stored === "string") return password === stored; // bản cũ, sẽ được băm lại
+  return (await derive(password, fromBase64(stored.salt))) === stored.hash;
+}
+
+const NO_WEBCRYPTO = "Trình duyệt chưa hỗ trợ mã hóa mật khẩu (cần mở trang qua HTTPS).";
 
 export interface UserProfile {
   onboarded: boolean;
@@ -78,35 +144,8 @@ export interface UserProfile {
 const USERS_KEY = "alune.users";
 const PROFILES_KEY = "alune.profiles";
 const PASSWORDS_KEY = "alune.passwords";
-const PINS_KEY = "alune.pins";
-
-export const DEFAULT_PIN = "123456";
-
-export function getUserPin(personaId: string): string {
-  const pins = readJson<Record<string, string>>(PINS_KEY, {});
-  return pins[personaId] ?? DEFAULT_PIN;
-}
-
-export function verifyUserPin(personaId: string, pin: string): boolean {
-  return pin.trim() === getUserPin(personaId);
-}
-
-export function changeUserPin(
-  personaId: string,
-  currentPin: string,
-  newPin: string,
-): { ok: true } | { ok: false; error: string } {
-  if (!verifyUserPin(personaId, currentPin)) {
-    return { ok: false, error: "Mã PIN hiện tại không đúng." };
-  }
-  if (!/^\d{6}$/.test(newPin.trim())) {
-    return { ok: false, error: "Mã PIN mới phải gồm đúng 6 chữ số." };
-  }
-  const pins = readJson<Record<string, string>>(PINS_KEY, {});
-  pins[personaId] = newPin.trim();
-  writeJson(PINS_KEY, pins);
-  return { ok: true };
-}
+// PIN xác nhận giao dịch nằm ở server (/api/session/pin, băm scrypt, khóa khi sai nhiều lần),
+// không lưu trên trình duyệt.
 
 const DEMO_ACCOUNT_MAP: Record<string, string> = {
   an: "p_an",
@@ -228,14 +267,22 @@ export function getRegisteredUsers(): RegisteredUser[] {
   return readJson<RegisteredUser[]>(USERS_KEY, []);
 }
 
-export function getDemoPasswords(): Record<string, string> {
-  return readJson<Record<string, string>>(PASSWORDS_KEY, {});
+function getDemoPasswords(): Record<string, PasswordHash | string> {
+  return readJson<Record<string, PasswordHash | string>>(PASSWORDS_KEY, {});
 }
 
-export function registerAccount(
+/** Tài khoản demo còn dùng mật khẩu mặc định (để điền sẵn ở màn đăng nhập). */
+export function isDefaultDemoPassword(personaId: string): boolean {
+  return getDemoPasswords()[personaId] === undefined;
+}
+
+export async function registerAccount(
   usernameInput: string,
   password: string,
-): { ok: true; user: RegisteredUser } | { ok: false; error: string } {
+): Promise<{ ok: true; user: RegisteredUser } | { ok: false; error: string }> {
+  if (!ALLOW_SIGN_UP) {
+    return { ok: false, error: SIGN_UP_CLOSED };
+  }
   const username = usernameInput.trim();
   const normalized = username.toLowerCase();
 
@@ -255,12 +302,18 @@ export function registerAccount(
     return { ok: false, error: "Tài khoản này đã được đăng ký trước đó." };
   }
 
+  let password_hash: PasswordHash;
+  try {
+    password_hash = await hashPassword(password);
+  } catch {
+    return { ok: false, error: NO_WEBCRYPTO };
+  }
   const slug = `${Date.now().toString(36)}`;
   const user: RegisteredUser = {
     persona_id: `p_user_${slug}`,
     user_id: `u_user_${slug}`,
     username,
-    password,
+    password_hash,
     created_at: new Date().toISOString(),
   };
 
@@ -273,73 +326,96 @@ export function registerAccount(
   return { ok: true, user };
 }
 
-export function authenticateAccount(
+const WRONG_PASSWORD = "Mật khẩu chưa đúng. Bạn có thể bấm 'Quên mật khẩu?' để đặt lại.";
+
+export async function authenticateAccount(
   accountInput: string,
   password: string,
-): { ok: true; personaId: string } | { ok: false; error: string } {
+): Promise<{ ok: true; personaId: string } | { ok: false; error: string }> {
   const key = accountInput.trim().toLowerCase();
   if (!key) {
     return { ok: false, error: "Vui lòng nhập tài khoản." };
   }
 
-  // 1. Kiểm tra tài khoản demo
-  const demoId = DEMO_ACCOUNT_MAP[key];
-  if (demoId) {
-    const saved = getDemoPasswords();
-    const expected = saved[demoId] ?? "123456";
-    if (password !== expected) {
+  try {
+    // 1. Tài khoản demo: mật khẩu mặc định DEMO_PASSWORD cho tới khi được đặt lại
+    const demoId = DEMO_ACCOUNT_MAP[key];
+    if (demoId) {
+      const saved = getDemoPasswords();
+      if (!(await passwordMatches(password, saved[demoId], DEMO_PASSWORD))) {
+        return { ok: false, error: WRONG_PASSWORD };
+      }
+      if (typeof saved[demoId] === "string") {
+        saved[demoId] = await hashPassword(password); // bản cũ nguyên văn: băm lại
+        writeJson(PASSWORDS_KEY, saved);
+      }
+      return { ok: true, personaId: demoId };
+    }
+
+    // 2. Tài khoản tự tạo (chỉ khi bật đăng ký)
+    if (!ALLOW_SIGN_UP) {
+      return { ok: false, error: SIGN_UP_CLOSED };
+    }
+    const users = getRegisteredUsers();
+    const idx = users.findIndex(
+      (u) => u.username.toLowerCase() === key || u.persona_id.toLowerCase() === key,
+    );
+    if (idx === -1) {
       return {
         ok: false,
-        error: "Mật khẩu chưa đúng. Bạn có thể bấm 'Quên mật khẩu?' để đặt lại.",
+        error: "Không tìm thấy tài khoản. Bạn có thể bấm 'Tạo tài khoản' để đăng ký mới.",
       };
     }
-    return { ok: true, personaId: demoId };
+    const found = users[idx];
+    if (!(await passwordMatches(password, found.password_hash ?? found.password))) {
+      return { ok: false, error: WRONG_PASSWORD };
+    }
+    if (found.password !== undefined) {
+      const { password: _plain, ...rest } = found; // bỏ bản nguyên văn cũ
+      void _plain;
+      users[idx] = { ...rest, password_hash: await hashPassword(password) };
+      writeJson(USERS_KEY, users);
+    }
+    return { ok: true, personaId: found.persona_id };
+  } catch {
+    return { ok: false, error: NO_WEBCRYPTO };
   }
-
-  // 2. Kiểm tra tài khoản tự tạo
-  const users = getRegisteredUsers();
-  const found = users.find(
-    (u) => u.username.toLowerCase() === key || u.persona_id.toLowerCase() === key,
-  );
-  if (!found) {
-    return {
-      ok: false,
-      error: "Không tìm thấy tài khoản. Bạn có thể bấm 'Tạo tài khoản' để đăng ký mới.",
-    };
-  }
-  if (found.password !== password) {
-    return {
-      ok: false,
-      error: "Mật khẩu chưa đúng. Bạn có thể bấm 'Quên mật khẩu?' để đặt lại.",
-    };
-  }
-  return { ok: true, personaId: found.persona_id };
 }
 
-export function resetAccountPassword(
+export async function resetAccountPassword(
   accountInput: string,
   newPassword: string,
-): { ok: true; label: string } | { ok: false; error: string } {
+): Promise<{ ok: true; label: string } | { ok: false; error: string }> {
   const key = accountInput.trim().toLowerCase();
   if (newPassword.length < 4) {
     return { ok: false, error: "Mật khẩu mới cần ít nhất 4 ký tự." };
   }
+  let hashed: PasswordHash;
+  try {
+    hashed = await hashPassword(newPassword);
+  } catch {
+    return { ok: false, error: NO_WEBCRYPTO };
+  }
 
   const demoId = DEMO_ACCOUNT_MAP[key];
   if (demoId) {
     const saved = getDemoPasswords();
-    saved[demoId] = newPassword;
+    saved[demoId] = hashed;
     writeJson(PASSWORDS_KEY, saved);
     return { ok: true, label: accountInput.trim() };
   }
 
+  if (!ALLOW_SIGN_UP) {
+    return { ok: false, error: SIGN_UP_CLOSED };
+  }
   const users = getRegisteredUsers();
   const idx = users.findIndex((u) => u.username.toLowerCase() === key);
   if (idx === -1) {
     return { ok: false, error: "Không tìm thấy tài khoản này." };
   }
-
-  users[idx] = { ...users[idx], password: newPassword };
+  const { password: _plain, ...rest } = users[idx];
+  void _plain;
+  users[idx] = { ...rest, password_hash: hashed };
   writeJson(USERS_KEY, users);
   return { ok: true, label: users[idx].username };
 }
