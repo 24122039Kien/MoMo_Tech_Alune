@@ -45,7 +45,9 @@ EMPTY_SCAM_RESULT = ScamResult(
     risk="low",
     score=0.0,
     scam_type="none",
-    advice_vi="Vui lòng nhập nội dung tin nhắn hoặc thông tin cần kiểm tra.",
+    advice_vi=(
+        "Chưa thấy dấu hiệu lừa đảo rõ ràng, nhưng vẫn kiểm tra kỹ người nhận trước khi chuyển."
+    ),
 )
 
 
@@ -140,7 +142,7 @@ async def scam_check(
     ctx: CurrentSession,
     db: DbSession,
 ) -> ScamResult:
-    text = body.text or " ".join(x for x in (body.recipient_name, body.recipient_account) if x)
+    text = (body.text or "").strip()  # only the message: names gave false positives
     if not text.strip():
         return EMPTY_SCAM_RESULT  # the web app shows this as a hint, not an error
     found = await run_in_threadpool(guard.scam_check, text)
@@ -341,7 +343,7 @@ async def _scan_with_gemini(
 
 
 @router.post("/receipt/scan", response_model=ReceiptScanResponse)
-async def scan_receipt(req: ReceiptScanRequest) -> ReceiptScanResponse:
+async def scan_receipt(req: ReceiptScanRequest, ctx: CurrentSession) -> ReceiptScanResponse:
     # Cắt bỏ tiền tố data:image/...;base64, nếu client gửi kèm
     raw_b64 = req.image_base64.split(",", 1)[-1].strip()
     api_key = _first_gemini_key()

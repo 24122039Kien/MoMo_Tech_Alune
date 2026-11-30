@@ -947,15 +947,33 @@
         ],
         "summary": "Scan Receipt",
         "operationId": "scan_receipt_api_receipt_scan_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReceiptScanRequest"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {

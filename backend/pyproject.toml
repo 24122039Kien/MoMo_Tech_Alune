@@ -19,6 +19,8 @@ dependencies = [
     "sqlalchemy>=2.0",
     "alembic>=1.13",
     "psycopg[binary]>=3.2",  # DATABASE_URL=postgresql+psycopg://... on the server
+    # Agent graph as a LangGraph StateGraph (alune/llm/graph/build.py)
+    "langgraph>=1.2,<1.3",
     # ML_IMPL=real: the credit model (alune/ml/scoring/credit.py)
     "numpy>=2.0",
     "lightgbm>=4.6",

@@ -1859,7 +1859,9 @@ export interface operations {
     scan_receipt_api_receipt_scan_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                authorization?: string | null;
+            };
             path?: never;
             cookie?: never;
         };
