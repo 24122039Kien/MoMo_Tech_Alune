@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { NotificationBell } from "@/components/NotificationBell";
+import { PinPad } from "@/components/PinPad";
 import { Badge, ProgressBar, SkeletonBlock } from "@/components/ui";
 import {
   addReminder,
@@ -21,9 +22,19 @@ import {
   type ReminderRepeat,
   type SessionOverlay,
 } from "@/lib/actions";
+import {
+  ApiError,
+  cancelAction,
+  confirmAction,
+  createPiggyDeposit,
+  getPinStatus,
+  resetSession,
+  setPin,
+  undoAction,
+  type PendingAction,
+} from "@/lib/api";
 import { loadWallet } from "@/lib/data";
 import { formatVND } from "@/lib/format";
-import { DEFAULT_PIN, verifyUserPin } from "@/lib/profile";
 import { usePersona } from "@/lib/session";
 import type { Persona } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
@@ -32,9 +43,13 @@ interface UndoAction {
   kind: "create" | "topup";
   piggyId: string;
   delta?: number;
+  serverActionId?: string;
   label: string;
   secondsLeft: number;
 }
+
+const PIN_ERRORS = new Set(["wrong_pin", "pin_locked", "pin_format", "pin_too_easy", "pin_not_set"]);
+const ACTION_ENDED = new Set(["expired", "blocked", "already_used", "needs_strong_confirm", "not_found"]);
 
 const WEEKDAY_ITEMS = [
   { value: 1, label: "T2" },
@@ -100,21 +115,35 @@ function GoalContent({ persona }: { persona: Persona }) {
   const [remOnceDate, setRemOnceDate] = useState<string>(() => todayLocalIso());
 
   // Confirm dialog state
-  const [confirmAction, setConfirmAction] = useState<
+  const [confirmActionState, setConfirmActionState] = useState<
     | { kind: "save_goal"; piggyId: string; name: string; amount: number }
+    | { kind: "complete_goal"; piggyId: string; name: string }
     | { kind: "delete_reminder"; id: string; title: string }
     | { kind: "reset_all" }
     | null
   >(null);
 
-  // PIN confirmation modal for Level B piggy actions (top-up > 200k or breaking piggy)
-  const [pinPrompt, setPinPrompt] = useState<
-    | { kind: "topup"; piggyId: string; name: string; amount: number }
-    | { kind: "complete"; piggyId: string; name: string }
-    | null
-  >(null);
-  const [pinInput, setPinInput] = useState("");
+  // Server PIN confirmation state for Level B piggy deposit (> 200k)
+  const [pendingTopup, setPendingTopup] = useState<{
+    piggyId: string;
+    name: string;
+    amount: number;
+    action: PendingAction;
+  } | null>(null);
+  const [pinMode, setPinMode] = useState<"set" | "verify" | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
+
+  const closePin = useCallback(() => {
+    setPinMode(null);
+    setPinError(null);
+    setPendingTopup((prev) => {
+      if (prev && prev.action.status === "pending") {
+        cancelAction(persona.user_id, prev.action.action_id).catch(() => undefined);
+      }
+      return null;
+    });
+  }, [persona.user_id]);
 
   useEffect(() => {
     if (!undo) return;
@@ -155,7 +184,7 @@ function GoalContent({ persona }: { persona: Persona }) {
     });
   }
 
-  function handleTopup(piggyId: string, name: string, amount = 100_000) {
+  async function handleTopup(piggyId: string, name: string, amount = 100_000) {
     if (wallet.status !== "ready" || amount > currentBalance) {
       setBalanceErr(
         `Số dư ví khả dụng không đủ (hiện còn ${formatVND(currentBalance)}).`,
@@ -163,21 +192,69 @@ function GoalContent({ persona }: { persona: Persona }) {
       return;
     }
     setBalanceErr(null);
-    if (amount > 200_000) {
-      setPinInput("");
+    try {
+      // Gọi /api/actions để server phân mức A (≤ 200k, có Hoàn tác 10s) hoặc mức B (> 200k, cần PIN)
+      const action = await createPiggyDeposit(persona.user_id, { amount });
+      if (action.status === "done") {
+        topupPiggy(persona.user_id, piggyId, amount, name);
+        syncAfterMutation();
+        setUndo({
+          kind: "topup",
+          piggyId,
+          delta: amount,
+          serverActionId: action.action_id,
+          label: `Đã nạp ${formatVND(amount)} vào "${name}" (Mức A)`,
+          secondsLeft: 10,
+        });
+        return;
+      }
+      const status = await getPinStatus(persona.user_id);
+      setPendingTopup({ piggyId, name, amount, action });
       setPinError(null);
-      setPinPrompt({ kind: "topup", piggyId, name, amount });
-      return;
+      setPinMode(status.pin_set ? "verify" : "set");
+    } catch (err) {
+      setBalanceErr(
+        err instanceof Error ? err.message : "Không kết nối được máy chủ nạp heo đất.",
+      );
     }
-    topupPiggy(persona.user_id, piggyId, amount, name);
-    syncAfterMutation();
-    setUndo({
-      kind: "topup",
-      piggyId,
-      delta: amount,
-      label: `Đã nạp ${formatVND(amount)} vào "${name}" (Mức A)`,
-      secondsLeft: 10,
-    });
+  }
+
+  async function handleConfirmPin(pin: string) {
+    if (!pendingTopup) return;
+    setPinBusy(true);
+    setPinError(null);
+    let pinIsSet = pinMode === "verify";
+    try {
+      if (!pinIsSet) {
+        await setPin(persona.user_id, pin);
+        pinIsSet = true;
+      }
+      const res = await confirmAction(persona.user_id, pendingTopup.action.action_id, { pin });
+      topupPiggy(persona.user_id, pendingTopup.piggyId, pendingTopup.amount, pendingTopup.name);
+      syncAfterMutation();
+      setNotice(
+        res.message_vi ||
+          `Đã xác thực PIN và nạp ${formatVND(pendingTopup.amount)} vào "${pendingTopup.name}" (Mức B).`,
+      );
+      setTimeout(() => setNotice(null), 4000);
+      setPendingTopup(null);
+      setPinMode(null);
+      setPinError(null);
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : undefined;
+      const message = err instanceof Error ? err.message : "Không kết nối được máy chủ.";
+      if (code && PIN_ERRORS.has(code)) {
+        setPinMode(pinIsSet ? "verify" : "set");
+        setPinError(message);
+      } else {
+        setPinMode(null);
+        setPinError(null);
+        setBalanceErr(message);
+        if (code && ACTION_ENDED.has(code)) setPendingTopup(null);
+      }
+    } finally {
+      setPinBusy(false);
+    }
   }
 
   function handleUndo() {
@@ -185,6 +262,9 @@ function GoalContent({ persona }: { persona: Persona }) {
     if (undo.kind === "create") {
       removeSimulatedPiggy(persona.user_id, undo.piggyId);
     } else if (undo.kind === "topup" && undo.delta) {
+      if (undo.serverActionId) {
+        undoAction(persona.user_id, undo.serverActionId).catch(() => undefined);
+      }
       topupPiggy(persona.user_id, undo.piggyId, -undo.delta);
     }
     syncAfterMutation();
@@ -202,7 +282,7 @@ function GoalContent({ persona }: { persona: Persona }) {
   function handleSaveEdit(piggyId: string) {
     const amt = Number(editAmount);
     if (!editName.trim() || !Number.isFinite(amt) || amt < 10_000) return;
-    setConfirmAction({
+    setConfirmActionState({
       kind: "save_goal",
       piggyId,
       name: editName.trim(),
@@ -263,73 +343,52 @@ function GoalContent({ persona }: { persona: Persona }) {
   }
 
   function executeConfirm() {
-    if (!confirmAction) return;
-    if (confirmAction.kind === "save_goal") {
+    if (!confirmActionState) return;
+    if (confirmActionState.kind === "save_goal") {
       updateSimulatedPiggy(
         persona.user_id,
-        confirmAction.piggyId,
-        confirmAction.name,
-        confirmAction.amount,
+        confirmActionState.piggyId,
+        confirmActionState.name,
+        confirmActionState.amount,
       );
       syncAfterMutation();
       setEditingId(null);
-      setNotice(`Đã cập nhật mục tiêu "${confirmAction.name}".`);
-    } else if (confirmAction.kind === "delete_reminder") {
-      deleteReminder(persona.user_id, confirmAction.id);
+      setNotice(`Đã cập nhật mục tiêu "${confirmActionState.name}".`);
+    } else if (confirmActionState.kind === "complete_goal") {
+      completePiggy(persona.user_id, confirmActionState.piggyId);
       syncAfterMutation();
-      setNotice(`Đã xóa nhắc nhở "${confirmAction.title}".`);
-    } else if (confirmAction.kind === "reset_all") {
+      setNotice(`🎉 Chúc mừng! Bạn đã hoàn thành mục tiêu "${confirmActionState.name}"!`);
+    } else if (confirmActionState.kind === "delete_reminder") {
+      deleteReminder(persona.user_id, confirmActionState.id);
+      syncAfterMutation();
+      setNotice(`Đã xóa nhắc nhở "${confirmActionState.title}".`);
+    } else if (confirmActionState.kind === "reset_all") {
       resetOverlay(persona.user_id);
+      resetSession(persona.user_id).catch(() => undefined);
       syncAfterMutation();
       setEditingId(null);
       setBalanceErr(null);
       setUndo(null);
       setNotice("Đã đặt lại toàn bộ dữ liệu mô phỏng về trạng thái gốc.");
     }
-    setConfirmAction(null);
-    setTimeout(() => setNotice(null), 3000);
+    setConfirmActionState(null);
+    setTimeout(() => setNotice(null), 3500);
   }
 
   function handleCustomTopup(piggyId: string, name: string) {
     const raw = customTopups[piggyId] ?? "";
     const amt = Number(raw);
     if (!Number.isFinite(amt) || amt < 1000) return;
-    handleTopup(piggyId, name, Math.round(amt));
+    void handleTopup(piggyId, name, Math.round(amt));
     setCustomTopups((prev) => ({ ...prev, [piggyId]: "" }));
   }
 
   function handleCompleteGoal(piggyId: string, name: string) {
-    setPinInput("");
-    setPinError(null);
-    setPinPrompt({ kind: "complete", piggyId, name });
-  }
-
-  function handleConfirmPin() {
-    if (!pinPrompt) return;
-    if (!verifyUserPin(persona.persona_id, pinInput)) {
-      setPinError(`Mã PIN không đúng (mặc định: ${DEFAULT_PIN}).`);
-      return;
-    }
-    if (pinPrompt.kind === "topup") {
-      topupPiggy(persona.user_id, pinPrompt.piggyId, pinPrompt.amount, pinPrompt.name);
-      syncAfterMutation();
-      setNotice(
-        `Đã xác thực PIN và nạp ${formatVND(pinPrompt.amount)} vào "${pinPrompt.name}" (Mức B).`,
-      );
-      setTimeout(() => setNotice(null), 4000);
-    } else {
-      completePiggy(persona.user_id, pinPrompt.piggyId);
-      syncAfterMutation();
-      setNotice(`🎉 Chúc mừng! Bạn đã hoàn thành mục tiêu "${pinPrompt.name}"!`);
-      setTimeout(() => setNotice(null), 5000);
-    }
-    setPinPrompt(null);
-    setPinInput("");
-    setPinError(null);
+    setConfirmActionState({ kind: "complete_goal", piggyId, name });
   }
 
   function handleReset() {
-    setConfirmAction({ kind: "reset_all" });
+    setConfirmActionState({ kind: "reset_all" });
   }
 
   return (
@@ -544,7 +603,7 @@ function GoalContent({ persona }: { persona: Persona }) {
                       <button
                         type="button"
                         onClick={() =>
-                          handleTopup(piggy.piggy_id, piggy.goal_name, 50_000)
+                          void handleTopup(piggy.piggy_id, piggy.goal_name, 50_000)
                         }
                         className="h-9 flex-1 rounded-full border border-hairline-strong bg-blush-50 text-[12px] font-semibold text-rose-deep"
                       >
@@ -553,7 +612,7 @@ function GoalContent({ persona }: { persona: Persona }) {
                       <button
                         type="button"
                         onClick={() =>
-                          handleTopup(piggy.piggy_id, piggy.goal_name, 100_000)
+                          void handleTopup(piggy.piggy_id, piggy.goal_name, 100_000)
                         }
                         className="h-9 flex-1 rounded-full bg-rose text-[12px] font-semibold text-white"
                       >
@@ -772,7 +831,7 @@ function GoalContent({ persona }: { persona: Persona }) {
                     <button
                       type="button"
                       onClick={() =>
-                        setConfirmAction({
+                        setConfirmActionState({
                           kind: "delete_reminder",
                           id: rem.id,
                           title: rem.title,
@@ -813,104 +872,53 @@ function GoalContent({ persona }: { persona: Persona }) {
       </div>
 
       <ConfirmDialog
-        open={confirmAction !== null}
+        open={confirmActionState !== null}
         title={
-          confirmAction?.kind === "delete_reminder"
+          confirmActionState?.kind === "delete_reminder"
             ? "Xác nhận xóa nhắc nhở?"
-            : confirmAction?.kind === "reset_all"
+            : confirmActionState?.kind === "reset_all"
               ? "Xác nhận đặt lại dữ liệu?"
-              : "Xác nhận thay đổi mục tiêu?"
+              : confirmActionState?.kind === "complete_goal"
+                ? "Xác nhận đập heo đất?"
+                : "Xác nhận thay đổi mục tiêu?"
         }
         description={
-          confirmAction?.kind === "delete_reminder"
-            ? `Bạn có chắc muốn xóa lịch nhắc "${confirmAction.title}"?`
-            : confirmAction?.kind === "reset_all"
+          confirmActionState?.kind === "delete_reminder"
+            ? `Bạn có chắc muốn xóa lịch nhắc "${confirmActionState.title}"?`
+            : confirmActionState?.kind === "reset_all"
               ? "Toàn bộ giao dịch tự ghi, heo đất tạo thêm và chuyển khoản mô phỏng sẽ trở về trạng thái ban đầu."
-              : confirmAction
-                ? `Cập nhật mục tiêu "${confirmAction.name}" thành ${formatVND(confirmAction.amount)}?`
-                : ""
+              : confirmActionState?.kind === "complete_goal"
+                ? `Xác nhận hoàn thành và mở khóa khoản tiết kiệm từ heo đất "${confirmActionState.name}"?`
+                : confirmActionState
+                  ? `Cập nhật mục tiêu "${confirmActionState.name}" thành ${formatVND(confirmActionState.amount)}?`
+                  : ""
         }
         confirmLabel={
-          confirmAction?.kind === "save_goal" ? "Lưu thay đổi" : "Xác nhận"
+          confirmActionState?.kind === "save_goal"
+            ? "Lưu thay đổi"
+            : confirmActionState?.kind === "complete_goal"
+              ? "Đập heo"
+              : "Xác nhận"
         }
-        tone={confirmAction?.kind === "save_goal" ? "primary" : "danger"}
+        tone={
+          confirmActionState?.kind === "save_goal" ||
+          confirmActionState?.kind === "complete_goal"
+            ? "primary"
+            : "danger"
+        }
         onConfirm={executeConfirm}
-        onCancel={() => setConfirmAction(null)}
+        onCancel={() => setConfirmActionState(null)}
       />
 
-      {/* PIN Modal for Level B piggy bank actions */}
-      {pinPrompt ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4"
-          onClick={() => {
-            setPinPrompt(null);
-            setPinInput("");
-            setPinError(null);
-          }}
-        >
-          <div
-            className="w-full max-w-[360px] rounded-[22px] bg-white p-5 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <Badge tone="warning">Xác thực Mức B · Mã PIN</Badge>
-            <h2 className="mt-2 font-display text-[17px] font-bold text-ink">
-              {pinPrompt.kind === "topup"
-                ? `Nạp ${formatVND(pinPrompt.amount)} vào heo đất`
-                : `Đập heo "${pinPrompt.name}"`}
-            </h2>
-            <p className="mt-1 text-[12px] text-muted">
-              {pinPrompt.kind === "topup"
-                ? `Giao dịch nạp heo đất trên 200.000đ cần nhập mã PIN 6 chữ số để xác nhận.`
-                : `Xác nhận hoàn thành và mở khóa khoản tiết kiệm từ heo đất "${pinPrompt.name}".`}
-            </p>
-            <div className="mt-3">
-              <label className="mb-1 block text-[12px] font-semibold text-ink">
-                Nhập mã PIN giao dịch (6 chữ số)
-              </label>
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                value={pinInput}
-                onChange={(e) => {
-                  setPinInput(e.target.value.replace(/\D/g, "").slice(0, 6));
-                  setPinError(null);
-                }}
-                placeholder="••••••"
-                className="h-11 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-center text-[18px] font-bold tracking-[0.4em] text-ink outline-none focus:border-rose"
-              />
-              <p className="mt-1 text-[11px] text-muted">
-                Mã PIN mặc định: <strong className="text-ink">{DEFAULT_PIN}</strong> (đổi trong Tài khoản cá nhân).
-              </p>
-              {pinError ? (
-                <p role="alert" className="mt-1 text-[12px] font-medium text-danger">
-                  {pinError}
-                </p>
-              ) : null}
-            </div>
-            <div className="mt-4 grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setPinPrompt(null);
-                  setPinInput("");
-                  setPinError(null);
-                }}
-                className="h-10 rounded-full border border-hairline-strong bg-white text-[13px] font-semibold text-ink"
-              >
-                Hủy
-              </button>
-              <button
-                type="button"
-                disabled={pinInput.length !== 6}
-                onClick={handleConfirmPin}
-                className="h-10 rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
-              >
-                Xác nhận
-              </button>
-            </div>
-          </div>
-        </div>
+      {pinMode && pendingTopup ? (
+        <PinPad
+          mode={pinMode}
+          summary={`Nạp ${formatVND(pendingTopup.amount)} vào "${pendingTopup.name}"`}
+          busy={pinBusy}
+          error={pinError}
+          onSubmit={(pin) => void handleConfirmPin(pin)}
+          onCancel={closePin}
+        />
       ) : null}
     </div>
   );

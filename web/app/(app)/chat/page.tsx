@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
+import { PinPad } from "@/components/PinPad";
 import { Badge, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import {
@@ -14,12 +15,19 @@ import {
   removeSimulatedPiggy,
 } from "@/lib/actions";
 import {
+  ApiError,
+  cancelAction,
+  confirmAction,
+  createInstallmentAction,
+  getPinStatus,
   sendChat,
+  setPin,
   type ChatCard,
   type ChatResponse,
   type CreditResult,
   type Decision,
   type EvidenceItem,
+  type PendingAction,
   type PlanOption,
   type ScamResult,
   type WhatIfPath,
@@ -27,7 +35,6 @@ import {
 import { CATEGORY_LABEL } from "@/lib/categories";
 import { loadTransactions } from "@/lib/data";
 import { formatVND, SIM_TODAY } from "@/lib/format";
-import { DEFAULT_PIN, verifyUserPin } from "@/lib/profile";
 import { usePersona } from "@/lib/session";
 import type { Category } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
@@ -111,11 +118,16 @@ interface ChatTurn {
 }
 
 interface PendingLevelB {
+  optionId: string;
   title: string;
   monthlyPayment: number;
   months: number;
   totalCost: number;
+  action: PendingAction;
 }
+
+const PIN_ERRORS = new Set(["wrong_pin", "pin_locked", "pin_format", "pin_too_easy", "pin_not_set"]);
+const ACTION_ENDED = new Set(["expired", "blocked", "already_used", "needs_strong_confirm", "not_found"]);
 
 interface UndoBanner {
   kind: "piggy" | "tx";
@@ -138,11 +150,18 @@ export default function ChatPage() {
   // Evidence Drawer (UI-03)
   const [activeEvidence, setActiveEvidence] = useState<EvidenceItem | null>(null);
 
-  // Level B confirm modal (An: Chọn trả góp)
+  // Level B confirm modal (An: Chọn trả góp -> xác nhận qua /api/actions + PinPad)
   const [pendingB, setPendingB] = useState<PendingLevelB | null>(null);
-  const [pinB, setPinB] = useState("");
-  const [pinBErr, setPinBErr] = useState<string | null>(null);
+  const [pinMode, setPinMode] = useState<"set" | "verify" | null>(null);
+  const [pinBusy, setPinBusy] = useState(false);
+  const [pinErr, setPinErr] = useState<string | null>(null);
+  const [actionErr, setActionErr] = useState<string | null>(null);
   const [confirmedNote, setConfirmedNote] = useState<string | null>(null);
+
+  const closePin = useCallback(() => {
+    setPinMode(null);
+    setPinErr(null);
+  }, []);
 
   // Level A undo toast (Bình: Tạo heo đất -> Hoàn tác 10s)
   const [undoBanner, setUndoBanner] = useState<UndoBanner | null>(null);
@@ -285,18 +304,87 @@ export default function ChatPage() {
     setTimeout(() => setConfirmedNote(null), 3000);
   }
 
-  function handleConfirmLevelB() {
-    if (!pendingB) return;
-    if (!verifyUserPin(persona.persona_id, pinB)) {
-      setPinBErr(`Mã PIN không đúng (mặc định: ${DEFAULT_PIN}).`);
-      return;
+  async function handleSelectInstallment(opt: PlanOption) {
+    setActionErr(null);
+    const principal = Math.max(1, opt.total_cost - (opt.fee ?? 0));
+    try {
+      const action = await createInstallmentAction(persona.user_id, {
+        amount: principal,
+        option_id: opt.option_id,
+        item: opt.title_vi,
+      });
+      setPendingB({
+        optionId: opt.option_id,
+        title: opt.title_vi,
+        monthlyPayment: opt.monthly_payment,
+        months: opt.months,
+        totalCost: opt.total_cost,
+        action,
+      });
+    } catch (err) {
+      setActionErr(
+        err instanceof Error ? err.message : "Không tạo được lệnh trả góp trên máy chủ.",
+      );
     }
-    recordInstallment(persona.user_id, pendingB);
+  }
+
+  async function handleOpenInstallmentPin() {
+    if (!pendingB) return;
+    setActionErr(null);
+    try {
+      const status = await getPinStatus(persona.user_id);
+      setPinErr(null);
+      setPinMode(status.pin_set ? "verify" : "set");
+    } catch (err) {
+      setActionErr(
+        err instanceof Error ? err.message : "Không kiểm tra được trạng thái PIN.",
+      );
+    }
+  }
+
+  async function handleInstallmentPin(pin: string) {
+    if (!pendingB) return;
+    setPinBusy(true);
+    setPinErr(null);
+    let pinIsSet = pinMode === "verify";
+    try {
+      if (!pinIsSet) {
+        await setPin(persona.user_id, pin);
+        pinIsSet = true;
+      }
+      const res = await confirmAction(persona.user_id, pendingB.action.action_id, { pin });
+      recordInstallment(persona.user_id, {
+        title: pendingB.title,
+        monthlyPayment: pendingB.monthlyPayment,
+        months: pendingB.months,
+        totalCost: pendingB.totalCost,
+      });
+      setPendingB(null);
+      closePin();
+      setConfirmedNote(res.message_vi || `Đã xác thực PIN và ghi nhận "${pendingB.title}" (Mức B).`);
+      setTimeout(() => setConfirmedNote(null), 4000);
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code : undefined;
+      const message = err instanceof Error ? err.message : "Không kết nối được máy chủ.";
+      if (code && PIN_ERRORS.has(code)) {
+        setPinMode(pinIsSet ? "verify" : "set");
+        setPinErr(message);
+      } else {
+        closePin();
+        setActionErr(message);
+        if (code && ACTION_ENDED.has(code)) setPendingB(null);
+      }
+    } finally {
+      setPinBusy(false);
+    }
+  }
+
+  function handleCancelPendingB() {
+    if (pendingB && pendingB.action.status === "pending") {
+      cancelAction(persona.user_id, pendingB.action.action_id).catch(() => undefined);
+    }
     setPendingB(null);
-    setPinB("");
-    setPinBErr(null);
-    setConfirmedNote(`Đã xác thực PIN và ghi nhận "${pendingB.title}" (Mức B).`);
-    setTimeout(() => setConfirmedNote(null), 4000);
+    closePin();
   }
 
   function renderCard(card: ChatCard, idx: number) {
@@ -438,16 +526,7 @@ export default function ChatPage() {
                 {opt.type === "installment" && opt.affordable ? (
                   <button
                     type="button"
-                    onClick={() => {
-                      setPinB("");
-                      setPinBErr(null);
-                      setPendingB({
-                        title: opt.title_vi,
-                        monthlyPayment: opt.monthly_payment,
-                        months: opt.months,
-                        totalCost: opt.total_cost,
-                      });
-                    }}
+                    onClick={() => void handleSelectInstallment(opt)}
                     className="mt-2 inline-flex h-8 items-center rounded-full bg-rose px-3.5 text-[11px] font-semibold text-white"
                   >
                     Chọn {opt.title_vi} (Mức B)
@@ -555,6 +634,15 @@ export default function ChatPage() {
       {confirmedNote ? (
         <div className="mx-4 mt-3 rounded-[14px] bg-success-soft px-3.5 py-2 text-[12px] font-medium text-success">
           ✓ {confirmedNote}
+        </div>
+      ) : null}
+
+      {actionErr ? (
+        <div
+          role="alert"
+          className="mx-4 mt-3 rounded-[14px] bg-blush-50 px-3.5 py-2 text-[12px] font-medium text-danger"
+        >
+          ⚠️ {actionErr}
         </div>
       ) : null}
 
@@ -814,15 +902,11 @@ export default function ChatPage() {
         </div>
       ) : null}
 
-      {/* Level B Confirmation Sheet (An: Chọn trả góp) */}
+      {/* Level B Confirmation Sheet (An: Chọn trả góp -> /api/actions + PinPad) */}
       {pendingB ? (
         <div
           className="absolute inset-0 z-30 flex items-end bg-black/35"
-          onClick={() => {
-            setPendingB(null);
-            setPinB("");
-            setPinBErr(null);
-          }}
+          onClick={handleCancelPendingB}
         >
           <div
             className="w-full rounded-t-[24px] bg-white p-5 shadow-xl"
@@ -846,58 +930,39 @@ export default function ChatPage() {
                 {formatVND(pendingB.totalCost)}
               </dd>
             </dl>
-            <div className="mt-3">
-              <label className="mb-1 block text-[12px] font-semibold text-ink">
-                Nhập mã PIN giao dịch (6 chữ số)
-              </label>
-              <input
-                type="password"
-                inputMode="numeric"
-                maxLength={6}
-                value={pinB}
-                onChange={(e) => {
-                  setPinB(e.target.value.replace(/\D/g, "").slice(0, 6));
-                  setPinBErr(null);
-                }}
-                placeholder="••••••"
-                className="h-11 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-center text-[18px] font-bold tracking-[0.4em] text-ink outline-none focus:border-rose"
-              />
-              <p className="mt-1 text-[11px] text-muted">
-                Mã PIN mặc định: <strong className="text-ink">{DEFAULT_PIN}</strong> (có thể đổi trong Tài khoản cá nhân).
-              </p>
-              {pinBErr ? (
-                <p role="alert" className="mt-1 text-[12px] font-medium text-danger">
-                  {pinBErr}
-                </p>
-              ) : null}
-            </div>
             <p className="mt-2.5 text-[11px] text-muted">
-              Hành động mô phỏng để minh họa quy trình xác nhận Mức B — không phát
+              Hành động được xác nhận bằng mã PIN demo trên máy chủ — không phát
               sinh khoản vay thật.
             </p>
             <div className="mt-4 grid grid-cols-2 gap-2.5">
               <button
                 type="button"
-                onClick={() => {
-                  setPendingB(null);
-                  setPinB("");
-                  setPinBErr(null);
-                }}
+                onClick={handleCancelPendingB}
                 className="h-11 rounded-full border border-hairline-strong bg-white text-[13px] font-semibold text-ink"
               >
                 Huỷ
               </button>
               <button
                 type="button"
-                disabled={pinB.length !== 6}
-                onClick={handleConfirmLevelB}
-                className="h-11 rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
+                onClick={() => void handleOpenInstallmentPin()}
+                className="h-11 rounded-full bg-rose text-[13px] font-semibold text-white"
               >
-                Xác nhận
+                Nhập PIN xác nhận
               </button>
             </div>
           </div>
         </div>
+      ) : null}
+
+      {pinMode && pendingB ? (
+        <PinPad
+          mode={pinMode}
+          summary={`${pendingB.title} (${formatVND(pendingB.monthlyPayment)}/tháng)`}
+          busy={pinBusy}
+          error={pinErr}
+          onSubmit={(pin) => void handleInstallmentPin(pin)}
+          onCancel={closePin}
+        />
       ) : null}
     </div>
   );

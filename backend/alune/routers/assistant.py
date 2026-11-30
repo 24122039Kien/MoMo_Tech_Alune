@@ -167,7 +167,10 @@ class ReceiptScanResponse(BaseModel):
 
 
 def _first_gemini_key() -> str | None:
-    """Đọc key Gemini từ cả file backend/.env lẫn os.environ (hỗ trợ GEMINI_API_KEY_1..10 và GEMINI_API_KEY)."""  # noqa: E501
+    """Đọc key Gemini từ file backend/.env lẫn os.environ.
+
+    Hỗ trợ GEMINI_API_KEY_1..10 và GEMINI_API_KEY.
+    """
     env_path = Path(__file__).resolve().parents[2] / ".env"
     merged: dict[str, str] = {}
     if env_path.is_file():

@@ -411,6 +411,33 @@ export function createTransfer(userId: string, body: TransferRequest): Promise<P
   return apiPost<PendingAction>("/api/actions", { type: "transfer", ...body }, userId);
 }
 
+export function createPiggyDeposit(
+  userId: string,
+  body: { amount: number; piggy_id?: string | null },
+): Promise<PendingAction> {
+  return apiPost<PendingAction>(
+    "/api/actions",
+    { type: "piggy_deposit", amount: body.amount, piggy_id: body.piggy_id ?? null },
+    userId,
+  );
+}
+
+export function createInstallmentAction(
+  userId: string,
+  body: { amount: number; option_id: string; item?: string | null },
+): Promise<PendingAction> {
+  return apiPost<PendingAction>(
+    "/api/actions",
+    {
+      type: "installment",
+      amount: body.amount,
+      option_id: body.option_id,
+      item: body.item ?? null,
+    },
+    userId,
+  );
+}
+
 export function confirmAction(
   userId: string,
   actionId: string,
@@ -421,6 +448,14 @@ export function confirmAction(
 
 export function cancelAction(userId: string, actionId: string): Promise<PendingAction> {
   return apiPost<PendingAction>(`/api/actions/${encodeURIComponent(actionId)}/cancel`, {}, userId);
+}
+
+export function undoAction(userId: string, actionId: string): Promise<PendingAction> {
+  return apiPost<PendingAction>(`/api/actions/${encodeURIComponent(actionId)}/undo`, {}, userId);
+}
+
+export function resetSession(userId: string): Promise<{ ok: boolean }> {
+  return apiPost<{ ok: boolean }>("/api/session/reset", {}, userId);
 }
 
 export function getPinStatus(userId: string): Promise<PinStatus> {
@@ -452,4 +487,43 @@ export function scanReceipt(
     mime_type: mimeType,
     filename: filename ?? null,
   });
+}
+
+// ---------- Chuyển tiền bằng giọng nói ----------
+// Trình duyệt nghe và đổi thành chữ; server chỉ đọc câu đó thành bản nháp cho form.
+// Bản nháp không bao giờ tự chuyển: vẫn qua Scam Guard, mức A–D và PIN như gõ tay.
+export type VoiceDraft = components["schemas"]["VoiceDraft"];
+export type VoiceContact = components["schemas"]["VoiceContact"];
+
+export function parseVoice(userId: string, text: string): Promise<VoiceDraft> {
+  return apiPost<VoiceDraft>("/api/voice/parse", { text }, userId);
+}
+
+export function getVoiceContacts(userId: string): Promise<VoiceContact[]> {
+  return apiGet<VoiceContact[]>("/api/voice/contacts", undefined, userId);
+}
+
+// Ai đọc lại câu xác nhận: server (VieNeu-TTS, chỉ bật khi chạy local) hay trình duyệt.
+export type VoiceEngine = components["schemas"]["VoiceEngine"];
+
+export function getVoiceEngine(userId: string): Promise<VoiceEngine> {
+  return apiGet<VoiceEngine>("/api/voice/speech", undefined, userId);
+}
+
+/** File WAV của câu đọc lại; lỗi (503 khi server tắt VieNeu) thì trình duyệt tự đọc. */
+export async function fetchSpeech(userId: string, text: string, signal?: AbortSignal): Promise<Blob> {
+  const res = await authorizedFetch(
+    "/api/voice/speech",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "audio/wav" },
+      body: JSON.stringify({ text }),
+      signal,
+    },
+    userId,
+  );
+  if (!res.ok) {
+    throw await errorFrom(res, `POST /api/voice/speech thất bại (${res.status})`);
+  }
+  return res.blob();
 }

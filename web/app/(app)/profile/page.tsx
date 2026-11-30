@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { PinPad } from "@/components/PinPad";
 import { resetOverlay } from "@/lib/actions";
+import { getPinStatus, resetSession, setPin } from "@/lib/api";
 import {
-  changeUserPin,
   CURRENCY_OPTIONS,
-  DEFAULT_PIN,
   EXPENSE_CATEGORY_OPTIONS,
   GOAL_OPTIONS,
   getUserProfile,
@@ -21,6 +21,7 @@ import {
 } from "@/lib/profile";
 import { setPersonaId, usePersona } from "@/lib/session";
 import type { Persona } from "@/lib/types";
+import { useResource } from "@/lib/useResource";
 
 export default function ProfilePage() {
   const session = usePersona();
@@ -51,30 +52,63 @@ function ProfileContent({ persona }: { persona: Persona }) {
   const [profile, setProfile] = useState<UserProfile>(() =>
     getUserProfile(persona.persona_id),
   );
-  // Đổi mã PIN giao dịch
-  const [showPinForm, setShowPinForm] = useState(false);
+  // Mã PIN giao dịch trên server (/api/session/pin)
+  const [pinTick, setPinTick] = useState(0);
+  const pinStatus = useResource(`${persona.user_id}:pin:${pinTick}`, () =>
+    getPinStatus(persona.user_id),
+  );
+  const pinIsSet = pinStatus.status === "ready" ? pinStatus.data.pin_set : false;
+
+  const [showPinPad, setShowPinPad] = useState(false);
+  const [showChangePinForm, setShowChangePinForm] = useState(false);
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
   const [confirmNewPin, setConfirmNewPin] = useState("");
+  const [pinBusy, setPinBusy] = useState(false);
   const [pinErr, setPinErr] = useState<string | null>(null);
 
-  function handleChangePin() {
+  const closePinPad = useCallback(() => {
+    setShowPinPad(false);
+    setPinErr(null);
+  }, []);
+
+  async function handleSetFirstPin(pin: string) {
+    setPinBusy(true);
+    setPinErr(null);
+    try {
+      await setPin(persona.user_id, pin);
+      setPinTick((t) => t + 1);
+      setShowPinPad(false);
+      setSavedNotice("Đã đặt mã PIN giao dịch thành công trên máy chủ.");
+      setTimeout(() => setSavedNotice(null), 3500);
+    } catch (err) {
+      setPinErr(err instanceof Error ? err.message : "Không đặt được mã PIN.");
+    } finally {
+      setPinBusy(false);
+    }
+  }
+
+  async function handleChangePin() {
     setPinErr(null);
     if (newPin !== confirmNewPin) {
       setPinErr("Mã PIN mới nhập lại không khớp.");
       return;
     }
-    const res = changeUserPin(persona.persona_id, currentPin, newPin);
-    if (!res.ok) {
-      setPinErr(res.error);
-      return;
+    setPinBusy(true);
+    try {
+      await setPin(persona.user_id, newPin, currentPin);
+      setCurrentPin("");
+      setNewPin("");
+      setConfirmNewPin("");
+      setShowChangePinForm(false);
+      setPinTick((t) => t + 1);
+      setSavedNotice("Đã đổi mã PIN giao dịch thành công trên máy chủ.");
+      setTimeout(() => setSavedNotice(null), 3500);
+    } catch (err) {
+      setPinErr(err instanceof Error ? err.message : "Không đổi được mã PIN.");
+    } finally {
+      setPinBusy(false);
     }
-    setCurrentPin("");
-    setNewPin("");
-    setConfirmNewPin("");
-    setShowPinForm(false);
-    setSavedNotice("Đã cập nhật mã PIN giao dịch thành công.");
-    setTimeout(() => setSavedNotice(null), 3500);
   }
 
   function toggleItem(
@@ -104,6 +138,9 @@ function ProfileContent({ persona }: { persona: Persona }) {
       setSavedNotice("Đã lưu thay đổi thông tin cá nhân.");
     } else if (confirmKind === "reset") {
       resetOverlay(persona.user_id);
+      resetSession(persona.user_id)
+        .then(() => setPinTick((t) => t + 1))
+        .catch(() => undefined);
       setSavedNotice("Đã đặt lại toàn bộ dữ liệu mô phỏng về trạng thái ban đầu.");
     }
     setConfirmKind(null);
@@ -581,34 +618,43 @@ function ProfileContent({ persona }: { persona: Persona }) {
                 5. Mã PIN giao dịch
               </h2>
               <p className="mt-0.5 text-[12px] text-muted">
-                Dùng khi xác nhận trả góp, nạp heo đất &gt; 200.000đ hoặc đập heo.
+                {pinStatus.status === "loading"
+                  ? "Đang kiểm tra trạng thái mã PIN..."
+                  : pinIsSet
+                    ? "Đã thiết lập PIN 6 số cho phiên này (dùng khi chuyển tiền, trả góp, nạp heo > 200k)."
+                    : "Chưa đặt mã PIN cho phiên này. Hãy đặt PIN 6 số để xác nhận giao dịch Mức B & C."}
               </p>
             </div>
-            {!showPinForm ? (
+            {pinStatus.status === "ready" && !showChangePinForm ? (
               <button
                 type="button"
                 onClick={() => {
-                  setShowPinForm(true);
                   setPinErr(null);
+                  if (pinIsSet) {
+                    setShowChangePinForm(true);
+                  } else {
+                    setShowPinPad(true);
+                  }
                 }}
                 className="shrink-0 rounded-full border border-rose bg-blush-50 px-3.5 py-1.5 text-[12px] font-semibold text-rose-deep"
               >
-                Đổi mã PIN
+                {pinIsSet ? "Đổi mã PIN" : "Đặt mã PIN"}
               </button>
             ) : null}
           </div>
 
-          {showPinForm ? (
+          {showChangePinForm ? (
             <div className="mt-3 flex flex-col gap-2.5 border-t border-hairline pt-3">
               <div>
                 <label className="mb-1 block text-[12px] font-medium text-muted">
-                  Mã PIN hiện tại (mặc định: {DEFAULT_PIN})
+                  Mã PIN hiện tại (6 chữ số)
                 </label>
                 <input
                   type="password"
                   inputMode="numeric"
                   maxLength={6}
                   value={currentPin}
+                  disabled={pinBusy}
                   onChange={(e) =>
                     setCurrentPin(e.target.value.replace(/\D/g, "").slice(0, 6))
                   }
@@ -619,13 +665,14 @@ function ProfileContent({ persona }: { persona: Persona }) {
 
               <div>
                 <label className="mb-1 block text-[12px] font-medium text-muted">
-                  Mã PIN mới (6 chữ số)
+                  Mã PIN mới (6 chữ số, tránh dãy dễ đoán như 123456)
                 </label>
                 <input
                   type="password"
                   inputMode="numeric"
                   maxLength={6}
                   value={newPin}
+                  disabled={pinBusy}
                   onChange={(e) =>
                     setNewPin(e.target.value.replace(/\D/g, "").slice(0, 6))
                   }
@@ -643,6 +690,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
                   inputMode="numeric"
                   maxLength={6}
                   value={confirmNewPin}
+                  disabled={pinBusy}
                   onChange={(e) =>
                     setConfirmNewPin(e.target.value.replace(/\D/g, "").slice(0, 6))
                   }
@@ -660,8 +708,9 @@ function ProfileContent({ persona }: { persona: Persona }) {
               <div className="mt-1 grid grid-cols-2 gap-2">
                 <button
                   type="button"
+                  disabled={pinBusy}
                   onClick={() => {
-                    setShowPinForm(false);
+                    setShowChangePinForm(false);
                     setCurrentPin("");
                     setNewPin("");
                     setConfirmNewPin("");
@@ -674,14 +723,15 @@ function ProfileContent({ persona }: { persona: Persona }) {
                 <button
                   type="button"
                   disabled={
+                    pinBusy ||
                     currentPin.length !== 6 ||
                     newPin.length !== 6 ||
                     confirmNewPin.length !== 6
                   }
-                  onClick={handleChangePin}
+                  onClick={() => void handleChangePin()}
                   className="h-10 rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
                 >
-                  Lưu mã PIN
+                  {pinBusy ? "Đang lưu..." : "Lưu mã PIN"}
                 </button>
               </div>
             </div>
@@ -723,6 +773,17 @@ function ProfileContent({ persona }: { persona: Persona }) {
         onConfirm={executeConfirm}
         onCancel={() => setConfirmKind(null)}
       />
+
+      {showPinPad ? (
+        <PinPad
+          mode="set"
+          summary="Đặt mã PIN demo 6 số cho phiên hiện tại"
+          busy={pinBusy}
+          error={pinErr}
+          onSubmit={(pin) => void handleSetFirstPin(pin)}
+          onCancel={closePinPad}
+        />
+      ) : null}
     </div>
   );
 }

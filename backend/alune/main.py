@@ -28,7 +28,7 @@ from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
-from alune import __version__, observability
+from alune import __version__, observability, tts
 from alune.concurrency import shutdown_cpu_pool
 from alune.config import get_settings
 from alune.db import migrate
@@ -36,7 +36,7 @@ from alune.errors import install_error_handlers
 from alune.keepalive import start_keepalive
 from alune.llm.providers.registry import get_gateway
 from alune.middleware import RateLimitMiddleware, RequestIDMiddleware
-from alune.routers import actions, assistant, meta, session, wallet
+from alune.routers import actions, assistant, meta, session, voice, wallet
 
 
 @asynccontextmanager
@@ -47,6 +47,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Database: apply the Alembic migrations (a fresh server or SQLite file is ready)
     if get_settings().db_auto_migrate:
         await run_in_threadpool(migrate)
+    tts.warm_up()  # no-op unless TTS_ENGINE=vieneu
 
     yield
 
@@ -90,7 +91,7 @@ def create_app() -> FastAPI:
 
     install_error_handlers(app)
     app.include_router(meta.router, prefix="/api")
-    for module in (session, wallet, assistant, actions):
+    for module in (session, wallet, assistant, actions, voice):
         app.include_router(module.router, prefix="/api")
     return app
 
