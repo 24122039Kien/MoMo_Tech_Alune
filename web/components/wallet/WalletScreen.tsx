@@ -425,6 +425,59 @@ export function WalletScreen() {
               onToggleHidden={() => setHideBalance((v) => !v)}
             />
 
+            {/* Cảnh báo khi số dư ví khả dụng hết hoặc xuống thấp (< 200.000đ) */}
+            {wallet.data.balance <= 0 ? (
+              <div
+                role="alert"
+                className="rounded-[16px] border border-danger/40 bg-[#fff0f2] px-4 py-3 text-[12px] text-danger"
+              >
+                <p className="font-bold">
+                  🚨 Số dư ví khả dụng đã hết (0đ)
+                </p>
+                <p className="mt-0.5 text-ink">
+                  {piggyTotal > 0
+                    ? `Bạn vẫn còn ${formatVND(piggyTotal)} trong heo đất. Hãy rút một phần từ heo đất hoặc ghi khoản thu mới để tiếp tục thanh toán.`
+                    : "Hãy ghi nhận khoản thu mới hoặc tạm hoãn các khoản chi chưa cấp thiết."}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {piggyTotal > 0 ? (
+                    <Link
+                      href="/goal"
+                      className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
+                    >
+                      🐷 Rút từ heo đất
+                    </Link>
+                  ) : null}
+                  <Link
+                    href="/transactions"
+                    className="rounded-full border border-hairline-strong bg-white px-3 py-1 text-[11px] font-semibold text-ink"
+                  >
+                    + Ghi khoản thu
+                  </Link>
+                </div>
+              </div>
+            ) : wallet.data.balance < 200_000 ? (
+              <div
+                role="status"
+                className="rounded-[16px] border border-warning/40 bg-warning-soft/80 px-4 py-3 text-[12px] text-warning"
+              >
+                <p className="font-bold">
+                  ⚠️ Số dư ví khả dụng đang thấp ({formatVND(wallet.data.balance)})
+                </p>
+                <p className="mt-0.5 text-ink">
+                  Cân nhắc rút thêm từ heo đất nếu sắp có hóa đơn đến hạn hoặc cần chuyển tiền.
+                </p>
+                {piggyTotal > 0 ? (
+                  <Link
+                    href="/goal"
+                    className="mt-1.5 inline-block text-[11px] font-bold text-rose-deep underline"
+                  >
+                    Mở Heo đất để rút tiền ›
+                  </Link>
+                ) : null}
+              </div>
+            ) : null}
+
             {/* Thanh thao tác nhanh nổi bật bên ngoài */}
             <div className="grid grid-cols-2 gap-2">
               <Link

@@ -300,13 +300,13 @@ function AnalyticsContent() {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto bg-canvas px-4 pb-8 pt-6">
+    <div className="print-full-page flex-1 overflow-y-auto bg-canvas px-4 pb-8 pt-6">
       {/* Header */}
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <Link
             href="/wallet"
-            className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3 text-[13px] font-medium text-ink"
+            className="no-print inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3 text-[13px] font-medium text-ink"
           >
             ← Ví
           </Link>
@@ -316,14 +316,14 @@ function AnalyticsContent() {
         </div>
         <Link
           href="/plan?tab=optimize"
-          className="text-[12px] font-semibold text-rose-deep"
+          className="no-print text-[12px] font-semibold text-rose-deep"
         >
           Tối ưu ›
         </Link>
       </div>
 
       {/* Xuất báo cáo tài chính */}
-      <div className="mb-3 flex items-center gap-2">
+      <div className="no-print mb-3 flex items-center gap-2">
         <button
           type="button"
           onClick={handleExportCsv}
