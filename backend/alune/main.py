@@ -67,7 +67,16 @@ def create_app() -> FastAPI:
     settings = get_settings()
     default_format = "json" if settings.app_env == "prod" else "text"
     observability.setup_logging(settings.log_format or default_format)
-    app = FastAPI(title="Alune API", version=__version__, lifespan=lifespan)
+    # The interactive docs list every endpoint: only outside prod
+    public_docs = settings.app_env != "prod"
+    app = FastAPI(
+        title="Alune API",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url="/docs" if public_docs else None,
+        redoc_url="/redoc" if public_docs else None,
+        openapi_url="/openapi.json" if public_docs else None,
+    )
 
     # ── Middleware: cái thêm SAU nằm NGOÀI cùng ──────────────────────────────
     # 1. Rate Limit — đọc từ env để dễ điều chỉnh theo Render tier
