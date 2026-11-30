@@ -41,11 +41,111 @@ async function extractErrorMessage(res: Response, fallback: string): Promise<str
   }
 }
 
-export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${getApiUrl()}${path}`, {
-    ...init,
-    headers: { Accept: "application/json", ...init?.headers },
-  });
+// ── Phiên backend (flows.md mục 11) ──────────────────────────────────────────
+// Backend lấy người dùng từ Bearer token của phiên, không tin header do client gửi.
+// Mỗi nhân vật demo có 1 phiên, xin tự động ở lần gọi đầu và lưu trong sessionStorage
+// (mỗi tab một phiên, nên 2 giám khảo không thấy hành động của nhau). Hết hạn thì xin lại.
+const SESSION_STORAGE_PREFIX = "alune.session.";
+const DEFAULT_USER_ID = "u_an";
+const pendingSessions = new Map<string, Promise<string>>();
+let personaIdsPromise: Promise<Map<string, string>> | null = null;
+let lastUserId: string | undefined;
+
+function readStoredToken(userId: string): string | null {
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_STORAGE_PREFIX + userId);
+    if (!raw) return null;
+    const { token, expiresAt } = JSON.parse(raw) as { token: string; expiresAt: string };
+    return Date.parse(expiresAt) - Date.now() > 60_000 ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+function storeToken(userId: string, token: string, expiresAt: string): void {
+  try {
+    window.sessionStorage.setItem(
+      SESSION_STORAGE_PREFIX + userId,
+      JSON.stringify({ token, expiresAt }),
+    );
+  } catch {
+    // Trình duyệt chặn sessionStorage: vẫn dùng được token trong bộ nhớ của tab.
+  }
+}
+
+function forgetToken(userId: string): void {
+  pendingSessions.delete(userId);
+  try {
+    window.sessionStorage.removeItem(SESSION_STORAGE_PREFIX + userId);
+  } catch {
+    // bỏ qua
+  }
+}
+
+/** persona_id của một user_id demo (u_an → p_an), lấy từ /api/personas. */
+async function personaIdFor(userId: string): Promise<string> {
+  personaIdsPromise ??= fetch(`${getApiUrl()}/api/personas`, {
+    headers: { Accept: "application/json" },
+  })
+    .then((res) => (res.ok ? res.json() : []))
+    .then(
+      (list: { persona_id: string; user_id: string }[]) =>
+        new Map(list.map((p) => [p.user_id, p.persona_id])),
+    )
+    .catch(() => {
+      personaIdsPromise = null;
+      return new Map<string, string>();
+    });
+  return (await personaIdsPromise).get(userId) ?? `p_${userId.replace(/^u_/, "")}`;
+}
+
+async function sessionToken(userId: string): Promise<string> {
+  const stored = readStoredToken(userId);
+  if (stored) return stored;
+  let pending = pendingSessions.get(userId);
+  if (!pending) {
+    pending = (async () => {
+      const res = await fetch(`${getApiUrl()}/api/session`, {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ persona_id: await personaIdFor(userId) }),
+      });
+      if (!res.ok) {
+        throw new Error(await extractErrorMessage(res, `Không mở được phiên (${res.status})`));
+      }
+      const data = (await res.json()) as { token: string; expires_at: string };
+      storeToken(userId, data.token, data.expires_at);
+      return data.token;
+    })();
+    pendingSessions.set(userId, pending);
+    pending.catch(() => pendingSessions.delete(userId));
+  }
+  return pending;
+}
+
+/** Gọi API kèm Bearer token của nhân vật; token hết hạn (401) thì xin phiên mới 1 lần. */
+async function authorizedFetch(path: string, init: RequestInit, userId?: string): Promise<Response> {
+  const who = userId ?? lastUserId ?? DEFAULT_USER_ID;
+  if (userId) lastUserId = userId;
+  const send = async () =>
+    fetch(`${getApiUrl()}${path}`, {
+      ...init,
+      headers: {
+        Accept: "application/json",
+        ...init.headers,
+        Authorization: `Bearer ${await sessionToken(who)}`,
+      },
+    });
+  let res = await send();
+  if (res.status === 401) {
+    forgetToken(who);
+    res = await send();
+  }
+  return res;
+}
+
+export async function apiGet<T>(path: string, init?: RequestInit, userId?: string): Promise<T> {
+  const res = await authorizedFetch(path, init ?? {}, userId);
   if (!res.ok) {
     throw new Error(await extractErrorMessage(res, `GET ${path} thất bại (${res.status})`));
   }
@@ -58,26 +158,32 @@ export async function apiPost<T>(
   userId?: string,
   signal?: AbortSignal,
 ): Promise<T> {
-  const headers: Record<string, string> = {
-    Accept: "application/json",
-    "Content-Type": "application/json",
-  };
-  if (userId) headers["X-User-Id"] = userId;
-
-  const res = await fetch(`${getApiUrl()}${path}`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-    signal,
-  });
+  const res = await authorizedFetch(
+    path,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal,
+    },
+    userId,
+  );
   if (!res.ok) {
     throw new Error(await extractErrorMessage(res, `POST ${path} thất bại (${res.status})`));
   }
   return (await res.json()) as T;
 }
 
-export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  return apiGet<HealthResponse>("/api/health", { signal });
+export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  // Công khai: không cần phiên
+  const res = await fetch(`${getApiUrl()}/api/health`, {
+    headers: { Accept: "application/json" },
+    signal,
+  });
+  if (!res.ok) {
+    throw new Error(await extractErrorMessage(res, `GET /api/health thất bại (${res.status})`));
+  }
+  return (await res.json()) as HealthResponse;
 }
 
 // ---------- Backend contract types (alune/schemas.py) ----------
@@ -265,9 +371,7 @@ export function createPurchasePlan(
 }
 
 export function getCreditReadiness(userId: string): Promise<CreditReadinessResponse> {
-  return apiGet<CreditReadinessResponse>("/api/credit/readiness", {
-    headers: { "X-User-Id": userId },
-  });
+  return apiGet<CreditReadinessResponse>("/api/credit/readiness", undefined, userId);
 }
 
 export interface ReceiptScanResponse {

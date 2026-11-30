@@ -18,6 +18,7 @@ class Settings(BaseSettings):
 
     # SQLite khi dev/test/CI, Postgres khi deploy (answer.md mục 7).
     database_url: str = "sqlite:///./data/dev.db"
+    db_auto_migrate: bool = True  # alembic upgrade head lúc khởi động (alune/db.py)
 
     # Danh sách origin cách nhau bởi dấu phẩy.
     allowed_origins: str = "http://localhost:3000"
