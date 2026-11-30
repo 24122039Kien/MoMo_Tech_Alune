@@ -207,15 +207,16 @@ function AnalyticsContent() {
     [txs, granularity],
   );
 
-  const categories = useMemo(
-    () => (txs.status === "ready" ? computeCategoryBreakdown(txs.data) : []),
-    [txs],
-  );
+  // Lịch sử từ server dài nhiều tháng: tổng, danh mục và bất thường chỉ tính trong
+  // đúng khoảng đang chọn trên biểu đồ
+  const periodTxs = useMemo(() => {
+    if (txs.status !== "ready") return [];
+    return txs.data.filter((tx) => series.some((p) => tx.ts.startsWith(p.key)));
+  }, [txs, series]);
 
-  const anomalies = useMemo(
-    () => (txs.status === "ready" ? detectAnomalies(txs.data) : []),
-    [txs],
-  );
+  const categories = useMemo(() => computeCategoryBreakdown(periodTxs), [periodTxs]);
+
+  const anomalies = useMemo(() => detectAnomalies(periodTxs), [periodTxs]);
 
   const prediction = useMemo(
     () => (txs.status === "ready" ? predictMonthEndSpending(txs.data) : null),
@@ -233,13 +234,12 @@ function AnalyticsContent() {
   );
 
   const filteredTxs = useMemo(() => {
-    if (txs.status !== "ready") return [];
-    return txs.data.filter((tx) =>
+    return periodTxs.filter((tx) =>
       tab === "income"
         ? tx.amount > 0
         : tx.amount < 0 && tx.category !== "piggy_in",
     );
-  }, [txs, tab]);
+  }, [periodTxs, tab]);
 
   const total = useMemo(
     () => filteredTxs.reduce((s, tx) => s + Math.abs(tx.amount), 0),

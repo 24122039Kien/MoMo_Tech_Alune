@@ -128,18 +128,25 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         ip = request.client.host if request.client else "unknown"
         path = request.url.path
 
-        # Chọn limit phù hợp
-        limit = self.chat_limit if path.startswith("/api/chat") else self.global_limit
-        count = _store.count(ip, self.window_s)
+        # Preflight của trình duyệt không phải một yêu cầu của người dùng
+        if request.method == "OPTIONS":
+            return await call_next(request)
 
-        if count >= limit:
-            logger.warning("rate_limit ip=%s path=%s count=%d limit=%d", ip, path, count, limit)
-            return Response(
-                content='{"detail":"Quá nhiều yêu cầu, vui lòng thử lại sau."}',
-                status_code=429,
-                media_type="application/json",
-                headers={"Retry-After": "60"},
-            )
+        # /api/chat đếm riêng: mở vài màn hình không được làm hết lượt hỏi chat
+        buckets = [(ip, self.global_limit)]
+        if path.startswith("/api/chat"):
+            buckets = [(f"{ip}|chat", self.chat_limit)]
 
-        _store.record(ip)
+        for key, limit in buckets:
+            count = _store.count(key, self.window_s)
+            if count >= limit:
+                logger.warning("rate_limit ip=%s path=%s count=%d limit=%d", ip, path, count, limit)
+                return Response(
+                    content='{"detail":"Quá nhiều yêu cầu, vui lòng thử lại sau."}',
+                    status_code=429,
+                    media_type="application/json",
+                    headers={"Retry-After": "60"},
+                )
+            _store.record(key)
+
         return await call_next(request)

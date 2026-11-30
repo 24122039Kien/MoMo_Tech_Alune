@@ -27,7 +27,7 @@ _ACCOUNT_RE = re.compile(
 )
 _NOTE_RE = re.compile(r"(?:với nội dung|nội dung|ghi chú|lời nhắn|lý do)\s*(?:là\s*)?(.+)$")
 # "đừng chuyển...": the user is not asking for a transfer
-_REFUSAL_RE = re.compile(
+REFUSAL_RE = re.compile(
     r"(?<!\w)(?:đừng|không chuyển|chưa chuyển|không gửi|khoan đã|khoan chuyển|hủy|huỷ)(?!\w)"
 )
 _TRIGGERS = ("cho", "tới", "đến", "gửi", "chuyển khoản", "chuyển", "ck")
@@ -225,7 +225,7 @@ def parse(text: str, book: list[Contact]) -> VoiceDraft:
     # The note is free text: "đừng quên" or "nợ 50k" in it is neither a refusal nor the amount
     marker = _NOTE_RE.search(said)
     command = said[: marker.start()] if marker else said
-    if _REFUSAL_RE.search(command):
+    if REFUSAL_RE.search(command):
         return _nothing(text, "Mình nghe là bạn chưa muốn chuyển, nên không điền gì cả.")
 
     account, rest = _account(command)

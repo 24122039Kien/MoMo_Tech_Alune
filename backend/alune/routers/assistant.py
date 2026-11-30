@@ -60,6 +60,11 @@ async def chat(
     conversation_id, message = await run_in_threadpool(
         chat_service.prepare, db, ctx, body.conversation_id, body.message
     )
+    own_money = await run_in_threadpool(
+        chat_service.answer_spending, db, ctx, conversation_id, message
+    )
+    if own_money is not None:
+        return own_money
     outcome = await orchestrator.run(ctx.user_id, message, conversation_id)
     outcome.response.pending_action = await run_in_threadpool(
         chat_service.finish, db, ctx, conversation_id, message, outcome, orchestrator.toolbox

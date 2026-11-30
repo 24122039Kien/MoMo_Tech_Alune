@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Response
 
-from alune import tts, voice
+from alune import clock, tts, voice, voice_records
 from alune.db import DbSession
 from alune.errors import AluneError
 from alune.schemas import (
@@ -10,6 +10,7 @@ from alune.schemas import (
     VoiceDraft,
     VoiceEngine,
     VoiceParseRequest,
+    VoiceRecordDraft,
     VoiceSpeakRequest,
 )
 from alune.sessions import CurrentSession
@@ -22,6 +23,12 @@ router = APIRouter(prefix="/voice", tags=["voice"])
 def parse(body: VoiceParseRequest, ctx: CurrentSession, db: DbSession) -> VoiceDraft:
     """Fills the transfer form only. Scam Guard, levels A-D and the PIN still apply."""
     return voice.parse(body.text, voice.contacts(load_view(db, ctx)))
+
+
+@router.post("/record", response_model=VoiceRecordDraft)
+def record(body: VoiceParseRequest, ctx: CurrentSession) -> VoiceRecordDraft:
+    """A draft to confirm; saving it is POST /api/transactions."""
+    return voice_records.parse_record(body.text, clock.now().date())
 
 
 @router.get("/contacts", response_model=list[VoiceContact])

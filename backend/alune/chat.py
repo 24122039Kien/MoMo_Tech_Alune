@@ -13,20 +13,30 @@ Database work is synchronous; the router runs it in a thread.
 
 import logging
 import re
+import time
 import uuid
 from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
-from alune import clock
+from alune import clock, spending
 from alune.actions import propose
 from alune.domain.money import parse_amount
 from alune.errors import AluneError
 from alune.llm.agents.router import rules_route
 from alune.llm.graph.build import TurnOutcome
 from alune.llm.tools import Toolbox
+from alune.llm.verifier import verify
 from alune.models import Conversation, EvidenceRow, SessionEvent
-from alune.schemas import ActionRequest, PendingAction, ScamResult
+from alune.schemas import (
+    ActionRequest,
+    ChatMeta,
+    ChatResponse,
+    ChatStep,
+    Evidence,
+    PendingAction,
+    ScamResult,
+)
 from alune.sessions import SessionContext
 from alune.wallet import load_view
 
@@ -82,6 +92,46 @@ def record_scam(db: Session, ctx: SessionContext, scam: ScamResult, text: str) -
     db.commit()
 
 
+def _keep_evidence(db: Session, ctx: SessionContext, evidence: list[Evidence]) -> None:
+    for item in evidence:
+        db.merge(
+            EvidenceRow(
+                token_hash=ctx.token_hash,
+                evidence_id=item.evidence_id,
+                data=item.model_dump(mode="json"),
+                created_at=clock.now(),
+            )
+        )
+
+
+def answer_spending(
+    db: Session, ctx: SessionContext, conversation_id: str, message: str
+) -> ChatResponse | None:
+    """Questions about the user's own money, answered by code (alune/spending.py)."""
+    started = time.monotonic()
+    found = spending.answer(load_view(db, ctx), message, clock.now().date())
+    if found is None:
+        return None
+    evidence = {e.evidence_id: e for e in found.evidence}
+    report = verify(found.blocks, evidence, None, None, None)
+    _keep_evidence(db, ctx, found.evidence)
+    db.commit()
+    elapsed = int((time.monotonic() - started) * 1000)
+    return ChatResponse(
+        conversation_id=conversation_id,
+        answer_blocks=found.blocks,
+        evidence=evidence,
+        meta=ChatMeta(
+            claims_total=report.claims_total,
+            claims_grounded=report.claims_grounded,
+            tools_called=["spending"],
+            latency_ms=elapsed,
+            exit="answered",
+            steps=[ChatStep(name="spending[code]", status="ok", start_ms=0, end_ms=elapsed)],
+        ),
+    )
+
+
 def _proposal(outcome: TurnOutcome, ctx: SessionContext, db: Session) -> ActionRequest | None:
     rec = outcome.response.recommendation
     route = outcome.route
@@ -111,15 +161,7 @@ def finish(
     toolbox: Toolbox,
 ) -> PendingAction | None:
     now = clock.now()
-    for evidence in outcome.response.evidence.values():
-        db.merge(
-            EvidenceRow(
-                token_hash=ctx.token_hash,
-                evidence_id=evidence.evidence_id,
-                data=evidence.model_dump(mode="json"),
-                created_at=now,
-            )
-        )
+    _keep_evidence(db, ctx, list(outcome.response.evidence.values()))
     conversation = db.get(Conversation, conversation_id)
     if conversation is not None:
         conversation.updated_at = now

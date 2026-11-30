@@ -361,7 +361,7 @@
             "required": false,
             "schema": {
               "type": "integer",
-              "maximum": 100,
+              "maximum": 1000,
               "minimum": 1,
               "default": 30,
               "title": "Limit"
@@ -407,6 +407,188 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TransactionPage"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "wallet"
+        ],
+        "summary": "Record",
+        "description": "Writes down a spending or an income. It never sends money to anyone.",
+        "operationId": "record_api_transactions_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransactionCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transactions/{tx_id}": {
+      "put": {
+        "tags": [
+          "wallet"
+        ],
+        "summary": "Edit Transaction",
+        "operationId": "edit_transaction_api_transactions__tx_id__put",
+        "parameters": [
+          {
+            "name": "tx_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tx Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransactionUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Transaction"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "wallet"
+        ],
+        "summary": "Delete Transaction",
+        "operationId": "delete_transaction_api_transactions__tx_id__delete",
+        "parameters": [
+          {
+            "name": "tx_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tx Id"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
                 }
               }
             }
@@ -1104,6 +1286,66 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/VoiceDraft"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice/record": {
+      "post": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "Record",
+        "description": "A draft to confirm; saving it is POST /api/transactions.",
+        "operationId": "record_api_voice_record_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceParseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceRecordDraft"
                 }
               }
             }
@@ -2671,6 +2913,41 @@
         ],
         "title": "SafeAlternative"
       },
+      "SafeToSpend": {
+        "properties": {
+          "per_day": {
+            "type": "integer",
+            "title": "Per Day"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "until": {
+            "type": "string",
+            "format": "date",
+            "title": "Until"
+          },
+          "balance": {
+            "type": "integer",
+            "title": "Balance"
+          },
+          "bills_total": {
+            "type": "integer",
+            "title": "Bills Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "per_day",
+          "days",
+          "until",
+          "balance",
+          "bills_total"
+        ],
+        "title": "SafeToSpend",
+        "description": "Còn được tiêu bao nhiêu mỗi ngày: (số dư - hóa đơn đến hạn) / số ngày."
+      },
       "ScamCheckRequest": {
         "properties": {
           "text": {
@@ -2907,6 +3184,11 @@
               }
             ],
             "title": "Note"
+          },
+          "cash": {
+            "type": "boolean",
+            "title": "Cash",
+            "default": false
           }
         },
         "type": "object",
@@ -2919,6 +3201,102 @@
           "counterparty_type"
         ],
         "title": "Transaction"
+      },
+      "TransactionCreate": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "expense",
+              "income"
+            ],
+            "title": "Kind"
+          },
+          "amount": {
+            "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": 1000.0,
+            "title": "Amount"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "income_parttime",
+              "income_family",
+              "p2p_in",
+              "food",
+              "shopping",
+              "transport",
+              "entertainment",
+              "bill_utility",
+              "bill_phone",
+              "tuition",
+              "p2p_out",
+              "other"
+            ],
+            "title": "Category"
+          },
+          "counterparty": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Counterparty"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "wallet"
+            ],
+            "title": "Source",
+            "default": "cash"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "bill_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bill Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "amount",
+          "category",
+          "counterparty"
+        ],
+        "title": "TransactionCreate"
       },
       "TransactionPage": {
         "properties": {
@@ -2946,6 +3324,69 @@
           "items"
         ],
         "title": "TransactionPage"
+      },
+      "TransactionUpdate": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "expense",
+              "income"
+            ],
+            "title": "Kind"
+          },
+          "amount": {
+            "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": 1000.0,
+            "title": "Amount"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "income_parttime",
+              "income_family",
+              "p2p_in",
+              "food",
+              "shopping",
+              "transport",
+              "entertainment",
+              "bill_utility",
+              "bill_phone",
+              "tuition",
+              "p2p_out",
+              "other"
+            ],
+            "title": "Category"
+          },
+          "counterparty": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "\\S",
+            "title": "Counterparty"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "amount",
+          "category",
+          "counterparty"
+        ],
+        "title": "TransactionUpdate"
       },
       "UpcomingBill": {
         "properties": {
@@ -3163,6 +3604,139 @@
         ],
         "title": "VoiceParseRequest"
       },
+      "VoiceRecordDraft": {
+        "properties": {
+          "transcript": {
+            "type": "string",
+            "title": "Transcript"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "expense",
+              "income",
+              "split",
+              "transfer",
+              "unknown"
+            ],
+            "title": "Kind"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category"
+          },
+          "counterparty": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Counterparty"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "cash",
+              "wallet"
+            ],
+            "title": "Source",
+            "default": "cash"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "shares": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceShare"
+            },
+            "type": "array",
+            "title": "Shares"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "readback_vi": {
+            "type": "string",
+            "title": "Readback Vi"
+          },
+          "spoken_vi": {
+            "type": "string",
+            "title": "Spoken Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "transcript",
+          "kind",
+          "readback_vi",
+          "spoken_vi"
+        ],
+        "title": "VoiceRecordDraft",
+        "description": "A spoken note about money, to confirm before it is saved (alune/voice_records.py)."
+      },
+      "VoiceShare": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "amount"
+        ],
+        "title": "VoiceShare"
+      },
       "VoiceSpeakRequest": {
         "properties": {
           "text": {
@@ -3197,6 +3771,16 @@
             },
             "type": "array",
             "title": "Upcoming Bills"
+          },
+          "safe_to_spend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SafeToSpend"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "simulated": {
             "type": "boolean",

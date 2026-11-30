@@ -13,7 +13,6 @@ import {
   completePiggy,
   deleteReminder,
   loadOverlay,
-  pushNotification,
   removeSimulatedPiggy,
   resetOverlay,
   toggleReminder,
@@ -801,19 +800,6 @@ function GoalContent({ persona }: { persona: Persona }) {
                     <p className="text-[11px] text-muted">{rem.schedule}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        pushNotification(persona.user_id, {
-                          title: `🔔 Nhắc nhở: ${rem.title}`,
-                          detail: `Đây là thông báo nhắc nhở theo lịch "${rem.schedule}". Hãy kiểm tra mục tiêu hoặc ghi nhận chi tiêu của bạn nhé!`,
-                          tone: "warning",
-                        });
-                      }}
-                      className="text-[11px] font-semibold text-rose-deep"
-                    >
-                      Thử
-                    </button>
                     <button
                       type="button"
                       onClick={() => {

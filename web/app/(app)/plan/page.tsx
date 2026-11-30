@@ -212,7 +212,7 @@ function PlanContent() {
     setScamError(null);
     setScamLoading(true);
     try {
-      const res = await checkScam(scamText.trim());
+      const res = await checkScam(scamText.trim(), undefined, persona.user_id);
       setScamResult(res);
     } catch (err) {
       setScamError(
@@ -358,35 +358,96 @@ function PlanContent() {
                         {opt.title_vi}
                       </p>
                       <Badge tone={opt.affordable ? "success" : "warning"}>
-                        {opt.affordable ? "Phù hợp" : "Áp lực cao"}
+                        {opt.type === "pay_now"
+                          ? opt.affordable
+                            ? "Đủ số dư"
+                            : "Chưa đủ số dư"
+                          : opt.affordable
+                            ? "Phù hợp"
+                            : "Áp lực cao"}
                       </Badge>
                     </div>
-                    <div className="mt-2.5 grid grid-cols-2 gap-2 text-[12px] text-muted">
-                      <div>
-                        Trả mỗi tháng:{" "}
-                        <span className="font-semibold text-ink">
-                          {formatVND(opt.monthly_payment)}
-                        </span>
+
+                    {opt.type === "wait" ? (
+                      <p className="mt-2 text-[12px] text-muted">
+                        Không phát sinh khoản trả góp hay chi phí mới. Giữ nguyên quỹ dự phòng hiện tại.
+                      </p>
+                    ) : opt.type === "pay_now" ? (
+                      <div className="mt-2.5 grid grid-cols-2 gap-2 text-[12px] text-muted">
+                        <div>
+                          Thanh toán 1 lần:{" "}
+                          <span className="font-semibold text-ink">
+                            {formatVND(opt.total_cost)}
+                          </span>
+                        </div>
+                        <div>
+                          Hình thức:{" "}
+                          <span className="font-semibold text-ink">Trả thẳng</span>
+                        </div>
                       </div>
-                      <div>
-                        Tổng chi phí:{" "}
-                        <span className="font-semibold text-ink">
-                          {formatVND(opt.total_cost)}
-                        </span>
+                    ) : opt.type === "snpl" ? (
+                      <div className="mt-2.5 grid grid-cols-2 gap-2 text-[12px] text-muted">
+                        <div>
+                          Tích lũy / tháng:{" "}
+                          <span className="font-semibold text-ink">
+                            {formatVND(opt.monthly_payment)}
+                          </span>
+                        </div>
+                        <div>
+                          Thời gian tích lũy (30%):{" "}
+                          <span className="font-semibold text-ink">
+                            {opt.months > 0 ? `${opt.months} tháng` : "Dưới 1 tháng"}
+                          </span>
+                        </div>
+                        <div>
+                          Giá trị món hàng:{" "}
+                          <span className="font-semibold text-ink">
+                            {formatVND(opt.total_cost)}
+                          </span>
+                        </div>
+                        <div>
+                          Tỷ lệ / thu nhập min:{" "}
+                          <span className="font-semibold text-ink">
+                            {Math.round(opt.payment_to_min_income * 100)}%
+                          </span>
+                        </div>
                       </div>
-                      <div>
-                        Kỳ hạn:{" "}
-                        <span className="font-semibold text-ink">
-                          {opt.months > 0 ? `${opt.months} tháng` : "Không kỳ hạn"}
-                        </span>
+                    ) : (
+                      <div className="mt-2.5 grid grid-cols-2 gap-2 text-[12px] text-muted">
+                        <div>
+                          Trả mỗi tháng:{" "}
+                          <span className="font-semibold text-ink">
+                            {formatVND(opt.monthly_payment)}
+                          </span>
+                        </div>
+                        <div>
+                          Kỳ hạn:{" "}
+                          <span className="font-semibold text-ink">
+                            {opt.months} tháng
+                          </span>
+                        </div>
+                        {opt.down_payment > 0 ? (
+                          <div>
+                            Trả trước:{" "}
+                            <span className="font-semibold text-rose-deep">
+                              {formatVND(opt.down_payment)}
+                            </span>
+                          </div>
+                        ) : null}
+                        <div>
+                          Tổng chi phí:{" "}
+                          <span className="font-semibold text-ink">
+                            {formatVND(opt.total_cost)}
+                          </span>
+                        </div>
+                        <div>
+                          Tỷ lệ / thu nhập min:{" "}
+                          <span className="font-semibold text-ink">
+                            {Math.round(opt.payment_to_min_income * 100)}%
+                          </span>
+                        </div>
                       </div>
-                      <div>
-                        Tỷ lệ / thu nhập min:{" "}
-                        <span className="font-semibold text-ink">
-                          {Math.round(opt.payment_to_min_income * 100)}%
-                        </span>
-                      </div>
-                    </div>
+                    )}
 
                     {opt.cashflow && opt.cashflow.length > 0 ? (
                       <div className="mt-3 border-t border-hairline pt-2.5">
@@ -662,7 +723,22 @@ function PlanContent() {
               </section>
 
               {/* 3. Đề xuất điều chỉnh ngân sách */}
-              {optSummary.adjustments.length > 0 ? (
+              {optSummary.isBudgetOptimal || optSummary.adjustments.length === 0 ? (
+                <section className="rounded-[20px] border border-success/30 bg-success-soft/40 p-4 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-[15px] font-bold text-ink">
+                      ✅ Ngân sách hiện tại đã tối ưu
+                    </h2>
+                    <Badge tone="success">Không cần chỉnh</Badge>
+                  </div>
+                  <p className="mt-1.5 text-[12px] leading-relaxed text-body">
+                    Tỷ lệ tiết kiệm của bạn đang đạt{" "}
+                    <strong>{optSummary.savingsRatePct}%</strong> (≥ 20%) và chi tiêu
+                    không thiết yếu nằm trong ngưỡng an toàn (≤ 30%). Bạn không cần
+                    điều chỉnh thêm ngân sách, hãy tiếp tục duy trì nhé!
+                  </p>
+                </section>
+              ) : (
                 <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
                   <div className="mb-2.5 flex items-center justify-between gap-2">
                     <h2 className="text-[15px] font-bold text-ink">
@@ -701,7 +777,7 @@ function PlanContent() {
                     ))}
                   </ul>
                 </section>
-              ) : null}
+              )}
 
               {/* 4. Gợi ý cắt giảm các khoản chi */}
               {optSummary.cutSuggestions.length > 0 ? (

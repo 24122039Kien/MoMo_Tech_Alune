@@ -69,8 +69,18 @@ def create_app() -> FastAPI:
     observability.setup_logging(settings.log_format or default_format)
     app = FastAPI(title="Alune API", version=__version__, lifespan=lifespan)
 
-    # ── Middleware (thứ tự: ngoài → trong) ───────────────────────────────────
-    # 1. CORS — phải ở ngoài cùng để preflight trả đúng header
+    # ── Middleware: cái thêm SAU nằm NGOÀI cùng ──────────────────────────────
+    # 1. Rate Limit — đọc từ env để dễ điều chỉnh theo Render tier
+    app.add_middleware(
+        RateLimitMiddleware,
+        global_limit=int(os.environ.get("RATE_LIMIT_GLOBAL", "60")),
+        chat_limit=int(os.environ.get("RATE_LIMIT_CHAT", "10")),
+        window_s=float(os.environ.get("RATE_LIMIT_WINDOW", "60")),
+    )
+    # 2. Request ID — gán X-Request-ID cho mọi request (trace log)
+    app.add_middleware(RequestIDMiddleware)
+    # 3. CORS thêm cuối để bọc ngoài cùng: cả phản hồi 429 cũng có header CORS,
+    # nếu không trình duyệt chỉ báo "Failed to fetch"
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -79,15 +89,6 @@ def create_app() -> FastAPI:
         # the web shows it as the support code of a failed request
         expose_headers=["X-Request-ID"],
     )
-    # 2. Rate Limit — đọc từ env để dễ điều chỉnh theo Render tier
-    app.add_middleware(
-        RateLimitMiddleware,
-        global_limit=int(os.environ.get("RATE_LIMIT_GLOBAL", "60")),
-        chat_limit=int(os.environ.get("RATE_LIMIT_CHAT", "10")),
-        window_s=float(os.environ.get("RATE_LIMIT_WINDOW", "60")),
-    )
-    # 3. Request ID — gán X-Request-ID cho mọi request (trace log)
-    app.add_middleware(RequestIDMiddleware)
 
     install_error_handlers(app)
     app.include_router(meta.router, prefix="/api")
