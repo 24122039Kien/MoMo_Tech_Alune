@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from alune import chat as chat_service
 from alune.config import get_settings
 from alune.db import DbSession
+from alune.llm.agents.composer import recommended_option
 from alune.llm.agents.subagents import NEXT_TIER
 from alune.llm.graph.build import get_orchestrator
 from alune.personas import by_persona_id
@@ -133,7 +134,12 @@ async def plan(body: PlanRequest, ctx: CurrentSession) -> PlanResponse:
     options = (
         await run_in_threadpool(toolbox.plan_purchase, ctx.user_id, body.amount, body.item)
     ).data
-    return PlanResponse(decision=decision, options=options)
+    best = recommended_option(decision, options)
+    return PlanResponse(
+        decision=decision,
+        options=options,
+        recommended_option_id=best.option_id if best else None,
+    )
 
 
 @router.post("/scam/check", response_model=ScamResult)

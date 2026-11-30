@@ -227,11 +227,13 @@ AI không tự thực hiện hành động liên quan đến tiền. Mọi nút 
 
 ## 5. Lỗi và điểm cần sửa
 
+> Cập nhật 30/11: lỗi 1, 2, 3 đã sửa (xem mục 7). Lỗi 4, 5, 6 còn mở.
+
 | # | Mức | Ở đâu | Vấn đề | Đề xuất | Người phụ trách |
 |---|---|---|---|---|---|
-| 1 | **Cao** | `web/lib/insights.ts` (`computeCategoryBreakdown`), tab Tối ưu ngân sách | Số "Tiết kiệm ~…/tháng" và "Đề xuất điều chỉnh" cộng dồn **toàn bộ lịch sử (~6 tháng)** nhưng ghi là "/tháng". Ví dụ "Ăn uống tiết kiệm ~2.760.000đ/tháng", trong khi An chi cả tháng chỉ 3,3 triệu. Giám khảo dễ thấy số vô lý. | Lọc giao dịch của tháng hiện tại, hoặc chia trung bình theo số tháng, trước khi tính. | Tài |
-| 2 | **Cao** | `web/app/(app)/plan/page.tsx:354-369` | Trang Kế hoạch mua **tự xếp hạng lại ở frontend** ("Trả thẳng" luôn đứng đầu nếu đủ số dư). Chat thì đề xuất "Trả góp 3 kỳ" cho cùng món, theo `recommend()` ở backend. Hai màn hình mâu thuẫn, và sai nguyên tắc "kết luận do code backend quyết định". | Dùng phương án được đề xuất mà `/api/plan` trả về (hoặc dùng chung `recommend()`), frontend chỉ hiển thị. | Tài (Kiên hỗ trợ API) |
-| 3 | Trung bình | `web/app/(app)/credit/page.tsx:173-199` | Chú thích "T0 (<600) · T1 (600–699) · T2 (≥700)" không đúng với cách tính bậc. Bậc được quyết định bằng cổng điều kiện và khả năng trễ hạn, không bằng điểm. An 554 điểm vẫn ở T1, nên giao diện tự mâu thuẫn. | Bỏ ngưỡng điểm, hoặc hiện các cổng điều kiện mà backend trả về. | Tài |
+| 1 | **Cao** ✅ | `web/lib/insights.ts` (`computeCategoryBreakdown`), tab Tối ưu ngân sách | Số "Tiết kiệm ~…/tháng" và "Đề xuất điều chỉnh" cộng dồn **toàn bộ lịch sử (~6 tháng)** nhưng ghi là "/tháng". Ví dụ "Ăn uống tiết kiệm ~2.760.000đ/tháng", trong khi An chi cả tháng chỉ 3,3 triệu. Giám khảo dễ thấy số vô lý. | Lọc giao dịch của tháng hiện tại, hoặc chia trung bình theo số tháng, trước khi tính. | Tài |
+| 2 | **Cao** ✅ | `web/app/(app)/plan/page.tsx:354-369` | Trang Kế hoạch mua **tự xếp hạng lại ở frontend** ("Trả thẳng" luôn đứng đầu nếu đủ số dư). Chat thì đề xuất "Trả góp 3 kỳ" cho cùng món, theo `recommend()` ở backend. Hai màn hình mâu thuẫn, và sai nguyên tắc "kết luận do code backend quyết định". | Dùng phương án được đề xuất mà `/api/plan` trả về (hoặc dùng chung `recommend()`), frontend chỉ hiển thị. | Tài (Kiên hỗ trợ API) |
+| 3 | Trung bình ✅ | `web/app/(app)/credit/page.tsx:173-199` | Chú thích "T0 (<600) · T1 (600–699) · T2 (≥700)" không đúng với cách tính bậc. Bậc được quyết định bằng cổng điều kiện và khả năng trễ hạn, không bằng điểm. An 554 điểm vẫn ở T1, nên giao diện tự mâu thuẫn. | Bỏ ngưỡng điểm, hoặc hiện các cổng điều kiện mà backend trả về. | Tài |
 | 4 | Thấp | `web/app/(app)/chat/page.tsx` | Khi cuộc trò chuyện ngắn, ô nhập nằm giữa màn hình, bên dưới bỏ trống (ảnh 10 và 14). | Cho khung chat chiếm hết chiều cao (`flex-1` hoặc `min-h`) để ô nhập bám đáy. | Tài |
 | 5 | Thấp | `backend/alune/ml/toolbox.py:127` | Chữ bị lặp: "Có thu nhập làm thêm **thêm** 1 tháng liên tiếp" (ảnh 22). | Sửa câu. | Tu |
 | 6 | Thấp | `/piggy`, `/about` | Vẫn là trang "Đang phát triển". Hiện không có nút nào dẫn tới nên không ảnh hưởng demo. | Xóa trang, hoặc viết nội dung cho `/about` (model card, nguồn dữ liệu) vì giám khảo có thể hỏi. | Tài |
@@ -240,6 +242,32 @@ Không tìm thấy lỗi ở luồng tiền: mức A–D, PIN, hạn 5 phút, ch
 
 ## 6. Việc tiếp theo
 
-1. Sửa lỗi 1–3 trước feature freeze (22:00 30/11), vì giám khảo sẽ thấy các lỗi này ngay khi demo.
+1. ~~Sửa lỗi 1–3~~ (đã xong, mục 7). Lỗi 4–6 nhỏ, Tài và Tu xem khi rảnh.
 2. Deploy với các biến: `APP_ENV=prod`, `ALLOWED_ORIGINS=https://<domain Vercel>`, `FORWARDED_ALLOW_IPS`, `LANGSMITH_TRACING=false`, và key LLM.
 3. Chạy lại bộ ảnh này trên URL thật khi có key LLM, để có ảnh câu trả lời tự nhiên đưa vào slide.
+
+## 7. Đã sửa lỗi 1–3 (nhánh `fix/kien/plan-budget-credit`)
+
+| Lỗi | Sửa thế nào | File |
+|---|---|---|
+| 1. Số "/tháng" là tổng 6 tháng | Đề xuất điều chỉnh, gợi ý cắt giảm và phần "chi không thiết yếu" giờ chỉ tính giao dịch **của tháng hiện tại**, cùng kỳ với thu nhập tháng mà chúng được so sánh. | `web/lib/insights.ts` |
+| 2. Kế hoạch mua và chat mâu thuẫn | Tách quy tắc chọn phương án của chat thành hàm `recommended_option()`. `/api/plan` trả thêm trường **tùy chọn** `recommended_option_id` tính bằng chính hàm đó. Trang Kế hoạch mua đưa phương án này lên đầu và gắn nhãn "Đề xuất tốt nhất", frontend không tự xếp hạng nữa. Thêm test: với cùng món hàng, `/api/plan` và chat phải chọn cùng một phương án. | `composer.py`, `routers/assistant.py`, `schemas.py`, `openapi.json`, `types.gen.ts`, `lib/api.ts`, `plan/page.tsx`, `test_api_session_actions.py` |
+| 3. Ngưỡng điểm sai | Bỏ "600–699 / ≥700". Thước đo giờ hiện 3 bậc kèm hạn mức. Điều kiện lên và xuống bậc viết lại đúng quy tắc backend: T1 cần thu nhập ≥ 5/6 tháng, ≤ 1 tháng chi quá thu, ≤ 1 hóa đơn trễ, khả năng trả đúng hạn ≥ ~78%; T2 cần trả đúng hạn 3 kỳ trả góp đầu tiên. Ghi rõ điểm chỉ để tham khảo. | `web/app/(app)/credit/page.tsx` |
+
+`schemas.py` có thêm 1 trường tùy chọn, nên client cũ vẫn chạy bình thường. `openapi.json` và `types.gen.ts` đã sinh lại.
+
+Kiểm tra sau khi sửa: backend 490 test pass (thêm 2), `ruff` sạch; web `lint`, `typecheck`, `build` pass. Chụp lại trên app thật:
+
+<table><tr>
+<td><img src="report05/30b_plan_purchase_fixed.png" width="200"></td>
+<td><img src="report05/31b_plan_budget_fixed.png" width="200"></td>
+<td><img src="report05/33_plan_budget_chi_fixed.png" width="200"></td>
+<td><img src="report05/20b_credit_fixed.png" width="200"></td>
+<td><img src="report05/22b_credit_binh_fixed.png" width="200"></td>
+</tr><tr>
+<td>An, tai nghe 1,8 triệu: "Trả góp 3 kỳ" là đề xuất tốt nhất, khớp với chat</td>
+<td>An tiết kiệm 22%: ngân sách "Đã tối ưu", không còn số ảo</td>
+<td>Chi: Ăn uống 1.136.000đ → 950.000đ, tiết kiệm ~170.000đ/tháng</td>
+<td>An: thước đo theo bậc, điều kiện đúng với backend</td>
+<td>Bình: T0, điều kiện lên T1</td>
+</tr></table>

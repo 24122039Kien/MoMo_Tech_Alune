@@ -2727,6 +2727,17 @@
             },
             "type": "array",
             "title": "Options"
+          },
+          "recommended_option_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recommended Option Id"
           }
         },
         "type": "object",

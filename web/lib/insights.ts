@@ -256,7 +256,9 @@ export function evaluateSavingsAndAllocation(
     savings: Math.round(monthlyIncome * 0.2),
   };
 
-  const breakdown = computeCategoryBreakdown(txs);
+  // Chỉ tính chi tiêu của tháng hiện tại: các con số bên dưới được ghi là "/tháng" và so với thu nhập tháng,
+  // nên không được cộng dồn cả lịch sử giao dịch.
+  const breakdown = computeCategoryBreakdown(txs.filter((tx) => tx.ts.slice(0, 7) === thisMonth));
   const discretionary: Category[] = ["shopping", "entertainment", "food", "p2p_out"];
   const wantCategories: Category[] = ["shopping", "entertainment", "p2p_out"];
   const wantsSpent = breakdown

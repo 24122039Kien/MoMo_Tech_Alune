@@ -314,6 +314,8 @@ export interface Decision {
 export interface PlanResponse {
   decision: Decision;
   options: PlanOption[];
+  /** Phương án backend đề xuất (cùng quy tắc với AI Chat); null khi không có phương án phù hợp. */
+  recommended_option_id?: string | null;
 }
 
 export interface CreditFactor {

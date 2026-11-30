@@ -18,7 +18,7 @@ from alune.llm.graph.state import TurnState
 from alune.llm.prompts import load_prompt
 from alune.llm.providers.types import ChatRequest
 from alune.llm.tools import ToolResults
-from alune.schemas import AnswerBlock, PlanOption, Recommendation
+from alune.schemas import AnswerBlock, Decision, PlanOption, Recommendation
 
 
 class ComposerBlock(BaseModel):
@@ -41,17 +41,21 @@ def _pick(options: list[PlanOption], *types: str) -> PlanOption | None:
     return None
 
 
+def recommended_option(decision: Decision, options: list[PlanOption]) -> PlanOption | None:
+    """The option the app recommends for a purchase. The chat and the plan screen both use it."""
+    if decision.status == "approve":
+        return _pick(options, "installment", "pay_now", "snpl")
+    if decision.status == "counter_offer":
+        return _pick(options, "installment", "snpl", "wait")
+    return _pick(options, "snpl", "wait")
+
+
 def recommend(results: ToolResults) -> Recommendation | None:
     scam, decision = results.scam, results.decision
     if scam is not None and scam.risk == "high":
         return Recommendation(type="block_transfer", title_vi="Dừng lại, đừng chuyển tiền")
     if decision is not None:
-        if decision.status == "approve":
-            option = _pick(results.options, "installment", "pay_now", "snpl")
-        elif decision.status == "counter_offer":
-            option = _pick(results.options, "installment", "snpl", "wait")
-        else:
-            option = _pick(results.options, "snpl", "wait")
+        option = recommended_option(decision, results.options)
         if option is not None:
             return Recommendation(
                 type=option.type, title_vi=option.title_vi, option_id=option.option_id

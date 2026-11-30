@@ -357,7 +357,9 @@ function PlanContent() {
                     return true;
                   })
                   .sort((a, b) => {
+                    // Phương án do backend đề xuất (cùng quy tắc với AI Chat) luôn đứng đầu.
                     const rank = (o: typeof a) => {
+                      if (o.option_id === planResult.recommended_option_id) return 0;
                       if (o.type === "pay_now" && o.affordable) return 1;
                       if (o.type === "installment" && o.affordable) return 2;
                       if (o.type === "snpl") return 3;
@@ -373,8 +375,8 @@ function PlanContent() {
                     <h2 className="text-[14px] font-bold text-ink">
                       So sánh {filteredOptions.length} phương án phù hợp nhất
                     </h2>
-                    {filteredOptions.map((opt, idx) => {
-                      const isBest = idx === 0 && opt.affordable;
+                    {filteredOptions.map((opt) => {
+                      const isBest = opt.option_id === planResult.recommended_option_id;
                       const snplDeposit = Math.round(opt.total_cost * 0.3);
                       return (
                         <div
