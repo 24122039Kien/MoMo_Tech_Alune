@@ -100,7 +100,7 @@ function PlanContent() {
     if (session.status !== "ready" || txs.status !== "ready") return null;
     const profile = getUserProfile(session.persona.persona_id);
     const profIncome = profile.monthlyIncome ? Number(profile.monthlyIncome) : undefined;
-    return evaluateSavingsAndAllocation(txs.data, profIncome);
+    return evaluateSavingsAndAllocation(txs.data, profIncome, profile.categoryBudgets);
   }, [session, txs, budgetTick]);
 
   if (session.status !== "ready") {
@@ -727,15 +727,14 @@ function PlanContent() {
                 <section className="rounded-[20px] border border-success/30 bg-success-soft/40 p-4 shadow-sm">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-[15px] font-bold text-ink">
-                      ✅ Ngân sách hiện tại đã tối ưu
+                      ✅ Ngân sách hiện tại đang ổn định
                     </h2>
-                    <Badge tone="success">Không cần chỉnh</Badge>
+                    <Badge tone="success">Đã tối ưu</Badge>
                   </div>
                   <p className="mt-1.5 text-[12px] leading-relaxed text-body">
-                    Tỷ lệ tiết kiệm của bạn đang đạt{" "}
-                    <strong>{optSummary.savingsRatePct}%</strong> (≥ 20%) và chi tiêu
-                    không thiết yếu nằm trong ngưỡng an toàn (≤ 30%). Bạn không cần
-                    điều chỉnh thêm ngân sách, hãy tiếp tục duy trì nhé!
+                    Hạn mức ngân sách các danh mục trong hồ sơ hiện đã phù hợp với mục
+                    tiêu tiết kiệm của bạn. Không cần điều chỉnh thêm — hãy tiếp tục
+                    phát huy và duy trì chi tiêu theo kế hoạch nhé!
                   </p>
                 </section>
               ) : (

@@ -214,6 +214,7 @@ export function buildMonthComparisons(txs: Transaction[]): MonthComparison[] {
 export function evaluateSavingsAndAllocation(
   txs: Transaction[],
   profileMonthlyIncome?: number,
+  currentBudgets?: Record<string, string>,
 ): OptimizationSummary {
   const thisMonth = SIM_TODAY.slice(0, 7);
   let monthIncome = 0;
@@ -310,7 +311,19 @@ export function evaluateSavingsAndAllocation(
               : "Giữ thêm 5% đệm an toàn cho chi phí thiết yếu.",
           };
         })
-        .filter((adj) => Math.abs(adj.suggested - adj.actual) >= 50_000);
+        .filter((adj) => {
+          if (Math.abs(adj.suggested - adj.actual) < 50_000) return false;
+          // Nếu người dùng đã áp dụng hoặc tự đặt ngân sách khớp với mức đề xuất thì không gợi ý chỉnh lại nữa
+          const savedRaw = currentBudgets?.[adj.categoryLabel];
+          const savedVal = savedRaw ? Number(savedRaw) : NaN;
+          if (Number.isFinite(savedVal) && savedVal > 0) {
+            if (Math.abs(savedVal - adj.suggested) < 50_000) return false;
+            if (adj.suggested < adj.actual && savedVal <= adj.suggested) return false;
+          }
+          return true;
+        });
+
+  const effectiveOptimal = isBudgetOptimal || adjustments.length === 0;
 
   const habitTips: string[] = [];
   if (smallExpenseCount >= 3) {
@@ -343,7 +356,7 @@ export function evaluateSavingsAndAllocation(
     savingsAmount,
     savingsRatePct,
     savingsGrade,
-    isBudgetOptimal,
+    isBudgetOptimal: effectiveOptimal,
     allocation,
     cutSuggestions,
     adjustments,
