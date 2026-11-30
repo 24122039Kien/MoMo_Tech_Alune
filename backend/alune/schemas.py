@@ -146,6 +146,8 @@ class PlanRequest(BaseModel):
 class PlanResponse(BaseModel):
     decision: Decision
     options: list[PlanOption]
+    # The option code recommends (same rule as the chat); None when no option fits.
+    recommended_option_id: str | None = None
 
 
 # ---------- Session, ví (mục 3.6, flows.md mục 11) ----------

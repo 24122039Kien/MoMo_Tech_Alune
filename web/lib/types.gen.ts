@@ -886,6 +886,8 @@ export interface components {
             decision: components["schemas"]["Decision"];
             /** Options */
             options: components["schemas"]["PlanOption"][];
+            /** Recommended Option Id */
+            recommended_option_id?: string | null;
         };
         /** Reason */
         Reason: {

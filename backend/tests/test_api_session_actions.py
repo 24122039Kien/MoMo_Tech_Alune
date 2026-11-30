@@ -208,6 +208,21 @@ def test_credit_plan_and_scam_endpoints(client) -> None:
     assert normal["risk"] == "low"
 
 
+@pytest.mark.parametrize(("persona", "amount"), [("p_an", 1_800_000), ("p_binh", 15_000_000)])
+def test_plan_marks_the_option_the_chat_recommends(client, persona: str, amount: int) -> None:
+    """The plan screen and the chat must recommend the same option for the same purchase."""
+    from alune.llm.agents.composer import recommended_option
+    from alune.schemas import PlanResponse
+
+    headers = login(client, persona)
+    body = client.post("/api/plan", headers=headers, json={"amount": amount, "item": "tai nghe"})
+    plan = PlanResponse.model_validate(body.json())
+    best = recommended_option(plan.decision, plan.options)
+    assert plan.recommended_option_id == (best.option_id if best else None)
+    if plan.decision.status == "approve":
+        assert best is not None and best.type == "installment"
+
+
 # ----- actions A–D (AC) ----- #
 
 
