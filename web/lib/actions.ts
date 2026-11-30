@@ -61,6 +61,21 @@ export interface AppNotification {
   read: boolean;
 }
 
+export type SubscriptionCycle = "monthly" | "yearly";
+export type SubscriptionStatus = "active" | "paused" | "cancelled";
+
+export interface SubscriptionItem {
+  id: string;
+  name: string;
+  amount: number;
+  cycle: SubscriptionCycle;
+  nextBillingDate: string; // YYYY-MM-DD
+  category: string;
+  status: SubscriptionStatus;
+  autoDetected?: boolean;
+  note?: string;
+}
+
 export interface SessionOverlay {
   extraPiggies: Piggybank[];
   piggyTopups: Record<string, number>;
@@ -76,6 +91,8 @@ export interface SessionOverlay {
   reminders: ReminderItem[];
   notifications: AppNotification[];
   triggeredReminderKeys: string[];
+  subscriptions: SubscriptionItem[];
+  dismissedSubKeys: string[];
 }
 
 const DEFAULT_REMINDERS: ReminderItem[] = [
@@ -95,6 +112,38 @@ const DEFAULT_REMINDERS: ReminderItem[] = [
   },
 ];
 
+const DEFAULT_SUBSCRIPTIONS: SubscriptionItem[] = [
+  {
+    id: "sub_spotify_student",
+    name: "Spotify Student",
+    amount: 29_500,
+    cycle: "monthly",
+    nextBillingDate: "2026-12-03",
+    category: "Giải trí",
+    status: "active",
+    note: "Gói sinh viên ưu đãi",
+  },
+  {
+    id: "sub_viettel_4g",
+    name: "Gói cước 4G Viettel",
+    amount: 90_000,
+    cycle: "monthly",
+    nextBillingDate: "2026-12-05",
+    category: "Viễn thông",
+    status: "active",
+    note: "Tự động gia hạn mỗi 30 ngày",
+  },
+  {
+    id: "sub_icloud_50gb",
+    name: "iCloud+ 50GB",
+    amount: 19_000,
+    cycle: "monthly",
+    nextBillingDate: "2026-12-14",
+    category: "Lưu trữ",
+    status: "active",
+  },
+];
+
 const EMPTY_OVERLAY: SessionOverlay = {
   extraPiggies: [],
   piggyTopups: {},
@@ -110,6 +159,8 @@ const EMPTY_OVERLAY: SessionOverlay = {
   reminders: DEFAULT_REMINDERS,
   notifications: [],
   triggeredReminderKeys: [],
+  subscriptions: DEFAULT_SUBSCRIPTIONS,
+  dismissedSubKeys: [],
 };
 
 function keyOf(userId: string): string {
@@ -137,6 +188,8 @@ export function loadOverlay(userId: string): SessionOverlay {
       reminders: parsed.reminders ?? DEFAULT_REMINDERS,
       notifications: parsed.notifications ?? [],
       triggeredReminderKeys: parsed.triggeredReminderKeys ?? [],
+      subscriptions: parsed.subscriptions ?? DEFAULT_SUBSCRIPTIONS,
+      dismissedSubKeys: parsed.dismissedSubKeys ?? [],
     };
   } catch {
     return EMPTY_OVERLAY;
@@ -668,4 +721,93 @@ export function applyOverlayToTransactions(
       const patch = overlay.txEdits[tx.tx_id];
       return patch ? { ...tx, ...patch } : tx;
     });
+}
+
+// ---------- Subscription Tracker (Quản lý đăng ký định kỳ) ----------
+
+export function addSubscription(
+  userId: string,
+  input: Omit<SubscriptionItem, "id">,
+): SubscriptionItem {
+  const overlay = loadOverlay(userId);
+  const item: SubscriptionItem = {
+    ...input,
+    id: `sub_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+  };
+  overlay.subscriptions = [item, ...overlay.subscriptions];
+  saveOverlay(userId, overlay);
+  return item;
+}
+
+export function updateSubscriptionStatus(
+  userId: string,
+  subId: string,
+  status: SubscriptionStatus,
+): void {
+  const overlay = loadOverlay(userId);
+  overlay.subscriptions = overlay.subscriptions.map((s) =>
+    s.id === subId ? { ...s, status } : s,
+  );
+  saveOverlay(userId, overlay);
+}
+
+export function deleteSubscription(userId: string, subId: string): void {
+  const overlay = loadOverlay(userId);
+  overlay.subscriptions = overlay.subscriptions.filter((s) => s.id !== subId);
+  saveOverlay(userId, overlay);
+}
+
+export function dismissDetectedSubscription(userId: string, key: string): void {
+  const overlay = loadOverlay(userId);
+  if (!overlay.dismissedSubKeys.includes(key)) {
+    overlay.dismissedSubKeys.push(key);
+    saveOverlay(userId, overlay);
+  }
+}
+
+function advanceBillingDate(isoDate: string, cycle: SubscriptionCycle): string {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  if (cycle === "yearly") d.setUTCFullYear(d.getUTCFullYear() + 1);
+  else d.setUTCMonth(d.getUTCMonth() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+export function paySubscription(
+  userId: string,
+  sub: SubscriptionItem,
+  todayIso: string,
+): void {
+  const overlay = loadOverlay(userId);
+  const cat: Category =
+    sub.category === "Viễn thông"
+      ? "bill_phone"
+      : sub.category === "Học tập"
+        ? "tuition"
+        : sub.category === "Giải trí"
+          ? "entertainment"
+          : "bill_utility";
+  overlay.manualTransactions = [
+    {
+      tx_id: `tx_sub_${Date.now()}`,
+      ts: `${todayIso}T09:15:00+07:00`,
+      amount: -sub.amount,
+      category: cat,
+      counterparty: sub.name,
+      counterparty_type: "biller",
+      note: `Gia hạn gói định kỳ (${sub.cycle === "yearly" ? "Hàng năm" : "Hàng tháng"})`,
+    },
+    ...overlay.manualTransactions,
+  ];
+  overlay.subscriptions = overlay.subscriptions.map((s) =>
+    s.id === sub.id
+      ? { ...s, nextBillingDate: advanceBillingDate(s.nextBillingDate, s.cycle) }
+      : s,
+  );
+  saveOverlay(userId, overlay);
+  pushNotification(userId, {
+    title: `🔄 Đã gia hạn ${sub.name}`,
+    detail: `Đã ghi nhận thanh toán −${sub.amount.toLocaleString("vi-VN")}đ cho gói định kỳ "${sub.name}".`,
+    tone: "info",
+  });
 }

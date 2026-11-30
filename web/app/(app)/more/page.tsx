@@ -18,6 +18,12 @@ const ITEMS = [
     inDev: false,
   },
   {
+    href: "/subscriptions",
+    title: "Quản lý đăng ký định kỳ",
+    description: "Theo dõi gói Spotify, 4G, iCloud, nhắc gia hạn và tối ưu chi phí",
+    inDev: false,
+  },
+  {
     href: "/goal",
     title: "Mục tiêu & Heo đất",
     description: "Tiết kiệm theo mục tiêu và thiết lập lịch nhắc nhở",

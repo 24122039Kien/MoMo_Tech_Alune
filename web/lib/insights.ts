@@ -398,3 +398,91 @@ export function computeHealthScore(txs: Transaction[]): FinancialHealthScore {
     ],
   };
 }
+
+export interface DetectedSubscription {
+  key: string;
+  name: string;
+  avgAmount: number;
+  monthsCount: number;
+  category: string;
+  estimatedNextDate: string;
+}
+
+/** Tự động phát hiện các khoản chi định kỳ lặp lại từ lịch sử giao dịch (≥ 2 tháng khác nhau). */
+export function detectRecurringSubscriptions(
+  txs: Transaction[],
+): DetectedSubscription[] {
+  const groups = new Map<
+    string,
+    {
+      name: string;
+      months: Set<string>;
+      amounts: number[];
+      latestTs: string;
+      category: Category;
+    }
+  >();
+
+  for (const tx of txs) {
+    if (!isExpense(tx)) continue;
+    if (
+      tx.category === "food" ||
+      tx.category === "transport" ||
+      tx.category === "p2p_out"
+    ) {
+      continue;
+    }
+    const norm = tx.counterparty.trim().toLowerCase();
+    if (!norm) continue;
+    const mo = tx.ts.slice(0, 7);
+    const entry = groups.get(norm) ?? {
+      name: tx.counterparty.trim(),
+      months: new Set<string>(),
+      amounts: [],
+      latestTs: tx.ts,
+      category: tx.category,
+    };
+    entry.months.add(mo);
+    entry.amounts.push(Math.abs(tx.amount));
+    if (tx.ts > entry.latestTs) entry.latestTs = tx.ts;
+    groups.set(norm, entry);
+  }
+
+  const detected: DetectedSubscription[] = [];
+  for (const [key, g] of groups.entries()) {
+    if (g.months.size < 2) continue;
+    const avg =
+      Math.round(
+        g.amounts.reduce((s, a) => s + a, 0) / g.amounts.length / 1000,
+      ) * 1000;
+    if (avg < 10_000) continue;
+
+    const lastDate = new Date(`${g.latestTs.slice(0, 10)}T00:00:00Z`);
+    if (!Number.isNaN(lastDate.getTime())) {
+      lastDate.setUTCMonth(lastDate.getUTCMonth() + 1);
+    }
+    const estimatedNextDate = !Number.isNaN(lastDate.getTime())
+      ? lastDate.toISOString().slice(0, 10)
+      : SIM_TODAY;
+
+    const catLabel =
+      g.category === "bill_phone"
+        ? "Viễn thông"
+        : g.category === "entertainment"
+          ? "Giải trí"
+          : g.category === "tuition"
+            ? "Học tập"
+            : "Tiện ích";
+
+    detected.push({
+      key,
+      name: g.name,
+      avgAmount: avg,
+      monthsCount: g.months.size,
+      category: catLabel,
+      estimatedNextDate,
+    });
+  }
+
+  return detected.sort((a, b) => b.avgAmount - a.avgAmount);
+}
