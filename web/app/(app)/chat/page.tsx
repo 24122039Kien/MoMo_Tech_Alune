@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ChatMicButton } from "@/components/chat/ChatMicButton";
 import { SpeakReplyButton } from "@/components/chat/SpeakReplyButton";
 import { TypingBubble } from "@/components/chat/TypingBubble";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PinPad } from "@/components/PinPad";
 import { Badge, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
@@ -24,7 +25,6 @@ import {
   sendChat,
   setPin,
   type ChatCard,
-  type ChatResponse,
   type CreditResult,
   type Decision,
   type EvidenceItem,
@@ -35,20 +35,24 @@ import {
 } from "@/lib/api";
 import { CATEGORY_LABEL } from "@/lib/categories";
 import { followUpQuestions } from "@/lib/chatFollowUps";
+import {
+  autoTitleFromMessage,
+  deleteChatSession,
+  formatSessionTime,
+  loadChatSessions,
+  makeChatId,
+  renameChatSession,
+  upsertChatSession,
+  type ChatSession,
+  type ChatTurn,
+  type QuickExpenseDraft,
+} from "@/lib/chatSessions";
 import { loadTransactions } from "@/lib/data";
 import { removeRecord, saveRecord } from "@/lib/records";
 import { formatVND } from "@/lib/format";
 import { usePersona } from "@/lib/session";
 import type { Category, Persona } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
-
-interface QuickExpenseDraft {
-  kind: "expense" | "income";
-  amount: number;
-  counterparty: string;
-  category: Category;
-  recordedTxId?: string;
-}
 
 function foldVi(text: string): string {
   return text
@@ -119,54 +123,9 @@ function parseQuickTransaction(text: string): QuickExpenseDraft | null {
   return { kind: isIncome ? "income" : "expense", amount, counterparty: label, category };
 }
 
-interface ChatTurn {
-  id: string;
-  role: "user" | "assistant";
-  text: string;
-  time?: string;
-  response?: ChatResponse;
-  quickDraft?: QuickExpenseDraft;
-  error?: string;
-}
-
-interface StoredChat {
-  conversationId?: string;
-  messages: ChatTurn[];
-}
-
 function nowTimeLabel(): string {
   const d = new Date();
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-}
-
-function loadSavedChat(userId: string): StoredChat {
-  if (typeof window === "undefined") return { messages: [] };
-  try {
-    const raw = window.sessionStorage.getItem(`alune.chat.${userId}`);
-    if (!raw) return { messages: [] };
-    const parsed = JSON.parse(raw) as Partial<StoredChat>;
-    return {
-      conversationId: typeof parsed.conversationId === "string" ? parsed.conversationId : undefined,
-      messages: Array.isArray(parsed.messages) ? parsed.messages.slice(-30) : [],
-    };
-  } catch {
-    return { messages: [] };
-  }
-}
-
-function saveChat(userId: string, data: StoredChat): void {
-  if (typeof window === "undefined") return;
-  try {
-    window.sessionStorage.setItem(
-      `alune.chat.${userId}`,
-      JSON.stringify({
-        conversationId: data.conversationId,
-        messages: data.messages.slice(-30),
-      }),
-    );
-  } catch {
-    // ignore storage quota errors
-  }
 }
 
 interface PendingLevelB {
@@ -217,15 +176,26 @@ export default function ChatPage() {
 }
 
 function ChatContent({ persona }: { persona: Persona }) {
-  const [messages, setMessages] = useState<ChatTurn[]>(
-    () => loadSavedChat(persona.user_id).messages,
+  const [sessions, setSessions] = useState<ChatSession[]>(() =>
+    loadChatSessions(persona.user_id),
   );
-  const [conversationId, setConversationId] = useState<string | undefined>(
-    () => loadSavedChat(persona.user_id).conversationId,
-  );
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(() => {
+    const list = loadChatSessions(persona.user_id);
+    return list[0]?.id ?? null;
+  });
+  const activeSession = sessions.find((s) => s.id === activeSessionId) ?? null;
+  const messages = activeSession?.messages ?? [];
+  const conversationId = activeSession?.conversationId;
+
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Drawer quản lý các phiên trò chuyện (xem, sửa tên, xóa)
+  const [showSessions, setShowSessions] = useState(false);
+  const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
+  const [editingTitle, setEditingTitle] = useState("");
+  const [pendingDeleteSession, setPendingDeleteSession] = useState<ChatSession | null>(null);
 
   // Evidence Drawer (UI-03)
   const [activeEvidence, setActiveEvidence] = useState<EvidenceItem | null>(null);
@@ -250,18 +220,14 @@ function ChatContent({ persona }: { persona: Persona }) {
   const txs = useResource(persona.user_id, loadTransactions);
 
   useEffect(() => {
-    saveChat(persona.user_id, { conversationId, messages });
-  }, [persona.user_id, conversationId, messages]);
-
-  useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages, sending]);
+  }, [messages.length, sending, activeSessionId]);
 
   useEffect(() => {
     if (!undoBanner) return;
     if (undoBanner.secondsLeft <= 0) {
-      setUndoBanner(null);
-      return;
+      const done = setTimeout(() => setUndoBanner(null), 0);
+      return () => clearTimeout(done);
     }
     const timer = setTimeout(() => {
       setUndoBanner((prev) =>
@@ -281,12 +247,66 @@ function ChatContent({ persona }: { persona: Persona }) {
   const quickReplies = followUps.length > 0 ? followUps : suggestions;
   const lastUserQuestion = [...messages].reverse().find((m) => m.role === "user")?.text ?? "";
 
+  function updateSessionTurns(
+    sessionId: string,
+    updater: (prev: ChatTurn[]) => ChatTurn[],
+    nextConversationId?: string,
+    fallbackTitle?: string,
+  ) {
+    setSessions((prev) => {
+      const current = prev.find((s) => s.id === sessionId);
+      const updated: ChatSession = current
+        ? {
+            ...current,
+            conversationId: nextConversationId ?? current.conversationId,
+            updatedAt: new Date().toISOString(),
+            messages: updater(current.messages),
+          }
+        : {
+            id: sessionId,
+            conversationId: nextConversationId,
+            title: fallbackTitle ?? "Cuộc trò chuyện mới",
+            updatedAt: new Date().toISOString(),
+            messages: updater([]),
+          };
+      return upsertChatSession(persona.user_id, updated);
+    });
+  }
+
   function handleNewChat() {
-    setMessages([]);
-    setConversationId(undefined);
+    setActiveSessionId(null);
     setActionErr(null);
     setActiveEvidence(null);
-    saveChat(persona.user_id, { conversationId: undefined, messages: [] });
+    setShowSessions(false);
+  }
+
+  function handleSelectSession(id: string) {
+    setActiveSessionId(id);
+    setActionErr(null);
+    setActiveEvidence(null);
+    setShowSessions(false);
+  }
+
+  function handleStartRename(s: ChatSession) {
+    setEditingSessionId(s.id);
+    setEditingTitle(s.title);
+  }
+
+  function handleSaveRename(sessionId: string) {
+    if (!editingTitle.trim()) return;
+    setSessions(renameChatSession(persona.user_id, sessionId, editingTitle));
+    setEditingSessionId(null);
+    setEditingTitle("");
+  }
+
+  function handleConfirmDeleteSession() {
+    if (!pendingDeleteSession) return;
+    const nextList = deleteChatSession(persona.user_id, pendingDeleteSession.id);
+    setSessions(nextList);
+    if (activeSessionId === pendingDeleteSession.id) {
+      setActiveSessionId(nextList[0]?.id ?? null);
+    }
+    setPendingDeleteSession(null);
   }
 
   function handleCopy(turnId: string, text: string) {
@@ -301,47 +321,55 @@ function ChatContent({ persona }: { persona: Persona }) {
     const text = rawText.trim();
     if (!text || sending) return;
 
+    const targetSessionId = activeSessionId ?? makeChatId("cs");
+    const targetConvId = activeSessionId ? conversationId : undefined;
+    if (!activeSessionId) {
+      setActiveSessionId(targetSessionId);
+    }
+
     const quickDraft = parseQuickTransaction(text);
     const time = nowTimeLabel();
-    setMessages((prev) => [
-      ...prev,
-      { id: `u_${Date.now()}`, role: "user", text, time },
-    ]);
+    const userTurn: ChatTurn = { id: makeChatId("u"), role: "user", text, time };
+    updateSessionTurns(
+      targetSessionId,
+      (prev) => [...prev, userTurn],
+      targetConvId,
+      autoTitleFromMessage(text),
+    );
     setInput("");
     setSending(true);
 
     try {
-      const res = await sendChat(persona.user_id, text, conversationId);
-      setConversationId(res.conversation_id);
+      const res = await sendChat(persona.user_id, text, targetConvId);
       const combinedText =
         res.answer_blocks.map((b) => b.text).join("\n\n") ||
         res.recommendation?.title_vi ||
         "Alune đã nhận được câu hỏi của bạn.";
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `a_${Date.now()}`,
-          role: "assistant",
-          text: combinedText,
-          time: nowTimeLabel(),
-          response: res,
-          quickDraft: quickDraft ?? undefined,
-        },
-      ]);
+      const assistantTurn: ChatTurn = {
+        id: makeChatId("a"),
+        role: "assistant",
+        text: combinedText,
+        time: nowTimeLabel(),
+        response: res,
+        quickDraft: quickDraft ?? undefined,
+      };
+      updateSessionTurns(
+        targetSessionId,
+        (prev) => [...prev, assistantTurn],
+        res.conversation_id,
+      );
     } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `e_${Date.now()}`,
-          role: "assistant",
-          text: "",
-          time: nowTimeLabel(),
-          error:
-            err instanceof Error
-              ? err.message
-              : "Không kết nối được backend AI. Hãy đảm bảo backend đang chạy.",
-        },
-      ]);
+      const errTurn: ChatTurn = {
+        id: makeChatId("e"),
+        role: "assistant",
+        text: "",
+        time: nowTimeLabel(),
+        error:
+          err instanceof Error
+            ? err.message
+            : "Không kết nối được backend AI. Hãy đảm bảo backend đang chạy.",
+      };
+      updateSessionTurns(targetSessionId, (prev) => [...prev, errTurn], targetConvId);
     } finally {
       setSending(false);
     }
@@ -379,13 +407,15 @@ function ChatContent({ persona }: { persona: Persona }) {
       setActionErr(err instanceof Error ? err.message : "Không ghi được giao dịch.");
       return;
     }
-    setMessages((prev) =>
-      prev.map((m) =>
-        m.id === turnId && m.quickDraft
-          ? { ...m, quickDraft: { ...m.quickDraft, recordedTxId: txId } }
-          : m,
-      ),
-    );
+    if (activeSessionId) {
+      updateSessionTurns(activeSessionId, (prev) =>
+        prev.map((m) =>
+          m.id === turnId && m.quickDraft
+            ? { ...m, quickDraft: { ...m.quickDraft, recordedTxId: txId } }
+            : m,
+        ),
+      );
+    }
     setUndoBanner({
       kind: "tx",
       targetId: txId,
@@ -711,25 +741,35 @@ function ChatContent({ persona }: { persona: Persona }) {
   return (
     <div className="relative flex min-h-0 flex-1 flex-col bg-canvas">
       {/* Header */}
-      <header className="flex items-center justify-between gap-2 border-b border-hairline bg-white px-5 py-3.5">
-        <div>
-          <h1 className="font-display text-[18px] font-bold text-ink">
-            Trò chuyện với Alune
+      <header className="flex items-center justify-between gap-2 border-b border-hairline bg-white px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate font-display text-[17px] font-bold text-ink">
+            {activeSession ? activeSession.title : "Trò chuyện với Alune"}
           </h1>
           <p className="text-[11px] text-muted">
             Trợ lý AI kèm bằng chứng · Dữ liệu mô phỏng
           </p>
         </div>
-        {messages.length > 0 ? (
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setEditingSessionId(null);
+              setShowSessions(true);
+            }}
+            className="rounded-full border border-hairline-strong bg-canvas px-2.5 py-1.5 text-[11px] font-semibold text-ink"
+          >
+            💬 Phiên ({sessions.length})
+          </button>
           <button
             type="button"
             onClick={handleNewChat}
             disabled={sending}
-            className="shrink-0 rounded-full border border-hairline-strong bg-blush-50 px-3 py-1.5 text-[11px] font-semibold text-rose-deep disabled:opacity-50"
+            className="rounded-full border border-rose/40 bg-blush-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-deep disabled:opacity-50"
           >
-            ✨ Chat mới
+            ✨ Mới
           </button>
-        ) : null}
+        </div>
       </header>
 
       {/* Level A Undo Toast / Confirmed Notice */}
@@ -985,11 +1025,11 @@ function ChatContent({ persona }: { persona: Persona }) {
       {/* Evidence Drawer (UI-03) */}
       {activeEvidence ? (
         <div
-          className="absolute inset-0 z-30 flex items-end bg-black/35"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
           onClick={() => setActiveEvidence(null)}
         >
           <div
-            className="max-h-[70%] w-full overflow-y-auto rounded-t-[24px] bg-white p-5 shadow-xl"
+            className="max-h-[75vh] w-full max-w-[430px] overflow-y-auto rounded-t-[24px] bg-white p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
@@ -1026,11 +1066,11 @@ function ChatContent({ persona }: { persona: Persona }) {
       {/* Level B Confirmation Sheet (An: Chọn trả góp -> /api/actions + PinPad) */}
       {pendingB ? (
         <div
-          className="absolute inset-0 z-30 flex items-end bg-black/35"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
           onClick={handleCancelPendingB}
         >
           <div
-            className="w-full rounded-t-[24px] bg-white p-5 shadow-xl"
+            className="w-full max-w-[430px] rounded-t-[24px] bg-white p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <Badge tone="warning">Xác nhận Mức B · Yêu cầu PIN</Badge>
@@ -1085,6 +1125,168 @@ function ChatContent({ persona }: { persona: Persona }) {
           onCancel={closePin}
         />
       ) : null}
+
+      {/* Drawer quản lý các phiên trò chuyện (chọn, sửa tên, xóa) */}
+      {showSessions ? (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
+          onClick={() => {
+            setShowSessions(false);
+            setEditingSessionId(null);
+          }}
+        >
+          <div
+            className="flex max-h-[82vh] w-full max-w-[430px] flex-col rounded-t-[24px] bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div>
+                <p className="text-[16px] font-bold text-ink">
+                  💬 Các phiên trò chuyện ({sessions.length})
+                </p>
+                <p className="text-[11px] text-muted">
+                  Chọn để tiếp tục, sửa tên hoặc xóa phiên cũ
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSessions(false);
+                  setEditingSessionId(null);
+                }}
+                className="rounded-full bg-canvas px-3 py-1 text-[12px] font-semibold text-muted"
+              >
+                Đóng
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleNewChat}
+              className="mb-3 inline-flex h-10 w-full shrink-0 items-center justify-center rounded-full bg-rose text-[13px] font-semibold text-white"
+            >
+              + Bắt đầu cuộc trò chuyện mới
+            </button>
+
+            <div className="flex-1 overflow-y-auto">
+              {sessions.length === 0 ? (
+                <p className="rounded-[14px] bg-canvas p-4 text-center text-[12px] text-muted">
+                  Chưa có phiên trò chuyện nào được lưu. Hãy gửi câu hỏi đầu tiên cho Alune!
+                </p>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {sessions.map((s) => {
+                    const isCurrent = s.id === activeSessionId;
+                    const isEditing = editingSessionId === s.id;
+                    const lastMsg = s.messages[s.messages.length - 1];
+                    return (
+                      <li
+                        key={s.id}
+                        className={`rounded-[14px] border p-3 ${
+                          isCurrent
+                            ? "border-rose bg-blush-50/70"
+                            : "border-hairline bg-canvas"
+                        }`}
+                      >
+                        {isEditing ? (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              handleSaveRename(s.id);
+                            }}
+                            className="flex flex-col gap-2"
+                          >
+                            <input
+                              type="text"
+                              value={editingTitle}
+                              onChange={(e) => setEditingTitle(e.target.value)}
+                              maxLength={60}
+                              autoFocus
+                              placeholder="Nhập tên phiên trò chuyện..."
+                              className="h-9 w-full rounded-[10px] border border-hairline-strong bg-white px-3 text-[13px] text-ink outline-none focus:border-rose"
+                            />
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setEditingSessionId(null)}
+                                className="rounded-full border border-hairline-strong bg-white px-3 py-1 text-[11px] font-semibold text-muted"
+                              >
+                                Hủy
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={!editingTitle.trim()}
+                                className="rounded-full bg-rose px-3.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                              >
+                                Lưu tên
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleSelectSession(s.id)}
+                              className="w-full text-left"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <p className="truncate text-[13px] font-bold text-ink">
+                                  {s.title}
+                                </p>
+                                {isCurrent ? (
+                                  <Badge tone="rose">Đang mở</Badge>
+                                ) : null}
+                              </div>
+                              {lastMsg?.text ? (
+                                <p className="mt-0.5 truncate text-[11px] text-body">
+                                  {lastMsg.text}
+                                </p>
+                              ) : null}
+                              <p className="mt-1 text-[10px] text-muted">
+                                {s.messages.length} tin nhắn · {formatSessionTime(s.updatedAt)}
+                              </p>
+                            </button>
+                            <div className="mt-2 flex items-center justify-end gap-3 border-t border-hairline/70 pt-1.5">
+                              <button
+                                type="button"
+                                onClick={() => handleStartRename(s)}
+                                className="text-[11px] font-semibold text-rose-deep"
+                              >
+                                Sửa tên
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setPendingDeleteSession(s)}
+                                className="text-[11px] font-semibold text-danger"
+                              >
+                                Xóa
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <ConfirmDialog
+        open={pendingDeleteSession !== null}
+        title="Xóa phiên trò chuyện?"
+        description={
+          pendingDeleteSession
+            ? `Bạn có chắc muốn xóa phiên "${pendingDeleteSession.title}"? Lịch sử tin nhắn trong phiên này sẽ không thể khôi phục.`
+            : ""
+        }
+        confirmLabel="Xóa phiên"
+        tone="danger"
+        onConfirm={handleConfirmDeleteSession}
+        onCancel={() => setPendingDeleteSession(null)}
+      />
     </div>
   );
 }

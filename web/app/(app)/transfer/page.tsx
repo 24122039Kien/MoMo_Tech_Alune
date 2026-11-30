@@ -103,6 +103,12 @@ export default function TransferPage() {
       setError("Vui lòng nhập đầy đủ người nhận, số tài khoản và số tiền hợp lệ.");
       return;
     }
+    if (wallet.status === "ready" && numeric > currentBalance) {
+      setError(
+        `Số dư khả dụng của bạn không đủ. Bạn hiện có ${formatVND(currentBalance)}. Hãy rút tiền từ heo đất để tiếp tục.`,
+      );
+      return;
+    }
 
     setError(null);
     setDoneMsg(null);
@@ -158,7 +164,9 @@ export default function TransferPage() {
   async function handleConfirm() {
     if (!review || !formReady) return;
     if (wallet.status === "ready" && review.amount > currentBalance) {
-      setError(`Số dư ví khả dụng không đủ (hiện còn ${formatVND(currentBalance)}).`);
+      setError(
+        `Số dư khả dụng của bạn không đủ. Bạn hiện có ${formatVND(currentBalance)}. Hãy rút tiền từ heo đất để tiếp tục.`,
+      );
       return;
     }
     setError(null);

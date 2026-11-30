@@ -105,7 +105,8 @@ def _check_feasible(request: ActionRequest, view: WalletView) -> None:
         )
     if request.type in ("transfer", "piggy_deposit") and request.amount > view.balance:
         raise AluneError(
-            f"Số dư không đủ: bạn đang có {format_vnd(view.balance)}.",
+            f"Số dư khả dụng của bạn không đủ. Bạn hiện có {format_vnd(view.balance)}. "
+            "Hãy rút tiền từ heo đất để tiếp tục.",
             code="insufficient_balance",
             status_code=422,
         )

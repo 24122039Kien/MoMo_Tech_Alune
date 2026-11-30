@@ -74,10 +74,6 @@ export default function MorePage() {
           </li>
         ))}
       </ul>
-
-      <p className="mt-6 text-xs text-muted">
-        Dữ liệu mô phỏng, không phải khoản vay thật.
-      </p>
     </div>
   );
 }

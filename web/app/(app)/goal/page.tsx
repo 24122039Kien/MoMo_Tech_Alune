@@ -186,7 +186,7 @@ function GoalContent({ persona }: { persona: Persona }) {
   async function handleTopup(piggyId: string, name: string, amount = 100_000) {
     if (wallet.status !== "ready" || amount > currentBalance) {
       setBalanceErr(
-        `Số dư ví khả dụng không đủ (hiện còn ${formatVND(currentBalance)}).`,
+        `Số dư khả dụng của bạn không đủ. Bạn hiện có ${formatVND(currentBalance)}. Hãy rút tiền từ heo đất để tiếp tục.`,
       );
       return;
     }
