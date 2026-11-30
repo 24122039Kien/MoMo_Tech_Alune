@@ -119,16 +119,39 @@ def merge(model: RouterOutput, rules: Route) -> Route:
     )
 
 
-async def route(llm: LLM, message: str, deadline: float, use_model: bool = True) -> Route:
+def transcript(history: list[dict[str, str]], last: int = 6) -> str:
+    """The last turns as plain text, for a prompt. Empty when there is no history."""
+    lines = [
+        f"{'Người dùng' if turn.get('role') == 'user' else 'Alune'}: {turn.get('text', '')}"
+        for turn in history[-last:]
+        if turn.get("text")
+    ]
+    return "\n".join(lines)
+
+
+async def route(
+    llm: LLM,
+    message: str,
+    deadline: float,
+    use_model: bool = True,
+    history: list[dict[str, str]] | None = None,
+) -> Route:
     rules = rules_route(message)
     if not use_model:
         return rules
+    context = transcript(history or [], 4)
+    content = (
+        f"HỘI THOẠI TRƯỚC ĐÓ (chỉ để hiểu ngữ cảnh, tin nhắn hiện tại mới là câu cần phân loại):\n"
+        f"{context}\n\nTIN NHẮN HIỆN TẠI:\n{message}"
+        if context
+        else message
+    )
     result = await llm.chat(
         "router",
         ChatRequest(
             messages=[
                 {"role": "system", "content": load_prompt("router")},
-                {"role": "user", "content": message},
+                {"role": "user", "content": content},
             ],
             response_schema=RouterOutput,
             temperature=0,

@@ -44,6 +44,10 @@ class TurnState:
     message: str
     deadline: float  # time.monotonic() by which the answer must be ready
     started: float = field(default_factory=time.monotonic)
+    # The last turns of the conversation ({"role", "text"}) and the user's name: context for
+    # the words only. Numbers still come from the tools.
+    history: list[dict[str, str]] = field(default_factory=list)
+    user_name: str | None = None
     route: Route | None = None
     results: ToolResults = field(default_factory=ToolResults)
     findings: list[Finding] = field(default_factory=list)

@@ -56,6 +56,10 @@ logger = logging.getLogger("alune.agents")
 
 # Seconds kept for the composer and the verifier after the sub-agents
 COMPOSER_RESERVE_S = 6.0
+# Intents without tools whose answer the model writes in its own words (small talk, a
+# question the router could not place). The verifier still blocks any number or claim of
+# money, because there is no evidence for it. "forbidden" keeps its fixed words.
+CHATTY_INTENTS = ("greeting", "other")
 # Revisions of the composer after the verifier or the judge objects (decisions_2811.md 2.1)
 MAX_REVISIONS = 2
 
@@ -99,12 +103,22 @@ class Orchestrator:
         self._active = 0
 
     async def run_turn(
-        self, user_id: str, message: str, conversation_id: str | None = None
+        self,
+        user_id: str,
+        message: str,
+        conversation_id: str | None = None,
+        history: list[dict[str, str]] | None = None,
+        user_name: str | None = None,
     ) -> ChatResponse:
-        return (await self.run(user_id, message, conversation_id)).response
+        return (await self.run(user_id, message, conversation_id, history, user_name)).response
 
     async def run(
-        self, user_id: str, message: str, conversation_id: str | None = None
+        self,
+        user_id: str,
+        message: str,
+        conversation_id: str | None = None,
+        history: list[dict[str, str]] | None = None,
+        user_name: str | None = None,
     ) -> TurnOutcome:
         if self._active >= self.config.max_concurrent_chats:
             raise AluneError(
@@ -112,7 +126,7 @@ class Orchestrator:
             )
         self._active += 1
         try:
-            return await self._turn(user_id, message, conversation_id)
+            return await self._turn(user_id, message, conversation_id, history or [], user_name)
         finally:
             self._active -= 1
 
@@ -129,13 +143,32 @@ class Orchestrator:
         except TimeoutError:
             return None
 
-    async def _turn(self, user_id: str, message: str, conversation_id: str | None) -> TurnOutcome:
+    async def _turn(
+        self,
+        user_id: str,
+        message: str,
+        conversation_id: str | None,
+        history: list[dict[str, str]],
+        user_name: str | None,
+    ) -> TurnOutcome:
         cfg = self.config
-        state = TurnState(user_id, message, time.monotonic() + cfg.turn_deadline_s)
+        state = TurnState(
+            user_id,
+            message,
+            time.monotonic() + cfg.turn_deadline_s,
+            history=history,
+            user_name=user_name,
+        )
 
         started = time.monotonic()
         routed = await self._bounded(
-            route(self.llm, message, state.deadline, use_model=cfg.mode == "multi"),
+            route(
+                self.llm,
+                message,
+                state.deadline,
+                use_model=cfg.mode == "multi",
+                history=history,
+            ),
             state,
             keep_s=COMPOSER_RESERVE_S,
         )
@@ -271,7 +304,9 @@ class Orchestrator:
             report = verify(blocks, r.evidence, recommendation, r.decision, r.scam)
             return _Composed(blocks, report, revisions, fallback=True)
 
-        if state.route is not None and not state.route.agents:  # greeting, forbidden...
+        if state.route is not None and not state.route.agents and (
+            state.route.intent not in CHATTY_INTENTS
+        ):  # forbidden: always the same safe words
             return template()
 
         started = time.monotonic()

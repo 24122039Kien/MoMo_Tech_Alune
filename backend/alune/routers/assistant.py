@@ -21,6 +21,7 @@ from alune.config import get_settings
 from alune.db import DbSession
 from alune.llm.agents.subagents import NEXT_TIER
 from alune.llm.graph.build import get_orchestrator
+from alune.personas import by_persona_id
 from alune.scam import guard
 from alune.schemas import (
     ChatRequest,
@@ -58,14 +59,33 @@ async def chat(
     conversation_id, message = await run_in_threadpool(
         chat_service.prepare, db, ctx, body.conversation_id, body.message
     )
+    history = await run_in_threadpool(chat_service.load_history, db, conversation_id)
     own_money = await run_in_threadpool(
         chat_service.answer_spending, db, ctx, conversation_id, message
     )
     if own_money is not None:
+        await run_in_threadpool(
+            chat_service.remember_turn, db, conversation_id, body.message, own_money.answer_blocks
+        )
         return own_money
-    outcome = await orchestrator.run(ctx.user_id, message, conversation_id)
+    persona = by_persona_id(ctx.persona_id)
+    message = chat_service.contextualize(history, message)
+    outcome = await orchestrator.run(
+        ctx.user_id,
+        message,
+        conversation_id,
+        history,
+        persona.persona.display_name if persona else None,
+    )
     outcome.response.pending_action = await run_in_threadpool(
         chat_service.finish, db, ctx, conversation_id, message, outcome, orchestrator.toolbox
+    )
+    await run_in_threadpool(
+        chat_service.remember_turn,
+        db,
+        conversation_id,
+        body.message,
+        outcome.response.answer_blocks,
     )
     return outcome.response
 

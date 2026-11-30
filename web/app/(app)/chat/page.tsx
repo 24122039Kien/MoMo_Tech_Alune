@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
+import { ChatMicButton } from "@/components/chat/ChatMicButton";
+import { TypingBubble } from "@/components/chat/TypingBubble";
 import { PinPad } from "@/components/PinPad";
 import { Badge, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
@@ -31,6 +33,7 @@ import {
   type WhatIfPath,
 } from "@/lib/api";
 import { CATEGORY_LABEL } from "@/lib/categories";
+import { followUpQuestions } from "@/lib/chatFollowUps";
 import { loadTransactions } from "@/lib/data";
 import { removeRecord, saveRecord } from "@/lib/records";
 import { formatVND } from "@/lib/format";
@@ -202,6 +205,10 @@ export default function ChatPage() {
 
   const { persona } = session;
   const suggestions = [...persona.suggested_questions, SCAM_SAMPLE];
+  const lastTurn = messages[messages.length - 1];
+  const followUps = lastTurn?.role === "assistant" ? followUpQuestions(lastTurn.response) : [];
+  const quickReplies = followUps.length > 0 ? followUps : suggestions;
+  const lastUserQuestion = [...messages].reverse().find((m) => m.role === "user")?.text ?? "";
 
   async function handleSend(rawText: string) {
     const text = rawText.trim();
@@ -799,25 +806,24 @@ export default function ChatPage() {
               ),
             )}
 
-            {sending ? (
-              <div className="flex justify-start">
-                <div className="rounded-[18px] border border-hairline bg-white px-4 py-2.5 text-[13px] text-muted">
-                  Đang kiểm tra giao dịch & quy tắc an toàn…
-                </div>
-              </div>
-            ) : null}
+            {sending ? <TypingBubble question={lastUserQuestion} /> : null}
             <div ref={bottomRef} />
           </div>
         )}
       </div>
 
-      {/* QuickReplies bar when chatting (DESIGN.md 6.3) */}
+      {/* Câu hỏi nối tiếp theo ngữ cảnh câu trả lời gần nhất (DESIGN.md 6.3) */}
       {messages.length > 0 && !sending ? (
         <div
-          aria-label="Câu hỏi gợi ý nhanh"
+          aria-label={followUps.length > 0 ? "Câu hỏi nối tiếp" : "Câu hỏi gợi ý nhanh"}
           className="flex gap-1.5 overflow-x-auto border-t border-hairline bg-canvas px-4 py-2 [scrollbar-width:none]"
         >
-          {suggestions.map((q) => (
+          {followUps.length > 0 ? (
+            <span className="shrink-0 self-center text-[11px] font-semibold text-muted">
+              Hỏi tiếp:
+            </span>
+          ) : null}
+          {quickReplies.map((q) => (
             <button
               key={q}
               type="button"
@@ -835,13 +841,18 @@ export default function ChatPage() {
         onSubmit={onSubmit}
         className="flex items-center gap-2 border-t border-hairline bg-white px-4 py-3"
       >
+        <ChatMicButton
+          userId={persona.user_id}
+          disabled={sending}
+          onSentence={(text) => void handleSend(text)}
+        />
         <input
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Hỏi Alune hoặc dán tin nhắn cần kiểm tra..."
           disabled={sending}
-          className="h-11 flex-1 rounded-full border border-hairline-strong bg-canvas px-4 text-[13px] text-ink outline-none focus:border-rose disabled:opacity-60"
+          className="h-11 min-w-0 flex-1 rounded-full border border-hairline-strong bg-canvas px-4 text-[13px] text-ink outline-none focus:border-rose disabled:opacity-60"
         />
         <button
           type="submit"

@@ -25,11 +25,13 @@ from alune.domain.money import parse_amount
 from alune.errors import AluneError
 from alune.llm.agents.router import rules_route
 from alune.llm.graph.build import TurnOutcome
+from alune.llm.text import normalise
 from alune.llm.tools import Toolbox
 from alune.llm.verifier import verify
 from alune.models import Conversation, EvidenceRow, SessionEvent
 from alune.schemas import (
     ActionRequest,
+    AnswerBlock,
     ChatMeta,
     ChatResponse,
     ChatStep,
@@ -44,6 +46,59 @@ logger = logging.getLogger("alune.chat")
 
 CLARIFY_TTL = timedelta(minutes=10)
 _ACCOUNT = re.compile(r"(?<!\d)\d{8,16}(?!\d)")
+
+HISTORY_TURNS = 6  # question + answer pairs kept per conversation
+_TEXT_MAX = 400
+# A short question that leans on the one before it ("Thế còn trả 6 kỳ thì sao?")
+_FOLLOW_UP = re.compile(
+    r"^(?:thế|vậy|còn|nếu|nhưng|hay là|sao|tại sao|vì sao)\b|"
+    r"\b(?:cái đó|món đó|khoản đó|phương án đó|thế thì|vậy thì|thế còn|vậy còn)\b|"
+    r"\b\d+\s*(?:kỳ|tháng|tuần)\b"
+)
+_SMALL_TALK = re.compile(r"cảm ơn|cám ơn|\bthanks?\b|\bok(?:e|ay)?\b|tạm biệt|\bbye\b|được rồi")
+
+
+def load_history(db: Session, conversation_id: str) -> list[dict[str, str]]:
+    """The last turns of the conversation, oldest first: [{"role", "text"}]."""
+    conversation = db.get(Conversation, conversation_id)
+    return list(conversation.history or []) if conversation is not None else []
+
+
+def remember_turn(
+    db: Session, conversation_id: str, user_text: str, answer_blocks: list[AnswerBlock]
+) -> None:
+    """Keep the question and the answer of this turn for the next follow-up."""
+    conversation = db.get(Conversation, conversation_id)
+    if conversation is None:
+        return
+    answer = " ".join(block.text for block in answer_blocks)
+    turns = [
+        *(conversation.history or []),
+        {"role": "user", "text": user_text[:_TEXT_MAX]},
+        {"role": "assistant", "text": answer[:_TEXT_MAX]},
+    ]
+    conversation.history = turns[-2 * HISTORY_TURNS :]
+    db.commit()
+
+
+def contextualize(history: list[dict[str, str]], message: str) -> str:
+    """A follow-up inherits the subject of the question before it, so the graph can route it:
+    "Mua laptop 15 triệu được không?" then "Thế còn trả 6 kỳ thì sao?" is a purchase of 15
+    triệu. Anything that stands on its own (or is small talk) is left as it is."""
+    previous = next((t["text"] for t in reversed(history) if t.get("role") == "user"), None)
+    if previous is None or len(message.split()) > 14:
+        return message
+    text = normalise(message)
+    if rules_route(message).intent != "other" or _SMALL_TALK.search(text):
+        return message
+    if not _FOLLOW_UP.search(text):
+        return message
+    before = rules_route(previous)
+    if before.intent == "purchase" and before.amount:
+        return f"{previous} {message}"
+    if before.intent in ("credit", "saving"):
+        return f"{previous} {message}"
+    return message
 
 
 def prepare(
