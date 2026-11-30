@@ -54,6 +54,7 @@ _INCOME = re.compile(
 _SPENT = re.compile(
     rf"{_SPEND_VERB}(?! phi ho so).*(?<!\w)(?:{_HOW_MUCH}|(?:viec |cai )?gi|nhieu nhat|dau)(?!\w)|"
     rf"(?<!\w)(?:{_HOW_MUCH}|nhieu nhat)(?!\w).*{_SPEND_VERB}|(?<!\w)tien(?!\w).*di dau|"
+    rf"(?<!\w)(?:het|ton|mat) {_HOW_MUCH}(?!\w)|"
     r"(?<!\w)(?:xem|tong|thong ke) chi tieu|(?<!\w)chi tieu (?:thang|tuan|hom)"
 )
 _BALANCE = re.compile(rf"so du|con {_HOW_MUCH} tien|trong vi con")
