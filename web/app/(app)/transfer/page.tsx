@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { PinPad } from "@/components/PinPad";
+import { VoiceCommand } from "@/components/VoiceCommand";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { recordTransfer } from "@/lib/actions";
 import {
@@ -17,6 +18,7 @@ import {
   setPin,
   type PendingAction,
   type ScamResult,
+  type VoiceDraft,
 } from "@/lib/api";
 import { loadWallet } from "@/lib/data";
 import { formatVND } from "@/lib/format";
@@ -210,6 +212,18 @@ export default function TransferPage() {
     }
   }
 
+  // Giọng nói chỉ điền form: người dùng vẫn phải bấm Kiểm tra, rồi qua mức A–D và PIN
+  function handleVoiceDraft(draft: VoiceDraft) {
+    if (review) handleCancel();
+    setDoneMsg(null);
+    setError(null);
+    // Câu mới thay cả form, để tên người này không đi kèm số tài khoản của người trước
+    setRecipientName(draft.recipient_name ?? "");
+    setRecipientAccount(draft.recipient_account ?? "");
+    setAmount(draft.amount ? String(draft.amount) : "");
+    setNote(draft.note ?? "");
+  }
+
   function handleCancel() {
     if (review && review.action.status === "pending") {
       cancelAction(persona.user_id, review.action.action_id).catch(() => undefined);
@@ -241,6 +255,8 @@ export default function TransferPage() {
           ✓ {doneMsg}
         </p>
       ) : null}
+
+      <VoiceCommand userId={persona.user_id} onDraft={handleVoiceDraft} />
 
       <form
         onSubmit={handleInspect}

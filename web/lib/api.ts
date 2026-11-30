@@ -488,3 +488,17 @@ export function scanReceipt(
     filename: filename ?? null,
   });
 }
+
+// ---------- Chuyển tiền bằng giọng nói ----------
+// Trình duyệt nghe và đổi thành chữ; server chỉ đọc câu đó thành bản nháp cho form.
+// Bản nháp không bao giờ tự chuyển: vẫn qua Scam Guard, mức A–D và PIN như gõ tay.
+export type VoiceDraft = components["schemas"]["VoiceDraft"];
+export type VoiceContact = components["schemas"]["VoiceContact"];
+
+export function parseVoice(userId: string, text: string): Promise<VoiceDraft> {
+  return apiPost<VoiceDraft>("/api/voice/parse", { text }, userId);
+}
+
+export function getVoiceContacts(userId: string): Promise<VoiceContact[]> {
+  return apiGet<VoiceContact[]>("/api/voice/contacts", undefined, userId);
+}
