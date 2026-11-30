@@ -39,7 +39,7 @@ flowchart TB
     subgraph Server["Backend FastAPI (1 server: AWS EC2 hoặc Render Starter)"]
         MW["Middleware: request id, rate limit, CORS 🟡"]
         API["REST API: /api/session, /api/chat, /api/actions, /api/wallet ✅"]
-        GRAPH["Agent graph ✅<br/>router, 3 sub-agent, composer, verifier, judge"]
+        GRAPH["Agent graph (LangGraph) ✅<br/>router, 3 sub-agent, composer, verifier, judge"]
         TOOLS["Toolbox interface ✅"]
         ML["ML service ⏳<br/>features, scorecard + LightGBM, SHAP, what-if"]
         PLAN["Plan calculator ⏳"]
