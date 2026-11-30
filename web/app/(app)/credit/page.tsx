@@ -6,10 +6,15 @@ import { useRouter } from "next/navigation";
 
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
-import { getCreditReadiness, type CreditFactor, type EvidenceItem } from "@/lib/api";
+import {
+  getCreditReadiness,
+  getEvidenceDetail,
+  type CreditFactor,
+  type EvidenceItem,
+} from "@/lib/api";
 import { loadTransactions } from "@/lib/data";
 import { usePersona } from "@/lib/session";
-import type { Transaction } from "@/lib/types";
+import type { Category, Transaction } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 
 interface FactorGuidance {
@@ -130,6 +135,10 @@ export default function CreditPage() {
   const userId = session.status === "ready" ? session.persona.user_id : null;
   const readiness = useResource(userId, getCreditReadiness);
   const txs = useResource(userId, loadTransactions);
+  const factorEvidence = useResource(
+    userId && expandedId ? `${userId}:ev:${expandedId}` : null,
+    () => getEvidenceDetail(userId!, expandedId!),
+  );
 
   if (session.status !== "ready") {
     return (
@@ -271,10 +280,28 @@ export default function CreditPage() {
                 const isOpen = expandedId === f.evidence_id;
                 const ev = readiness.data.evidence[f.evidence_id];
                 const guide = guidanceForFactor(f);
-                const relTxs =
-                  isOpen && txs.status === "ready"
+                const relTxs: Transaction[] = (() => {
+                  if (!isOpen) return [];
+                  if (
+                    factorEvidence.status === "ready" &&
+                    factorEvidence.data.transactions &&
+                    factorEvidence.data.transactions.length > 0
+                  ) {
+                    return factorEvidence.data.transactions.slice(0, 5).map((t) => ({
+                      tx_id: t.tx_id,
+                      ts: t.ts,
+                      amount: t.amount,
+                      category: t.category as Category,
+                      counterparty: t.counterparty,
+                      counterparty_type: t.counterparty_type,
+                      note: t.note ?? "",
+                      cash: t.cash,
+                    }));
+                  }
+                  return txs.status === "ready"
                     ? relatedTransactionsForFactor(f, ev, txs.data)
                     : [];
+                })();
                 return (
                   <li
                     key={f.evidence_id}

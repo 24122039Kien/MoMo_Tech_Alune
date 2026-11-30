@@ -21,6 +21,7 @@ import {
   cancelAction,
   confirmAction,
   createInstallmentAction,
+  getEvidenceDetail,
   getPinStatus,
   sendChat,
   setPin,
@@ -218,6 +219,10 @@ function ChatContent({ persona }: { persona: Persona }) {
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const txs = useResource(persona.user_id, loadTransactions);
+  const serverEvidence = useResource(
+    activeEvidence ? `${persona.user_id}:ev:${activeEvidence.evidence_id}` : null,
+    () => getEvidenceDetail(persona.user_id, activeEvidence!.evidence_id),
+  );
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -726,9 +731,26 @@ function ChatContent({ persona }: { persona: Persona }) {
     return null;
   }
 
-  // Filter sample transactions for Evidence Drawer
+  // Ưu tiên giao dịch bằng chứng thật từ GET /api/evidence/{id}; fallback lọc cục bộ nếu chỉ là phép tính
   const drawerTxs = (() => {
-    if (!activeEvidence || txs.status !== "ready") return [];
+    if (!activeEvidence) return [];
+    if (
+      serverEvidence.status === "ready" &&
+      serverEvidence.data.transactions &&
+      serverEvidence.data.transactions.length > 0
+    ) {
+      return serverEvidence.data.transactions.map((t) => ({
+        tx_id: t.tx_id,
+        ts: t.ts,
+        amount: t.amount,
+        category: t.category as Category,
+        counterparty: t.counterparty,
+        counterparty_type: t.counterparty_type,
+        note: t.note ?? "",
+        cash: t.cash,
+      }));
+    }
+    if (txs.status !== "ready") return [];
     const exact = txs.data.filter((t) => activeEvidence.tx_ids?.includes(t.tx_id));
     if (exact.length > 0) return exact;
     const id = activeEvidence.evidence_id.toLowerCase();

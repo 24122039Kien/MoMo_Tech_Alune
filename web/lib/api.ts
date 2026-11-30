@@ -501,9 +501,21 @@ export type ServerTransaction = components["schemas"]["Transaction"];
 export type RecordCreate = components["schemas"]["TransactionCreate"];
 export type RecordUpdate = components["schemas"]["TransactionUpdate"];
 export type VoiceRecordDraft = components["schemas"]["VoiceRecordDraft"];
+export type EvidenceDetail = components["schemas"]["EvidenceDetail"];
 
 export function getWallet(userId: string): Promise<WalletResponse> {
   return apiGet<WalletResponse>("/api/wallet", undefined, userId);
+}
+
+export function getEvidenceDetail(
+  userId: string,
+  evidenceId: string,
+): Promise<EvidenceDetail> {
+  return apiGet<EvidenceDetail>(
+    `/api/evidence/${encodeURIComponent(evidenceId)}`,
+    undefined,
+    userId,
+  );
 }
 
 export function getTransactionPage(userId: string, cursor?: string): Promise<TransactionPage> {
