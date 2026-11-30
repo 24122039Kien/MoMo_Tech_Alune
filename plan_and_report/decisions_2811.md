@@ -28,7 +28,9 @@
 | **P0, không có thì không nộp** | `/api/chat` + session; giao diện 4 màn (chọn persona, ví, chat có chip bằng chứng, chuyển tiền + Scam Guard); model thật thay `DemoToolbox`; mức tự chủ A–D + thẻ xác nhận; deploy; slide, video, guide, README |
 | **P1, nên có** | Thang thoát + `meta.exit`; khuôn thông báo 4 phần; kiểm định judge (mục 4 của judge_rules.md); PSI monitoring; TF-IDF + SVM cho scam |
 | **P2, nếu còn giờ** | PhoBERT int8 (chỉ làm thí nghiệm, lên slide); Berka và UCI Taiwan làm đối chứng |
-| **Cắt** | Viết lại graph bằng LangGraph; nhiều backend Render free + tự ping; Alfa, GRU, CatBoost; Ops cockpit; persona Dũng |
+| **Cắt** | nhiều backend Render free + tự ping; Alfa, GRU, CatBoost; Ops cockpit; persona Dũng |
+
+> **Cập nhật 30/11 (Kiên):** graph đã được viết lại bằng **LangGraph** (`StateGraph`, fan-out bằng `Send`, `recursion_limit`), giữ nguyên hành vi và toàn bộ test. Lý do và số đo: [Docs/report04.md](../Docs/report04.md).
 
 ## 2. Quyết định kỹ thuật
 

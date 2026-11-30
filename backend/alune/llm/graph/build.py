@@ -1,21 +1,27 @@
 """
-The agent graph of one chat turn (implementation_plan.md 13.2, decisions_2811.md 2.1):
+The agent graph of one chat turn, built with LangGraph (implementation_plan.md 13.2,
+answer.md 2, decisions_2811.md 2.1):
 
-    router -> sub-agents IN PARALLEL -> composer -> verifier -> (judge) -> ChatResponse
-                                           ^____________|  at most 2 revisions
+    START -> router --Send--> subagent (credit | plan | scam, IN PARALLEL) -> compose
+          -> check -> revise -> check -> ... -> finalize -> END
+                  \______________ at most 2 revisions ______________/
 
-A fixed DAG in plain asyncio. decisions_2811.md section 1 keeps this graph and cuts the
-rewrite in LangGraph; implementation_plan.md 13.2 allows "asyncio.gather / LangGraph Send".
-The only cycles are the bounded agent loop and the bounded revision loop; the assistant
-never acts (actions wait for the user, alune/actions.py), and every step also runs without
-a model. Bounds (13.4):
-- each sub-agent: `max_tool_rounds` and `subagent_timeout_s`; on timeout the code still
-  runs the calls the answer needs (`ensure`), so a slow model costs words, not decisions;
-- the whole turn: `turn_deadline_s`; the router, the agents and the composer are cut at
-  it, so the answer (the template, at worst) comes before the deadline;
-- composer <- verifier/judge: at most 2 revisions, stopping early when a revision does not
-  reduce the number of problems;
-- `max_concurrent_chats` turns at once; more are answered "busy" at once.
+Nodes:
+- router: a cheap model picks the intent and the agents; code rules it cannot override
+  (the amount, a scam always checked, a purchase without price asks the price).
+- subagent: one per routed agent, fanned out with `Send`, joined before compose. Each runs
+  a bounded tool loop, then code makes the calls the answer cannot do without (`ensure`).
+- compose: code picks the recommendation, the model writes the blocks (or the template).
+- check: the Evidence Verifier (code), then the judge if JUDGE_ONLINE and it passed.
+- revise: the composer again with the problems; conditional edges stop after 2 revisions,
+  or as soon as a revision does not reduce the number of problems.
+- finalize: chooses the answer (revised, grounded, partial or template), the exit, cards.
+
+Bounds (13.4): `max_tool_rounds` and `subagent_timeout_s` per agent; `turn_deadline_s` for
+the whole turn (router, agents, composer and judge are cut at it); a counter for the
+revisions; `recursion_limit` as the last safety net; `max_concurrent_chats` turns at once.
+The assistant never acts: actions wait for the user (alune/actions.py), so the graph has no
+interrupt. Every node also runs without a model.
 
 Every turn ends in one of six exits (`meta.exit`): answered, revised, partial, clarify,
 template, handoff.
@@ -23,12 +29,17 @@ template, handoff.
 
 import asyncio
 import logging
+import operator
 import time
 import uuid
-from collections.abc import Coroutine
+from collections.abc import Coroutine, Hashable
 from dataclasses import dataclass, field
 from functools import lru_cache, partial
-from typing import Any, Literal, TypeVar
+from typing import Annotated, Any, Literal, TypedDict, TypeVar
+
+from langgraph.errors import GraphRecursionError
+from langgraph.graph import END, START, StateGraph
+from langgraph.types import Send
 
 from alune.errors import AluneError
 from alune.llm.agents.base import LLM, run_agent
@@ -91,12 +102,35 @@ class _Composed:
     problems: list[str] = field(default_factory=list)
 
 
+# Turn data shared by the nodes. TurnState and ToolResults are mutable objects the nodes
+# update in place (no checkpointer: nothing is serialised); `findings` is merged from the
+# parallel sub-agents by its reducer.
+class GraphState(TypedDict, total=False):
+    turn: TurnState
+    conversation_id: str | None
+    runner: ToolRunner
+    agent: str  # only in the payload a `Send` gives one sub-agent
+    findings: Annotated[list[Finding], operator.add]
+    recommendation: Recommendation | None
+    blocks: list[AnswerBlock] | None
+    attempts: list[_Composed]
+    revisions: int
+    composed: _Composed | None  # decided without the verifier loop (template)
+    outcome: TurnOutcome
+
+
+# Supersteps of one turn: router, agents, compose, check, 2 x (revise, check), finalize = 9.
+# The graph cannot loop on its own; this is only the last safety net (answer.md 2).
+RECURSION_LIMIT = 12
+
+
 class Orchestrator:
     def __init__(self, llm: LLM, toolbox: Toolbox, config: GraphConfig | None = None):
         self.llm = llm
         self.toolbox = toolbox
         self.config = config or GraphConfig()
         self._active = 0
+        self.graph = self._build_graph()
 
     async def run_turn(
         self, user_id: str, message: str, conversation_id: str | None = None
@@ -130,80 +164,226 @@ class Orchestrator:
             return None
 
     async def _turn(self, user_id: str, message: str, conversation_id: str | None) -> TurnOutcome:
-        cfg = self.config
-        state = TurnState(user_id, message, time.monotonic() + cfg.turn_deadline_s)
+        turn = TurnState(user_id, message, time.monotonic() + self.config.turn_deadline_s)
+        initial: GraphState = {
+            "turn": turn,
+            "conversation_id": conversation_id,
+            "findings": [],
+            "attempts": [],
+            "revisions": 0,
+        }
+        try:
+            final = await self.graph.ainvoke(initial, config={"recursion_limit": RECURSION_LIMIT})
+        except GraphRecursionError:  # the last safety net: should never happen
+            logger.exception("agent_graph_recursion_limit")
+            turn.route = turn.route or rules_route(message)
+            recommendation = recommend(turn.results)
+            composed = self._template(turn, recommendation)
+            return self._outcome(turn, recommendation, composed, conversation_id)
+        return final["outcome"]
 
+    # ----- the graph ----- #
+
+    def _build_graph(self):  # type: ignore[no-untyped-def]
+        graph = StateGraph(GraphState)
+        graph.add_node("router", self._node_router)
+        graph.add_node("subagent", self._node_subagent)
+        graph.add_node("compose", self._node_compose)
+        graph.add_node("check", self._node_check)
+        graph.add_node("revise", self._node_revise)
+        graph.add_node("finalize", self._node_finalize)
+
+        graph.add_edge(START, "router")
+        graph.add_conditional_edges("router", self._fan_out, ["subagent", "compose"])
+        graph.add_edge("subagent", "compose")  # waits for every agent of the turn
+        graph.add_conditional_edges("compose", self._after_compose, ["check", "finalize"])
+        graph.add_conditional_edges("check", self._after_check, ["revise", "finalize"])
+        graph.add_conditional_edges("revise", self._after_revise, ["check", "finalize"])
+        graph.add_edge("finalize", END)
+        return graph.compile()
+
+    def mermaid(self) -> str:
+        """The graph as a Mermaid diagram, for the docs and the slides."""
+        return self.graph.get_graph().draw_mermaid()
+
+    async def _node_router(self, state: GraphState) -> dict[str, Any]:
+        turn = state["turn"]
         started = time.monotonic()
         routed = await self._bounded(
-            route(self.llm, message, state.deadline, use_model=cfg.mode == "multi"),
-            state,
+            route(self.llm, turn.message, turn.deadline, use_model=self.config.mode == "multi"),
+            turn,
             keep_s=COMPOSER_RESERVE_S,
         )
-        state.route = routed or rules_route(message)
-        state.mark(f"router[{state.route.source}]", started, "ok" if routed else "timeout")
-
+        turn.route = routed or rules_route(turn.message)
+        turn.mark(f"router[{turn.route.source}]", started, "ok" if routed else "timeout")
         runner = ToolRunner(
             self.toolbox,
-            user_id,
-            state.results,
-            state.route.amount,
-            state.route.item,
-            scam_review=partial(guard.review, self.llm, state.deadline),
+            turn.user_id,
+            turn.results,
+            turn.route.amount,
+            turn.route.item,
+            scam_review=partial(guard.review, self.llm, turn.deadline),
         )
-        if state.route.agents:
-            if cfg.mode == "multi":
-                specs = [AGENTS[name] for name in state.route.agents]
-                state.findings = list(
-                    await asyncio.gather(*(self._subagent(s, state, runner) for s in specs))
-                )
-            else:
-                state.findings = [await self._subagent(SINGLE, state, runner)]
+        return {"runner": runner}
 
-        recommendation = recommend(state.results)
-        composed = await self._compose(state, recommendation)
-        exit_ = _exit(state, composed)
+    def _fan_out(self, state: GraphState) -> Hashable | list[Send]:
+        """One `Send` per routed agent (run in parallel), or straight to compose."""
+        turn = state["turn"]
+        assert turn.route is not None
+        if not turn.route.agents:
+            return "compose"
+        names = list(turn.route.agents) if self.config.mode == "multi" else [SINGLE.name]
+        return [
+            Send("subagent", {"turn": turn, "runner": state["runner"], "agent": name})
+            for name in names
+        ]
+
+    async def _node_subagent(self, state: GraphState) -> dict[str, Any]:
+        name = state["agent"]
+        spec = SINGLE if name == SINGLE.name else AGENTS[name]
+        finding = await self._subagent(spec, state["turn"], state["runner"])
+        return {"findings": [finding]}
+
+    async def _node_compose(self, state: GraphState) -> dict[str, Any]:
+        turn = state["turn"]
+        turn.findings = list(state.get("findings", []))
+        recommendation = recommend(turn.results)
+        if turn.route is not None and not turn.route.agents:  # greeting, forbidden...
+            return {"recommendation": recommendation,
+                    "composed": self._template(turn, recommendation)}  # fmt: skip
+        started = time.monotonic()
+        blocks = await self._bounded(compose(self.llm, turn, recommendation), turn, keep_s=0.3)
+        turn.mark("composer", started, "ok" if blocks else "template")
+        if not blocks:
+            return {"recommendation": recommendation,
+                    "composed": self._template(turn, recommendation)}  # fmt: skip
+        return {"recommendation": recommendation, "blocks": blocks}
+
+    def _after_compose(self, state: GraphState) -> str:
+        return "finalize" if state.get("composed") is not None else "check"
+
+    async def _node_check(self, state: GraphState) -> dict[str, Any]:
+        report, problems = await self._problems(
+            state["turn"], state["blocks"], state["recommendation"]
+        )
+        attempt = _Composed(state["blocks"], report, state["revisions"], problems=problems)
+        return {"attempts": [*state["attempts"], attempt]}
+
+    def _after_check(self, state: GraphState) -> str:
+        attempts = state["attempts"]
+        last = attempts[-1]
+        if not last.problems or state["revisions"] >= MAX_REVISIONS:
+            return "finalize"
+        if len(attempts) >= 2 and len(last.problems) >= len(attempts[-2].problems):
+            return "finalize"  # this revision did not reduce the problems: stop early
+        return "revise"
+
+    async def _node_revise(self, state: GraphState) -> dict[str, Any]:
+        turn = state["turn"]
+        revisions = state["revisions"] + 1
+        last = state["attempts"][-1]
+        started = time.monotonic()
+        revised = await self._bounded(
+            compose(self.llm, turn, state["recommendation"], last.problems, last.blocks),
+            turn,
+            keep_s=0.3,
+        )
+        turn.mark(f"composer_revise_{revisions}", started, "ok" if revised else "template")
+        return {"revisions": revisions, "blocks": revised}
+
+    def _after_revise(self, state: GraphState) -> str:
+        return "check" if state.get("blocks") else "finalize"
+
+    async def _node_finalize(self, state: GraphState) -> dict[str, Any]:
+        turn = state["turn"]
+        recommendation = state["recommendation"]
+        composed = state.get("composed") or self._settle(
+            turn, recommendation, state["attempts"], state["revisions"]
+        )
+        return {
+            "outcome": self._outcome(turn, recommendation, composed, state.get("conversation_id"))
+        }
+
+    # ----- choosing and shaping the answer ----- #
+
+    def _template(
+        self, turn: TurnState, recommendation: Recommendation | None, revisions: int = 0
+    ) -> _Composed:
+        r = turn.results
+        blocks = template_blocks(turn, recommendation)
+        report = verify(blocks, r.evidence, recommendation, r.decision, r.scam)
+        return _Composed(blocks, report, revisions, fallback=True)
+
+    def _settle(
+        self,
+        turn: TurnState,
+        recommendation: Recommendation | None,
+        attempts: list[_Composed],
+        revisions: int,
+    ) -> _Composed:
+        """
+        The answer once the revisions are over. The last attempt if it passed everything;
+        else a grounded answer only the judge objected to (the latest); else the blocks
+        that passed the verifier (exit "partial"); else the template.
+        """
+        if attempts and not attempts[-1].problems:
+            return attempts[-1]
+        for attempt in reversed(attempts):
+            if attempt.report.ok:
+                attempt.revisions = revisions
+                return attempt
+        r = turn.results
+        if attempts:
+            best = min(reversed(attempts), key=lambda a: len(a.report.problems))
+            kept = best.report.kept_blocks()
+            if kept:
+                kept_report = verify(kept, r.evidence, recommendation, r.decision, r.scam)
+                return _Composed(kept, kept_report, revisions, partial=True)
+        return self._template(turn, recommendation, revisions)
+
+    def _outcome(
+        self,
+        turn: TurnState,
+        recommendation: Recommendation | None,
+        composed: _Composed,
+        conversation_id: str | None,
+    ) -> TurnOutcome:
+        assert turn.route is not None
+        exit_ = _exit(turn, composed)
         blocks = composed.blocks
-        scam = state.results.scam
+        scam = turn.results.scam
         if scam is not None and scam.risk == "high":  # handoff: always the safe way out
             blocks = [*blocks, AnswerBlock(text=load_policy().hotline_vi)]
-
         response = ChatResponse(
             conversation_id=conversation_id or f"c_{uuid.uuid4().hex[:12]}",
             answer_blocks=blocks,
             recommendation=recommendation,
-            alternatives=state.results.options,
-            cards=_cards(state),
-            evidence=state.results.evidence,
+            alternatives=turn.results.options,
+            cards=_cards(turn),
+            evidence=turn.results.evidence,
             meta=ChatMeta(
                 claims_total=composed.report.claims_total,
                 claims_grounded=composed.report.claims_grounded,
                 regenerated=composed.revisions > 0,
                 fallback=composed.fallback,
-                tools_called=state.results.tools_called,
-                latency_ms=state.elapsed_ms(),
+                tools_called=turn.results.tools_called,
+                latency_ms=turn.elapsed_ms(),
                 exit=exit_,
                 revisions=composed.revisions,
                 steps=[
                     ChatStep(name=s.name, status=s.status, start_ms=s.start_ms, end_ms=s.end_ms)
-                    for s in state.steps
+                    for s in turn.steps
                 ],
             ),
         )
         logger.info(
             "agent_turn mode=%s intent=%s agents=%s exit=%s timeline=%s latency_ms=%d "
             "grounded=%d/%d revisions=%d fallback=%s",
-            cfg.mode,
-            state.route.intent,
-            ",".join(state.route.agents) or "-",
-            exit_,
-            state.timeline(),
-            response.meta.latency_ms,
-            composed.report.claims_grounded,
-            composed.report.claims_total,
-            composed.revisions,
-            composed.fallback,
-        )
-        return TurnOutcome(response, state.route, state.results)
+            self.config.mode, turn.route.intent, ",".join(turn.route.agents) or "-", exit_,
+            turn.timeline(), response.meta.latency_ms, composed.report.claims_grounded,
+            composed.report.claims_total, composed.revisions, composed.fallback,
+        )  # fmt: skip
+        return TurnOutcome(response, turn.route, turn.results)
 
     # ----- step 2: one sub-agent ----- #
 
@@ -262,56 +442,6 @@ class Orchestrator:
         if not report.ok or not self.config.judge_online:
             return report, report.problems
         return report, await self._judge(state, blocks, recommendation)
-
-    async def _compose(self, state: TurnState, recommendation: Recommendation | None) -> _Composed:
-        r = state.results
-
-        def template(revisions: int = 0) -> _Composed:
-            blocks = template_blocks(state, recommendation)
-            report = verify(blocks, r.evidence, recommendation, r.decision, r.scam)
-            return _Composed(blocks, report, revisions, fallback=True)
-
-        if state.route is not None and not state.route.agents:  # greeting, forbidden...
-            return template()
-
-        started = time.monotonic()
-        blocks = await self._bounded(compose(self.llm, state, recommendation), state, keep_s=0.3)
-        state.mark("composer", started, "ok" if blocks else "template")
-        if not blocks:
-            return template()
-
-        report, problems = await self._problems(state, blocks, recommendation)
-        attempts = [_Composed(blocks, report, problems=problems)]
-        revisions = 0
-        while problems and revisions < MAX_REVISIONS:
-            revisions += 1
-            started = time.monotonic()
-            revised = await self._bounded(
-                compose(self.llm, state, recommendation, problems, blocks), state, keep_s=0.3
-            )
-            state.mark(f"composer_revise_{revisions}", started, "ok" if revised else "template")
-            if not revised:
-                break
-            new_report, new_problems = await self._problems(state, revised, recommendation)
-            attempts.append(_Composed(revised, new_report, revisions, problems=new_problems))
-            if not new_problems:
-                return attempts[-1]
-            if len(new_problems) >= len(problems):  # no better than the last one: stop early
-                break
-            blocks, problems = revised, new_problems
-
-        # No attempt passed everything. A grounded answer only the judge objected to is kept
-        # (the latest); otherwise the blocks that passed the verifier (exit "partial").
-        for attempt in reversed(attempts):
-            if attempt.report.ok:
-                attempt.revisions = revisions
-                return attempt
-        best = min(reversed(attempts), key=lambda a: len(a.report.problems))
-        kept = best.report.kept_blocks()
-        if kept:
-            kept_report = verify(kept, r.evidence, recommendation, r.decision, r.scam)
-            return _Composed(kept, kept_report, revisions, partial=True)
-        return template(revisions)
 
     async def _judge(
         self, state: TurnState, blocks: list[AnswerBlock], recommendation: Recommendation | None
