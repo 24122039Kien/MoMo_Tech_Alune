@@ -15,6 +15,12 @@ level_b:
 level_c:
   unusual_multiplier: 3          # > 3 lần mức chuyển thường lệ là bất thường
 
+# PIN demo khi xác nhận (alune/pin.py). Mức A (nạp heo đất nhỏ, có Hoàn tác) không cần PIN.
+pin:
+  levels: [B, C]
+  max_attempts: 5          # sai đủ số lần này thì khóa xác nhận
+  lock_s: 300              # khóa 5 phút
+
 # Danh sách giả lập "tài khoản bị cộng đồng báo cáo" cho bản demo
 reported_accounts:
   - "0123456789"

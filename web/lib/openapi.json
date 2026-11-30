@@ -141,6 +141,113 @@
         }
       }
     },
+    "/api/session/pin": {
+      "get": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Pin Status",
+        "operationId": "pin_status_api_session_pin_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "session"
+        ],
+        "summary": "Set Pin",
+        "description": "The session's demo PIN (levels B and C). Changing it needs the current PIN.",
+        "operationId": "set_pin_api_session_pin_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinSet"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinStatus"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/wallet": {
       "get": {
         "tags": [
@@ -982,6 +1089,18 @@
               }
             ],
             "title": "Confirm Code"
+          },
+          "pin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin"
           }
         },
         "type": "object",
@@ -1889,6 +2008,11 @@
             ],
             "title": "Undo Until"
           },
+          "requires_pin": {
+            "type": "boolean",
+            "title": "Requires Pin",
+            "default": false
+          },
           "params": {
             "additionalProperties": true,
             "type": "object",
@@ -1978,6 +2102,62 @@
           "saved_amount"
         ],
         "title": "Piggybank"
+      },
+      "PinSet": {
+        "properties": {
+          "pin": {
+            "type": "string",
+            "maxLength": 6,
+            "title": "Pin"
+          },
+          "current_pin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 6
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Pin"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pin"
+        ],
+        "title": "PinSet"
+      },
+      "PinStatus": {
+        "properties": {
+          "pin_set": {
+            "type": "boolean",
+            "title": "Pin Set"
+          },
+          "locked_until": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked Until"
+          },
+          "attempts_left": {
+            "type": "integer",
+            "title": "Attempts Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pin_set",
+          "attempts_left"
+        ],
+        "title": "PinStatus"
       },
       "PlanOption": {
         "properties": {

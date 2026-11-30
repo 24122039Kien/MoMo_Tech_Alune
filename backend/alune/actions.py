@@ -15,7 +15,7 @@ from datetime import timedelta
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
-from alune import clock
+from alune import clock, pin
 from alune.domain.money import format_vnd
 from alune.errors import AluneError
 from alune.llm.tools import Toolbox
@@ -48,6 +48,7 @@ def to_schema(row: ActionRow) -> PendingAction:
         confirm_after=clock.to_vn(row.confirm_after),
         confirm_code=row.confirm_code if row.status == "pending" else None,
         undo_until=clock.to_vn(row.undo_until),
+        requires_pin=row.status == "pending" and row.level in load_policy().pin.levels,
         params={k: v for k, v in row.params.items() if k != "recipient"},
     )
 
@@ -301,6 +302,8 @@ def confirm(
             )
         if body.confirm_code != row.confirm_code:
             raise AluneError("Mã xác nhận chưa đúng.", code="wrong_code", status_code=422)
+    if result.level in policy.pin.levels:
+        pin.verify(db, ctx, body.pin)  # last check: a wrong PIN counts only on a full form
 
     _mark_done(db, row, now, body.reason_vi)
     row.level = result.level

@@ -28,6 +28,10 @@ class SessionRow(Base):
     persona_id: Mapped[str] = mapped_column(String(40))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), index=True)
+    # The demo PIN that confirms levels B and C (alune/pin.py): salted scrypt, never the PIN
+    pin_hash: Mapped[str | None] = mapped_column(String(160))
+    pin_failed: Mapped[int] = mapped_column(Integer, default=0)
+    pin_locked_until: Mapped[datetime | None] = mapped_column(UTCDateTime())
 
 
 class SessionEvent(Base):

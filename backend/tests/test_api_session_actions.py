@@ -43,9 +43,14 @@ def client(tmp_path, monkeypatch) -> Iterator[TestClient]:
     clear()
 
 
+PIN = "246810"  # levels B and C need the session's demo PIN (tests/test_action_pin.py)
+
+
 def login(client: TestClient, persona: str = "p_an") -> dict[str, str]:
     token = client.post("/api/session", json={"persona_id": persona}).json()["token"]
-    return {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {token}"}
+    assert client.post("/api/session/pin", headers=headers, json={"pin": PIN}).status_code == 200
+    return headers
 
 
 def balance(client: TestClient, headers: dict[str, str]) -> int:
@@ -71,7 +76,7 @@ def transfer(client, headers, amount, name="Người lạ", account="1112223334"
 
 def confirm_c(client, headers, action: dict, monkeypatch) -> dict:
     later(monkeypatch, 11)
-    body = {"reason_vi": "Trả tiền nhà", "confirm_code": action["confirm_code"]}
+    body = {"reason_vi": "Trả tiền nhà", "confirm_code": action["confirm_code"], "pin": PIN}
     response = client.post(
         f"/api/actions/{action['action_id']}/confirm", headers=headers, json=body
     )
@@ -161,7 +166,8 @@ def test_chat_an_proposes_an_installment_waiting_for_confirmation(client) -> Non
     chip = client.get("/api/evidence/ev_feat_income_months_active", headers=headers)
     assert chip.status_code == 200 and chip.json()["label_vi"] == "6/6 tháng có thu nhập"
     assert client.get("/api/evidence/ev_nope", headers=headers).status_code == 404
-    done = client.post(f"/api/actions/{action['action_id']}/confirm", headers=headers, json={})
+    url = f"/api/actions/{action['action_id']}/confirm"
+    done = client.post(url, headers=headers, json={"pin": PIN})
     assert done.json()["action"]["status"] == "done"
 
 
@@ -275,8 +281,8 @@ def test_ac06_a_second_confirm_of_the_same_action_is_refused(client) -> None:
         "/api/chat", headers=headers, json={"message": "Mua tai nghe 1,8 triệu trả góp được không?"}
     ).json()
     url = f"/api/actions/{chat['pending_action']['action_id']}/confirm"
-    assert client.post(url, headers=headers, json={}).status_code == 200
-    again = client.post(url, headers=headers, json={})
+    assert client.post(url, headers=headers, json={"pin": PIN}).status_code == 200
+    again = client.post(url, headers=headers, json={"pin": PIN})
     assert again.status_code == 409 and again.json()["error"]["code"] == "already_used"
 
 

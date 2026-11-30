@@ -131,6 +131,8 @@ async def scam_check(
     return result
 
 
+# ---------- AI Scan Hóa đơn / Ảnh giao dịch (Gemini Vision + fallback) ----------
+
 ALLOWED_CATEGORIES = {
     "income_parttime",
     "income_family",
@@ -237,7 +239,10 @@ def _demo_scan_fallback(filename: str | None) -> ReceiptScanResponse:
         amount=125_000,
         counterparty="Hóa đơn mua sắm",
         category="food",
-        note="Quét từ ảnh hóa đơn (mô phỏng OCR — cấu hình GEMINI_API_KEY để đọc chính xác nội dung ảnh)",  # noqa: E501
+        note=(
+            "Quét từ ảnh hóa đơn (mô phỏng OCR — cấu hình GEMINI_API_KEY để đọc chính xác "
+            "nội dung ảnh)"
+        ),
         items=["Món chính · 95.000đ", "Đồ uống · 30.000đ"],
         confidence=0.78,
         source="demo_ocr",
@@ -253,7 +258,9 @@ async def _scan_with_gemini(
         '{"kind": "expense" hoặc "income", '
         '"amount": số nguyên VND (ví dụ 65000), '
         '"counterparty": tên cửa hàng/người gửi/người nhận ngắn gọn, '
-        '"category": một trong ["food","shopping","transport","entertainment","bill_utility","bill_phone","tuition","p2p_in","p2p_out","income_parttime","income_family","other"], '  # noqa: E501
+        '"category": một trong ["food","shopping","transport","entertainment",'
+        '"bill_utility","bill_phone","tuition","p2p_in","p2p_out","income_parttime",'
+        '"income_family","other"], '
         '"note": tóm tắt ngắn gọn nội dung hóa đơn, '
         '"items": danh sách tối đa 4 dòng món hàng hoặc chi tiết ngắn, '
         '"confidence": số thực từ 0 đến 1}.'

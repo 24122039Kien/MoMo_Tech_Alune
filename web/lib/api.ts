@@ -25,20 +25,39 @@ export function getApiUrl(): string {
 
 export const API_URL = ENV_API_URL;
 
-async function extractErrorMessage(res: Response, fallback: string): Promise<string> {
+/** Lỗi API có mã của backend (errors.py), ví dụ "wrong_pin", để giao diện xử lý theo mã. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+async function errorFrom(res: Response, fallback: string): Promise<ApiError> {
   const headerReqId = res.headers.get("X-Request-ID");
   try {
     const data = (await res.json()) as {
       detail?: string;
       message?: string;
-      error?: { message_vi?: string; request_id?: string };
+      error?: { code?: string; message_vi?: string; request_id?: string };
     };
     const msg = data.error?.message_vi ?? data.message ?? data.detail ?? fallback;
     const reqId = data.error?.request_id ?? headerReqId;
-    return reqId ? `${msg} (mã #${reqId})` : msg;
+    return new ApiError(reqId ? `${msg} (mã #${reqId})` : msg, res.status, data.error?.code);
   } catch {
-    return headerReqId ? `${fallback} (mã #${headerReqId})` : fallback;
+    return new ApiError(
+      headerReqId ? `${fallback} (mã #${headerReqId})` : fallback,
+      res.status,
+    );
   }
+}
+
+async function extractErrorMessage(res: Response, fallback: string): Promise<string> {
+  return (await errorFrom(res, fallback)).message;
 }
 
 // ── Phiên backend (flows.md mục 11) ──────────────────────────────────────────
@@ -147,7 +166,7 @@ async function authorizedFetch(path: string, init: RequestInit, userId?: string)
 export async function apiGet<T>(path: string, init?: RequestInit, userId?: string): Promise<T> {
   const res = await authorizedFetch(path, init ?? {}, userId);
   if (!res.ok) {
-    throw new Error(await extractErrorMessage(res, `GET ${path} thất bại (${res.status})`));
+    throw await errorFrom(res, `GET ${path} thất bại (${res.status})`);
   }
   return (await res.json()) as T;
 }
@@ -169,7 +188,7 @@ export async function apiPost<T>(
     userId,
   );
   if (!res.ok) {
-    throw new Error(await extractErrorMessage(res, `POST ${path} thất bại (${res.status})`));
+    throw await errorFrom(res, `POST ${path} thất bại (${res.status})`);
   }
   return (await res.json()) as T;
 }
@@ -372,6 +391,44 @@ export function createPurchasePlan(
 
 export function getCreditReadiness(userId: string): Promise<CreditReadinessResponse> {
   return apiGet<CreditReadinessResponse>("/api/credit/readiness", undefined, userId);
+}
+
+// ---------- Hành động có tiền và PIN demo (alune/actions.py, alune/pin.py) ----------
+// Server xếp mức A–D và kiểm PIN; giao diện chỉ hiển thị. Tiền là tiền mô phỏng.
+
+export type PendingAction = components["schemas"]["PendingAction"];
+export type ActionResult = components["schemas"]["ActionResult"];
+export type PinStatus = components["schemas"]["PinStatus"];
+
+export interface TransferRequest {
+  amount: number;
+  recipient_name: string;
+  recipient_account: string;
+  note?: string | null;
+}
+
+export function createTransfer(userId: string, body: TransferRequest): Promise<PendingAction> {
+  return apiPost<PendingAction>("/api/actions", { type: "transfer", ...body }, userId);
+}
+
+export function confirmAction(
+  userId: string,
+  actionId: string,
+  body: { pin: string; reason_vi?: string; confirm_code?: string | null },
+): Promise<ActionResult> {
+  return apiPost<ActionResult>(`/api/actions/${encodeURIComponent(actionId)}/confirm`, body, userId);
+}
+
+export function cancelAction(userId: string, actionId: string): Promise<PendingAction> {
+  return apiPost<PendingAction>(`/api/actions/${encodeURIComponent(actionId)}/cancel`, {}, userId);
+}
+
+export function getPinStatus(userId: string): Promise<PinStatus> {
+  return apiGet<PinStatus>("/api/session/pin", undefined, userId);
+}
+
+export function setPin(userId: string, pin: string, currentPin?: string): Promise<PinStatus> {
+  return apiPost<PinStatus>("/api/session/pin", { pin, current_pin: currentPin ?? null }, userId);
 }
 
 export interface ReceiptScanResponse {
