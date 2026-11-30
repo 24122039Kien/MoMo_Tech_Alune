@@ -212,7 +212,7 @@ function PlanContent() {
     setScamError(null);
     setScamLoading(true);
     try {
-      const res = await checkScam(scamText.trim());
+      const res = await checkScam(scamText.trim(), undefined, persona.user_id);
       setScamResult(res);
     } catch (err) {
       setScamError(

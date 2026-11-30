@@ -107,11 +107,15 @@ export default function TransferPage() {
     setChecking(true);
     try {
       // Quét trước: chỉ gửi nội dung người dùng nhập (không tự gắn "chuyển vào STK"), rồi mới tạo lệnh
-      const scam = await checkScam(note.trim(), {
-        recipientName: recipientName.trim(),
-        recipientAccount: recipientAccount.trim(),
-        amount: Math.round(numeric),
-      });
+      const scam = await checkScam(
+        note.trim(),
+        {
+          recipientName: recipientName.trim(),
+          recipientAccount: recipientAccount.trim(),
+          amount: Math.round(numeric),
+        },
+        persona.user_id,
+      );
       const action = await createTransfer(persona.user_id, {
         amount: Math.round(numeric),
         recipient_name: recipientName.trim(),
@@ -359,7 +363,11 @@ export default function TransferPage() {
           </div>
 
           {!(review.level === "D" && review.scam.risk === "low") ? (
-            <p className="mt-2 text-[13px] text-ink">{review.scam.advice_vi}</p>
+            <p className="mt-2 text-[13px] text-ink">
+              {review.scam.check_id === "sc_empty"
+                ? "Chưa phát hiện dấu hiệu rủi ro. Vui lòng kiểm tra kỹ thông tin người nhận trước khi xác nhận bằng PIN."
+                : review.scam.advice_vi}
+            </p>
           ) : null}
 
           {/* Lý do cụ thể từ hệ thống kiểm soát rủi ro (server policy) */}
