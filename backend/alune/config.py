@@ -35,6 +35,12 @@ class Settings(BaseSettings):
     llm_retries: int = 3  # số lần thử cho lỗi quá tải / mạng, mỗi mắt xích
     llm_max_retry_wait_s: float = 8.0  # tổng thời gian chờ giữa các lần thử, mỗi request
 
+    # Giọng đọc lại khi chuyển tiền bằng giọng nói (alune/tts.py). "browser" = giọng có sẵn
+    # của trình duyệt. "vieneu" cần ~1 GB RAM và `pip install vieneu`: chỉ dùng khi chạy local.
+    tts_engine: Literal["browser", "vieneu"] = "browser"
+    tts_voice: str = "Ái Hân"
+    tts_steps: int = 8  # 8 nhanh gần gấp đôi 16, nghe vẫn rõ
+
     # ── Agent-graph orchestration (feat/kien/agent-graph) ─────────────────
     # Các field này được thêm để tránh merge conflict khi agent-graph merge vào main.
     # single: gọi thẳng 1 LLM; multi: router → subagents → composer → verifier.

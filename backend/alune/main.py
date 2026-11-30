@@ -28,7 +28,7 @@ from fastapi import FastAPI
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
-from alune import __version__, observability
+from alune import __version__, observability, tts
 from alune.concurrency import shutdown_cpu_pool
 from alune.config import get_settings
 from alune.db import migrate
@@ -47,6 +47,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # Database: apply the Alembic migrations (a fresh server or SQLite file is ready)
     if get_settings().db_auto_migrate:
         await run_in_threadpool(migrate)
+    tts.warm_up()  # no-op unless TTS_ENGINE=vieneu
 
     yield
 

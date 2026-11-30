@@ -3,7 +3,13 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { IconMic } from "@/components/icons";
-import { parseVoice, type VoiceContact, type VoiceDraft } from "@/lib/api";
+import {
+  fetchSpeech,
+  getVoiceEngine,
+  parseVoice,
+  type VoiceContact,
+  type VoiceDraft,
+} from "@/lib/api";
 
 // Web Speech API: Chrome và Edge có (tên webkitSpeechRecognition), Firefox chưa có.
 // Khai báo tối thiểu ở đây vì lib.dom của TypeScript chưa có SpeechRecognition.
@@ -58,7 +64,11 @@ export function VoiceCommand({ userId, onDraft }: Props) {
   const [draft, setDraft] = useState<VoiceDraft | null>(null);
   const [readAloud, setReadAloud] = useState(true);
   const [noVietnameseVoice, setNoVietnameseVoice] = useState(false);
+  // "vieneu": server đọc bằng VieNeu-TTS (bật khi chạy local); mặc định trình duyệt tự đọc
+  const [serverVoice, setServerVoice] = useState(false);
   const recognition = useRef<Recognition | null>(null);
+  const playing = useRef<{ audio: HTMLAudioElement; url: string } | null>(null);
+  const speechRequest = useRef<AbortController | null>(null);
 
   useEffect(() => {
     // Chỉ kiểm tra sau khi vào trình duyệt, để HTML lúc render server và client giống nhau
@@ -66,14 +76,56 @@ export function VoiceCommand({ userId, onDraft }: Props) {
     setSupported(recognitionCtor() !== null);
     // Danh sách giọng đọc tải chậm: gọi một lần để trình duyệt bắt đầu nạp
     if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
+    let alive = true;
+    getVoiceEngine(userId)
+      .then((r) => alive && setServerVoice(r.engine === "vieneu"))
+      .catch(() => undefined); // không hỏi được thì dùng giọng trình duyệt
     return () => {
+      alive = false;
       recognition.current?.abort();
-      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      stopSpeaking();
     };
-  }, []);
+  }, [userId]);
 
-  function speak(text: string) {
-    if (!readAloud || !("speechSynthesis" in window)) return;
+  function stopSpeaking() {
+    speechRequest.current?.abort();
+    speechRequest.current = null;
+    if (playing.current) {
+      playing.current.audio.pause();
+      URL.revokeObjectURL(playing.current.url);
+      playing.current = null;
+    }
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  }
+
+  async function speak(text: string) {
+    if (!readAloud) return;
+    stopSpeaking();
+    if (serverVoice) {
+      const request = new AbortController();
+      speechRequest.current = request;
+      try {
+        const blob = await fetchSpeech(userId, text, request.signal);
+        if (request.signal.aborted) return;
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        playing.current = { audio, url };
+        audio.onended = () => {
+          URL.revokeObjectURL(url);
+          if (playing.current?.audio === audio) playing.current = null;
+        };
+        await audio.play();
+        return;
+      } catch {
+        if (request.signal.aborted) return;
+        // Server lỗi hoặc tắt VieNeu: đọc bằng giọng trình duyệt bên dưới
+      }
+    }
+    speakInBrowser(text);
+  }
+
+  function speakInBrowser(text: string) {
+    if (!("speechSynthesis" in window)) return;
     const voice = window.speechSynthesis
       .getVoices()
       .find((v) => v.lang.toLowerCase().replace("_", "-").startsWith("vi"));
@@ -85,7 +137,6 @@ export function VoiceCommand({ userId, onDraft }: Props) {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.voice = voice;
     utterance.lang = voice.lang;
-    window.speechSynthesis.cancel();
     window.speechSynthesis.speak(utterance);
   }
 
@@ -98,7 +149,7 @@ export function VoiceCommand({ userId, onDraft }: Props) {
       const result = await parseVoice(userId, said);
       setDraft(result);
       onDraft(result);
-      speak(result.spoken_vi);
+      void speak(result.spoken_vi);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không kết nối được máy chủ.");
     } finally {
@@ -109,7 +160,7 @@ export function VoiceCommand({ userId, onDraft }: Props) {
   function startListening() {
     const Ctor = recognitionCtor();
     if (!Ctor) return;
-    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    stopSpeaking(); // không để micro nghe lại chính giọng đọc của app
     const rec = new Ctor();
     rec.lang = "vi-VN";
     rec.interimResults = true;
@@ -278,7 +329,11 @@ export function VoiceCommand({ userId, onDraft }: Props) {
           />
           Đọc lại bằng giọng nói
         </label>
-        {noVietnameseVoice ? <span>Thiết bị chưa có giọng đọc tiếng Việt.</span> : null}
+        {serverVoice ? (
+          <span>Giọng đọc: VieNeu-TTS</span>
+        ) : noVietnameseVoice ? (
+          <span>Thiết bị chưa có giọng đọc tiếng Việt.</span>
+        ) : null}
       </div>
       <p className="mt-1 text-[11px] text-muted">
         Giọng nói chỉ điền form, không tự chuyển tiền. Chrome và Edge gửi âm thanh tới máy chủ của

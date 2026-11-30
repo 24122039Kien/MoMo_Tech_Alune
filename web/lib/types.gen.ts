@@ -360,6 +360,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/voice/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Speech Engine
+         * @description Who reads the read-back aloud: the server (VieNeu-TTS) or the browser.
+         */
+        get: operations["speech_engine_api_voice_speech_get"];
+        put?: never;
+        /**
+         * Speak
+         * @description The sentence as a WAV file. 503 when VieNeu is off: the browser reads it instead.
+         */
+        post: operations["speak_api_voice_speech_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1062,8 +1086,21 @@ export interface components {
             /** Spoken Vi */
             spoken_vi: string;
         };
+        /** VoiceEngine */
+        VoiceEngine: {
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "vieneu" | "browser";
+        };
         /** VoiceParseRequest */
         VoiceParseRequest: {
+            /** Text */
+            text: string;
+        };
+        /** VoiceSpeakRequest */
+        VoiceSpeakRequest: {
             /** Text */
             text: string;
         };
@@ -1779,6 +1816,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoiceContact"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    speech_engine_api_voice_speech_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceEngine"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    speak_api_voice_speech_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceSpeakRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/wav": unknown;
                 };
             };
             /** @description Validation Error */

@@ -383,6 +383,16 @@ class VoiceParseRequest(BaseModel):
     text: str = Field(min_length=1, max_length=300)
 
 
+class VoiceSpeakRequest(BaseModel):
+    # Câu đọc lại (spoken_vi), không quá dài để một lần đọc không giữ CPU quá lâu
+    text: str = Field(min_length=1, max_length=300)
+
+
+class VoiceEngine(BaseModel):
+    # "vieneu": server đọc bằng VieNeu-TTS; "browser": trình duyệt tự đọc
+    engine: Literal["vieneu", "browser"]
+
+
 class VoiceContact(BaseModel):
     name: str
     account: str
