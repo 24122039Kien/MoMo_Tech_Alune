@@ -709,10 +709,6 @@ export function applyLocalPiggies(userId: string, server: Wallet): Wallet {
   const overlay = loadOverlay(userId);
   const topups = (id: string) => overlay.piggyTopups[id] ?? 0;
   const withdrawn = (id: string) => overlay.piggyWithdrawals[id] ?? 0;
-  const totalWithdrawn = Object.values(overlay.piggyWithdrawals).reduce(
-    (s, v) => s + v,
-    0,
-  );
   const movedOut = overlay.extraPiggies.reduce((s, p) => s + topups(p.piggy_id), 0);
   const deletedPiggies = new Set(overlay.deletedPiggyIds);
   const piggybanks = [
@@ -727,7 +723,9 @@ export function applyLocalPiggies(userId: string, server: Wallet): Wallet {
   ]
     .filter((p) => !deletedPiggies.has(p.piggy_id))
     .map((p) => ({ ...p, ...overlay.piggyEdits[p.piggy_id] }));
-  const updatedBalance = Math.max(0, server.balance + totalWithdrawn);
+
+  // Số dư ví của server đã bao gồm khoản rút heo đất (qua POST /api/transactions)
+  const updatedBalance = Math.max(0, server.balance);
   const updatedSafe = server.safe_to_spend
     ? (() => {
         const days = Math.max(server.safe_to_spend.days, 14);

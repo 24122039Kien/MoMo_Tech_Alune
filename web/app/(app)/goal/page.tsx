@@ -36,6 +36,7 @@ import {
 } from "@/lib/api";
 import { loadWallet } from "@/lib/data";
 import { formatVND } from "@/lib/format";
+import { saveRecord } from "@/lib/records";
 import { usePersona } from "@/lib/session";
 import type { Persona } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
@@ -347,7 +348,7 @@ function GoalContent({ persona }: { persona: Persona }) {
     setTimeout(() => setNotice(null), 4000);
   }
 
-  function executeConfirm() {
+  async function executeConfirm() {
     if (!confirmActionState) return;
     if (confirmActionState.kind === "save_goal") {
       updateSimulatedPiggy(
@@ -361,6 +362,17 @@ function GoalContent({ persona }: { persona: Persona }) {
       setNotice(`Đã cập nhật mục tiêu "${confirmActionState.name}".`);
     } else if (confirmActionState.kind === "complete_goal") {
       if (confirmActionState.savedAmount > 0) {
+        try {
+          await saveRecord(persona.user_id, {
+            amount: confirmActionState.savedAmount,
+            category: "other",
+            counterparty: `Đập heo: ${confirmActionState.name}`,
+            note: "Chuyển tiền từ heo đất hoàn thành về ví khả dụng",
+            source: "wallet",
+          });
+        } catch {
+          // nếu offline vẫn cập nhật cục bộ
+        }
         withdrawPiggy(
           persona.user_id,
           confirmActionState.piggyId,
@@ -374,6 +386,17 @@ function GoalContent({ persona }: { persona: Persona }) {
         `🎉 Chúc mừng! Đã đập heo "${confirmActionState.name}" và chuyển ${formatVND(confirmActionState.savedAmount)} về ví khả dụng!`,
       );
     } else if (confirmActionState.kind === "withdraw_piggy") {
+      try {
+        await saveRecord(persona.user_id, {
+          amount: confirmActionState.amount,
+          category: "other",
+          counterparty: `Rút heo đất: ${confirmActionState.name}`,
+          note: "Rút tiền từ heo đất về ví khả dụng",
+          source: "wallet",
+        });
+      } catch {
+        // nếu offline vẫn cập nhật cục bộ
+      }
       withdrawPiggy(
         persona.user_id,
         confirmActionState.piggyId,
@@ -1039,7 +1062,7 @@ function GoalContent({ persona }: { persona: Persona }) {
             ? "primary"
             : "danger"
         }
-        onConfirm={executeConfirm}
+        onConfirm={() => void executeConfirm()}
         onCancel={() => setConfirmActionState(null)}
       />
 
