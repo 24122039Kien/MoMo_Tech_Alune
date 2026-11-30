@@ -1042,6 +1042,224 @@
           }
         }
       }
+    },
+    "/api/voice/parse": {
+      "post": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "Parse",
+        "description": "Fills the transfer form only. Scam Guard, levels A-D and the PIN still apply.",
+        "operationId": "parse_api_voice_parse_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceParseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceDraft"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice/contacts": {
+      "get": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "Contacts",
+        "description": "The demo contact book the parser matches names against.",
+        "operationId": "contacts_api_voice_contacts_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VoiceContact"
+                  },
+                  "title": "Response Contacts Api Voice Contacts Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/voice/speech": {
+      "get": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "Speech Engine",
+        "description": "Who reads the read-back aloud: the server (VieNeu-TTS) or the browser.",
+        "operationId": "speech_engine_api_voice_speech_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceEngine"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "Speak",
+        "description": "The sentence as a WAV file. 503 when VieNeu is off: the browser reads it instead.",
+        "operationId": "speak_api_voice_speech_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceSpeakRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "audio/wav": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2784,6 +3002,163 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VoiceContact": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "account": {
+            "type": "string",
+            "title": "Account"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "account"
+        ],
+        "title": "VoiceContact"
+      },
+      "VoiceDraft": {
+        "properties": {
+          "transcript": {
+            "type": "string",
+            "title": "Transcript"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "recipient_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Name"
+          },
+          "recipient_account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Account"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "known_contact": {
+            "type": "boolean",
+            "title": "Known Contact",
+            "default": false
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceContact"
+            },
+            "type": "array",
+            "title": "Candidates"
+          },
+          "missing": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "amount",
+                "recipient",
+                "account"
+              ]
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "readback_vi": {
+            "type": "string",
+            "title": "Readback Vi"
+          },
+          "spoken_vi": {
+            "type": "string",
+            "title": "Spoken Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "transcript",
+          "readback_vi",
+          "spoken_vi"
+        ],
+        "title": "VoiceDraft",
+        "description": "Bản nháp điền vào form chuyển tiền. Không bao giờ tự chuyển."
+      },
+      "VoiceEngine": {
+        "properties": {
+          "engine": {
+            "type": "string",
+            "enum": [
+              "vieneu",
+              "browser"
+            ],
+            "title": "Engine"
+          }
+        },
+        "type": "object",
+        "required": [
+          "engine"
+        ],
+        "title": "VoiceEngine"
+      },
+      "VoiceParseRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "VoiceParseRequest"
+      },
+      "VoiceSpeakRequest": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "VoiceSpeakRequest"
       },
       "WalletResponse": {
         "properties": {

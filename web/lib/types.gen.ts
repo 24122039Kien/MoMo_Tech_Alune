@@ -320,6 +320,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/voice/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse
+         * @description Fills the transfer form only. Scam Guard, levels A-D and the PIN still apply.
+         */
+        post: operations["parse_api_voice_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contacts
+         * @description The demo contact book the parser matches names against.
+         */
+        get: operations["contacts_api_voice_contacts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Speech Engine
+         * @description Who reads the read-back aloud: the server (VieNeu-TTS) or the browser.
+         */
+        get: operations["speech_engine_api_voice_speech_get"];
+        put?: never;
+        /**
+         * Speak
+         * @description The sentence as a WAV file. 503 when VieNeu is off: the browser reads it instead.
+         */
+        post: operations["speak_api_voice_speech_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -986,6 +1050,60 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** VoiceContact */
+        VoiceContact: {
+            /** Name */
+            name: string;
+            /** Account */
+            account: string;
+        };
+        /**
+         * VoiceDraft
+         * @description Bản nháp điền vào form chuyển tiền. Không bao giờ tự chuyển.
+         */
+        VoiceDraft: {
+            /** Transcript */
+            transcript: string;
+            /** Amount */
+            amount?: number | null;
+            /** Recipient Name */
+            recipient_name?: string | null;
+            /** Recipient Account */
+            recipient_account?: string | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Known Contact
+             * @default false
+             */
+            known_contact: boolean;
+            /** Candidates */
+            candidates?: components["schemas"]["VoiceContact"][];
+            /** Missing */
+            missing?: ("amount" | "recipient" | "account")[];
+            /** Readback Vi */
+            readback_vi: string;
+            /** Spoken Vi */
+            spoken_vi: string;
+        };
+        /** VoiceEngine */
+        VoiceEngine: {
+            /**
+             * Engine
+             * @enum {string}
+             */
+            engine: "vieneu" | "browser";
+        };
+        /** VoiceParseRequest */
+        VoiceParseRequest: {
+            /** Text */
+            text: string;
+        };
+        /** VoiceSpeakRequest */
+        VoiceSpeakRequest: {
+            /** Text */
+            text: string;
+        };
         /** WalletResponse */
         WalletResponse: {
             /** Balance */
@@ -1632,6 +1750,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PendingAction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_api_voice_parse_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceParseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    contacts_api_voice_contacts_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceContact"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    speech_engine_api_voice_speech_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceEngine"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    speak_api_voice_speech_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceSpeakRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "audio/wav": unknown;
                 };
             };
             /** @description Validation Error */

@@ -165,7 +165,10 @@ class ReceiptScanResponse(BaseModel):
 
 
 def _first_gemini_key() -> str | None:
-    """Đọc key Gemini từ cả file backend/.env lẫn os.environ (hỗ trợ GEMINI_API_KEY_1..10 và GEMINI_API_KEY)."""
+    """Đọc key Gemini từ file backend/.env lẫn os.environ.
+
+    Hỗ trợ GEMINI_API_KEY_1..10 và GEMINI_API_KEY.
+    """
     env_path = Path(__file__).resolve().parents[2] / ".env"
     merged: dict[str, str] = {}
     if env_path.is_file():
@@ -275,10 +278,7 @@ async def _scan_with_gemini(
         "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"},
     }
     for model in ("gemini-2.5-flash", "gemini-2.0-flash"):
-        url = (
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent"
-        )
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         try:
             async with httpx.AsyncClient(timeout=20.0) as client:
                 res = await client.post(

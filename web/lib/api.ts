@@ -493,3 +493,42 @@ export function scanReceipt(
     filename: filename ?? null,
   });
 }
+
+// ---------- Chuyển tiền bằng giọng nói ----------
+// Trình duyệt nghe và đổi thành chữ; server chỉ đọc câu đó thành bản nháp cho form.
+// Bản nháp không bao giờ tự chuyển: vẫn qua Scam Guard, mức A–D và PIN như gõ tay.
+export type VoiceDraft = components["schemas"]["VoiceDraft"];
+export type VoiceContact = components["schemas"]["VoiceContact"];
+
+export function parseVoice(userId: string, text: string): Promise<VoiceDraft> {
+  return apiPost<VoiceDraft>("/api/voice/parse", { text }, userId);
+}
+
+export function getVoiceContacts(userId: string): Promise<VoiceContact[]> {
+  return apiGet<VoiceContact[]>("/api/voice/contacts", undefined, userId);
+}
+
+// Ai đọc lại câu xác nhận: server (VieNeu-TTS, chỉ bật khi chạy local) hay trình duyệt.
+export type VoiceEngine = components["schemas"]["VoiceEngine"];
+
+export function getVoiceEngine(userId: string): Promise<VoiceEngine> {
+  return apiGet<VoiceEngine>("/api/voice/speech", undefined, userId);
+}
+
+/** File WAV của câu đọc lại; lỗi (503 khi server tắt VieNeu) thì trình duyệt tự đọc. */
+export async function fetchSpeech(userId: string, text: string, signal?: AbortSignal): Promise<Blob> {
+  const res = await authorizedFetch(
+    "/api/voice/speech",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "audio/wav" },
+      body: JSON.stringify({ text }),
+      signal,
+    },
+    userId,
+  );
+  if (!res.ok) {
+    throw await errorFrom(res, `POST /api/voice/speech thất bại (${res.status})`);
+  }
+  return res.blob();
+}

@@ -375,3 +375,39 @@ class TransferRequest(BaseModel):
     note: str | None = None
     scam_check_id: str | None = None
     confirmed_after_warning: bool = False
+
+
+# ---------- Chuyển tiền bằng giọng nói (alune/voice.py) ----------
+class VoiceParseRequest(BaseModel):
+    # Câu trình duyệt nghe được (Web Speech API), không phải file âm thanh
+    text: str = Field(min_length=1, max_length=300)
+
+
+class VoiceSpeakRequest(BaseModel):
+    # Câu đọc lại (spoken_vi), không quá dài để một lần đọc không giữ CPU quá lâu
+    text: str = Field(min_length=1, max_length=300)
+
+
+class VoiceEngine(BaseModel):
+    # "vieneu": server đọc bằng VieNeu-TTS; "browser": trình duyệt tự đọc
+    engine: Literal["vieneu", "browser"]
+
+
+class VoiceContact(BaseModel):
+    name: str
+    account: str
+
+
+class VoiceDraft(BaseModel):
+    """Bản nháp điền vào form chuyển tiền. Không bao giờ tự chuyển."""
+
+    transcript: str
+    amount: Money | None = None
+    recipient_name: str | None = None
+    recipient_account: str | None = None
+    note: str | None = None
+    known_contact: bool = False  # khớp đúng một người trong danh bạ demo
+    candidates: list[VoiceContact] = Field(default_factory=list)  # nhiều người trùng tên
+    missing: list[Literal["amount", "recipient", "account"]] = Field(default_factory=list)
+    readback_vi: str  # hiển thị trên thẻ
+    spoken_vi: str  # để trình duyệt đọc lại
