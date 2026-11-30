@@ -527,10 +527,6 @@ export function WalletScreen() {
 
         {/* Recent transactions */}
         <RecentTransactions state={txs} />
-
-        <p className="text-center text-[11px] text-muted">
-          Dữ liệu mô phỏng · Không phải khoản vay thật
-        </p>
       </div>
 
       <ConfirmDialog

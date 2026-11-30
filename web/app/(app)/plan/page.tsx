@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -344,164 +345,212 @@ function PlanContent() {
                 ) : null}
               </section>
 
-              <section className="flex flex-col gap-2.5">
-                <h2 className="text-[14px] font-bold text-ink">
-                  So sánh {planResult.options.length} phương án
-                </h2>
-                {planResult.options.map((opt) => (
-                  <div
-                    key={opt.option_id}
-                    className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[14px] font-semibold text-ink">
-                        {opt.title_vi}
-                      </p>
-                      <Badge tone={opt.affordable ? "success" : "warning"}>
-                        {opt.type === "pay_now"
-                          ? opt.affordable
-                            ? "Đủ số dư"
-                            : "Chưa đủ số dư"
-                          : opt.affordable
-                            ? "Phù hợp"
-                            : "Áp lực cao"}
-                      </Badge>
-                    </div>
+              {(() => {
+                const hasAffordableDirectOrInst = planResult.options.some(
+                  (o) => (o.type === "pay_now" || o.type === "installment") && o.affordable,
+                );
+                // Lọc bỏ phương án không phù hợp/lạc quẻ (vd: "Hoãn mua" khi bạn đã đủ khả năng mua an toàn)
+                // và sắp xếp phương án tốt nhất / phù hợp nhất lên đầu
+                const filteredOptions = planResult.options
+                  .filter((o) => {
+                    if (o.type === "wait" && hasAffordableDirectOrInst) return false;
+                    return true;
+                  })
+                  .sort((a, b) => {
+                    const rank = (o: typeof a) => {
+                      if (o.type === "pay_now" && o.affordable) return 1;
+                      if (o.type === "installment" && o.affordable) return 2;
+                      if (o.type === "snpl") return 3;
+                      if (o.type === "installment") return 4;
+                      if (o.type === "wait") return 5;
+                      return 6; // pay_now nhưng chưa đủ số dư -> đẩy xuống cuối
+                    };
+                    return rank(a) - rank(b);
+                  });
 
-                    {opt.type === "wait" ? (
-                      <p className="mt-2 text-[12px] text-muted">
-                        Không phát sinh khoản trả góp hay chi phí mới. Giữ nguyên quỹ dự phòng hiện tại.
-                      </p>
-                    ) : opt.type === "pay_now" ? (
-                      <div className="mt-2.5 grid grid-cols-2 gap-2 text-[12px] text-muted">
-                        <div>
-                          Thanh toán 1 lần:{" "}
-                          <span className="font-semibold text-ink">
-                            {formatVND(opt.total_cost)}
-                          </span>
-                        </div>
-                        <div>
-                          Hình thức:{" "}
-                          <span className="font-semibold text-ink">Trả thẳng</span>
-                        </div>
-                      </div>
-                    ) : opt.type === "snpl" ? (
-                      <div className="mt-2.5 grid grid-cols-2 gap-2 text-[12px] text-muted">
-                        <div>
-                          Tích lũy / tháng:{" "}
-                          <span className="font-semibold text-ink">
-                            {formatVND(opt.monthly_payment)}
-                          </span>
-                        </div>
-                        <div>
-                          Thời gian tích lũy (30%):{" "}
-                          <span className="font-semibold text-ink">
-                            {opt.months > 0 ? `${opt.months} tháng` : "Dưới 1 tháng"}
-                          </span>
-                        </div>
-                        <div>
-                          Giá trị món hàng:{" "}
-                          <span className="font-semibold text-ink">
-                            {formatVND(opt.total_cost)}
-                          </span>
-                        </div>
-                        <div>
-                          Tỷ lệ / thu nhập min:{" "}
-                          <span className="font-semibold text-ink">
-                            {Math.round(opt.payment_to_min_income * 100)}%
-                          </span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="mt-2.5 grid grid-cols-2 gap-2 text-[12px] text-muted">
-                        <div>
-                          Trả mỗi tháng:{" "}
-                          <span className="font-semibold text-ink">
-                            {formatVND(opt.monthly_payment)}
-                          </span>
-                        </div>
-                        <div>
-                          Kỳ hạn:{" "}
-                          <span className="font-semibold text-ink">
-                            {opt.months} tháng
-                          </span>
-                        </div>
-                        {opt.down_payment > 0 ? (
-                          <div>
-                            Trả trước:{" "}
-                            <span className="font-semibold text-rose-deep">
-                              {formatVND(opt.down_payment)}
-                            </span>
+                return (
+                  <section className="flex flex-col gap-2.5">
+                    <h2 className="text-[14px] font-bold text-ink">
+                      So sánh {filteredOptions.length} phương án phù hợp nhất
+                    </h2>
+                    {filteredOptions.map((opt, idx) => {
+                      const isBest = idx === 0 && opt.affordable;
+                      const snplDeposit = Math.round(opt.total_cost * 0.3);
+                      return (
+                        <div
+                          key={opt.option_id}
+                          className={`rounded-[18px] border p-4 shadow-sm ${
+                            isBest
+                              ? "border-rose/50 bg-blush-50/35"
+                              : "border-hairline bg-white"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[14px] font-semibold text-ink">
+                              {isBest ? "⭐ " : ""}
+                              {opt.title_vi}
+                            </p>
+                            <Badge tone={opt.affordable ? "success" : "warning"}>
+                              {isBest
+                                ? "Đề xuất tốt nhất"
+                                : opt.type === "pay_now"
+                                  ? opt.affordable
+                                    ? "Đủ số dư"
+                                    : "Chưa đủ số dư"
+                                  : opt.affordable
+                                    ? "Phù hợp"
+                                    : "Áp lực cao"}
+                            </Badge>
                           </div>
-                        ) : null}
-                        <div>
-                          Tổng chi phí:{" "}
-                          <span className="font-semibold text-ink">
-                            {formatVND(opt.total_cost)}
-                          </span>
-                        </div>
-                        <div>
-                          Tỷ lệ / thu nhập min:{" "}
-                          <span className="font-semibold text-ink">
-                            {Math.round(opt.payment_to_min_income * 100)}%
-                          </span>
-                        </div>
-                      </div>
-                    )}
 
-                    {opt.cashflow && opt.cashflow.length > 0 ? (
-                      <div className="mt-3 border-t border-hairline pt-2.5">
-                        <p className="mb-1.5 text-[11px] font-semibold text-muted">
-                          Dòng tiền dự kiến ({opt.cashflow.length} tháng):
-                        </p>
-                        <div className="flex flex-col gap-1.5">
-                          {opt.cashflow.slice(0, 6).map((m) => {
-                            const tight = m.leftover < 0;
-                            const ratio =
-                              m.income_min > 0
-                                ? Math.min(
-                                    100,
-                                    Math.round(
-                                      ((m.essentials_avg + m.payment) / m.income_min) *
-                                        100,
-                                    ),
-                                  )
-                                : 100;
-                            return (
-                              <div key={m.month} className="text-[11px]">
-                                <div className="flex items-center justify-between">
-                                  <span className="font-medium text-ink">
-                                    {m.month}
-                                  </span>
-                                  <span
-                                    className={
-                                      tight
-                                        ? "font-semibold text-danger"
-                                        : "text-muted"
-                                    }
-                                  >
-                                    {tight
-                                      ? `Thiếu ${formatVND(Math.abs(m.leftover))}`
-                                      : `Dư ${formatVND(m.leftover)}`}
+                          {opt.type === "wait" ? (
+                            <p className="mt-2 text-[12px] text-muted">
+                              Tạm hoãn mua món này để bảo toàn quỹ dự phòng và tránh áp lực dòng tiền.
+                            </p>
+                          ) : opt.type === "pay_now" ? (
+                            <div className="mt-2 flex flex-col gap-1 text-[12px] text-muted">
+                              <div className="flex items-center justify-between">
+                                <span>Thanh toán 1 lần:</span>
+                                <span className="font-semibold text-ink">
+                                  {formatVND(opt.total_cost)}
+                                </span>
+                              </div>
+                              <p className="text-[11px]">
+                                {opt.affordable
+                                  ? "Số dư ví hiện tại đủ để trả thẳng ngay, không tốn phí hay chia kỳ."
+                                  : "Số dư ví hiện tại chưa đủ để trả thẳng 1 lần — cân nhắc phương án tích lũy hoặc trả góp bên trên."}
+                              </p>
+                            </div>
+                          ) : opt.type === "snpl" ? (
+                            <div className="mt-2.5 flex flex-col gap-2">
+                              <div className="grid grid-cols-2 gap-2 text-[12px] text-muted">
+                                <div>
+                                  Tích lũy trước (30%):{" "}
+                                  <span className="font-semibold text-rose-deep">
+                                    {formatVND(snplDeposit)}
                                   </span>
                                 </div>
-                                <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-blush-100">
-                                  <div
-                                    className={`h-full rounded-full ${
-                                      tight ? "bg-danger" : "bg-rose"
-                                    }`}
-                                    style={{ width: `${ratio}%` }}
-                                  />
+                                <div>
+                                  Để dành / tháng:{" "}
+                                  <span className="font-semibold text-ink">
+                                    {formatVND(opt.monthly_payment)}
+                                  </span>
+                                </div>
+                                <div>
+                                  Thời gian đạt mốc:{" "}
+                                  <span className="font-semibold text-ink">
+                                    {opt.months > 0 ? `${opt.months} tháng` : "Dưới 1 tháng"}
+                                  </span>
+                                </div>
+                                <div>
+                                  Phần còn lại khi mua:{" "}
+                                  <span className="font-semibold text-ink">
+                                    {formatVND(Math.max(0, opt.total_cost - snplDeposit))}
+                                  </span>
                                 </div>
                               </div>
-                            );
-                          })}
+                              <Link
+                                href="/goal"
+                                className="inline-flex h-8 self-start items-center rounded-full border border-rose bg-white px-3 text-[11px] font-semibold text-rose-deep"
+                              >
+                                🐷 Tạo heo đất tích lũy ngay ›
+                              </Link>
+                            </div>
+                          ) : (
+                            <div className="mt-2.5 grid grid-cols-2 gap-2 text-[12px] text-muted">
+                              <div>
+                                Trả mỗi tháng:{" "}
+                                <span className="font-semibold text-ink">
+                                  {formatVND(opt.monthly_payment)}
+                                </span>
+                              </div>
+                              <div>
+                                Kỳ hạn:{" "}
+                                <span className="font-semibold text-ink">
+                                  {opt.months} tháng
+                                </span>
+                              </div>
+                              {opt.down_payment > 0 ? (
+                                <div>
+                                  Cần trả trước:{" "}
+                                  <span className="font-semibold text-rose-deep">
+                                    {formatVND(opt.down_payment)}
+                                  </span>
+                                </div>
+                              ) : null}
+                              <div>
+                                Tổng chi phí:{" "}
+                                <span className="font-semibold text-ink">
+                                  {formatVND(opt.total_cost)}
+                                </span>
+                              </div>
+                              <div className="col-span-2 text-[11px]">
+                                Khoản trả hàng tháng chiếm{" "}
+                                <strong className={opt.affordable ? "text-success" : "text-danger"}>
+                                  {Math.round(opt.payment_to_min_income * 100)}%
+                                </strong>{" "}
+                                thu nhập tháng thấp nhất{" "}
+                                {opt.affordable ? "(trong ngưỡng an toàn ≤ 30%)." : "(vượt ngưỡng an toàn 30%)."}
+                              </div>
+                            </div>
+                          )}
+
+                          {opt.cashflow && opt.cashflow.length > 0 ? (
+                            <div className="mt-3 border-t border-hairline pt-2.5">
+                              <p className="mb-1.5 text-[11px] font-semibold text-muted">
+                                Dòng tiền dự kiến ({opt.cashflow.length} tháng):
+                              </p>
+                              <div className="flex flex-col gap-1.5">
+                                {opt.cashflow.slice(0, 6).map((m) => {
+                                  const tight = m.leftover < 0;
+                                  const ratio =
+                                    m.income_min > 0
+                                      ? Math.min(
+                                          100,
+                                          Math.round(
+                                            ((m.essentials_avg + m.payment) / m.income_min) *
+                                              100,
+                                          ),
+                                        )
+                                      : 100;
+                                  return (
+                                    <div key={m.month} className="text-[11px]">
+                                      <div className="flex items-center justify-between">
+                                        <span className="font-medium text-ink">
+                                          {m.month}
+                                        </span>
+                                        <span
+                                          className={
+                                            tight
+                                              ? "font-semibold text-danger"
+                                              : "text-muted"
+                                          }
+                                        >
+                                          {tight
+                                            ? `Thiếu ${formatVND(Math.abs(m.leftover))}`
+                                            : `Dư ${formatVND(m.leftover)}`}
+                                        </span>
+                                      </div>
+                                      <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-blush-100">
+                                        <div
+                                          className={`h-full rounded-full ${
+                                            tight ? "bg-danger" : "bg-rose"
+                                          }`}
+                                          style={{ width: `${ratio}%` }}
+                                        />
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          ) : null}
                         </div>
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
-              </section>
+                      );
+                    })}
+                  </section>
+                );
+              })()}
             </>
           ) : null}
         </div>

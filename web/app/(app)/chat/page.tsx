@@ -1025,11 +1025,11 @@ function ChatContent({ persona }: { persona: Persona }) {
       {/* Evidence Drawer (UI-03) */}
       {activeEvidence ? (
         <div
-          className="absolute inset-0 z-30 flex items-end bg-black/35"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
           onClick={() => setActiveEvidence(null)}
         >
           <div
-            className="max-h-[70%] w-full overflow-y-auto rounded-t-[24px] bg-white p-5 shadow-xl"
+            className="max-h-[75vh] w-full max-w-[430px] overflow-y-auto rounded-t-[24px] bg-white p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
@@ -1066,11 +1066,11 @@ function ChatContent({ persona }: { persona: Persona }) {
       {/* Level B Confirmation Sheet (An: Chọn trả góp -> /api/actions + PinPad) */}
       {pendingB ? (
         <div
-          className="absolute inset-0 z-30 flex items-end bg-black/35"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
           onClick={handleCancelPendingB}
         >
           <div
-            className="w-full rounded-t-[24px] bg-white p-5 shadow-xl"
+            className="w-full max-w-[430px] rounded-t-[24px] bg-white p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <Badge tone="warning">Xác nhận Mức B · Yêu cầu PIN</Badge>
@@ -1129,14 +1129,14 @@ function ChatContent({ persona }: { persona: Persona }) {
       {/* Drawer quản lý các phiên trò chuyện (chọn, sửa tên, xóa) */}
       {showSessions ? (
         <div
-          className="absolute inset-0 z-30 flex items-end bg-black/35"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
           onClick={() => {
             setShowSessions(false);
             setEditingSessionId(null);
           }}
         >
           <div
-            className="flex max-h-[80%] w-full flex-col rounded-t-[24px] bg-white p-5 shadow-xl"
+            className="flex max-h-[82vh] w-full max-w-[430px] flex-col rounded-t-[24px] bg-white p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
