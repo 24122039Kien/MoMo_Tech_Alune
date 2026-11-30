@@ -93,7 +93,9 @@ def facts(state: TurnState, recommendation: Recommendation | None) -> dict:
 
 
 def _user_content(state: TurnState, recommendation: Recommendation | None) -> str:
-    parts = ["DỮ LIỆU DO CODE TÍNH:\n" + json.dumps(facts(state, recommendation), ensure_ascii=False)]
+    parts = [
+        "DỮ LIỆU DO CODE TÍNH:\n" + json.dumps(facts(state, recommendation), ensure_ascii=False)
+    ]
     context = transcript(state.history)
     if context:
         parts.append(

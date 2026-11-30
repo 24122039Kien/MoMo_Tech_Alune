@@ -26,7 +26,8 @@ DEFAULT_HORIZON_DAYS = 14
 # Money moved into the piggy bank is saved, not spent
 NOT_SPENDING = {"piggy_in", "piggy_out"}
 
-# Regex chạy trên văn bản đã bỏ dấu (fold_vi) để hiểu tốt khi gõ thiếu dấu hoặc viết tắt (dc, bn, ko)
+# Regex chạy trên văn bản đã bỏ dấu (fold_vi) để hiểu tốt khi gõ thiếu dấu hoặc viết tắt
+# (dc, bn, ko)
 _SAVE = re.compile(r"de danh|tiet kiem|danh dum|gom")
 _DURATION = re.compile(r"(\d{1,3}|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi) (tuan|thang)")
 _COUNT = {
@@ -49,7 +50,7 @@ _BILLS = re.compile(
     r"(?<!\w)khoan (?:nao|gi)(?!\w).*(?<!\w)(?:dong|den han)(?!\w)"
 )
 _INCOME = re.compile(
-    rf"(?<!\w)(?:thu nhap|thu duoc|thu dc|nhan duoc|nhan dc|kiem duoc|kiem dc|thu)(?!\w).*(?<!\w){_HOW_MUCH}(?!\w)"
+    rf"(?<!\w)(?:thu nhap|thu duoc|thu dc|nhan duoc|nhan dc|kiem duoc|kiem dc|thu)(?!\w).*(?<!\w){_HOW_MUCH}(?!\w)"  # noqa: E501
 )
 _SPENT = re.compile(
     rf"{_SPEND_VERB}(?! phi ho so).*(?<!\w)(?:{_HOW_MUCH}|(?:viec |cai )?gi|nhieu nhat|dau)(?!\w)|"

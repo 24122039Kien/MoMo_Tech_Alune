@@ -281,8 +281,10 @@ class Orchestrator:
         turn = state["turn"]
         turn.findings = list(state.get("findings", []))
         recommendation = recommend(turn.results)
-        if turn.route is not None and not turn.route.agents and (
-            turn.route.intent not in CHATTY_INTENTS
+        if (
+            turn.route is not None
+            and not turn.route.agents
+            and (turn.route.intent not in CHATTY_INTENTS)
         ):  # forbidden: always the same safe words
             return {"recommendation": recommendation,
                     "composed": self._template(turn, recommendation)}  # fmt: skip

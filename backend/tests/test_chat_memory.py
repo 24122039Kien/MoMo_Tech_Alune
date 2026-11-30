@@ -18,9 +18,7 @@ LAPTOP = "Mua laptop 15 triệu trả góp được không?"
 
 
 def history(*texts: str) -> list[dict[str, str]]:
-    return [
-        {"role": "user" if i % 2 == 0 else "assistant", "text": t} for i, t in enumerate(texts)
-    ]
+    return [{"role": "user" if i % 2 == 0 else "assistant", "text": t} for i, t in enumerate(texts)]
 
 
 # ----- contextualize ----- #
@@ -78,7 +76,9 @@ def test_a_new_conversation_does_not_inherit(client) -> None:
 
 def test_the_template_greeting_uses_the_name(client) -> None:
     headers = login(client, "p_an")
-    name = next(p["display_name"] for p in client.get("/api/personas").json() if p["persona_id"] == "p_an")
+    name = next(
+        p["display_name"] for p in client.get("/api/personas").json() if p["persona_id"] == "p_an"
+    )
     assert text_of(ask(client, headers, "Xin chào")).startswith(f"Chào {name}!")
 
 
@@ -107,9 +107,7 @@ def test_small_talk_is_written_by_the_composer_with_name_and_history() -> None:
     llm = Recorder()
     orchestrator = Orchestrator(llm, DemoToolbox(), GraphConfig())
     past = history(LAPTOP, "Được nha, mình thấy trả góp ngắn kỳ là nhẹ nhất.")
-    response = asyncio.run(
-        orchestrator.run_turn("u_an", "Xin chào", None, past, "An")
-    )
+    response = asyncio.run(orchestrator.run_turn("u_an", "Xin chào", None, past, "An"))
     composer = next(r for r in llm.requests if r.operation == "composer")
     prompt = composer.messages[1]["content"]
     assert "An" in prompt and "HỘI THOẠI TRƯỚC ĐÓ" in prompt and "laptop" in prompt
@@ -154,5 +152,7 @@ def test_unaccented_and_abbreviated_vietnamese_is_understood(
 
 
 def test_unaccented_follow_up_keeps_subject() -> None:
-    merged = contextualize(history("mua laptop 15 trieu dc ko", "Duoc nha."), "the con 6 ky thi sao")
+    merged = contextualize(
+        history("mua laptop 15 trieu dc ko", "Duoc nha."), "the con 6 ky thi sao"
+    )
     assert "15 trieu" in merged and "6 ky" in merged

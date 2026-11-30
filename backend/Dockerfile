@@ -53,4 +53,6 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 # Render Starter ($7):     WORKERS=1 — 0.5 vCPU, semaphore handles concurrency
 # Render Standard ($25):   WORKERS=2 — 1 vCPU dedicated
 # Scale further:           horizontal via Render's "instances" slider (no code change)
-CMD ["sh", "-c", "exec uvicorn alune.main:app --host 0.0.0.0 --port ${PORT} --workers ${WORKERS:-1}"]
+# Behind a proxy (Render, Caddy) the client IP is in X-Forwarded-For. Uvicorn only trusts it
+# from FORWARDED_ALLOW_IPS; without it every user shares the proxy IP and one rate limit.
+CMD ["sh", "-c", "exec uvicorn alune.main:app --host 0.0.0.0 --port ${PORT} --workers ${WORKERS:-1} --proxy-headers --forwarded-allow-ips \"${FORWARDED_ALLOW_IPS:-127.0.0.1}\""]
