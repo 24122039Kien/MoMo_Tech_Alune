@@ -55,6 +55,7 @@ export interface OptimizationSummary {
   savingsAmount: number;
   savingsRatePct: number;
   savingsGrade: "Tốt" | "Trung bình" | "Cần cải thiện";
+  isBudgetOptimal: boolean;
   allocation: {
     needs: number; // 50%
     wants: number; // 30%
@@ -256,42 +257,60 @@ export function evaluateSavingsAndAllocation(
 
   const breakdown = computeCategoryBreakdown(txs);
   const discretionary: Category[] = ["shopping", "entertainment", "food", "p2p_out"];
-  const cutSuggestions = breakdown
-    .filter((b) => discretionary.includes(b.category) && b.total > 0)
-    .slice(0, 3)
-    .map((b) => {
-      const rate = b.category === "shopping" || b.category === "entertainment" ? 0.25 : 0.15;
-      const cutAmount = Math.round((b.total * rate) / 10_000) * 10_000;
-      const tip =
-        b.category === "shopping"
-          ? "Áp dụng quy tắc chờ 48 giờ trước khi đặt mua các món không cấp thiết."
-          : b.category === "entertainment"
-            ? "Đặt hạn mức cố định cho giải trí mỗi tuần thay vì chi theo cảm hứng."
-            : b.category === "food"
-              ? "Tự nấu hoặc mang nước 3–4 buổi/tuần để giảm chi ăn ngoài."
-              : "Rà soát lại các khoản chuyển khoản nhỏ lẻ trong tháng.";
-      return {
-        label: b.label,
-        current: b.total,
-        cutAmount: Math.max(cutAmount, 20_000),
-        tip,
-      };
-    });
+  const wantCategories: Category[] = ["shopping", "entertainment", "p2p_out"];
+  const wantsSpent = breakdown
+    .filter((b) => wantCategories.includes(b.category))
+    .reduce((sum, b) => sum + b.total, 0);
 
-  const adjustments: BudgetAdjustment[] = breakdown.slice(0, 4).map((b) => {
-    const isWant = discretionary.includes(b.category);
-    const suggested = isWant
-      ? Math.max(50_000, Math.round((b.total * 0.85) / 50_000) * 50_000)
-      : Math.max(50_000, Math.round((b.total * 1.05) / 50_000) * 50_000);
-    return {
-      categoryLabel: b.label,
-      actual: b.total,
-      suggested,
-      reason: isWant
-        ? "Giảm 15% so với mức chi hiện tại để tăng phần tiết kiệm."
-        : "Giữ thêm 5% đệm an toàn cho chi phí thiết yếu.",
-    };
-  });
+  // Ngân sách đã tối ưu nếu tiết kiệm >= 20%, tổng chi <= 80% thu nhập, và chi không thiết yếu <= 30%
+  const isBudgetOptimal =
+    savingsRatePct >= 20 &&
+    monthExpense <= monthlyIncome * 0.8 &&
+    wantsSpent <= allocation.wants;
+
+  const cutSuggestions = isBudgetOptimal
+    ? []
+    : breakdown
+        .filter((b) => discretionary.includes(b.category) && b.total > 0)
+        .slice(0, 3)
+        .map((b) => {
+          const rate = b.category === "shopping" || b.category === "entertainment" ? 0.25 : 0.15;
+          const cutAmount = Math.round((b.total * rate) / 10_000) * 10_000;
+          const tip =
+            b.category === "shopping"
+              ? "Áp dụng quy tắc chờ 48 giờ trước khi đặt mua các món không cấp thiết."
+              : b.category === "entertainment"
+                ? "Đặt hạn mức cố định cho giải trí mỗi tuần thay vì chi theo cảm hứng."
+                : b.category === "food"
+                  ? "Tự nấu hoặc mang nước 3–4 buổi/tuần để giảm chi ăn ngoài."
+                  : "Rà soát lại các khoản chuyển khoản nhỏ lẻ trong tháng.";
+          return {
+            label: b.label,
+            current: b.total,
+            cutAmount: Math.max(cutAmount, 20_000),
+            tip,
+          };
+        });
+
+  const adjustments: BudgetAdjustment[] = isBudgetOptimal
+    ? []
+    : breakdown
+        .slice(0, 4)
+        .map((b) => {
+          const isWant = discretionary.includes(b.category);
+          const suggested = isWant
+            ? Math.max(50_000, Math.round((b.total * 0.85) / 50_000) * 50_000)
+            : Math.max(50_000, Math.round((b.total * 1.05) / 50_000) * 50_000);
+          return {
+            categoryLabel: b.label,
+            actual: b.total,
+            suggested,
+            reason: isWant
+              ? "Giảm 15% so với mức chi hiện tại để tăng phần tiết kiệm."
+              : "Giữ thêm 5% đệm an toàn cho chi phí thiết yếu.",
+          };
+        })
+        .filter((adj) => Math.abs(adj.suggested - adj.actual) >= 50_000);
 
   const habitTips: string[] = [];
   if (smallExpenseCount >= 3) {
@@ -324,6 +343,7 @@ export function evaluateSavingsAndAllocation(
     savingsAmount,
     savingsRatePct,
     savingsGrade,
+    isBudgetOptimal,
     allocation,
     cutSuggestions,
     adjustments,
