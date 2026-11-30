@@ -5,8 +5,10 @@ import { useState, type FormEvent } from "react";
 import { LogoMark } from "@/components/icons";
 import { PERSONAS } from "@/lib/data";
 import {
+  ALLOW_SIGN_UP,
   authenticateAccount,
-  getDemoPasswords,
+  DEMO_PASSWORD,
+  isDefaultDemoPassword,
   needsOnboarding,
   registerAccount,
   resetAccountPassword,
@@ -50,12 +52,12 @@ export default function LoginPage() {
     setMode(next);
   }
 
-  function handleLogin(e: FormEvent) {
+  async function handleLogin(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setNotice(null);
 
-    const res = authenticateAccount(account, password);
+    const res = await authenticateAccount(account, password);
     if (!res.ok) {
       setError(res.error);
       return;
@@ -67,7 +69,7 @@ export default function LoginPage() {
     window.location.assign(nextPath);
   }
 
-  function handleRegister(e: FormEvent) {
+  async function handleRegister(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setNotice(null);
@@ -77,7 +79,7 @@ export default function LoginPage() {
       return;
     }
 
-    const res = registerAccount(regAccount, regPassword);
+    const res = await registerAccount(regAccount, regPassword);
     if (!res.ok) {
       setError(res.error);
       return;
@@ -94,7 +96,7 @@ export default function LoginPage() {
     );
   }
 
-  function handleResetPassword(e: FormEvent) {
+  async function handleResetPassword(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setNotice(null);
@@ -104,7 +106,7 @@ export default function LoginPage() {
       return;
     }
 
-    const res = resetAccountPassword(resetAccount, newPassword);
+    const res = await resetAccountPassword(resetAccount, newPassword);
     if (!res.ok) {
       setError(res.error);
       return;
@@ -121,9 +123,9 @@ export default function LoginPage() {
   function fillDemoAccount(persona: Persona) {
     setError(null);
     setNotice(null);
-    const saved = getDemoPasswords();
     setAccount(DEFAULT_USERNAME[persona.persona_id] ?? persona.display_name.toLowerCase());
-    setPassword(saved[persona.persona_id] ?? "123456");
+    // Mật khẩu đã đặt lại thì không còn biết nguyên văn (chỉ lưu bản băm): để người dùng tự gõ
+    setPassword(isDefaultDemoPassword(persona.persona_id) ? DEMO_PASSWORD : "");
   }
 
   return (
@@ -143,8 +145,13 @@ export default function LoginPage() {
 
       {/* Main Card */}
       <div className="flex flex-1 flex-col rounded-t-[32px] border-t border-hairline bg-white px-6 pb-8 pt-6 shadow-sm">
-        {/* Tabs Đăng nhập / Tạo tài khoản */}
-        {mode !== "reset" ? (
+        {/* Tabs Đăng nhập / Tạo tài khoản (bản demo: chỉ 3 tài khoản mẫu) */}
+        {!ALLOW_SIGN_UP && mode === "login" ? (
+          <p className="mb-4 rounded-[14px] bg-canvas px-4 py-2.5 text-[12.5px] text-muted">
+            Tài khoản mô phỏng cho bản demo. Đừng dùng mật khẩu thật của bạn.
+          </p>
+        ) : null}
+        {ALLOW_SIGN_UP && mode !== "reset" ? (
           <div className="mb-5 grid grid-cols-2 gap-1.5 rounded-full border border-hairline bg-canvas p-1">
             <button
               type="button"
