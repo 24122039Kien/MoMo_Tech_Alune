@@ -44,15 +44,33 @@ class WalletView:
 
     @property
     def balance(self) -> Money:
-        return self.data.balance + sum(t.amount for t in self.overlay_transactions)
+        """Cash records are only written down: they do not move the wallet."""
+        return self.data.balance + sum(
+            e.payload["transaction"]["amount"]
+            for e in self.events
+            if not e.undone
+            and "transaction" in e.payload
+            and e.payload.get("affects_balance", True)
+        )
+
+    def paid_bills(self) -> set[str]:
+        return {
+            e.payload["bill_id"] for e in self.events if not e.undone and e.payload.get("bill_id")
+        }
 
     def transactions(self) -> list[Transaction]:
-        """Newest first."""
-        return sorted(
-            [*self.data.transactions, *self.overlay_transactions],
-            key=lambda t: clock.aware(t.ts),
-            reverse=True,
-        )
+        """Newest first, with the session's edits and deletions of the history."""
+        items = {t.tx_id: t for t in [*self.data.transactions, *self.overlay_transactions]}
+        for e in self.events:
+            if e.undone:
+                continue
+            if e.kind == "tx_hide":
+                items.pop(e.payload["tx_id"], None)
+            elif e.kind == "tx_edit":
+                edited = Transaction.model_validate(e.payload["edited"])
+                if edited.tx_id in items:
+                    items[edited.tx_id] = edited
+        return sorted(items.values(), key=lambda t: clock.aware(t.ts), reverse=True)
 
     def piggy(self) -> Piggybank:
         piggy = self.data.piggy
@@ -75,6 +93,7 @@ class WalletView:
                 or bill["due_date"] > latest[bill["biller"]]["due_date"]
             ):
                 latest[bill["biller"]] = bill
+        paid = self.paid_bills()
         bills = []
         for bill in latest.values():
             due = _next_month(date.fromisoformat(str(bill["due_date"])))
@@ -89,7 +108,7 @@ class WalletView:
                     due_date=due,
                 )
             )
-        return sorted(bills, key=lambda b: b.due_date)
+        return sorted((b for b in bills if b.bill_id not in paid), key=lambda b: b.due_date)
 
     # ----- context for the action policy ----- #
 
@@ -144,11 +163,15 @@ def load_view(db: Session, ctx: SessionContext) -> WalletView:
 
 
 def wallet(db: Session, ctx: SessionContext) -> WalletResponse:
+    from alune.spending import safe_to_spend  # spending imports this module
+
     view = load_view(db, ctx)
+    today = clock.now().date()
     return WalletResponse(
+        safe_to_spend=safe_to_spend(view, today),
         balance=view.balance,
         piggybanks=[view.piggy()],
-        upcoming_bills=view.upcoming_bills(clock.now().date()),
+        upcoming_bills=view.upcoming_bills(today),
     )
 
 

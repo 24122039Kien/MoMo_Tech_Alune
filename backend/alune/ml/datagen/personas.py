@@ -389,7 +389,10 @@ def export(window: list[tuple[int, int]] = WINDOW) -> dict:
                     f.model_dump(mode="json")
                     for f in core_features(data.transactions, bills, window)
                 ],
-                "transactions": [t.model_dump(mode="json") for t in data.transactions],
+                # "cash" only concerns the records a session writes (alune/records.py)
+                "transactions": [
+                    t.model_dump(mode="json", exclude={"cash"}) for t in data.transactions
+                ],
             }
         )
     return out
