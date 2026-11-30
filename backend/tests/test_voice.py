@@ -33,6 +33,81 @@ def test_amounts_said_out_loud(said: str, amount: int) -> None:
     assert parse(said, BOOK).amount == amount
 
 
+@pytest.mark.parametrize(
+    ("said", "amount"),
+    [
+        # Read short before: only "một triệu" or "1 triệu" was taken
+        ("chuyển cho Minh một triệu hai", 1_200_000),
+        ("chuyển cho Minh một triệu năm trăm", 1_500_000),
+        ("chuyển cho Minh 1 triệu 2 trăm", 1_200_000),
+        ("chuyển cho Minh một triệu hai trăm nghìn", 1_200_000),
+        ("chuyển cho Minh một triệu hai trăm năm mươi", 1_250_000),
+        ("chuyển cho Minh một triệu tư nhé", 1_400_000),
+        ("chuyển cho Minh 2 triệu 500", 2_500_000),
+        ("chuyển cho Minh 1tr8", 1_800_000),
+        # Asked again before, now understood
+        ("chuyển cho Minh hai trăm năm mươi nghìn", 250_000),
+        ("chuyển cho Minh năm mươi nghìn", 50_000),
+        ("chuyển cho Minh hai mươi lăm nghìn", 25_000),
+        ("chuyển cho Minh một trăm linh năm nghìn", 105_000),
+        ("chuyển cho Minh nửa triệu", 500_000),
+        ("chuyển cho Minh 150.000", 150_000),
+        ("chuyển 100 nghìn cho Minh nội dung trả nợ 50 nghìn", 100_000),
+    ],
+)
+def test_amounts_are_read_to_the_last_word(said: str, amount: int) -> None:
+    assert parse(said, BOOK).amount == amount
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "chuyển cho Minh 150",
+        "chuyển cho Minh 5 trăm",
+        "chuyển cho Minh một triệu hai mươi",
+        "chuyển cho Minh 1 triệu 25",
+        "chuyển cho Minh một triệu hai người",
+        "chuyển cho Minh 2 tỷ 500 nghìn",
+        "chuyển cho Minh hai tỷ năm trăm nghìn",
+        "chuyển cho Minh vài triệu",
+        "chuyển cho Minh mấy trăm nghìn",
+        "chuyen cho Minh mot trieu 200 nghin",
+        "chuyển cho Minh 100 nghìn rưỡi triệu",
+    ],
+)
+def test_an_amount_not_fully_understood_is_asked(said: str) -> None:
+    draft = parse(said, BOOK)
+    assert draft.amount is None
+    assert "amount" in draft.missing
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "đừng chuyển cho Minh 100 nghìn",
+        "thôi không chuyển cho Minh 100 nghìn nữa",
+        "huỷ chuyển 100 nghìn cho Minh",
+        "chuyển 100 nghìn cho Minh với 200 nghìn cho Lan",
+        "chuyển cho Minh và Lan 100 nghìn",
+    ],
+)
+def test_a_refusal_or_two_transfers_fill_nothing(said: str) -> None:
+    draft = parse(said, BOOK)
+    assert (draft.amount, draft.recipient_name, draft.recipient_account) == (None, None, None)
+    assert draft.missing == ["amount", "recipient"]
+
+
+def test_words_in_the_note_are_not_a_refusal() -> None:
+    draft = parse("chuyển cho Minh 100 nghìn nội dung đừng quên mua sách", BOOK)
+    assert draft.amount == 100_000
+    assert draft.note == "đừng quên mua sách"
+
+
+def test_a_name_that_is_also_a_number_word() -> None:
+    draft = parse("chuyển cho Ba 100 nghìn", BOOK)
+    assert (draft.recipient_name, draft.amount) == ("Ba", 100_000)
+
+
 def test_known_contact_fills_the_account() -> None:
     draft = parse("Chuyển cho minh 150 nghìn tiền lẩu nhé", BOOK)
     assert draft.recipient_name == "Minh"

@@ -15,21 +15,21 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from alune.domain.money import find_mentions, format_vnd
+from alune.domain.money import format_vnd
 from alune.llm.text import normalise
 from alune.schemas import VoiceContact, VoiceDraft
+from alune.voice_amount import read_amounts
 from alune.wallet import WalletView
 
 # "số tài khoản 0123 456 789", "stk 0912345678", "số điện thoại 0912..."
 _ACCOUNT_RE = re.compile(
     r"(?:số tài khoản|tài khoản|stk|số điện thoại|sđt|số ví)\s*(?:là\s*)?(\d(?:[\s.-]?\d){7,18})"
 )
-# "1 triệu 2" = 1.200.000, "2 triệu 500" = 2.500.000: how people say it out loud
-_MILLION_TAIL_RE = re.compile(
-    r"(?<![\w.,])(\d+)\s*(?:triệu|tr|củ)\s+(\d{1,3})"
-    r"(?![\d.,]|\s*(?:nghìn|ngàn|nghin|ngan|k|trăm|đồng|đ)(?!\w))"
-)
 _NOTE_RE = re.compile(r"(?:với nội dung|nội dung|ghi chú|lời nhắn|lý do)\s*(?:là\s*)?(.+)$")
+# "đừng chuyển...": the user is not asking for a transfer
+_REFUSAL_RE = re.compile(
+    r"(?<!\w)(?:đừng|không chuyển|chưa chuyển|không gửi|khoan đã|khoan chuyển|hủy|huỷ)(?!\w)"
+)
 _TRIGGERS = ("cho", "tới", "đến", "gửi", "chuyển khoản", "chuyển", "ck")
 _HONORIFICS = {"bạn", "anh", "chị", "em", "cô", "chú", "bác", "ông", "bà", "thằng", "con"}
 # Words that end a name. An accented word must match as said, so "tuần" stops but the name
@@ -93,6 +93,9 @@ _STOP_VI = set(
         "do",
         "lời",
         "nhắn",
+        "và",
+        "cùng",
+        "nửa",
     ]
 )
 _POLITE_END = re.compile(r"\s*(?:nhé|nha|nhá|ạ|giúp mình|giúp tôi|đi|luôn)\s*$")
@@ -149,24 +152,6 @@ def _account(text: str) -> tuple[str | None, str]:
     return digits, text[: match.start()] + " " + text[match.end() :]
 
 
-def _amount(text: str) -> int | None:
-    tail = _MILLION_TAIL_RE.search(text)
-    if tail:
-        small = tail.group(2)
-        return int(tail.group(1)) * 1_000_000 + int(small) * 10 ** (6 - len(small))
-    money = [m for m in find_mentions(text) if m.kind == "money"]
-    if not money:
-        return None
-    total = money[0].value
-    # "1 triệu 200 nghìn": a smaller amount said right after a bigger one adds to it
-    if len(money) > 1 and money[1].value < money[0].value:
-        end = text.find(money[0].text) + len(money[0].text)
-        if text[end:].lstrip().startswith(money[1].text):
-            total += money[1].value
-    amount = round(total)
-    return amount if amount >= 1_000 else None
-
-
 def _name(text: str) -> str | None:
     """The words after "cho", "tới", "gửi"... up to the first word that is not a name."""
     for trigger in _TRIGGERS:
@@ -214,6 +199,14 @@ def _match(name: str, book: list[Contact]) -> list[Contact]:
     return [c for c in book if parts & set(fold(c.name).split())]
 
 
+def _second_person(text: str, name: str, book: list[Contact]) -> bool:
+    """ "cho Khoa và Lan": a second saved contact right after the first name."""
+    after = text.split(name.lower(), 1)[-1].split()
+    if len(after) < 2 or after[0].strip(",") not in ("và", "với", "cùng", "lẫn"):
+        return False
+    return bool(_match(after[1].strip(",.!?"), book))
+
+
 def spoken_vnd(amount: int) -> str:
     """1200000 -> "1 triệu 200 nghìn đồng": what a speech engine reads naturally."""
     millions, rest = divmod(amount, 1_000_000)
@@ -228,10 +221,22 @@ def spoken_vnd(amount: int) -> str:
 
 def parse(text: str, book: list[Contact]) -> VoiceDraft:
     said = normalise(text)
-    account, rest = _account(said)
-    amount = _amount(rest)
+    note = _note(said)
+    # The note is free text: "đừng quên" or "nợ 50k" in it is neither a refusal nor the amount
+    marker = _NOTE_RE.search(said)
+    command = said[: marker.start()] if marker else said
+    if _REFUSAL_RE.search(command):
+        return _nothing(text, "Mình nghe là bạn chưa muốn chuyển, nên không điền gì cả.")
+
+    account, rest = _account(command)
+    amounts = read_amounts(rest)
     name = _name(rest)
-    note = _note(rest)
+    several = sum(a is not None for a in amounts) > 1
+    if several or (name and _second_person(rest, name, book)):
+        return _nothing(
+            text, "Mỗi lần mình chỉ làm được một số tiền cho một người. Bạn nói từng khoản nhé."
+        )
+    amount = amounts[0] if len(amounts) == 1 else None
 
     matches = [c for c in book if c.account == account] if account else []
     if not matches and name:
@@ -264,6 +269,16 @@ def parse(text: str, book: list[Contact]) -> VoiceDraft:
     )
 
 
+def _nothing(text: str, why: str) -> VoiceDraft:
+    """A draft that fills no field, with the reason."""
+    return VoiceDraft(
+        transcript=text.strip(),
+        missing=["amount", "recipient"],
+        readback_vi=why,
+        spoken_vi=why,
+    )
+
+
 def _readback(amount, name, account, note, missing) -> str:
     if missing:
         return _ask(missing)
@@ -288,4 +303,5 @@ def _ask(missing: list[str]) -> str:
         "account": "số tài khoản của người nhận",
     }
     what = " và ".join(asks[m] for m in missing)
-    return f"Mình chưa nghe rõ {what}. Bạn nói lại hoặc gõ vào ô nhé."
+    hint = " Ví dụ số tiền: “một triệu hai trăm nghìn”." if "amount" in missing else ""
+    return f"Mình chưa nghe rõ {what}. Bạn nói lại hoặc gõ vào ô nhé.{hint}"
