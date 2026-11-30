@@ -128,3 +128,31 @@ def test_small_talk_cannot_smuggle_in_a_number() -> None:
     orchestrator = Orchestrator(Inventive(), DemoToolbox(), GraphConfig())
     response = asyncio.run(orchestrator.run_turn("u_an", "Xin chào", None, [], "An"))
     assert "5.000.000" not in " ".join(b.text for b in response.answer_blocks)
+
+
+# ----- unaccented & abbreviated Vietnamese ----- #
+
+
+@pytest.mark.parametrize(
+    ("message", "expected_tool"),
+    [
+        ("mua tai nghe 1,8 trieu tra gop dc ko", "plan_purchase"),
+        ("sao minh chua dc tra gop", "score_user"),
+        ("tiet kiem heo dat nhu the nao", "score_user"),
+        ("co nguoi nhan dong phi ho so 500k vao stk ca nhan", "scam_check"),
+        ("thang nay minh chi bao nhieu", "spending"),
+        ("so du vi con bn", "spending"),
+        ("lam sao de danh 5 trieu trong 3 thang", "spending"),
+    ],
+)
+def test_unaccented_and_abbreviated_vietnamese_is_understood(
+    client, message: str, expected_tool: str
+) -> None:
+    headers = login(client, "p_an")
+    res = ask(client, headers, message)
+    assert expected_tool in res["meta"]["tools_called"], (message, res["meta"], text_of(res))
+
+
+def test_unaccented_follow_up_keeps_subject() -> None:
+    merged = contextualize(history("mua laptop 15 trieu dc ko", "Duoc nha."), "the con 6 ky thi sao")
+    assert "15 trieu" in merged and "6 ky" in merged

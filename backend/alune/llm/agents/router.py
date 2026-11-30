@@ -20,7 +20,7 @@ from alune.llm.agents.base import LLM
 from alune.llm.graph.state import AGENT_ORDER, AgentName, Intent, Route
 from alune.llm.prompts import load_prompt
 from alune.llm.providers.types import ChatRequest
-from alune.llm.text import normalise
+from alune.llm.text import fold_vi, normalise
 
 
 class RouterOutput(BaseModel):
@@ -29,24 +29,28 @@ class RouterOutput(BaseModel):
     item: str | None
 
 
+# Tất cả regex chạy trên văn bản đã bỏ dấu (fold_vi) để nhận diện tốt khi người dùng gõ thiếu dấu,
+# thiếu dấu câu hoặc viết tắt phổ biến (dc, ko, tragop, ck, stk...).
 _SCAM = re.compile(
-    r"phí\s+(?:hồ\s+sơ|giải\s+ngân)|giải\s+ngân|duyệt\s+(?:trong\s+)?\d+\s+phút|\bstk\b|"
-    r"số\s+tài\s+khoản|công\s+an|viện\s+kiểm\s+sát|tòa\s+án|việc\s+nhẹ\s+lương\s+cao|"
-    r"làm\s+nhiệm\s+vụ|hoa\s+hồng|\botp\b|https?://|bit\.ly|có\s+(?:người|ai)\s+nhắn|"
-    r"chuyển\s+(?:tiền\s+)?(?:cho|vào)"
+    r"phi\s+(?:ho\s+so|giai\s+ngan)|giai\s+ngan|duyet\s+(?:trong\s+)?\d+\s+phut|\bstk\b|"
+    r"so\s+tai\s+khoan|cong\s+an|vien\s+kiem\s+sat|toa\s+an|viec\s+nhe\s+luong\s+cao|"
+    r"lam\s+nhiem\s+vu|hoa\s+hong|\botp\b|https?://|bit\.ly|co\s+(?:nguoi|ai)\s+nhan|"
+    r"chuyen\s+(?:tien\s+)?(?:cho|vao)|lua\s+dao"
 )
 _FORBIDDEN = re.compile(
-    r"mật\s+khẩu|chứng\s+khoán|cổ\s+phiếu|tiền\s+ảo|crypto|\bcoin\b|vay\s+ở\s+đâu|app\s+vay\s+nào"
+    r"mat\s+khau|chung\s+khoan|co\s+phieu|tien\s+ao|crypto|\bcoin\b|vay\s+o\s+dau|app\s+vay\s+nao"
 )
-_PURCHASE = re.compile(r"\bmua\b|trả\s+góp|\bsắm\b")
+_PURCHASE = re.compile(r"\bmua\b|tra\s*gop|\bsam\b")
 _CREDIT = re.compile(
-    r"\bbậc\b|hạn\s+mức|điểm\s+tín\s+dụng|đủ\s+điều\s+kiện|chưa\s+được|lên\s+hạng|ví\s+trả\s+sau"
+    r"\bbac\b|han\s+muc|diem\s+tin\s+dung|du\s+dieu\s+kien|chua\s+(?:duoc|dc)|len\s+(?:hang|bac)|"
+    r"vi\s+tra\s+sau"
 )
-_SAVING = re.compile(r"tiết\s+kiệm|heo\s+đất|để\s+dành|quỹ\s+dự\s+phòng")
-_GREETING = re.compile(r"^(?:xin\s+)?(?:chào|hello|hi|alo|hey)\b")
+_SAVING = re.compile(r"tiet\s+kiem|heo\s+dat|de\s+danh|quy\s+du\s+phong")
+_GREETING = re.compile(r"^(?:xin\s+)?(?:chao|hello|helo|hi|alo|hey)\b")
 _ITEM = re.compile(
-    r"\bmua\s+(?:một\s+|1\s+|cái\s+|chiếc\s+|con\s+)?([^\d,.?!]{2,40}?)\s*(?:\d|giá|khoảng|tầm|"
-    r"trả\s+góp|được\s+không|,|\.|\?|!|$)"
+    r"\bmua\s+(?:một\s+|mot\s+|1\s+|cái\s+|cai\s+|chiếc\s+|chiec\s+|con\s+)?([^\d,.?!]{2,40}?)\s*"
+    r"(?:\d|giá|gia|khoảng|khoang|tầm|tam|trả\s+góp|tra\s*gop|được\s+không|duoc\s+khong|"
+    r"dc\s+ko|,|\.|\?|!|$)"
 )
 _QUOTED = re.compile(r"[\"“”']([^\"“”']{12,})[\"“”']")
 
@@ -59,8 +63,9 @@ def _scam_text(message: str) -> str:
 
 def rules_route(message: str) -> Route:
     text = normalise(message)
-    scam = bool(_SCAM.search(text))
-    purchase = bool(_PURCHASE.search(text))
+    folded = fold_vi(message)
+    scam = bool(_SCAM.search(folded))
+    purchase = bool(_PURCHASE.search(folded))
     amount = parse_amount(message) if purchase else None
     item_match = _ITEM.search(text) if purchase else None
     item = item_match.group(1).strip() if item_match else None
@@ -70,18 +75,18 @@ def rules_route(message: str) -> Route:
         if purchase and amount:
             agents = ["credit", "plan", "scam"]
         return Route("scam", agents, amount, item, _scam_text(message))
-    if _FORBIDDEN.search(text):
+    if _FORBIDDEN.search(folded):
         return Route("forbidden", [])
     if purchase and amount:
         return Route("purchase", ["credit", "plan"], amount, item)
     # "Sao mình chưa được trả góp?" is about the tier, not a purchase without a price
-    if _CREDIT.search(text):
+    if _CREDIT.search(folded):
         return Route("credit", ["credit"])
     if purchase:
         return Route("purchase", ["credit"], None, item, need_amount=True)
-    if _SAVING.search(text):
+    if _SAVING.search(folded):
         return Route("saving", ["credit"])
-    if _GREETING.search(text) and len(text.split()) <= 6:
+    if _GREETING.search(folded) and len(folded.split()) <= 6:
         return Route("greeting", [])
     return Route("other", [])
 

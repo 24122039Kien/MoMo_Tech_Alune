@@ -49,60 +49,68 @@ interface QuickExpenseDraft {
   recordedTxId?: string;
 }
 
+function foldVi(text: string): string {
+  return text
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d");
+}
+
 function parseQuickTransaction(text: string): QuickExpenseDraft | null {
-  const lower = text.toLowerCase();
+  const lower = foldVi(text);
   // Không kích hoạt khi đang hỏi mua trả góp hoặc kiểm tra lừa đảo
   if (
-    /trả góp|được không|duyệt|phí hồ sơ|stk|lừa đảo|vay|tín dụng|hạn mức/.test(
+    /tra\s*gop|duoc khong|dc ko|duyet|phi ho so|stk|lua dao|vay|tin dung|han muc/.test(
       lower,
     )
   ) {
     return null;
   }
   const hasAction =
-    /(vừa|mới|đã|chi|ăn|uống|cà phê|cafe|trà sữa|mua|đổ xăng|grab|be|xem phim|nhận lương|lương|mẹ gửi|bố gửi)/.test(
+    /(vua|moi|da|chi|an|uong|ca phe|cafe|tra sua|mua|do xang|grab|be|xem phim|nhan luong|luong|me gui|bo gui)/.test(
       lower,
     );
   if (!hasAction) return null;
 
-  const match = lower.match(/(\d+(?:[.,]\d+)?)\s*(triệu|tr|k|nghìn|ngàn|đ|vnd)?\b/);
+  const match = lower.match(/(\d+(?:[.,]\d+)?)\s*(trieu|tr|cu|k|nghin|ngan|dong|d|vnd)?\b/);
   if (!match) return null;
   const rawNum = Number(match[1].replace(",", "."));
   const unit = match[2] ?? "";
   let amount = rawNum;
-  if (unit === "triệu" || unit === "tr") amount = rawNum * 1_000_000;
-  else if (unit === "k" || unit === "nghìn" || unit === "ngàn") amount = rawNum * 1_000;
+  if (unit === "trieu" || unit === "tr" || unit === "cu") amount = rawNum * 1_000_000;
+  else if (unit === "k" || unit === "nghin" || unit === "ngan") amount = rawNum * 1_000;
   amount = Math.round(amount);
   if (!Number.isFinite(amount) || amount < 1000 || amount > 50_000_000) return null;
 
-  const isIncome = /(nhận lương|lương|mẹ gửi|bố gửi|gia đình gửi|thưởng|nhận tiền)/.test(
+  const isIncome = /(nhan luong|luong|me gui|bo gui|gia dinh gui|thuong|nhan tien)/.test(
     lower,
   );
   let category: Category = isIncome ? "income_parttime" : "other";
   let label = isIncome ? "Khoản thu mới" : "Khoản chi mới";
 
   if (isIncome) {
-    if (/mẹ|bố|gia đình/.test(lower)) {
+    if (/me|bo|gia dinh/.test(lower)) {
       category = "income_family";
       label = "Gia đình gửi";
     } else {
       category = "income_parttime";
       label = "Lương làm thêm";
     }
-  } else if (/ăn|uống|cà phê|cafe|trà sữa|bún|phở|cơm/.test(lower)) {
+  } else if (/an|uong|ca phe|cafe|tra sua|bun|pho|com/.test(lower)) {
     category = "food";
-    label = /cà phê|cafe/.test(lower)
+    label = /ca phe|cafe/.test(lower)
       ? "Cà phê"
-      : /trà sữa/.test(lower)
+      : /tra sua/.test(lower)
         ? "Trà sữa"
         : "Ăn uống";
-  } else if (/grab|be|xăng|xe buýt|đi lại/.test(lower)) {
+  } else if (/grab|be|xang|xe buyt|di lai/.test(lower)) {
     category = "transport";
     label = "Di chuyển";
-  } else if (/phim|game|giải trí|du lịch/.test(lower)) {
+  } else if (/phim|game|giai tri|du lich/.test(lower)) {
     category = "entertainment";
     label = "Giải trí";
-  } else if (/mua|sách|áo|quần|giày/.test(lower)) {
+  } else if (/mua|sach|ao|quan|giay/.test(lower)) {
     category = "shopping";
     label = "Mua sắm";
   }

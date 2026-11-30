@@ -25,7 +25,7 @@ from alune.domain.money import parse_amount
 from alune.errors import AluneError
 from alune.llm.agents.router import rules_route
 from alune.llm.graph.build import TurnOutcome
-from alune.llm.text import normalise
+from alune.llm.text import fold_vi
 from alune.llm.tools import Toolbox
 from alune.llm.verifier import verify
 from alune.models import Conversation, EvidenceRow, SessionEvent
@@ -49,13 +49,13 @@ _ACCOUNT = re.compile(r"(?<!\d)\d{8,16}(?!\d)")
 
 HISTORY_TURNS = 6  # question + answer pairs kept per conversation
 _TEXT_MAX = 400
-# A short question that leans on the one before it ("Thế còn trả 6 kỳ thì sao?")
+# A short question that leans on the one before it ("Thế còn trả 6 kỳ thì sao?", không dấu vẫn hiểu)
 _FOLLOW_UP = re.compile(
-    r"^(?:thế|vậy|còn|nếu|nhưng|hay là|sao|tại sao|vì sao)\b|"
-    r"\b(?:cái đó|món đó|khoản đó|phương án đó|thế thì|vậy thì|thế còn|vậy còn)\b|"
-    r"\b\d+\s*(?:kỳ|tháng|tuần)\b"
+    r"^(?:the|vay|con|neu|nhung|hay la|sao|tai sao|vi sao)\b|"
+    r"\b(?:cai do|mon do|khoan do|phuong an do|the thi|vay thi|the con|vay con)\b|"
+    r"\b\d+\s*(?:ky|thang|tuan)\b"
 )
-_SMALL_TALK = re.compile(r"cảm ơn|cám ơn|\bthanks?\b|\bok(?:e|ay)?\b|tạm biệt|\bbye\b|được rồi")
+_SMALL_TALK = re.compile(r"cam on|\bthanks?\b|\bok(?:e|ay)?\b|tam biet|\bbye\b|duoc roi|dc roi")
 
 
 def load_history(db: Session, conversation_id: str) -> list[dict[str, str]]:
@@ -88,7 +88,7 @@ def contextualize(history: list[dict[str, str]], message: str) -> str:
     previous = next((t["text"] for t in reversed(history) if t.get("role") == "user"), None)
     if previous is None or len(message.split()) > 14:
         return message
-    text = normalise(message)
+    text = fold_vi(message)
     if rules_route(message).intent != "other" or _SMALL_TALK.search(text):
         return message
     if not _FOLLOW_UP.search(text):
