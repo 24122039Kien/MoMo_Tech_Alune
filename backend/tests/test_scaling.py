@@ -322,11 +322,30 @@ class TestRateLimitMiddleware:
         _store._data.clear()
         tc_ip = "testclient"
         for _ in range(10):
-            _store.record(tc_ip)
+            _store.record(f"{tc_ip}|chat")
         # Gửi request đến /api/chat (endpoint có thể không tồn tại → 404 cũng ok,
         # nhưng rate limit phải chặn trước khi routing)
         res = client.post("/api/chat", json={})
         assert res.status_code == 429
+
+    def test_other_pages_do_not_use_up_the_chat_limit(self):
+        _store._data.clear()
+        for _ in range(30):
+            _store.record("testclient")
+        assert client.post("/api/chat", json={}).status_code != 429
+
+    def test_blocked_response_is_readable_by_the_web(self):
+        """429 phải có header CORS, và preflight không bị tính hay chặn."""
+        _store._data.clear()
+        for _ in range(60):
+            _store.record("testclient")
+        origin = {"Origin": "http://localhost:3000"}
+        res = client.get("/api/health", headers=origin)
+        assert res.status_code == 429
+        assert res.headers.get("access-control-allow-origin") == "http://localhost:3000"
+        preflight = {**origin, "Access-Control-Request-Method": "GET"}
+        assert client.options("/api/health", headers=preflight).status_code == 200
+        _store._data.clear()
 
     def test_retry_after_header_present(self):
         """Response 429 phải có header Retry-After: 60."""

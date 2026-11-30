@@ -681,6 +681,21 @@ export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
   };
 }
 
+/**
+ * Ví của server đã gồm mọi khoản chuyển, ghi chép và nạp heo. Chỉ còn các heo đất tạo
+ * thêm trên trình duyệt: server dồn tiền nạp vào heo gốc, nên chuyển phần đó sang heo thêm.
+ */
+export function applyLocalPiggies(userId: string, server: Wallet): Wallet {
+  const overlay = loadOverlay(userId);
+  const topups = (id: string) => overlay.piggyTopups[id] ?? 0;
+  const movedOut = overlay.extraPiggies.reduce((s, p) => s + topups(p.piggy_id), 0);
+  const piggybanks = [
+    ...overlay.extraPiggies.map((p) => ({ ...p, saved_amount: p.saved_amount + topups(p.piggy_id) })),
+    ...server.piggybanks.map((p) => ({ ...p, saved_amount: Math.max(0, p.saved_amount - movedOut) })),
+  ].map((p) => ({ ...p, ...overlay.piggyEdits[p.piggy_id] }));
+  return { ...server, piggybanks };
+}
+
 /** Chèn giao dịch mới, áp chỉnh sửa và lọc bỏ các giao dịch đã xóa. */
 export function applyOverlayToTransactions(
   userId: string,

@@ -50,6 +50,8 @@ export interface Transaction {
   counterparty: string;
   counterparty_type: CounterpartyType;
   note: string;
+  /** Khoản ghi tay trả bằng tiền mặt: không đổi số dư ví. */
+  cash?: boolean;
 }
 
 export interface Piggybank {
@@ -67,7 +69,17 @@ export interface Bill {
   due_date: string;
 }
 
+export interface SafeToSpend {
+  per_day: number;
+  days: number;
+  /** YYYY-MM-DD */
+  until: string;
+  balance: number;
+  bills_total: number;
+}
+
 export interface Wallet {
+  safe_to_spend?: SafeToSpend | null;
   balance: number;
   piggybanks: Piggybank[];
   upcoming_bills: Bill[];

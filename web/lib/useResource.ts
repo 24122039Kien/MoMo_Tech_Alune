@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 export type Resource<T> =
   | { status: "loading" }
@@ -11,7 +11,7 @@ type Entry<T> = { key: string; data?: T; error?: boolean };
 
 /**
  * Tải dữ liệu theo `key` (ví dụ user_id). `key = null` nghĩa là chưa tải.
- * `loader` phải là hàm cố định (khai báo ở module), không tạo mới mỗi lần render.
+ * Chỉ tải lại khi `key` đổi: muốn làm mới thì đổi key (ví dụ thêm số lần refresh).
  */
 export function useResource<T>(
   key: string | null,
@@ -19,10 +19,18 @@ export function useResource<T>(
 ): Resource<T> {
   const [entry, setEntry] = useState<Entry<T> | null>(null);
 
+  // `loader` thường được viết ngay trong component nên đổi sau mỗi lần render. Nếu để nó
+  // trong danh sách phụ thuộc thì mỗi lần tải xong lại tải tiếp, gọi server không ngừng.
+  const loaderRef = useRef(loader);
+  useEffect(() => {
+    loaderRef.current = loader;
+  }, [loader]);
+
   useEffect(() => {
     if (!key) return;
     let cancelled = false;
-    loader(key)
+    loaderRef
+      .current(key)
       .then((data) => {
         if (!cancelled) setEntry({ key, data });
       })
@@ -32,7 +40,7 @@ export function useResource<T>(
     return () => {
       cancelled = true;
     };
-  }, [key, loader]);
+  }, [key]);
 
   if (!key || !entry || entry.key !== key) return { status: "loading" };
   if (entry.error) return { status: "error" };

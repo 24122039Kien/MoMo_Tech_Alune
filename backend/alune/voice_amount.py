@@ -52,7 +52,9 @@ _GROUPED_RE = re.compile(r"\d{1,3}(?:[.,]\d{3})+")
 
 class _Reader:
     def __init__(self, text: str) -> None:
-        self.tokens: list[str] = _TOKEN_RE.findall(text)
+        matches = list(_TOKEN_RE.finditer(text))
+        self.tokens: list[str] = [m.group() for m in matches]
+        self.spans: list[tuple[int, int]] = [m.span() for m in matches]
 
     def at(self, i: int) -> str:
         return self.tokens[i] if 0 <= i < len(self.tokens) else ""
@@ -172,8 +174,13 @@ def _scaled(raw: str, unit: int) -> int:
 
 def read_amounts(text: str) -> list[int | None]:
     """Every amount in a normalised sentence, in order; None for one we cannot be sure of."""
+    return [value for value, _, _ in scan_amounts(text)]
+
+
+def scan_amounts(text: str) -> list[tuple[int | None, int, int]]:
+    """Like read_amounts, with the start and end of each amount in the sentence."""
     reader = _Reader(text)
-    found: list[int | None] = []
+    found: list[tuple[int | None, int, int]] = []
     i = 0
     while i < len(reader.tokens):
         read = reader.amount(i)
@@ -181,10 +188,10 @@ def read_amounts(text: str) -> list[int | None]:
             value, end = read
             if reader.cut_off(i) or (value is not None and value < 1_000):
                 value = None
-            found.append(value)
+            found.append((value, reader.spans[i][0], reader.spans[end - 1][1]))
             i = end
             continue
         if reader.at(i) in _UNREAD:
-            found.append(None)
+            found.append((None, *reader.spans[i]))
         i += 1
     return found

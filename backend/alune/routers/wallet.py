@@ -5,11 +5,20 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
+from alune import records
 from alune import wallet as wallet_service
 from alune.db import DbSession
 from alune.errors import AluneError
 from alune.models import EvidenceRow
-from alune.schemas import EvidenceDetail, TransactionPage, WalletResponse
+from alune.schemas import (
+    EvidenceDetail,
+    OkResponse,
+    Transaction,
+    TransactionCreate,
+    TransactionPage,
+    TransactionUpdate,
+    WalletResponse,
+)
 from alune.sessions import CurrentSession
 
 router = APIRouter(tags=["wallet"])
@@ -27,10 +36,29 @@ def transactions(
     category: str | None = None,
     start: Annotated[datetime | None, Query(alias="from")] = None,
     end: Annotated[datetime | None, Query(alias="to")] = None,
-    limit: Annotated[int, Query(ge=1, le=100)] = 30,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 30,
     cursor: str | None = None,
 ) -> TransactionPage:
     return wallet_service.transactions(db, ctx, category, start, end, limit, cursor)
+
+
+@router.post("/transactions", response_model=Transaction)
+def record(body: TransactionCreate, ctx: CurrentSession, db: DbSession) -> Transaction:
+    """Writes down a spending or an income. It never sends money to anyone."""
+    return records.create(db, ctx, body)
+
+
+@router.put("/transactions/{tx_id}", response_model=Transaction)
+def edit_transaction(
+    tx_id: str, body: TransactionUpdate, ctx: CurrentSession, db: DbSession
+) -> Transaction:
+    return records.update(db, ctx, tx_id, body)
+
+
+@router.delete("/transactions/{tx_id}", response_model=OkResponse)
+def delete_transaction(tx_id: str, ctx: CurrentSession, db: DbSession) -> OkResponse:
+    records.delete(db, ctx, tx_id)
+    return OkResponse()
 
 
 @router.get("/evidence/{evidence_id}", response_model=EvidenceDetail)

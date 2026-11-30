@@ -7,6 +7,7 @@ Quy tắc:
 """
 
 from datetime import date, datetime
+from datetime import date as Day
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_serializer
@@ -42,6 +43,7 @@ class Transaction(BaseModel):
     counterparty: str
     counterparty_type: Literal["employer", "family", "merchant", "biller", "p2p", "piggy"]
     note: str | None = None
+    cash: bool = False  # khoản ghi tay trả bằng tiền mặt: không trừ số dư ví
 
 
 # ---------- Evidence: đơn vị của "proof" ----------
@@ -176,16 +178,50 @@ class UpcomingBill(BaseModel):
     due_date: date
 
 
+class SafeToSpend(BaseModel):
+    """Còn được tiêu bao nhiêu mỗi ngày: (số dư - hóa đơn đến hạn) / số ngày."""
+
+    per_day: Money
+    days: int
+    until: date
+    balance: Money
+    bills_total: Money
+
+
 class WalletResponse(BaseModel):
     balance: Money
     piggybanks: list[Piggybank] = Field(default_factory=list)
     upcoming_bills: list[UpcomingBill] = Field(default_factory=list)
+    safe_to_spend: SafeToSpend | None = None
     simulated: bool = True  # dữ liệu mô phỏng, không phải tiền thật
 
 
 class TransactionPage(BaseModel):
     items: list[Transaction]
     next_cursor: str | None = None
+
+
+# ---------- Ghi chép thu chi (alune/records.py) ----------
+RecordKind = Literal["expense", "income"]
+RecordCategory = Literal[
+    "income_parttime", "income_family", "p2p_in", "food", "shopping", "transport",
+    "entertainment", "bill_utility", "bill_phone", "tuition", "p2p_out", "other",
+]  # fmt: skip
+
+
+class TransactionUpdate(BaseModel):
+    kind: RecordKind
+    amount: int = Field(ge=1_000, le=1_000_000_000)
+    category: RecordCategory
+    counterparty: str = Field(min_length=1, max_length=80, pattern=r"\S")
+    note: str | None = Field(default=None, max_length=200)
+
+
+class TransactionCreate(TransactionUpdate):
+    # "cash": chỉ ghi chép; "wallet": trừ/cộng số dư ví mô phỏng
+    source: Literal["cash", "wallet"] = "cash"
+    date: Day | None = None  # trống = bây giờ
+    bill_id: str | None = Field(default=None, max_length=80)
 
 
 class EvidenceDetail(Evidence):
@@ -391,6 +427,28 @@ class VoiceSpeakRequest(BaseModel):
 class VoiceEngine(BaseModel):
     # "vieneu": server đọc bằng VieNeu-TTS; "browser": trình duyệt tự đọc
     engine: Literal["vieneu", "browser"]
+
+
+class VoiceShare(BaseModel):
+    name: str
+    amount: Money
+
+
+class VoiceRecordDraft(BaseModel):
+    """A spoken note about money, to confirm before it is saved (alune/voice_records.py)."""
+
+    transcript: str
+    kind: Literal["expense", "income", "split", "transfer", "unknown"]
+    amount: Money | None = None  # khoản sẽ ghi; chia tiền: phần của người dùng
+    category: str | None = None
+    counterparty: str | None = None
+    source: Literal["cash", "wallet"] = "cash"
+    date: Day | None = None
+    total: Money | None = None  # chia tiền: cả hóa đơn
+    shares: list[VoiceShare] = Field(default_factory=list)
+    missing: list[str] = Field(default_factory=list)
+    readback_vi: str
+    spoken_vi: str
 
 
 class VoiceContact(BaseModel):

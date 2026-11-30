@@ -494,6 +494,54 @@ export function scanReceipt(
   });
 }
 
+// ---------- Ví và ghi chép thu chi (lưu theo phiên ở server) ----------
+export type WalletResponse = components["schemas"]["WalletResponse"];
+export type TransactionPage = components["schemas"]["TransactionPage"];
+export type ServerTransaction = components["schemas"]["Transaction"];
+export type RecordCreate = components["schemas"]["TransactionCreate"];
+export type RecordUpdate = components["schemas"]["TransactionUpdate"];
+export type VoiceRecordDraft = components["schemas"]["VoiceRecordDraft"];
+
+export function getWallet(userId: string): Promise<WalletResponse> {
+  return apiGet<WalletResponse>("/api/wallet", undefined, userId);
+}
+
+export function getTransactionPage(userId: string, cursor?: string): Promise<TransactionPage> {
+  const query = cursor ? `&cursor=${encodeURIComponent(cursor)}` : "";
+  return apiGet<TransactionPage>(`/api/transactions?limit=1000${query}`, undefined, userId);
+}
+
+export function createRecord(userId: string, body: RecordCreate): Promise<ServerTransaction> {
+  return apiPost<ServerTransaction>("/api/transactions", body, userId);
+}
+
+export async function updateRecord(userId: string, txId: string, body: RecordUpdate): Promise<void> {
+  await apiSend("PUT", `/api/transactions/${encodeURIComponent(txId)}`, userId, body);
+}
+
+export async function deleteRecord(userId: string, txId: string): Promise<void> {
+  await apiSend("DELETE", `/api/transactions/${encodeURIComponent(txId)}`, userId);
+}
+
+async function apiSend(method: "PUT" | "DELETE", path: string, userId: string, body?: unknown) {
+  const res = await authorizedFetch(
+    path,
+    {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    userId,
+  );
+  if (!res.ok) {
+    throw await errorFrom(res, `${method} ${path} thất bại (${res.status})`);
+  }
+}
+
+export function parseVoiceRecord(userId: string, text: string): Promise<VoiceRecordDraft> {
+  return apiPost<VoiceRecordDraft>("/api/voice/record", { text }, userId);
+}
+
 // ---------- Chuyển tiền bằng giọng nói ----------
 // Trình duyệt nghe và đổi thành chữ; server chỉ đọc câu đó thành bản nháp cho form.
 // Bản nháp không bao giờ tự chuyển: vẫn qua Scam Guard, mức A–D và PIN như gõ tay.

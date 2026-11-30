@@ -11,9 +11,9 @@ export function TransactionRow({
   showDate?: boolean;
 }) {
   const incoming = tx.amount > 0;
-  const detail = tx.note
-    ? `${CATEGORY_LABEL[tx.category]}, ${tx.note}`
-    : CATEGORY_LABEL[tx.category];
+  const detail = [CATEGORY_LABEL[tx.category], tx.cash ? "Tiền mặt" : null, tx.note]
+    .filter(Boolean)
+    .join(", ");
 
   return (
     <li className="flex items-center gap-3 border-b border-hairline py-3.5 last:border-b-0">
