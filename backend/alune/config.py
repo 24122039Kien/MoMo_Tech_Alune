@@ -1,5 +1,6 @@
 """Cấu hình đọc từ biến môi trường (hoặc file .env). Xem .env.example."""
 
+from datetime import date
 from functools import lru_cache
 from typing import Literal
 
@@ -63,6 +64,16 @@ class Settings(BaseSettings):
     # Render Free: 1 worker (uvicorn). Render Standard+: set qua CLI --workers.
     # Env var này chỉ dùng để log / health response — uvicorn đọc --workers từ CLI.
     workers: int = 1
+
+    # "Hôm nay" của ví demo (alune/clock.py today). Lịch sử 3 persona kết thúc 30/11/2026 và
+    # web cũng lấy ngày này (web/lib/format.ts SIM_TODAY): nếu dùng ngày thật, từ 01/12 câu
+    # "tháng này chi bao nhiêu" sẽ không còn giao dịch nào. Để trống = dùng ngày thật.
+    demo_today: date | None = date(2026, 11, 30)
+
+    @field_validator("demo_today", mode="before")
+    @classmethod
+    def _empty_is_real_date(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("database_url")
     @classmethod

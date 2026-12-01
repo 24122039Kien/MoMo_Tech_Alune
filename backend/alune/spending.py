@@ -68,6 +68,27 @@ _SPENT = re.compile(
     r"(?:what|where) did i spend|spen[dt] (?:the )?most|how much (?:did|have) i spen[dt]|"
     r"\bmy spending\b|where (?:did|does) my money go"
 )
+# "tiêu lố chưa", "chi vượt chưa": a yes or no, from spending against income
+_OVERSPENT = re.compile(
+    rf"{_SPEND_VERB}\s+(?:co\s+)?(?:bi\s+)?(?:lo|qua da|vuot)(?!\w)|"
+    rf"{_SPEND_VERB}(?!\w).*(?<!\w)(?:lo|vuot)\s+(?:chua|khong|ko)(?!\w)|"
+    r"\b(?:did|do|have|am)\s+i\b.*\b(?:overspen[dt]\w*|spen[dt]\w*\s+too\s+much)"
+)
+# "sao tháng nào mình cũng hết tiền": answered with the last three months
+_BROKE = re.compile(
+    r"(?<!\w)(?:sao|vi sao|tai sao)(?!\w).*(?<!\w)(?:het|chay|thieu)\s+(?:sach\s+)?tien(?!\w)|"
+    r"\bwhy\b.*\b(?:broke|(?:out\s+of|run\w*\s+out\s+of|no)\s+money)\b"
+)
+# "chuyển giúp mình 200k vào heo đất": a request for a money action. The verb starts the
+# message or asks for help, so "muốn để dành…" and "có nên bỏ heo…?" are not caught
+_DEPOSIT = re.compile(
+    r"^(?:please\s+|can\s+you\s+)?(?:add|put|move|transfer|deposit|send)\b(?!.*\bfrom\b).*"
+    r"\bpiggy\b|"
+    r"^(?!.*(?<!\w)(?:rut|dung|co nen|dap)(?!\w))"
+    r"(?:.*(?<!\w)(?:chuyen|nap|bo|gui)\s+(?:giup|ho|dum|gium)(?!\w)|"
+    r"\s*(?:(?:alune|ban)\s+(?:oi\s+)?)?(?:hay\s+)?(?:chuyen|nap|bo|gui)(?!\w)).*"
+    r"(?<!\w)(?:heo dat|vao (?:con )?heo)(?!\w)"
+)
 NEXT_AFTER_SPENT = (
     'Muốn kiểm soát tốt hơn, bạn hỏi mình "Tuần này mình còn được tiêu bao nhiêu?" để biết '
     "mức chi an toàn mỗi ngày nhé."
@@ -253,6 +274,91 @@ def _spent(view: WalletView, text: str, today: date, en: bool = False) -> Spendi
     return SpendingAnswer(blocks, evidence)
 
 
+def _against_income(
+    view: WalletView, start: date, end: date, label: str, en: bool = False, yes_no: bool = True
+) -> SpendingAnswer:
+    """Spending against income over the period, then where the money went."""
+    rows = [
+        t for t in view.transactions() if start <= _day(t) <= end and t.category not in NOT_SPENDING
+    ]
+    spent = [t for t in rows if t.amount < 0]
+    got = [t for t in rows if t.amount > 0]
+    if not spent:
+        empty = (
+            f"{label}, I don't see any spending."
+            if en
+            else f"{label} mình chưa thấy khoản chi nào."
+        )
+        return SpendingAnswer([AnswerBlock(text=empty)], [])
+    out, in_ = -sum(t.amount for t in spent), sum(t.amount for t in got)
+    period = f"{start.isoformat()}_{end.isoformat()}"
+    total = _money_evidence(
+        f"ev_spend_all_{period}",
+        f"{label}: {len(spent)} expense(s)" if en else f"{label}: {len(spent)} khoản chi",
+        out,
+        spent,
+        {"count": len(spent), "difference": abs(in_ - out)},
+    )
+    evidence, ids = [total], [total.evidence_id]
+    if got:
+        income = _money_evidence(
+            f"ev_income_{period}",
+            f"{label}: {len(got)} income item(s)" if en else f"{label}: {len(got)} khoản thu",
+            in_,
+            got,
+            {"count": len(got)},
+        )
+        evidence.append(income)
+        ids.append(income.evidence_id)
+    over = out > in_
+    if not got:
+        opening = ""
+        facts = (
+            f"{label}, you spent {format_vnd(out)} and I see no income to compare it with."
+            if en
+            else f"{label} bạn đã chi {format_vnd(out)}, mình chưa thấy khoản thu nào để so sánh."
+        )
+    elif en:
+        opening = "Yes" if over else "No"
+        gap = f"{format_vnd(out - in_)} more than" if over else f"{format_vnd(in_ - out)} less than"
+        facts = (
+            f"{label}, you spent {format_vnd(out)} against {format_vnd(in_)} of income, "
+            f"{gap} you earned."
+        )
+    else:
+        opening = "Có" if over else "Chưa"
+        facts = (
+            f"{label} bạn chi {format_vnd(out)} trong khi thu {format_vnd(in_)}, "
+            f"vượt {format_vnd(out - in_)}."
+            if over
+            else f"{label} bạn chi {format_vnd(out)} trên thu {format_vnd(in_)}, "
+            f"còn dư {format_vnd(in_ - out)}."
+        )
+    # "why…?" is not a yes or no question: the numbers open the answer
+    lowered = f"{opening}, {facts[0].lower()}{facts[1:]}"  # "Chưa, tháng 11 bạn chi…"
+    verdict = lowered if yes_no and opening else facts
+    blocks = [AnswerBlock(text=verdict, evidence_ids=ids)]
+    groups: dict[str, list[Transaction]] = defaultdict(list)
+    for t in spent:
+        groups[t.category].append(t)
+    parts, top_ids = [], []
+    for category, txs in sorted(groups.items(), key=lambda g: sum(t.amount for t in g[1]))[:3]:
+        amount = -sum(t.amount for t in txs)
+        name = _cat(category, en)
+        item = _money_evidence(f"ev_spend_{category}_{period}", f"{label}: {name}", amount, txs)
+        evidence.append(item)
+        top_ids.append(item.evidence_id)
+        parts.append(f"{name.lower()} {format_vnd(amount)}")
+    most = (
+        f"The most went to {', '.join(parts)}."
+        if en
+        else f"Tiền đi nhiều nhất vào {', '.join(parts)}."
+    )
+    blocks.append(AnswerBlock(text=most, evidence_ids=top_ids))
+    blocks.append(AnswerBlock(text=NEXT_AFTER_SPENT_EN if en else NEXT_AFTER_SPENT))
+    return SpendingAnswer(blocks, evidence)
+
+
 def _income(view: WalletView, text: str, today: date, en: bool = False) -> SpendingAnswer:
     start, end, label = _period(text, today, en)
     got = [
@@ -336,6 +442,40 @@ def _bills(view: WalletView, today: date, en: bool = False) -> SpendingAnswer:
             )
         )
     return SpendingAnswer(blocks, evidence)
+
+
+def _deposit(view: WalletView, amount: int, today: date, en: bool = False) -> SpendingAnswer:
+    """The assistant never moves money: it says where the user does it and confirms."""
+    evidence = _money_evidence(
+        f"ev_deposit_{today.isoformat()}_{amount}",
+        "Amount you want to put in the piggy bank" if en else "Số tiền bạn muốn nạp vào heo đất",
+        amount,
+        [],
+    )
+    if amount > view.balance:
+        balance = _money_evidence(
+            "ev_balance",
+            "Current wallet balance" if en else "Số dư ví hiện tại",
+            view.balance,
+            [],
+        )
+        text = (
+            f"Your wallet only has {format_vnd(view.balance)}, so {format_vnd(amount)} can't go "
+            "in yet. Try a smaller amount."
+            if en
+            else f"Số dư ví chỉ còn {format_vnd(view.balance)} nên chưa nạp được "
+            f"{format_vnd(amount)}. Bạn thử một số nhỏ hơn nhé."
+        )
+        ids = [balance.evidence_id, evidence.evidence_id]
+        return SpendingAnswer([AnswerBlock(text=text, evidence_ids=ids)], [evidence, balance])
+    text = (
+        f"I never move money on my own. To put {format_vnd(amount)} in your piggy bank, open the "
+        "Goals & Piggy bank screen, pick the piggy bank, enter the amount and confirm."
+        if en
+        else f"Mình không tự chuyển tiền. Để nạp {format_vnd(amount)} vào heo đất, bạn mở màn "
+        "Mục tiêu & Heo đất, chọn heo, nhập số tiền rồi xác nhận."
+    )
+    return SpendingAnswer([AnswerBlock(text=text, evidence_ids=[evidence.evidence_id])], [evidence])
 
 
 def _balance(view: WalletView, en: bool = False) -> SpendingAnswer:
@@ -464,6 +604,8 @@ def answer(
 
     duration = _DURATION.search(text)
     goal = parse_amount(message)
+    if goal and not duration and _DEPOSIT.search(text):
+        return _deposit(view, goal, today, en)
     if _SAVE.search(text) and duration and goal:
         raw = duration.group(1)
         count = int(raw) if raw.isdigit() else _COUNT[raw]
@@ -471,6 +613,15 @@ def answer(
         return _saving(view, goal, count, unit, today, en) if count else None
     if route.intent == "purchase" and route.amount:
         return None
+    if _BROKE.search(text):
+        first = today.replace(day=1)
+        for _ in range(2):
+            first = (first - timedelta(days=1)).replace(day=1)
+        label = "Over the last 3 months" if en else "3 tháng gần đây"
+        return _against_income(view, first, today, label, en, yes_no=False)
+    if _OVERSPENT.search(text):
+        start, end, label = _period(text, today, en)
+        return _against_income(view, start, end, label, en)
     if _SAFE.search(text):
         return _safe(view, today, en)
     if _BILLS.search(text):

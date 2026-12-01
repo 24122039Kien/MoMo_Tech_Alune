@@ -16,6 +16,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from alune.domain.money import parse_amount
+from alune.llm import untrusted
 from alune.llm.agents.base import LLM
 from alune.llm.graph.state import AGENT_ORDER, AgentName, Intent, Route
 from alune.llm.prompts import load_prompt
@@ -97,6 +98,27 @@ def _scam_text(message: str) -> str:
     """The pasted message inside quotes when there is one, otherwise the whole message."""
     quoted = _QUOTED.findall(message)
     return max(quoted, key=len) if quoted else message
+
+
+# "laptop dell xps giá bn": a question about a price Alune has no data on
+_ASKS_PRICE = re.compile(
+    r"(?<!\w)gia(?:\s+(?:ban|tien))?\s+(?:la\s+)?(?:bao\s+nhieu|bn)(?!\w)|"
+    r"\bprice\s+of\b|how\s+much\s+(?:is|does)\s+(?:a|an|the|this|that)\b"
+)
+# "Mình có đủ điều kiện trả góp không?": a yes or no question about the tier
+_ASKS_ELIGIBLE = re.compile(
+    r"(?<!\w)du\s+dieu\s+kien(?!\w).*(?<!\w)(?:khong|ko|k|chua)(?!\w)|"
+    r"(?<!\w)(?:duoc|dc)\s+tra\s*gop\s+(?:khong|ko|k|chua)(?!\w)|"
+    r"\bam\s+i\s+eligible\b|\bcan\s+i\s+(?:use|get|pay\s+(?:in|by))\s+installments?\b"
+)
+
+
+def asks_price(message: str) -> bool:
+    return bool(_ASKS_PRICE.search(fold_vi(message)))
+
+
+def asks_eligibility(message: str) -> bool:
+    return bool(_ASKS_ELIGIBLE.search(fold_vi(message)))
 
 
 def needs_money_now(message: str) -> bool:
@@ -183,6 +205,10 @@ def merge(model: RouterOutput, rules: Route) -> Route:
     if intent == "greeting" and rules.intent == "greeting":
         return Route("greeting", [], source="llm")
 
+    # A model may name the intent and forget the agents: the turn would then have no data
+    # and end in "Mình chưa chắc bạn cần gì"
+    if intent in ("saving", "credit") and not agents:
+        agents.add("credit")
     amount = rules.amount
     if "plan" in agents and amount is None:
         agents.discard("plan")
@@ -225,9 +251,10 @@ async def route(
     context = transcript(history or [], 4)
     content = (
         f"HỘI THOẠI TRƯỚC ĐÓ (chỉ để hiểu ngữ cảnh, tin nhắn hiện tại mới là câu cần phân loại):\n"
-        f"{context}\n\nTIN NHẮN HIỆN TẠI:\n{message}"
+        f"{untrusted.wrap(context, 'history')}\n\n"
+        f"TIN NHẮN HIỆN TẠI:\n{untrusted.wrap(message, 'message')}"
         if context
-        else message
+        else untrusted.wrap(message, "message")
     )
     result = await llm.chat(
         "router",

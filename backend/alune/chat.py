@@ -170,7 +170,7 @@ def answer_spending(
 ) -> ChatResponse | None:
     """Questions about the user's own money, answered by code (alune/spending.py)."""
     started = time.monotonic()
-    found = spending.answer(load_view(db, ctx), message, clock.now().date(), language)
+    found = spending.answer(load_view(db, ctx), message, clock.today(), language)
     if found is None:
         return None
     evidence = {e.evidence_id: e for e in found.evidence}

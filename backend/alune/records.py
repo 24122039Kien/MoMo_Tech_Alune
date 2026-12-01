@@ -53,7 +53,7 @@ def _counterparty_type(kind: str, category: str) -> str:
 
 
 def _timestamp(day: date | None) -> datetime:
-    now = clock.now()
+    now = clock.wallet_now()
     if day is None or day == now.date():
         return now
     if day > now.date():
@@ -72,9 +72,7 @@ def _check_bill(view: WalletView, body: TransactionCreate) -> None:
     """A bill is paid from the wallet, once, for its full amount."""
     if body.bill_id in view.paid_bills():
         raise AluneError("Hóa đơn này đã được ghi trả rồi.", code="already_used", status_code=409)
-    bill = next(
-        (b for b in view.upcoming_bills(clock.now().date()) if b.bill_id == body.bill_id), None
-    )
+    bill = next((b for b in view.upcoming_bills(clock.today()) if b.bill_id == body.bill_id), None)
     if bill is None:
         raise AluneError("Không tìm thấy hóa đơn này.", code="not_found", status_code=404)
     if body.source != "wallet" or body.kind != "expense" or body.amount != bill.amount:

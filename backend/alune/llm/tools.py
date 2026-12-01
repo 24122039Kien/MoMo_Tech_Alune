@@ -18,6 +18,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel
 
+from alune.llm import untrusted
 from alune.schemas import (
     CreditResult,
     Decision,
@@ -170,7 +171,9 @@ class ToolRunner:
             output = await self.call(name, arguments)
         except (ToolError, json.JSONDecodeError, TypeError, ValueError) as error:
             logger.warning("tool_rejected tool=%s error=%s", name, error)
-            return json.dumps({"error": str(error)}, ensure_ascii=False), []
+            # Say what to change: a bare error makes a model retry the same call
+            hint = "Gọi lại tool này với tham số hợp lệ (một JSON object), hoặc viết ghi chú."
+            return json.dumps({"error": str(error), "hint": hint}, ensure_ascii=False), []
         return to_model_json(output), [ev.evidence_id for ev in output.evidence]
 
     def _arguments(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
@@ -195,7 +198,8 @@ class ToolRunner:
             text = arguments.get("text")
             if not isinstance(text, str) or not text.strip():
                 raise ToolError("text is required")
-            return {"text": text[:5000]}
+            # The model may copy the <untrusted_data> block it was given, tags included
+            return {"text": untrusted.unwrap(text)[:5000]}
         return {}
 
     def _record(self, name: str, output: ToolOutput) -> None:

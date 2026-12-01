@@ -169,7 +169,7 @@ def wallet(db: Session, ctx: SessionContext) -> WalletResponse:
     from alune.spending import safe_to_spend  # spending imports this module
 
     view = load_view(db, ctx)
-    today = clock.now().date()
+    today = clock.today()
     return WalletResponse(
         safe_to_spend=safe_to_spend(view, today),
         balance=view.balance,
