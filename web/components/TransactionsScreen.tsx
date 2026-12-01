@@ -12,6 +12,7 @@ import { scanReceipt, type ReceiptScanResponse } from "@/lib/api";
 import { CATEGORY_LABEL, TX_FILTERS, type FilterId } from "@/lib/categories";
 import { isServerUser, loadTransactions } from "@/lib/data";
 import { dayLabel, formatVND } from "@/lib/format";
+import { useLanguage } from "@/lib/i18n";
 import { changeRecord, removeRecord, saveRecord } from "@/lib/records";
 import { usePersona } from "@/lib/session";
 import type { Category, Transaction } from "@/lib/types";
@@ -85,6 +86,7 @@ type PendingConfirm =
     };
 
 export function TransactionsScreen() {
+  const en = useLanguage() === "en";
   const session = usePersona();
   const router = useRouter();
   const [active, setActive] = useState<FilterId>("all");
@@ -272,9 +274,9 @@ export function TransactionsScreen() {
     <div className="pb-8 pt-6">
       <div className="flex items-start justify-between gap-2 px-5">
         <ScreenHeader
-          title="Lịch sử giao dịch"
+          title={en ? "Transaction History" : "Lịch sử giao dịch"}
           backHref="/wallet"
-          backLabel="Ví"
+          backLabel={en ? "Wallet" : "Ví"}
         />
         <div className="mt-1 flex shrink-0 items-center gap-1.5">
           <button
@@ -286,7 +288,7 @@ export function TransactionsScreen() {
             className="inline-flex h-9 items-center gap-1 rounded-full border border-rose bg-blush-50 px-3 text-[12px] font-semibold text-rose-deep"
           >
             <span>📷</span>
-            <span>Quét</span>
+            <span>{en ? "Scan" : "Quét"}</span>
           </button>
           <button
             type="button"
@@ -296,7 +298,7 @@ export function TransactionsScreen() {
             }}
             className="inline-flex h-9 items-center rounded-full bg-rose px-3 text-[12px] font-semibold text-white"
           >
-            {showAdd ? "Đóng" : "+ Ghi"}
+            {showAdd ? (en ? "Close" : "Đóng") : en ? "+ Add" : "+ Ghi"}
           </button>
         </div>
       </div>
@@ -634,7 +636,11 @@ export function TransactionsScreen() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Tìm theo tên quán, danh mục hoặc ghi chú..."
+          placeholder={
+            en
+              ? "Search by merchant, category, or note..."
+              : "Tìm theo tên quán, danh mục hoặc ghi chú..."
+          }
           className="h-10 w-full rounded-full border border-hairline-strong bg-white px-4 text-[13px] text-ink outline-none focus:border-rose"
         />
       </div>
@@ -642,7 +648,7 @@ export function TransactionsScreen() {
       {/* Bộ lọc danh mục */}
       <div
         role="group"
-        aria-label="Lọc giao dịch"
+        aria-label={en ? "Filter transactions" : "Lọc giao dịch"}
         className="flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]"
       >
         {TX_FILTERS.map((filter) => {
@@ -657,7 +663,7 @@ export function TransactionsScreen() {
                 selected ? "bg-rose text-white" : "bg-blush-50 text-ink"
               }`}
             >
-              {filter.label}
+              {en ? filter.labelEn : filter.label}
             </button>
           );
         })}
@@ -721,6 +727,7 @@ function TransactionList({
   onEdit: (tx: Transaction) => void;
   onRequestDelete: (tx: Transaction) => void;
 }) {
+  const en = useLanguage() === "en";
   const filter = TX_FILTERS.find((f) => f.id === active) ?? TX_FILTERS[0];
   const q = query.trim().toLowerCase();
 
@@ -756,13 +763,13 @@ function TransactionList({
     <>
       <dl className="grid grid-cols-2 rounded-[20px] bg-blush-50 py-4">
         <div className="px-5">
-          <dt className="text-[13px] text-muted">Tiền vào</dt>
+          <dt className="text-[13px] text-muted">{en ? "Money in" : "Tiền vào"}</dt>
           <dd className="mt-1 font-display text-[24px] tabular-nums text-success">
             {formatVND(moneyIn)}
           </dd>
         </div>
         <div className="border-l border-hairline-strong px-5">
-          <dt className="text-[13px] text-muted">Tiền ra</dt>
+          <dt className="text-[13px] text-muted">{en ? "Money out" : "Tiền ra"}</dt>
           <dd className="mt-1 font-display text-[24px] tabular-nums text-ink">
             {formatVND(moneyOut)}
           </dd>
@@ -772,10 +779,12 @@ function TransactionList({
       {groups.length === 0 ? (
         <div className="mt-6 rounded-[20px] border border-hairline-strong p-5">
           <p className="text-[15px] font-medium text-ink">
-            Không tìm thấy giao dịch phù hợp
+            {en ? "No matching transactions" : "Không tìm thấy giao dịch phù hợp"}
           </p>
           <p className="mt-1 text-[14px] text-body">
-            Thử đổi bộ lọc, từ khóa hoặc bấm &ldquo;+ Ghi thu/chi&rdquo; ở góc trên.
+            {en
+              ? 'Try another filter or keyword, or tap "+ Add" above.'
+              : 'Thử đổi bộ lọc, từ khóa hoặc bấm "+ Ghi thu/chi" ở góc trên.'}
           </p>
         </div>
       ) : (
@@ -796,14 +805,14 @@ function TransactionList({
                       onClick={() => onEdit(tx)}
                       className="font-semibold text-rose-deep"
                     >
-                      Sửa
+                      {en ? "Edit" : "Sửa"}
                     </button>
                     <button
                       type="button"
                       onClick={() => onRequestDelete(tx)}
                       className="font-semibold text-danger"
                     >
-                      Xóa
+                      {en ? "Delete" : "Xóa"}
                     </button>
                   </div>
                 </li>

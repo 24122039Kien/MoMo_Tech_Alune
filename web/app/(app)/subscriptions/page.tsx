@@ -21,6 +21,7 @@ import {
 import { createRecord } from "@/lib/api";
 import { isServerUser, loadTransactions, loadWallet } from "@/lib/data";
 import { dayDiff, formatDayMonth, formatVND, SIM_TODAY } from "@/lib/format";
+import { useLanguage } from "@/lib/i18n";
 import {
   detectRecurringSubscriptions,
   type DetectedSubscription,
@@ -78,6 +79,7 @@ export default function SubscriptionsPage() {
 }
 
 function SubscriptionsContent({ persona }: { persona: Persona }) {
+  const en = useLanguage() === "en";
   const [refreshTick, setRefreshTick] = useState(0);
   const [overlay, setOverlay] = useState<SessionOverlay>(() =>
     loadOverlay(persona.user_id),
@@ -252,11 +254,11 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
             href="/wallet"
             className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3 text-[13px] font-medium text-ink"
           >
-            ← Ví
+            {en ? "← Wallet" : "← Ví"}
           </Link>
           <div>
             <h1 className="font-display text-[20px] font-bold text-ink">
-              Đăng ký định kỳ
+              {en ? "Subscriptions" : "Đăng ký định kỳ"}
             </h1>
             <p className="text-[11px] text-muted">
               Subscription Tracker · Theo dõi & kiểm soát gia hạn

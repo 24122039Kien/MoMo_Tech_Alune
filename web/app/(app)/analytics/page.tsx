@@ -8,6 +8,7 @@ import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import { loadTransactions } from "@/lib/data";
 import { dayLabel, formatVND } from "@/lib/format";
+import { useLanguage } from "@/lib/i18n";
 import {
   buildMonthComparisons,
   buildPeriodSeries,
@@ -181,6 +182,7 @@ const GRANULARITY_LABEL: Record<Granularity, string> = {
 };
 
 function AnalyticsContent() {
+  const en = useLanguage() === "en";
   const session = usePersona();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -308,17 +310,17 @@ function AnalyticsContent() {
             href="/wallet"
             className="no-print inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3 text-[13px] font-medium text-ink"
           >
-            ← Ví
+            {en ? "← Wallet" : "← Ví"}
           </Link>
           <h1 className="font-display text-[20px] font-bold text-ink">
-            Thống kê & Xu hướng
+            {en ? "Analytics & Trends" : "Thống kê & Xu hướng"}
           </h1>
         </div>
         <Link
           href="/plan?tab=optimize"
           className="no-print text-[12px] font-semibold text-rose-deep"
         >
-          Tối ưu ›
+          {en ? "Optimize ›" : "Tối ưu ›"}
         </Link>
       </div>
 
@@ -330,14 +332,14 @@ function AnalyticsContent() {
           disabled={txs.status !== "ready"}
           className="flex-1 rounded-full border border-hairline-strong bg-white py-2 text-[12px] font-semibold text-ink disabled:opacity-50"
         >
-          📥 Xuất báo cáo CSV
+          📥 {en ? "Export CSV" : "Xuất báo cáo CSV"}
         </button>
         <button
           type="button"
           onClick={() => window.print()}
           className="flex-1 rounded-full border border-hairline-strong bg-white py-2 text-[12px] font-semibold text-rose-deep"
         >
-          🖨️ In / Lưu PDF
+          🖨️ {en ? "Print / Save PDF" : "In / Lưu PDF"}
         </button>
       </div>
 
@@ -350,7 +352,7 @@ function AnalyticsContent() {
             tab === "expense" ? "bg-rose text-white" : "text-muted hover:text-ink"
           }`}
         >
-          Chi tiêu
+          {en ? "Expenses" : "Chi tiêu"}
         </button>
         <button
           type="button"

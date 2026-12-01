@@ -22,6 +22,7 @@ import {
 } from "@/lib/api";
 import { loadWallet } from "@/lib/data";
 import { formatVND } from "@/lib/format";
+import { useLanguage } from "@/lib/i18n";
 import { usePersona } from "@/lib/session";
 import { useResource } from "@/lib/useResource";
 
@@ -43,6 +44,7 @@ const PIN_ERRORS = new Set(["wrong_pin", "pin_locked", "pin_format", "pin_too_ea
 const ENDED = new Set(["expired", "blocked", "already_used", "needs_strong_confirm", "not_found"]);
 
 export default function TransferPage() {
+  const en = useLanguage() === "en";
   const session = usePersona();
   const router = useRouter();
 
@@ -250,15 +252,15 @@ export default function TransferPage() {
           href="/wallet"
           className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3.5 text-[13px] font-medium text-ink"
         >
-          ← Tổng quan
+          {en ? "← Overview" : "← Tổng quan"}
         </Link>
         <h1 className="font-display text-[20px] font-bold text-ink">
-          Chuyển tiền an toàn
+          {en ? "Safe Money Transfer" : "Chuyển tiền an toàn"}
         </h1>
       </div>
 
       <p className="mb-3 text-[12px] text-muted">
-        Số dư ví khả dụng:{" "}
+        {en ? "Available wallet balance:" : "Số dư ví khả dụng:"}{" "}
         <strong className="text-ink">{formatVND(currentBalance)}</strong>
       </p>
 
@@ -276,33 +278,33 @@ export default function TransferPage() {
       >
         <div>
           <label className="mb-1 block text-[12px] font-medium text-ink">
-            Tên người nhận
+            {en ? "Recipient name" : "Tên người nhận"}
           </label>
           <input
             type="text"
             value={recipientName}
             onChange={(e) => setRecipientName(e.target.value)}
-            placeholder="Ví dụ: Nguyễn Văn A"
+            placeholder={en ? "e.g. John Doe" : "Ví dụ: Nguyễn Văn A"}
             className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
         </div>
 
         <div>
           <label className="mb-1 block text-[12px] font-medium text-ink">
-            Số tài khoản
+            {en ? "Account number" : "Số tài khoản"}
           </label>
           <input
             type="text"
             value={recipientAccount}
             onChange={(e) => setRecipientAccount(e.target.value)}
-            placeholder="Ví dụ: 0123456789"
+            placeholder={en ? "e.g. 0123456789" : "Ví dụ: 0123456789"}
             className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
         </div>
 
         <div>
           <label className="mb-1 block text-[12px] font-medium text-ink">
-            Số tiền (VND)
+            {en ? "Amount (VND)" : "Số tiền (VND)"}
           </label>
           <input
             type="number"
@@ -316,13 +318,17 @@ export default function TransferPage() {
 
         <div>
           <label className="mb-1 block text-[12px] font-medium text-ink">
-            Nội dung chuyển tiền
+            {en ? "Transfer note" : "Nội dung chuyển tiền"}
           </label>
           <input
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Ví dụ: Tiền ăn trưa, hoặc thử 'Chuyển phí hồ sơ vay 5 phút'"
+            placeholder={
+              en
+                ? "e.g. Lunch money, or test '5-minute loan processing fee'"
+                : "Ví dụ: Tiền ăn trưa, hoặc thử 'Chuyển phí hồ sơ vay 5 phút'"
+            }
             className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
         </div>
@@ -337,7 +343,9 @@ export default function TransferPage() {
           }}
           className="self-start text-[12px] font-medium text-rose-deep underline"
         >
-          Điền mẫu kịch bản Chi (Mức D — chặn lừa đảo)
+          {en
+            ? "Fill Chi scam scenario (Level D — blocked)"
+            : "Điền mẫu kịch bản Chi (Mức D — chặn lừa đảo)"}
         </button>
 
         <button

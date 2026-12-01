@@ -1,6 +1,9 @@
+"use client";
+
 import { IconArrowDown, IconArrowUp } from "@/components/icons";
-import { CATEGORY_LABEL } from "@/lib/categories";
+import { getCategoryLabel } from "@/lib/categories";
 import { dayLabel, formatSignedVND } from "@/lib/format";
+import { useLanguage } from "@/lib/i18n";
 import type { Transaction } from "@/lib/types";
 
 export function TransactionRow({
@@ -10,8 +13,13 @@ export function TransactionRow({
   tx: Transaction;
   showDate?: boolean;
 }) {
+  const lang = useLanguage();
   const incoming = tx.amount > 0;
-  const detail = [CATEGORY_LABEL[tx.category], tx.cash ? "Tiền mặt" : null, tx.note]
+  const detail = [
+    getCategoryLabel(tx.category, lang),
+    tx.cash ? (lang === "en" ? "Cash" : "Tiền mặt") : null,
+    tx.note,
+  ]
     .filter(Boolean)
     .join(", ");
 
