@@ -1,35 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, useContext } from "react";
 
-import { usePersona } from "@/lib/session";
-import {
-  getActiveDisplayPrefs,
-  loadAppSettings,
-  SETTINGS_EVENT,
-  type AppLanguage,
-} from "@/lib/settings";
+import type { AppLanguage } from "@/lib/settings";
+
+// Ngôn ngữ hiển thị. LanguageProvider (components/LanguageProvider.tsx) giữ giá trị này:
+// lần vẽ đầu luôn là tiếng Việt như server, nên không lệch hydration; đọc xong lựa chọn đã lưu
+// mới chuyển sang tiếng Anh.
+let current: AppLanguage = "vi";
+
+export const LanguageContext = createContext<AppLanguage>("vi");
+
+/** Chỉ LanguageProvider gọi, trước khi vẽ các component con. */
+export function setCurrentLanguage(lang: AppLanguage): void {
+  current = lang;
+}
+
+export function currentLanguage(): AppLanguage {
+  return current;
+}
+
+/** Chọn câu theo ngôn ngữ hiện tại. Dùng được ở cả hàm ngoài component (thông báo, gợi ý). */
+export function t(vi: string, en: string): string {
+  return current === "en" ? en : vi;
+}
 
 export function useLanguage(): AppLanguage {
-  const session = usePersona();
-  const userId = session.status === "ready" ? session.persona.user_id : null;
-  const [tick, setTick] = useState(0);
-
-  useEffect(() => {
-    const sync = () => setTick((t) => t + 1);
-    window.addEventListener(SETTINGS_EVENT, sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener(SETTINGS_EVENT, sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
-
-  void tick;
-  if (userId) {
-    return loadAppSettings(userId).general.language;
-  }
-  return getActiveDisplayPrefs().language;
+  return useContext(LanguageContext);
 }
 
 const EXPENSE_CAT_EN: Record<string, string> = {

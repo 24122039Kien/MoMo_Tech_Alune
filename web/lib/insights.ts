@@ -2,6 +2,7 @@ import { CATEGORY_LABEL } from "@/lib/categories";
 import { formatDayMonth, SIM_TODAY } from "@/lib/format";
 import type { Category, Transaction } from "@/lib/types";
 
+import { t } from "@/lib/i18n";
 export type Granularity = "day" | "month" | "year";
 
 export interface SeriesPoint {
@@ -287,12 +288,12 @@ export function evaluateSavingsAndAllocation(
           const cutAmount = Math.round((b.total * rate) / 10_000) * 10_000;
           const tip =
             b.category === "shopping"
-              ? "Áp dụng quy tắc chờ 48 giờ trước khi đặt mua các món không cấp thiết."
+              ? t("Áp dụng quy tắc chờ 48 giờ trước khi đặt mua các món không cấp thiết.", "Wait 48 hours before buying anything non-essential.")
               : b.category === "entertainment"
-                ? "Đặt hạn mức cố định cho giải trí mỗi tuần thay vì chi theo cảm hứng."
+                ? t("Đặt hạn mức cố định cho giải trí mỗi tuần thay vì chi theo cảm hứng.", "Set a fixed weekly entertainment budget instead of spending on impulse.")
                 : b.category === "food"
-                  ? "Tự nấu hoặc mang nước 3–4 buổi/tuần để giảm chi ăn ngoài."
-                  : "Rà soát lại các khoản chuyển khoản nhỏ lẻ trong tháng.";
+                  ? t("Tự nấu hoặc mang nước 3–4 buổi/tuần để giảm chi ăn ngoài.", "Cook or bring drinks 3–4 times a week to spend less eating out.")
+                  : t("Rà soát lại các khoản chuyển khoản nhỏ lẻ trong tháng.", "Review this month's small transfers.");
           return {
             label: b.label,
             current: b.total,
@@ -315,8 +316,8 @@ export function evaluateSavingsAndAllocation(
             actual: b.total,
             suggested,
             reason: isWant
-              ? "Giảm 15% so với mức chi hiện tại để tăng phần tiết kiệm."
-              : "Giữ thêm 5% đệm an toàn cho chi phí thiết yếu.",
+              ? t("Giảm 15% so với mức chi hiện tại để tăng phần tiết kiệm.", "15% less than now, to save more.")
+              : t("Giữ thêm 5% đệm an toàn cho chi phí thiết yếu.", "A 5% buffer for essential costs."),
           };
         })
         .filter((adj) => {
@@ -336,25 +337,40 @@ export function evaluateSavingsAndAllocation(
   const habitTips: string[] = [];
   if (smallExpenseCount >= 3) {
     habitTips.push(
-      `Bạn có ${smallExpenseCount} khoản chi nhỏ (≤ 80k) trong tháng — gộp ngân sách tiêu vặt theo tuần sẽ dễ kiểm soát hơn.`,
+      t(
+        `Bạn có ${smallExpenseCount} khoản chi nhỏ (≤ 80k) trong tháng — gộp ngân sách tiêu vặt theo tuần sẽ dễ kiểm soát hơn.`,
+        `You made ${smallExpenseCount} small purchases (≤ 80k) this month — a weekly pocket-money budget makes them easier to control.`,
+      ),
     );
   }
   if (piggyCount === 0) {
     habitTips.push(
-      "Chưa có lần nạp heo đất nào gần đây: hãy trích tự động 50k–100k ngay khi vừa nhận thu nhập.",
+      t(
+        "Chưa có lần nạp heo đất nào gần đây: hãy trích tự động 50k–100k ngay khi vừa nhận thu nhập.",
+        "No recent piggy bank deposits: set aside 50k–100k as soon as you get paid.",
+      ),
     );
   } else {
     habitTips.push(
-      `Bạn đã nạp heo đất ${piggyCount} lần — hãy giữ nhịp đều mỗi tuần để vừa tăng quỹ dự phòng vừa cải thiện bậc tín dụng.`,
+      t(
+        `Bạn đã nạp heo đất ${piggyCount} lần — hãy giữ nhịp đều mỗi tuần để quỹ dự phòng tăng dần.`,
+        `You have saved in your piggy bank ${piggyCount} times — keep a weekly rhythm so your emergency fund keeps growing.`,
+      ),
     );
   }
   if (savingsRatePct < 20) {
     habitTips.push(
-      "Tỷ lệ tiết kiệm hiện dưới mốc 20% khuyến nghị — ưu tiên trích tiền tiết kiệm trước khi chi cho mua sắm.",
+      t(
+        "Tỷ lệ tiết kiệm hiện dưới mốc 20% khuyến nghị — ưu tiên trích tiền tiết kiệm trước khi chi cho mua sắm.",
+        "Your savings rate is below the recommended 20% — put money aside before shopping.",
+      ),
     );
   } else {
     habitTips.push(
-      `Tỷ lệ tiết kiệm đạt ${savingsRatePct}% (≥ 20%) — bạn đang duy trì kỷ luật tài chính rất tốt.`,
+      t(
+        `Tỷ lệ tiết kiệm đạt ${savingsRatePct}% (≥ 20%) — bạn đang duy trì kỷ luật tài chính rất tốt.`,
+        `Your savings rate is ${savingsRatePct}% (≥ 20%) — great financial discipline.`,
+      ),
     );
   }
 

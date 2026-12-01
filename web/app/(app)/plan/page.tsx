@@ -14,7 +14,7 @@ import {
 } from "@/lib/api";
 import { loadTransactions } from "@/lib/data";
 import { formatVND } from "@/lib/format";
-import { useLanguage } from "@/lib/i18n";
+import { t, useLanguage } from "@/lib/i18n";
 import { evaluateSavingsAndAllocation } from "@/lib/insights";
 import {
   EXPENSE_CATEGORY_OPTIONS,
@@ -24,18 +24,22 @@ import {
 import { usePersona } from "@/lib/session";
 import { useResource } from "@/lib/useResource";
 
+import { serverText } from "@/lib/serverText";
 type Mode = "plan" | "optimize" | "scam";
 
 const STATUS_META = {
-  approve: { label: "Đủ điều kiện", tone: "success" as const },
-  counter_offer: { label: "Cần trả trước một phần", tone: "warning" as const },
-  save_first: { label: "Nên tích lũy trước", tone: "rose" as const },
+  approve: { label: () => t("Đủ điều kiện", "Eligible"), tone: "success" as const },
+  counter_offer: {
+    label: () => t("Cần trả trước một phần", "Partial down payment needed"),
+    tone: "warning" as const,
+  },
+  save_first: { label: () => t("Nên tích lũy trước", "Save first"), tone: "rose" as const },
 };
 
 const RISK_META = {
-  low: { label: "Rủi ro thấp", tone: "success" as const },
-  medium: { label: "Cần cảnh giác", tone: "warning" as const },
-  high: { label: "Nguy cơ lừa đảo cao", tone: "rose" as const },
+  low: { label: () => t("Rủi ro thấp", "Low risk"), tone: "success" as const },
+  medium: { label: () => t("Cần cảnh giác", "Be careful"), tone: "warning" as const },
+  high: { label: () => t("Nguy cơ lừa đảo cao", "High scam risk"), tone: "rose" as const },
 };
 
 function PlanContent() {
@@ -59,7 +63,7 @@ function PlanContent() {
   }
 
   // Plan state
-  const [item, setItem] = useState("Tai nghe không dây");
+  const [item, setItem] = useState(() => t("Tai nghe không dây", "Wireless headphones"));
   const [amount, setAmount] = useState("1800000");
   const [planLoading, setPlanLoading] = useState(false);
   const [planError, setPlanError] = useState<string | null>(null);
@@ -121,7 +125,7 @@ function PlanContent() {
     e.preventDefault();
     const numeric = Number(amount);
     if (!item.trim() || !Number.isFinite(numeric) || numeric <= 0) {
-      setPlanError("Vui lòng nhập tên món và giá tiền hợp lệ (> 0).");
+      setPlanError(t("Vui lòng nhập tên món và giá tiền hợp lệ (> 0).", "Please enter an item name and a valid price (> 0)."));
       return;
     }
     setPlanError(null);
@@ -158,7 +162,7 @@ function PlanContent() {
       },
     });
     setBudgetTick((t) => t + 1);
-    setAppliedNotice(`Đã tạo ngân sách "${newBudgetCat}": ${formatVND(Math.round(num))}.`);
+    setAppliedNotice(t(`Đã tạo ngân sách "${newBudgetCat}": ${formatVND(Math.round(num))}.`, `Budget "${serverText(newBudgetCat)}" created: ${formatVND(Math.round(num))}.`));
     setTimeout(() => setAppliedNotice(null), 3500);
   }
 
@@ -178,7 +182,7 @@ function PlanContent() {
         expenseCategories: Array.from(nextCats),
         categoryBudgets: nextBudgets,
       });
-      setAppliedNotice("Đã áp dụng ngân sách đề xuất vào Tài khoản cá nhân.");
+      setAppliedNotice(t("Đã áp dụng ngân sách đề xuất vào Tài khoản cá nhân.", "The suggested budgets were applied to your profile."));
     } else if (budgetConfirm.kind === "edit") {
       saveUserProfile(persona.persona_id, {
         ...current,
@@ -189,7 +193,7 @@ function PlanContent() {
       });
       setEditingBudgetCat(null);
       setAppliedNotice(
-        `Đã cập nhật ngân sách "${budgetConfirm.cat}" thành ${formatVND(budgetConfirm.amt)}.`,
+        t(`Đã cập nhật ngân sách "${budgetConfirm.cat}" thành ${formatVND(budgetConfirm.amt)}.`, `Budget "${serverText(budgetConfirm.cat)}" set to ${formatVND(budgetConfirm.amt)}.`),
       );
     } else if (budgetConfirm.kind === "delete") {
       const nextBudgets = { ...current.categoryBudgets };
@@ -198,7 +202,7 @@ function PlanContent() {
         ...current,
         categoryBudgets: nextBudgets,
       });
-      setAppliedNotice(`Đã xóa ngân sách "${budgetConfirm.cat}".`);
+      setAppliedNotice(t(`Đã xóa ngân sách "${budgetConfirm.cat}".`, `Budget "${serverText(budgetConfirm.cat)}" deleted.`));
     }
 
     setBudgetTick((t) => t + 1);
@@ -209,7 +213,7 @@ function PlanContent() {
   async function handleScamSubmit(e: FormEvent) {
     e.preventDefault();
     if (!scamText.trim()) {
-      setScamError("Vui lòng dán nội dung tin nhắn cần kiểm tra.");
+      setScamError(t("Vui lòng dán nội dung tin nhắn cần kiểm tra.", "Please paste the message to check."));
       return;
     }
     setScamError(null);
@@ -332,14 +336,14 @@ function PlanContent() {
               <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-[14px] font-bold text-ink">
-                    Đánh giá cho {persona.display_name} (Bậc {planResult.decision.tier})
+                    {t("Đánh giá cho", "Assessment for")} {persona.display_name} ({t("Bậc", "Tier")} {planResult.decision.tier})
                   </p>
                   <Badge tone={STATUS_META[planResult.decision.status].tone}>
-                    {STATUS_META[planResult.decision.status].label}
+                    {STATUS_META[planResult.decision.status].label()}
                   </Badge>
                 </div>
                 <p className="mt-2 text-[12px] text-muted">
-                  Hạn mức tối đa hiện tại:{" "}
+                  {t("Hạn mức tối đa hiện tại:", "Current maximum limit:")}{" "}
                   <span className="font-semibold text-ink">
                     {formatVND(planResult.decision.max_limit)}
                   </span>
@@ -348,7 +352,7 @@ function PlanContent() {
                   <ul className="mt-2.5 flex flex-col gap-1.5 text-[12px] text-body">
                     {planResult.decision.reasons.map((r, i) => (
                       <li key={i} className="rounded-[10px] bg-canvas px-3 py-2">
-                        • {r.text_vi}
+                        • {serverText(r.text_vi)}
                       </li>
                     ))}
                   </ul>
@@ -383,7 +387,7 @@ function PlanContent() {
                 return (
                   <section className="flex flex-col gap-2.5">
                     <h2 className="text-[14px] font-bold text-ink">
-                      So sánh {filteredOptions.length} phương án phù hợp nhất
+                      {t(`So sánh ${filteredOptions.length} phương án phù hợp nhất`, `Comparing the ${filteredOptions.length} best options`)}
                     </h2>
                     {filteredOptions.map((opt) => {
                       const isBest = opt.option_id === planResult.recommended_option_id;
@@ -400,62 +404,62 @@ function PlanContent() {
                           <div className="flex items-center justify-between gap-2">
                             <p className="text-[14px] font-semibold text-ink">
                               {isBest ? "⭐ " : ""}
-                              {opt.title_vi}
+                              {serverText(opt.title_vi)}
                             </p>
                             <Badge tone={opt.affordable ? "success" : "warning"}>
                               {isBest
-                                ? "Đề xuất tốt nhất"
+                                ? t("Đề xuất tốt nhất", "Best option")
                                 : opt.type === "pay_now"
                                   ? opt.affordable
-                                    ? "Đủ số dư"
-                                    : "Chưa đủ số dư"
+                                    ? t("Đủ số dư", "Enough balance")
+                                    : t("Chưa đủ số dư", "Not enough balance")
                                   : opt.affordable
-                                    ? "Phù hợp"
-                                    : "Áp lực cao"}
+                                    ? t("Phù hợp", "Affordable")
+                                    : t("Áp lực cao", "High pressure")}
                             </Badge>
                           </div>
 
                           {opt.type === "wait" ? (
                             <p className="mt-2 text-[12px] text-muted">
-                              Tạm hoãn mua món này để bảo toàn quỹ dự phòng và tránh áp lực dòng tiền.
+                              {t("Tạm hoãn mua món này để bảo toàn quỹ dự phòng và tránh áp lực dòng tiền.", "Put this purchase off to protect your emergency fund and cash flow.")}
                             </p>
                           ) : opt.type === "pay_now" ? (
                             <div className="mt-2 flex flex-col gap-1 text-[12px] text-muted">
                               <div className="flex items-center justify-between">
-                                <span>Thanh toán 1 lần:</span>
+                                <span>{t("Thanh toán 1 lần:", "One-time payment:")}</span>
                                 <span className="font-semibold text-ink">
                                   {formatVND(opt.total_cost)}
                                 </span>
                               </div>
                               <p className="text-[11px]">
                                 {opt.affordable
-                                  ? "Số dư ví hiện tại đủ để trả thẳng ngay, không tốn phí hay chia kỳ."
-                                  : "Số dư ví hiện tại chưa đủ để trả thẳng 1 lần — cân nhắc phương án tích lũy hoặc trả góp bên trên."}
+                                  ? t("Số dư ví hiện tại đủ để trả thẳng ngay, không tốn phí hay chia kỳ.", "Your wallet balance covers paying in full now, with no fees or installments.")
+                                  : t("Số dư ví hiện tại chưa đủ để trả thẳng 1 lần — cân nhắc phương án tích lũy hoặc trả góp bên trên.", "Your wallet balance cannot cover it in one go — consider saving first or an installment above.")}
                               </p>
                             </div>
                           ) : opt.type === "snpl" ? (
                             <div className="mt-2.5 flex flex-col gap-2">
                               <div className="grid grid-cols-2 gap-2 text-[12px] text-muted">
                                 <div>
-                                  Tích lũy trước (30%):{" "}
+                                  {t("Tích lũy trước (30%):", "Save first (30%):")}{" "}
                                   <span className="font-semibold text-rose-deep">
                                     {formatVND(snplDeposit)}
                                   </span>
                                 </div>
                                 <div>
-                                  Để dành / tháng:{" "}
+                                  {t("Để dành / tháng:", "Save per month:")}{" "}
                                   <span className="font-semibold text-ink">
                                     {formatVND(opt.monthly_payment)}
                                   </span>
                                 </div>
                                 <div>
-                                  Thời gian đạt mốc:{" "}
+                                  {t("Thời gian đạt mốc:", "Time to reach it:")}{" "}
                                   <span className="font-semibold text-ink">
-                                    {opt.months > 0 ? `${opt.months} tháng` : "Dưới 1 tháng"}
+                                    {opt.months > 0 ? `${opt.months} ${t("tháng", "months")}` : t("Dưới 1 tháng", "Under 1 month")}
                                   </span>
                                 </div>
                                 <div>
-                                  Phần còn lại khi mua:{" "}
+                                  {t("Phần còn lại khi mua:", "Remaining at purchase:")}{" "}
                                   <span className="font-semibold text-ink">
                                     {formatVND(Math.max(0, opt.total_cost - snplDeposit))}
                                   </span>
@@ -465,44 +469,46 @@ function PlanContent() {
                                 href="/goal"
                                 className="inline-flex h-8 self-start items-center rounded-full border border-rose bg-white px-3 text-[11px] font-semibold text-rose-deep"
                               >
-                                🐷 Tạo heo đất tích lũy ngay ›
+                                {t("🐷 Tạo heo đất tích lũy ngay ›", "🐷 Create a savings piggy bank ›")}
                               </Link>
                             </div>
                           ) : (
                             <div className="mt-2.5 grid grid-cols-2 gap-2 text-[12px] text-muted">
                               <div>
-                                Trả mỗi tháng:{" "}
+                                {t("Trả mỗi tháng:", "Monthly payment:")}{" "}
                                 <span className="font-semibold text-ink">
                                   {formatVND(opt.monthly_payment)}
                                 </span>
                               </div>
                               <div>
-                                Kỳ hạn:{" "}
+                                {t("Kỳ hạn:", "Term:")}{" "}
                                 <span className="font-semibold text-ink">
-                                  {opt.months} tháng
+                                  {opt.months} {t("tháng", "months")}
                                 </span>
                               </div>
                               {opt.down_payment > 0 ? (
                                 <div>
-                                  Cần trả trước:{" "}
+                                  {t("Cần trả trước:", "Down payment:")}{" "}
                                   <span className="font-semibold text-rose-deep">
                                     {formatVND(opt.down_payment)}
                                   </span>
                                 </div>
                               ) : null}
                               <div>
-                                Tổng chi phí:{" "}
+                                {t("Tổng chi phí:", "Total cost:")}{" "}
                                 <span className="font-semibold text-ink">
                                   {formatVND(opt.total_cost)}
                                 </span>
                               </div>
                               <div className="col-span-2 text-[11px]">
-                                Khoản trả hàng tháng chiếm{" "}
+                                {t("Khoản trả hàng tháng chiếm", "The monthly payment is")}{" "}
                                 <strong className={opt.affordable ? "text-success" : "text-danger"}>
                                   {Math.round(opt.payment_to_min_income * 100)}%
                                 </strong>{" "}
-                                thu nhập tháng thấp nhất{" "}
-                                {opt.affordable ? "(trong ngưỡng an toàn ≤ 30%)." : "(vượt ngưỡng an toàn 30%)."}
+                                {t("thu nhập tháng thấp nhất", "of your lowest monthly income")}{" "}
+                                {opt.affordable
+                                  ? t("(trong ngưỡng an toàn ≤ 30%).", "(within the safe ≤ 30%).")
+                                  : t("(vượt ngưỡng an toàn 30%).", "(above the safe 30%).")}
                               </div>
                             </div>
                           )}
@@ -510,7 +516,7 @@ function PlanContent() {
                           {opt.cashflow && opt.cashflow.length > 0 ? (
                             <div className="mt-3 border-t border-hairline pt-2.5">
                               <p className="mb-1.5 text-[11px] font-semibold text-muted">
-                                Dòng tiền dự kiến ({opt.cashflow.length} tháng):
+                                {t("Dòng tiền dự kiến", "Projected cash flow")} ({opt.cashflow.length} {t("tháng", "months")}):
                               </p>
                               <div className="flex flex-col gap-1.5">
                                 {opt.cashflow.slice(0, 6).map((m) => {
@@ -539,8 +545,8 @@ function PlanContent() {
                                           }
                                         >
                                           {tight
-                                            ? `Thiếu ${formatVND(Math.abs(m.leftover))}`
-                                            : `Dư ${formatVND(m.leftover)}`}
+                                            ? `${t("Thiếu", "Short")} ${formatVND(Math.abs(m.leftover))}`
+                                            : `${t("Dư", "Left")} ${formatVND(m.leftover)}`}
                                         </span>
                                       </div>
                                       <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-blush-100">
@@ -581,7 +587,7 @@ function PlanContent() {
               {/* 0. Tạo & Điều chỉnh ngân sách trực tiếp */}
               <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
                 <h2 className="mb-2.5 text-[15px] font-bold text-ink">
-                  Ngân sách theo danh mục
+                  {t("Ngân sách theo danh mục", "Category budgets")}
                 </h2>
                 <form
                   onSubmit={handleCreateBudget}
@@ -594,7 +600,7 @@ function PlanContent() {
                   >
                     {EXPENSE_CATEGORY_OPTIONS.map((c) => (
                       <option key={c} value={c}>
-                        {c}
+                        {serverText(c)}
                       </option>
                     ))}
                   </select>
@@ -604,20 +610,20 @@ function PlanContent() {
                     step={1}
                     value={newBudgetAmt}
                     onChange={(e) => setNewBudgetAmt(e.target.value)}
-                    placeholder="Hạn mức (VND)"
+                    placeholder={t("Hạn mức (VND)", "Limit (VND)")}
                     className="h-9 rounded-[10px] border border-hairline-strong bg-canvas px-2.5 text-[12px] text-ink outline-none focus:border-rose"
                   />
                   <button
                     type="submit"
                     className="h-9 rounded-full bg-rose px-3.5 text-[12px] font-semibold text-white"
                   >
-                    + Tạo
+                    {t("+ Tạo", "+ Add")}
                   </button>
                 </form>
 
                 {Object.keys(currentBudgets).length === 0 ? (
                   <p className="text-[12px] text-muted">
-                    Chưa có ngân sách danh mục nào. Chọn danh mục ở trên để tạo.
+                    {t("Chưa có ngân sách danh mục nào. Chọn danh mục ở trên để tạo.", "No category budgets yet. Pick a category above to add one.")}
                   </p>
                 ) : (
                   <ul className="flex flex-col gap-2">
@@ -628,7 +634,7 @@ function PlanContent() {
                       >
                         {editingBudgetCat === cat ? (
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-ink">{cat}</span>
+                            <span className="font-semibold text-ink">{serverText(cat)}</span>
                             <input
                               type="number"
                               min={10000}
@@ -651,19 +657,19 @@ function PlanContent() {
                               }}
                               className="font-semibold text-rose-deep"
                             >
-                              Lưu
+                              {t("Lưu", "Save")}
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingBudgetCat(null)}
                               className="text-muted"
                             >
-                              Huỷ
+                              {t("Huỷ", "Cancel")}
                             </button>
                           </div>
                         ) : (
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-ink">{cat}</span>
+                            <span className="font-medium text-ink">{serverText(cat)}</span>
                             <div className="flex items-center gap-2.5">
                               <span className="font-bold text-ink tabular-nums">
                                 {formatVND(Number(val) || 0)}
@@ -676,7 +682,7 @@ function PlanContent() {
                                 }}
                                 className="font-semibold text-rose-deep"
                               >
-                                Sửa
+                                {t("Sửa", "Edit")}
                               </button>
                               <button
                                 type="button"
@@ -685,7 +691,7 @@ function PlanContent() {
                                 }
                                 className="font-semibold text-danger"
                               >
-                                Xóa
+                                {t("Xóa", "Delete")}
                               </button>
                             </div>
                           </div>
@@ -700,7 +706,7 @@ function PlanContent() {
               <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-[15px] font-bold text-ink">
-                    Đánh giá khả năng tiết kiệm
+                    {t("Đánh giá khả năng tiết kiệm", "Savings assessment")}
                   </h2>
                   <Badge
                     tone={
@@ -711,18 +717,18 @@ function PlanContent() {
                           : "rose"
                     }
                   >
-                    {optSummary.savingsGrade} ({optSummary.savingsRatePct}%)
+                    {serverText(optSummary.savingsGrade)} ({optSummary.savingsRatePct}%)
                   </Badge>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-[14px] bg-canvas p-3 text-[12px]">
                   <div>
-                    <p className="text-muted">Thu nhập tháng</p>
+                    <p className="text-muted">{t("Thu nhập tháng", "Monthly income")}</p>
                     <p className="mt-0.5 font-bold text-ink">
                       {formatVND(optSummary.monthlyIncome)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-muted">Còn dư / tiết kiệm</p>
+                    <p className="text-muted">{t("Còn dư / tiết kiệm", "Left over / saved")}</p>
                     <p
                       className={`mt-0.5 font-bold ${
                         optSummary.savingsAmount >= 0 ? "text-success" : "text-danger"
@@ -739,27 +745,27 @@ function PlanContent() {
               {/* 2. Gợi ý phân bổ thu nhập 50/30/20 */}
               <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
                 <h2 className="text-[15px] font-bold text-ink">
-                  Gợi ý phân bổ thu nhập (50 / 30 / 20)
+                  {t("Gợi ý phân bổ thu nhập (50 / 30 / 20)", "Suggested income split (50 / 30 / 20)")}
                 </h2>
                 <p className="mt-0.5 text-[12px] text-muted">
-                  Dựa trên thu nhập {formatVND(optSummary.monthlyIncome)}/tháng
+                  {t("Dựa trên thu nhập", "Based on an income of")} {formatVND(optSummary.monthlyIncome)}/{t("tháng", "month")}
                 </p>
                 <div className="mt-3 flex flex-col gap-2.5 text-[12px]">
                   {[
                     {
-                      label: "50% Thiết yếu (ăn uống, nhà ở, học tập, hóa đơn)",
+                      label: t("50% Thiết yếu (ăn uống, nhà ở, học tập, hóa đơn)", "50% Needs (food, housing, study, bills)"),
                       amount: optSummary.allocation.needs,
                       pct: 50,
                       bar: "bg-rose",
                     },
                     {
-                      label: "30% Mong muốn (mua sắm, giải trí, cà phê)",
+                      label: t("30% Mong muốn (mua sắm, giải trí, cà phê)", "30% Wants (shopping, fun, coffee)"),
                       amount: optSummary.allocation.wants,
                       pct: 30,
                       bar: "bg-warning",
                     },
                     {
-                      label: "20% Tiết kiệm & Quỹ khẩn cấp (heo đất)",
+                      label: t("20% Tiết kiệm & Quỹ khẩn cấp (heo đất)", "20% Savings & emergency fund (piggy bank)"),
                       amount: optSummary.allocation.savings,
                       pct: 20,
                       bar: "bg-success",
@@ -788,28 +794,29 @@ function PlanContent() {
                 <section className="rounded-[20px] border border-success/30 bg-success-soft/40 p-4 shadow-sm">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-[15px] font-bold text-ink">
-                      ✅ Ngân sách hiện tại đang ổn định
+                      {t("✅ Ngân sách hiện tại đang ổn định", "✅ Your budget is on track")}
                     </h2>
-                    <Badge tone="success">Đã tối ưu</Badge>
+                    <Badge tone="success">{t("Đã tối ưu", "Optimized")}</Badge>
                   </div>
                   <p className="mt-1.5 text-[12px] leading-relaxed text-body">
-                    Hạn mức ngân sách các danh mục trong hồ sơ hiện đã phù hợp với mục
-                    tiêu tiết kiệm của bạn. Không cần điều chỉnh thêm — hãy tiếp tục
-                    phát huy và duy trì chi tiêu theo kế hoạch nhé!
+                    {t(
+                      "Hạn mức ngân sách các danh mục trong hồ sơ hiện đã phù hợp với mục tiêu tiết kiệm của bạn. Không cần điều chỉnh thêm — hãy tiếp tục phát huy và duy trì chi tiêu theo kế hoạch nhé!",
+                      "Your category budgets already fit your savings goal. No changes needed — keep spending to plan!",
+                    )}
                   </p>
                 </section>
               ) : (
                 <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
                   <div className="mb-2.5 flex items-center justify-between gap-2">
                     <h2 className="text-[15px] font-bold text-ink">
-                      Đề xuất điều chỉnh ngân sách
+                      {t("Đề xuất điều chỉnh ngân sách", "Suggested budget changes")}
                     </h2>
                     <button
                       type="button"
                       onClick={() => setBudgetConfirm({ kind: "apply_all" })}
                       className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
                     >
-                      Áp dụng vào hồ sơ
+                      {t("Áp dụng vào hồ sơ", "Apply to profile")}
                     </button>
                   </div>
                   <ul className="flex flex-col gap-2">
@@ -820,7 +827,7 @@ function PlanContent() {
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-semibold text-ink">
-                            {adj.categoryLabel}
+                            {serverText(adj.categoryLabel)}
                           </span>
                           <span className="tabular-nums">
                             <span className="text-muted line-through">
@@ -843,7 +850,7 @@ function PlanContent() {
               {optSummary.cutSuggestions.length > 0 ? (
                 <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
                   <h2 className="mb-2.5 text-[15px] font-bold text-ink">
-                    Gợi ý cắt giảm chi tiêu
+                    {t("Gợi ý cắt giảm chi tiêu", "Ways to cut spending")}
                   </h2>
                   <ul className="flex flex-col gap-2">
                     {optSummary.cutSuggestions.map((c) => (
@@ -852,9 +859,9 @@ function PlanContent() {
                         className="rounded-[12px] border border-hairline bg-blush-50/70 p-3 text-[12px]"
                       >
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-semibold text-ink">{c.label}</span>
+                          <span className="font-semibold text-ink">{serverText(c.label)}</span>
                           <Badge tone="success">
-                            Tiết kiệm ~{formatVND(c.cutAmount)}/tháng
+                            {t("Tiết kiệm", "Save")} ~{formatVND(c.cutAmount)}/{t("tháng", "mo")}
                           </Badge>
                         </div>
                         <p className="mt-1 text-body">{c.tip}</p>
@@ -867,7 +874,7 @@ function PlanContent() {
               {/* 5. Gợi ý thay đổi thói quen chi tiêu */}
               <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
                 <h2 className="mb-2 text-[15px] font-bold text-ink">
-                  Gợi ý thay đổi thói quen chi tiêu
+                  {t("Gợi ý thay đổi thói quen chi tiêu", "Spending habit tips")}
                 </h2>
                 <ul className="flex flex-col gap-2 text-[12px] leading-relaxed text-body">
                   {optSummary.habitTips.map((tip, idx) => (
@@ -888,13 +895,13 @@ function PlanContent() {
           >
             <div>
               <label className="mb-1 block text-[12px] font-medium text-ink">
-                Nội dung tin nhắn nghi ngờ
+                {t("Nội dung tin nhắn nghi ngờ", "Suspicious message")}
               </label>
               <textarea
                 rows={4}
                 value={scamText}
                 onChange={(e) => setScamText(e.target.value)}
-                placeholder="Dán tin nhắn mời vay, việc nhẹ lương cao, yêu cầu chuyển phí..."
+                placeholder={t("Dán tin nhắn mời vay, việc nhẹ lương cao, yêu cầu chuyển phí...", "Paste a loan offer, an easy-job offer, a fee request...")}
                 className="w-full rounded-[12px] border border-hairline-strong bg-canvas p-3 text-[13px] text-ink outline-none focus:border-rose"
               />
             </div>
@@ -903,12 +910,15 @@ function PlanContent() {
               type="button"
               onClick={() =>
                 setScamText(
-                  "Vay duyệt trong 5 phút không cần thẩm định, chuyển phí hồ sơ 500k vào STK cá nhân để nhận giải ngân ngay",
+                  t(
+                    "Vay duyệt trong 5 phút không cần thẩm định, chuyển phí hồ sơ 500k vào STK cá nhân để nhận giải ngân ngay",
+                    "Loan approved in 5 minutes with no checks, transfer a 500k processing fee to this account 5556667778 to receive the money",
+                  ),
                 )
               }
               className="self-start text-[12px] font-medium text-rose-deep underline"
             >
-              Dùng mẫu tin nhắn lừa đảo để thử
+              {t("Dùng mẫu tin nhắn lừa đảo để thử", "Try a sample scam message")}
             </button>
 
             <button
@@ -916,7 +926,7 @@ function PlanContent() {
               disabled={scamLoading}
               className="inline-flex h-11 w-full items-center justify-center rounded-full bg-rose text-[14px] font-semibold text-white disabled:opacity-60"
             >
-              {scamLoading ? "Đang quét dấu hiệu..." : "Kiểm tra ngay (Scam Guard)"}
+              {scamLoading ? t("Đang quét dấu hiệu...", "Scanning...") : t("Kiểm tra ngay (Scam Guard)", "Check now (Scam Guard)")}
             </button>
           </form>
 
@@ -925,19 +935,19 @@ function PlanContent() {
           {scamResult ? (
             <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[14px] font-bold text-ink">Kết quả Scam Guard</p>
+                <p className="text-[14px] font-bold text-ink">{t("Kết quả Scam Guard", "Scam Guard result")}</p>
                 <Badge tone={RISK_META[scamResult.risk].tone}>
-                  {RISK_META[scamResult.risk].label} ({Math.round(scamResult.score * 100)}%)
+                  {RISK_META[scamResult.risk].label()} ({Math.round(scamResult.score * 100)}%)
                 </Badge>
               </div>
               <p className="mt-2.5 text-[13px] leading-relaxed text-ink">
-                {scamResult.advice_vi}
+                {serverText(scamResult.advice_vi)}
               </p>
 
               {scamResult.signals.length > 0 ? (
                 <div className="mt-3 flex flex-col gap-2">
                   <p className="text-[12px] font-semibold text-rose-deep">
-                    Dấu hiệu phát hiện ({scamResult.signals.length}):
+                    {t("Dấu hiệu phát hiện", "Signs found")} ({scamResult.signals.length}):
                   </p>
                   {scamResult.signals.map((sig, idx) => (
                     <div
@@ -949,10 +959,10 @@ function PlanContent() {
                           “{sig.quote}”
                         </p>
                         <span className="shrink-0 rounded-full border border-hairline bg-white px-2 py-0.5 text-[10px] font-medium text-muted">
-                          {sig.source === "llm" ? "AI phát hiện" : "Quy tắc"}
+                          {sig.source === "llm" ? t("AI phát hiện", "Found by AI") : t("Quy tắc", "Rule")}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-body">{sig.reason_vi}</p>
+                      <p className="mt-0.5 text-body">{serverText(sig.reason_vi)}</p>
                     </div>
                   ))}
                 </div>
@@ -965,17 +975,17 @@ function PlanContent() {
         open={budgetConfirm !== null}
         title={
           budgetConfirm?.kind === "delete"
-            ? "Xác nhận xóa ngân sách?"
-            : "Xác nhận thay đổi ngân sách?"
+            ? t("Xác nhận xóa ngân sách?", "Delete this budget?")
+            : t("Xác nhận thay đổi ngân sách?", "Save budget changes?")
         }
         description={
           budgetConfirm?.kind === "delete"
-            ? `Bạn có chắc muốn xóa hạn mức ngân sách cho danh mục "${budgetConfirm.cat}"?`
+            ? t(`Bạn có chắc muốn xóa hạn mức ngân sách cho danh mục "${budgetConfirm.cat}"?`, `Delete the budget for "${serverText(budgetConfirm.cat)}"?`)
             : budgetConfirm?.kind === "edit"
-              ? `Cập nhật hạn mức ngân sách "${budgetConfirm.cat}" thành ${formatVND(budgetConfirm.amt)}?`
-              : "Áp dụng toàn bộ hạn mức ngân sách đề xuất vào Tài khoản cá nhân của bạn?"
+              ? t(`Cập nhật hạn mức ngân sách "${budgetConfirm.cat}" thành ${formatVND(budgetConfirm.amt)}?`, `Set the "${serverText(budgetConfirm.cat)}" budget to ${formatVND(budgetConfirm.amt)}?`)
+              : t("Áp dụng toàn bộ hạn mức ngân sách đề xuất vào Tài khoản cá nhân của bạn?", "Apply all suggested budgets to your profile?")
         }
-        confirmLabel={budgetConfirm?.kind === "delete" ? "Xóa ngân sách" : "Xác nhận"}
+        confirmLabel={budgetConfirm?.kind === "delete" ? t("Xóa ngân sách", "Delete budget") : t("Xác nhận", "Confirm")}
         tone={budgetConfirm?.kind === "delete" ? "danger" : "primary"}
         onConfirm={executeBudgetConfirm}
         onCancel={() => setBudgetConfirm(null)}

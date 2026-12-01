@@ -1,4 +1,6 @@
 import { getActiveDisplayPrefs } from "@/lib/settings";
+import { t } from "./i18n";
+import { errorText } from "./serverText";
 import type { components } from "./types.gen";
 
 // Type lấy từ types.gen.ts (sinh tự động từ OpenAPI của backend: `npm run gen:types`).
@@ -46,9 +48,11 @@ async function errorFrom(res: Response, fallback: string): Promise<ApiError> {
       message?: string;
       error?: { code?: string; message_vi?: string; request_id?: string };
     };
-    const msg = data.error?.message_vi ?? data.message ?? data.detail ?? fallback;
+    const code = data.error?.code;
+    const msg = errorText(code, data.error?.message_vi ?? data.message ?? data.detail ?? fallback);
     const reqId = data.error?.request_id ?? headerReqId;
-    return new ApiError(reqId ? `${msg} (mã #${reqId})` : msg, res.status, data.error?.code);
+    const ref = t("mã", "ref");
+    return new ApiError(reqId ? `${msg} (${ref} #${reqId})` : msg, res.status, code);
   } catch {
     return new ApiError(
       headerReqId ? `${fallback} (mã #${headerReqId})` : fallback,
