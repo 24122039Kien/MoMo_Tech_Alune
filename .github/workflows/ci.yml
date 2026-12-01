@@ -20,6 +20,19 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # The tests run on Postgres, the database the deployed app uses (SQLite is for quick
+    # local runs only).
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: alune
+          POSTGRES_PASSWORD: alune
+          POSTGRES_DB: alune_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U alune" --health-interval 5s --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -33,7 +46,9 @@ jobs:
         run: |
           ruff check .
           ruff format --check .
-      - name: Test
+      - name: Test (Postgres)
+        env:
+          TEST_DATABASE_URL: postgresql+psycopg://alune:alune@localhost:5432/alune_test
         run: pytest -q
       - name: OpenAPI contract in sync with web/lib/openapi.json
         run: |
@@ -65,13 +80,26 @@ jobs:
   # the dev tools pull in. Starting the real image catches it, and the deploy uses this image.
   docker:
     runs-on: ubuntu-latest
+    # The image starts like in production: APP_ENV=prod, which needs Postgres and the real model
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: alune
+          POSTGRES_PASSWORD: alune
+          POSTGRES_DB: alune
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U alune" --health-interval 5s --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - name: Build the backend image (not pushed)
         run: docker build -t alune-api:ci backend
       - name: Start the image and wait for /api/health
         run: |
-          docker run -d --name api -p 8000:8000 -e LLM_DISABLED=1 alune-api:ci
+          docker run -d --name api --network host -e LLM_DISABLED=1 \
+            -e DATABASE_URL=postgresql+psycopg://alune:alune@127.0.0.1:5432/alune alune-api:ci
           for i in $(seq 1 30); do
             if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/health)" = "200" ]; then
               echo "healthy after ${i} attempt(s)"
