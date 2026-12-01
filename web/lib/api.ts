@@ -256,6 +256,13 @@ export interface PlanOption {
   evidence_ids?: string[];
 }
 
+export interface ChatStep {
+  name: string;
+  status: string;
+  start_ms: number;
+  end_ms: number;
+}
+
 export interface ChatMeta {
   claims_total: number;
   claims_grounded: number;
@@ -263,6 +270,9 @@ export interface ChatMeta {
   fallback: boolean;
   tools_called: string[];
   latency_ms: number;
+  exit?: "answered" | "revised" | "partial" | "clarify" | "template" | "handoff";
+  revisions?: number;
+  steps?: ChatStep[];
 }
 
 export interface ChatResponse {

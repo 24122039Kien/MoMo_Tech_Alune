@@ -5,6 +5,7 @@ import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { HighlightedScamText } from "@/components/HighlightedScamText";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import {
   checkScam,
@@ -931,6 +932,21 @@ function PlanContent() {
               <p className="mt-2.5 text-[13px] leading-relaxed text-ink">
                 {scamResult.advice_vi}
               </p>
+
+              {scamText.trim() && scamResult.signals.length > 0 ? (
+                <div className="mt-3 rounded-[14px] border border-danger/25 bg-canvas p-3">
+                  <p className="mb-1 text-[11px] font-semibold text-muted">
+                    {en
+                      ? "Original message (suspicious phrases highlighted):"
+                      : "Tin nhắn gốc (tô đậm cụm từ nghi ngờ):"}
+                  </p>
+                  <HighlightedScamText
+                    text={scamText}
+                    quotes={scamResult.signals.map((s) => s.quote)}
+                    className="text-[12.5px] text-ink"
+                  />
+                </div>
+              ) : null}
 
               {scamResult.signals.length > 0 ? (
                 <div className="mt-3 flex flex-col gap-2">
