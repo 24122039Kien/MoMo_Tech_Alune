@@ -41,12 +41,17 @@ signals:
     patterns:
       - '\b(phi|le phi|tien) (lam )?(ho so|giai ngan|bao hiem khoan vay|mo khoa|xac minh|kich hoat|thu tuc|bao lanh|dong bang|duy tri)'
       - '\b(chuyen|nop|dong|nap)\b.{0,40}\b(de|moi|thi|roi) (duoc )?(giai ngan|rut (duoc )?tien|nhan (duoc )?(tien|thuong|qua|luong|khoan vay))'
+      - '\b(processing|application|service|insurance|registration|unlock|activation|disbursement|release|clearance|verification) fee\b'
+      - '\b(pay|transfer|send|deposit)\b.{0,40}\b(to|before you can|in order to|so you can) (receive|release|unlock|get|withdraw|claim) (the |your )?(loan|money|prize|reward|funds|payout|salary)\b'
     match_examples:
       - Vay online duyệt 5 phút, chuyển phí hồ sơ 500k để giải ngân
       - ban can nop 300k roi moi duoc giai ngan
+      - Loan approved, transfer a 500k processing fee to receive the money
+      - Pay 300k first to release your loan
     safe_examples:
       - Trường nhắc nộp hồ sơ nhập học tại phòng đào tạo trước thứ Sáu
       - Mẹ chuyển tiền ăn tháng này rồi nhé con
+      - Please pay your tuition fee at the student office before Friday
 
   - code: PAY_TO_ACCOUNT
     group: money_request
@@ -57,13 +62,18 @@ signals:
       - '\b(chuyen|ck|nop|coc|dong)\b.{0,40}\b(vao|qua|toi|cho) (stk|so tai khoan|(tai khoan|tk) (ca nhan|nay|sau|nhu sau|cua (minh|em|toi|anh|chi|ben)))\b'
       - '\b(chuyen|ck|nop|coc)\b.{0,30}\b(vao|qua|toi|cho) (tai khoan|tk) (\[(number|bank_acc|phone)\]|\d{6,})'
       - '\bstk\b.{0,5}(\[(number|bank_acc|phone)\]|\d{6,})'
+      - '\b(transfer|send|deposit|pay)\b.{0,40}\b(to|into) (this |my |our |the following )?(bank )?(account|acc)\b'
+      - '\baccount (number |no )?(\[(number|bank_acc|phone)\]|\d{6,})'
     match_examples:
       - Bạn chuyển 2 triệu vào STK 0123456789 giúp mình
       - Nop tien coc vao tai khoan ca nhan nay nhe
+      - Transfer 2 million to this account 0123456789
+      - send the deposit into my account
     safe_examples:
       - Hoa don dien thang 11 da duoc thanh toan thanh cong
       - TK 1234 +500,000VND luc 10:20. ND chuyen tien nhanh 247 den TK 5678
       - Nap the 100k vao tai khoan duoc tang 20% gia tri
+      - Your account balance has been updated
 
   - code: OTP_REQUEST
     group: credential
@@ -162,10 +172,14 @@ signals:
     reason_vi: Hứa cho vay ngay, không thẩm định, nợ xấu vẫn vay là dấu hiệu quen của tín dụng đen và app vay lừa đảo.
     patterns:
       - '\b(vay|giai ngan|ho tro von)\b.{0,40}\b(khong (can )?(the chap|tham dinh|chung minh thu nhap|cic|gap mat)|duyet (ngay|nhanh|trong \d+|\d+ phut)|chi can (cccd|cmnd|can cuoc)|no xau (van )?(vay|duoc))'
+      - '\b(loan|borrow\w*|credit)\b.{0,40}\b(approved (in|within) \d+|instant(ly)? approv\w*|no (credit )?checks?|no collateral|bad credit (ok|accepted)|only (need|needs) (your )?id)'
+      - '\bapproved (in|within) \d+ (min|minute|minutes)\b'
     match_examples:
       - Vay nhanh duyet trong 5 phut, chi can CCCD
+      - Loan approved in 5 minutes with no credit check
     safe_examples:
       - Truong co chuong trinh vay von sinh vien cua ngan hang chinh sach
+      - The student loan program opens applications next month
 
   - code: JOB_TASK
     group: lure
@@ -174,11 +188,14 @@ signals:
     patterns:
       - '\b(viec nhe|viec lam (tai nha|online)|lam tai nha|cong tac vien|ctv|nhiem vu|tha tim|danh gia san pham|chot don|don hang ao)\b.{0,60}\b(luong|hoa hong|thu nhap|kiem|hoan tien|\[money\]|\d)'
       - '\b(thu nhap|luong|kiem)\b.{0,20}\d+.{0,15}\b(mot ngay|moi ngay|ngay|mot gio|gio)\b'
+      - '\b(easy (online )?job|work from home\b.{0,30}\b(high|daily) (pay|income)|simple tasks?\b.{0,30}\b(earn|commission)|(like|rate) (videos|posts|products) (and|to) earn)'
     match_examples:
       - Tuyen CTV lam tai nha, hoa hong 15%
       - Thu nhap 500k moi ngay chi voi dien thoai
+      - Easy online job, earn 500k a day doing simple tasks for commission
     safe_examples:
       - Quan ca phe can tuyen nhan vien part time, phong van truc tiep tai quan
+      - My part-time job at the cafe pays every week
 
   - code: DEPOSIT_FIRST
     group: money_request
@@ -213,10 +230,13 @@ signals:
     reason_vi: Báo trúng thưởng hay quà tri ân bất ngờ thường dẫn tới đòi phí hoặc link lấy thông tin.
     patterns:
       - '\b(trung thuong|trung giai|qua tang tri gia|nhan thuong|tri an khach hang|may man duoc chon|chuc mung\b.{0,40}\b(trung|nhan duoc|duoc chon))'
+      - '\b(you (have |''ve )?won|congratulations\b.{0,30}\b(prize|reward|gift)|claim your (prize|reward|gift))'
     match_examples:
       - Chuc mung ban da trung thuong mot chiec iPhone
+      - Congratulations, you won an iPhone, claim your prize now
     safe_examples:
       - Chuc mung sinh nhat ban nhe
+      - We won the football match yesterday
 
   - code: EMERGENCY_MONEY
     group: money_request
