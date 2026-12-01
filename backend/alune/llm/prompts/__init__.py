@@ -8,7 +8,11 @@ _DIR = Path(__file__).resolve().parent
 
 @lru_cache
 def load_prompt(name: str) -> str:
-    return (_DIR / f"{name}.md").read_text(encoding="utf-8").strip()
+    """The prompt, ending with the rule on user text (alune/llm/untrusted.py)."""
+    from alune.llm.untrusted import UNTRUSTED_RULE
+
+    text = (_DIR / f"{name}.md").read_text(encoding="utf-8").strip()
+    return f"{text}\n\n{UNTRUSTED_RULE}"
 
 
 def prompt_version(name: str) -> str:

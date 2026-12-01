@@ -16,6 +16,7 @@ from typing import Literal
 from pydantic import BaseModel
 
 from alune.domain.money import parse_amount
+from alune.llm import untrusted
 from alune.llm.agents.base import LLM
 from alune.llm.graph.state import AGENT_ORDER, AgentName, Intent, Route
 from alune.llm.prompts import load_prompt
@@ -185,9 +186,10 @@ async def route(
     context = transcript(history or [], 4)
     content = (
         f"HỘI THOẠI TRƯỚC ĐÓ (chỉ để hiểu ngữ cảnh, tin nhắn hiện tại mới là câu cần phân loại):\n"
-        f"{context}\n\nTIN NHẮN HIỆN TẠI:\n{message}"
+        f"{untrusted.wrap(context, 'history')}\n\n"
+        f"TIN NHẮN HIỆN TẠI:\n{untrusted.wrap(message, 'message')}"
         if context
-        else message
+        else untrusted.wrap(message, "message")
     )
     result = await llm.chat(
         "router",

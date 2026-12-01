@@ -13,6 +13,7 @@ import time
 
 from pydantic import BaseModel, Field
 
+from alune.llm import untrusted
 from alune.llm.agents.base import LLM
 from alune.llm.agents.router import needs_money_now, transcript
 from alune.llm.graph.state import TurnState
@@ -107,9 +108,10 @@ def _user_content(state: TurnState, recommendation: Recommendation | None) -> st
     if context:
         parts.append(
             "HỘI THOẠI TRƯỚC ĐÓ (chỉ để hiểu ngữ cảnh và nối mạch, KHÔNG phải nguồn số liệu; "
-            "đừng nhắc lại số từ đây nếu dữ liệu ở trên không có):\n" + context
+            "đừng nhắc lại số từ đây nếu dữ liệu ở trên không có):\n"
+            + untrusted.wrap(context, "history")
         )
-    parts.append(f"TIN NHẮN NGƯỜI DÙNG:\n{state.message}")
+    parts.append("TIN NHẮN NGƯỜI DÙNG:\n" + untrusted.wrap(state.message, "message"))
     return "\n\n".join(parts)
 
 
