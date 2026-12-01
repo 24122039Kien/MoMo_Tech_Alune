@@ -14,6 +14,7 @@ import { payBill, type BillItem } from "@/lib/actions";
 import { isServerUser, loadTransactions, loadWallet } from "@/lib/data";
 import { dayDiff, formatDayMonth, formatVND, SIM_TODAY } from "@/lib/format";
 import { usePersona } from "@/lib/session";
+import { DEFAULT_APP_SETTINGS, loadAppSettings } from "@/lib/settings";
 import { useResource } from "@/lib/useResource";
 import type { Transaction } from "@/lib/types";
 
@@ -331,7 +332,7 @@ function AIBubble({ name }: { name: string }) {
 export function WalletScreen() {
   const session = usePersona();
   const router = useRouter();
-  const [hideBalance, setHideBalance] = useState(false);
+  const [hideBalanceOverride, setHideBalanceOverride] = useState<boolean | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [pendingBill, setPendingBill] = useState<BillItem | null>(null);
   const [billNotice, setBillNotice] = useState<string | null>(null);
@@ -341,6 +342,13 @@ export function WalletScreen() {
   }, [session.status, router]);
 
   const userId = session.status === "ready" ? session.persona.user_id : null;
+  const appSettings = useMemo(
+    () => (userId ? loadAppSettings(userId) : DEFAULT_APP_SETTINGS),
+    [userId],
+  );
+  const hideBalance =
+    hideBalanceOverride ?? appSettings.display.hideBalanceByDefault;
+  const widgets = appSettings.display.dashboardWidgets;
   const wallet = useResource(
     userId ? `${userId}:${refreshTick}` : null,
     () => loadWallet(userId!),
@@ -432,13 +440,15 @@ export function WalletScreen() {
 
         {wallet.status === "ready" && stats && (
           <>
-            <TotalAssetsCard
-              balance={wallet.data.balance}
-              piggyTotal={piggyTotal}
-              momPct={stats.momPct}
-              hidden={hideBalance}
-              onToggleHidden={() => setHideBalance((v) => !v)}
-            />
+            {widgets.totalAssets ? (
+              <TotalAssetsCard
+                balance={wallet.data.balance}
+                piggyTotal={piggyTotal}
+                momPct={stats.momPct}
+                hidden={hideBalance}
+                onToggleHidden={() => setHideBalanceOverride(!hideBalance)}
+              />
+            ) : null}
 
             {/* Cảnh báo khi số dư ví khả dụng hết hoặc xuống thấp (< 200.000đ) */}
             {wallet.data.balance <= 0 ? (
@@ -525,7 +535,7 @@ export function WalletScreen() {
               </Link>
             </div>
 
-            {wallet.data.safe_to_spend ? (
+            {widgets.dailySpend && wallet.data.safe_to_spend ? (
               <DailySpendCard
                 key={persona.user_id}
                 userId={persona.user_id}
@@ -535,16 +545,20 @@ export function WalletScreen() {
               />
             ) : null}
 
-            <SummaryCards
-              income={stats.income}
-              expense={stats.expense}
-              txs={txs.status === "ready" ? txs.data : []}
-              hidden={hideBalance}
-            />
-            <SpendingProgress spent={stats.expense} budget={stats.budget} />
+            {widgets.summaryCards ? (
+              <>
+                <SummaryCards
+                  income={stats.income}
+                  expense={stats.expense}
+                  txs={txs.status === "ready" ? txs.data : []}
+                  hidden={hideBalance}
+                />
+                <SpendingProgress spent={stats.expense} budget={stats.budget} />
+              </>
+            ) : null}
 
             {/* Hóa đơn sắp đến hạn */}
-            {wallet.data.upcoming_bills.length > 0 ? (
+            {widgets.upcomingBills && wallet.data.upcoming_bills.length > 0 ? (
               <section className="rounded-[16px] border border-hairline bg-white px-4 py-4 shadow-sm">
                 <p className="mb-2.5 text-[14px] font-bold text-ink">
                   🧾 Hóa đơn sắp đến hạn ({wallet.data.upcoming_bills.length})
@@ -590,7 +604,7 @@ export function WalletScreen() {
         )}
 
         {/* Recent transactions */}
-        <RecentTransactions state={txs} />
+        {widgets.recentTransactions ? <RecentTransactions state={txs} /> : null}
       </div>
 
       <ConfirmDialog

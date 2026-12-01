@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PinPad } from "@/components/PinPad";
+import { SettingsAccordion } from "@/components/profile/SettingsAccordion";
 import { resetOverlay } from "@/lib/actions";
 import { getPinStatus, resetSession, setPin } from "@/lib/api";
 import {
@@ -20,6 +21,11 @@ import {
   type UserProfile,
 } from "@/lib/profile";
 import { setPersonaId, usePersona } from "@/lib/session";
+import {
+  loadAppSettings,
+  saveAppSettings,
+  type AppSettings,
+} from "@/lib/settings";
 import type { Persona } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 
@@ -47,11 +53,24 @@ export default function ProfilePage() {
 function ProfileContent({ persona }: { persona: Persona }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const [showProfileDetails, setShowProfileDetails] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [confirmKind, setConfirmKind] = useState<"save" | "reset" | null>(null);
   const [profile, setProfile] = useState<UserProfile>(() =>
     getUserProfile(persona.persona_id),
   );
+  const [settings, setSettings] = useState<AppSettings>(() =>
+    loadAppSettings(persona.user_id),
+  );
+
+  function handleSettingsChange(next: AppSettings, toast?: string) {
+    setSettings(next);
+    saveAppSettings(persona.user_id, next);
+    if (toast) {
+      setSavedNotice(toast);
+      setTimeout(() => setSavedNotice(null), 2500);
+    }
+  }
   // Mã PIN giao dịch trên server (/api/session/pin)
   const [pinTick, setPinTick] = useState(0);
   const pinStatus = useResource(`${persona.user_id}:pin:${pinTick}`, () =>
@@ -169,22 +188,11 @@ function ProfileContent({ persona }: { persona: Persona }) {
             ← Ví
           </Link>
           <h1 className="font-display text-[20px] font-bold text-ink">
-            Tài khoản cá nhân
+            Tài khoản & Cài đặt
           </h1>
         </div>
 
-        {!editing ? (
-          <button
-            type="button"
-            onClick={() => {
-              setSavedNotice(null);
-              setEditing(true);
-            }}
-            className="inline-flex h-9 items-center rounded-full bg-rose px-4 text-[13px] font-semibold text-white"
-          >
-            Chỉnh sửa
-          </button>
-        ) : (
+        {editing ? (
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -204,7 +212,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
               Lưu
             </button>
           </div>
-        )}
+        ) : null}
       </div>
 
       {savedNotice ? (
@@ -214,6 +222,49 @@ function ProfileContent({ persona }: { persona: Persona }) {
       ) : null}
 
       <div className="flex flex-col gap-3">
+        {/* Thẻ hồ sơ tóm tắt */}
+        <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blush-100 font-display text-[20px] font-bold text-rose-deep">
+                {persona.avatar}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate font-display text-[17px] font-bold text-ink">
+                  {profile.nickname || persona.display_name}
+                </p>
+                <p className="truncate text-[12px] text-muted">
+                  {displayOcc} · {settings.general.currency}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowProfileDetails((v) => !v)}
+                className="rounded-full border border-hairline bg-canvas px-3 py-1.5 text-[11.5px] font-semibold text-ink"
+              >
+                {showProfileDetails ? "Ẩn hồ sơ" : "Hồ sơ"}
+              </button>
+              {!editing ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSavedNotice(null);
+                    setShowProfileDetails(true);
+                    setEditing(true);
+                  }}
+                  className="rounded-full bg-rose px-3 py-1.5 text-[11.5px] font-semibold text-white"
+                >
+                  Sửa
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </section>
+
+        {showProfileDetails || editing ? (
+          <>
         {/* 1. Thông tin cơ bản */}
         <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
           <h2 className="mb-3 text-[15px] font-bold text-ink">
@@ -609,41 +660,28 @@ function ProfileContent({ persona }: { persona: Persona }) {
             </div>
           )}
         </section>
+          </>
+        ) : null}
 
-        {/* 5. Bảo mật & Mã PIN giao dịch */}
-        <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-[15px] font-bold text-ink">
-                5. Mã PIN giao dịch
-              </h2>
-              <p className="mt-0.5 text-[12px] text-muted">
-                {pinStatus.status === "loading"
-                  ? "Đang kiểm tra trạng thái mã PIN..."
-                  : pinIsSet
-                    ? "Đã thiết lập PIN 6 số cho phiên này (dùng khi chuyển tiền, trả góp, nạp heo > 200k)."
-                    : "Chưa đặt mã PIN cho phiên này. Hãy đặt PIN 6 số để xác nhận giao dịch Mức B & C."}
-              </p>
-            </div>
-            {pinStatus.status === "ready" && !showChangePinForm ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setPinErr(null);
-                  if (pinIsSet) {
-                    setShowChangePinForm(true);
-                  } else {
-                    setShowPinPad(true);
-                  }
-                }}
-                className="shrink-0 rounded-full border border-rose bg-blush-50 px-3.5 py-1.5 text-[12px] font-semibold text-rose-deep"
-              >
-                {pinIsSet ? "Đổi mã PIN" : "Đặt mã PIN"}
-              </button>
-            ) : null}
-          </div>
-
-          {showChangePinForm ? (
+        {/* 7 nhóm cài đặt */}
+        <SettingsAccordion
+          persona={persona}
+          settings={settings}
+          onChange={handleSettingsChange}
+          pinStatusState={pinStatus.status}
+          pinIsSet={pinIsSet}
+          onOpenSetPin={() => {
+            setPinErr(null);
+            setShowPinPad(true);
+          }}
+          onOpenChangePin={() => {
+            setPinErr(null);
+            setShowChangePinForm(true);
+          }}
+          showChangePinForm={showChangePinForm}
+          onRequestResetSession={() => setConfirmKind("reset")}
+          onLogout={handleLogout}
+          pinFormSlot={
             <div className="mt-3 flex flex-col gap-2.5 border-t border-hairline pt-3">
               <div>
                 <label className="mb-1 block text-[12px] font-medium text-muted">
@@ -735,22 +773,14 @@ function ProfileContent({ persona }: { persona: Persona }) {
                 </button>
               </div>
             </div>
-          ) : null}
-        </section>
+          }
+        />
 
-        {/* Reset & Logout */}
-        <button
-          type="button"
-          onClick={() => setConfirmKind("reset")}
-          className="mt-2 inline-flex h-11 w-full items-center justify-center rounded-full border border-hairline-strong bg-white text-[14px] font-semibold text-ink"
-        >
-          Đặt lại dữ liệu mô phỏng
-        </button>
-
+        {/* Logout */}
         <button
           type="button"
           onClick={handleLogout}
-          className="inline-flex h-11 w-full items-center justify-center rounded-full border border-hairline-strong bg-white text-[14px] font-semibold text-danger"
+          className="mt-1 inline-flex h-11 w-full items-center justify-center rounded-full border border-hairline-strong bg-white text-[14px] font-semibold text-danger"
         >
           Đăng xuất / Đổi tài khoản
         </button>
