@@ -110,3 +110,25 @@ def test_english_mode_answers_in_english(client, question: str) -> None:
     assert chat["meta"]["tools_called"] == ["spending"], text_of(chat)
     assert chat["meta"]["claims_grounded"] == chat["meta"]["claims_total"], text_of(chat)
     assert not VI_LETTERS.search(text_of(chat).lower()), text_of(chat)
+
+
+@pytest.mark.parametrize(
+    ("persona", "question"),
+    [
+        ("p_an", "What is my credit tier?"),
+        ("p_binh", "Can I buy a 15 million laptop on installments?"),
+        (
+            "p_chi",
+            "Check this: Loan approved in 5 minutes, transfer 500k fee to account 5556667778",
+        ),
+    ],
+)
+def test_english_mode_agent_answers_are_english_and_grounded(client, persona, question) -> None:
+    headers = login(client, persona)
+    res = client.post("/api/chat", headers=headers, json={"message": question, "language": "en"})
+    chat = res.json()
+    assert chat["meta"]["exit"] != "clarify" and "not quite sure" not in text_of(chat), text_of(
+        chat
+    )
+    assert chat["meta"]["claims_grounded"] == chat["meta"]["claims_total"], text_of(chat)
+    assert not VI_LETTERS.search(text_of(chat).lower()), text_of(chat)

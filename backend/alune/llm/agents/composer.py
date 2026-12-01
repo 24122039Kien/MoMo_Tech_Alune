@@ -19,7 +19,7 @@ from alune.llm.graph.state import TurnState
 from alune.llm.prompts import load_prompt
 from alune.llm.providers.types import ChatRequest
 from alune.llm.tools import ToolResults
-from alune.schemas import AnswerBlock, Decision, PlanOption, Recommendation
+from alune.schemas import AnswerBlock, Decision, PlanOption, Recommendation, WhatIfChange
 
 
 class ComposerBlock(BaseModel):
@@ -241,6 +241,24 @@ ASK_PRICE_EN = (
 )
 
 
+def _step_en(change: WhatIfChange) -> str:
+    """One step of the path to the next tier, in English (the steps come from ml/toolbox.py)."""
+    need = int(abs(change.to_value - change.from_value))
+    if change.feature == "income_months_active":
+        return f"have part-time income for {need} more month(s) in a row"
+    if change.feature == "negative_cashflow_months":
+        return f"keep spending below income for the next {need} month(s)"
+    if change.feature == "late_bills_6m" and change.to_value == 3 and change.from_value == 0:
+        return "pay your first 3 installments on time"
+    if change.feature == "late_bills_6m":
+        return "pay every bill on time for the next 6 months"
+    if change.feature == "piggy_deposits_6m":
+        return f"save in your piggy bank every week for {need} weeks"
+    if change.feature == "impulse_spend_pct":
+        return "keep impulse shopping under 20% of spending"
+    return change.label_vi
+
+
 def template_blocks(state: TurnState, recommendation: Recommendation | None) -> list[AnswerBlock]:
     r = state.results
     route = state.route
@@ -322,10 +340,11 @@ def template_blocks(state: TurnState, recommendation: Recommendation | None) -> 
         path = r.what_if[0]
         evidence_id = f"ev_whatif_{path.resulting_tier}"
         steps = "; ".join(c.action_vi for c in path.changes[:2])
+        steps_en = "; ".join(_step_en(c) for c in path.changes[:2])
         blocks.append(AnswerBlock(
             text=(
-                f"To reach tier {path.resulting_tier} in about {path.weeks_needed} weeks, "
-                "maintain steady income, pay bills on time, and keep saving regularly."
+                f"To reach tier {path.resulting_tier} in about {path.weeks_needed} weeks: "
+                f"{steps_en}."
                 if is_en
                 else f"Để lên bậc {path.resulting_tier} trong khoảng {path.weeks_needed} tuần: "
                 f"{steps}."

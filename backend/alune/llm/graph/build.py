@@ -398,7 +398,8 @@ class Orchestrator:
         blocks = composed.blocks
         scam = turn.results.scam
         if scam is not None and scam.risk == "high":  # handoff: always the safe way out
-            blocks = [*blocks, AnswerBlock(text=load_policy().hotline_vi)]
+            hotline = HOTLINE_EN if turn.language == "en" else load_policy().hotline_vi
+            blocks = [*blocks, AnswerBlock(text=hotline)]
         response = ChatResponse(
             conversation_id=conversation_id or f"c_{uuid.uuid4().hex[:12]}",
             answer_blocks=blocks,
@@ -558,6 +559,13 @@ def _cards(state: TurnState) -> list[Card]:
             Card(type="what_if", data={"paths": [p.model_dump(mode="json") for p in r.what_if]})
         )
     return cards
+
+
+# alune/policy.yaml hotline_vi, for the English app
+HOTLINE_EN = (
+    "If you suspect a scam, call your wallet's or bank's official hotline right away and "
+    "report it to the police (113)."
+)
 
 
 def build_toolbox(ml_impl: str) -> Toolbox:
