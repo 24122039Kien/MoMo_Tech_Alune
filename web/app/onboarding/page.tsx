@@ -38,7 +38,7 @@ export default function OnboardingPage() {
 
   if (session.status !== "ready") {
     return (
-      <div className="flex flex-1 items-center justify-center bg-canvas text-sm text-muted">
+      <div className="flex flex-1 items-center justify-center text-sm text-muted">
         {t("Đang tải...", "Loading...")}
       </div>
     );
@@ -82,7 +82,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
   }
 
   return (
-    <div className="flex flex-1 flex-col overflow-y-auto bg-canvas px-5 pb-8 pt-8">
+    <div className="flex flex-1 flex-col overflow-y-auto bg-canvas px-5 pb-8 pt-8 md:max-w-[560px] md:px-8 md:m-auto md:max-h-[calc(100dvh-3rem)] md:w-full md:flex-none md:rounded-[32px] md:border md:border-hairline-strong md:shadow-lg">
       {/* Progress */}
       <div className="mb-6">
         <div className="mb-2 flex items-center justify-between text-[12px]">

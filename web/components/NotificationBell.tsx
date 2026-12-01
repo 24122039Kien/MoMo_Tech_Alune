@@ -122,14 +122,14 @@ export function NotificationBell() {
           role="dialog"
           aria-modal="true"
           aria-label={t("Trung tâm thông báo", "Notification center")}
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6"
           onClick={() => {
             setOpen(false);
             setSelected(null);
           }}
         >
           <div
-            className="flex max-h-[80dvh] w-full max-w-[430px] flex-col rounded-t-[28px] bg-white p-5 shadow-xl"
+            className="flex max-h-[80dvh] w-full max-w-[430px] flex-col rounded-t-[28px] md:max-w-[520px] md:rounded-[28px] bg-white p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
