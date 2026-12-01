@@ -1,0 +1,73 @@
+# Render Blueprint — deploy 1-click toàn bộ Alune (PostgreSQL + FastAPI + Next.js)
+# Hướng dẫn chi tiết: xem DEPLOY.md
+
+databases:
+  - name: alune-db
+    plan: free
+    databaseName: alune
+    user: alune
+
+services:
+  # ── Backend FastAPI (Docker + LightGBM + Alembic auto-migrate) ───────────
+  - type: web
+    name: alune-api
+    runtime: docker
+    plan: free
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: prod
+      - key: ML_IMPL
+        value: real
+      - key: DB_AUTO_MIGRATE
+        value: "1"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: alune-db
+          property: connectionString
+      - key: FORWARDED_ALLOW_IPS
+        value: "*"
+      - key: TTS_ENGINE
+        value: browser
+      - key: WORKERS
+        value: "1"
+      - key: MAX_CONCURRENT_CHATS
+        value: "1"
+      - key: RATE_LIMIT_GLOBAL
+        value: "30"
+      - key: RATE_LIMIT_CHAT
+        value: "5"
+      - key: KEEPALIVE_ENABLED
+        value: "1"
+      - key: LANGSMITH_TRACING
+        value: "false"
+      # Nhập trên Render Dashboard sau khi tạo Blueprint:
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY_1
+        sync: false
+      - key: OPENAI_API_KEY_1
+        sync: false
+      - key: GROQ_API_KEY_1
+        sync: false
+
+  # ── Frontend Next.js 16 ──────────────────────────────────────────────────
+  - type: web
+    name: alune-web
+    runtime: node
+    plan: free
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start -- -H 0.0.0.0 -p $PORT
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Nhập URL public của alune-api (vd: https://alune-api.onrender.com)
+      - key: NEXT_PUBLIC_API_URL
+        sync: false
