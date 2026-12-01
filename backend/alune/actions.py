@@ -368,6 +368,13 @@ def undo(db: Session, ctx: SessionContext, action_id: str) -> PendingAction:
         raise AluneError("Đã quá thời gian hoàn tác.", code="undo_expired", status_code=410)
     event = db.get(SessionEvent, row.event_id) if row.event_id else None
     if event is not None:
+        saved = load_view(db, ctx).piggy().saved_amount
+        if event.kind == "piggy_deposit" and saved < row.amount:
+            raise AluneError(
+                "Khoản này đã được rút khỏi heo đất nên không hoàn tác được nữa.",
+                code="insufficient_piggy",
+                status_code=422,
+            )
         event.undone = True
     row.status = "undone"
     db.commit()

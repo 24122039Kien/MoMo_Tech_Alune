@@ -1,10 +1,13 @@
 """
-Money requests of one session that arrive at the same moment. Same fixtures as the action
-tests; CI also runs them on Postgres, where row locks behave differently from SQLite's.
+Money requests of one session that arrive at the same moment, and an undo that would take
+back savings already withdrawn. Same fixtures as the action tests; CI also runs them on
+Postgres, where row locks behave differently from SQLite's.
 """
 
 import contextlib
 import threading
+
+import pytest
 
 from alune import actions as service
 from alune import records
@@ -147,6 +150,25 @@ def test_cancel_during_a_confirm_cannot_hide_a_payment(client, monkeypatch) -> N
     assert paid == (600_000 if won == ["confirm"] else 0)
 
 
+@pytest.mark.parametrize(("withdrawn_extra", "allowed"), [(0, True), (1, False)])
+def test_undo_cannot_take_back_savings_already_withdrawn(
+    client,  # noqa: F811
+    withdrawn_extra: int,
+    allowed: bool,
+) -> None:
+    headers = login(client)
+    before = piggy(client, headers)
+    deposit = post(client, headers, "/api/actions", type="piggy_deposit", amount=100_000).json()
+    assert deposit["level"] == "A"
+    # withdrawing what was there before leaves exactly the new deposit; one đồng more does not
+    body = {"type": "piggy_withdraw", "amount": before + withdrawn_extra}
+    withdraw = post(client, headers, "/api/actions", **body).json()
+    assert confirmer(client, headers, withdraw)().status_code == 200
+    undo = post(client, headers, f"/api/actions/{deposit['action_id']}/undo")
+    assert undo.status_code == (200 if allowed else 422), undo.text
+    assert piggy(client, headers) >= 0
+
+
 def spend(client, headers, amount: int, **extra):  # noqa: F811
     """A wallet expense the user writes down (alune/records.py)."""
     body = {"kind": "expense", "amount": amount, "category": "food", "counterparty": "Quán"}
@@ -180,6 +202,21 @@ def test_a_bill_paid_twice_at_once_is_paid_once(client, monkeypatch) -> None:  #
     answers = together(monkeypatch, [call, call], modules=(records,))
     assert outcomes(answers) == [(200, ""), (409, "already_used")]
     assert balance(client, headers) == start - bill["amount"]
+
+
+def test_an_undo_and_a_withdrawal_at_once_cannot_both_take_the_deposit(
+    client,  # noqa: F811
+    monkeypatch,
+) -> None:
+    headers = login(client)
+    before = piggy(client, headers)
+    deposit = post(client, headers, "/api/actions", type="piggy_deposit", amount=100_000).json()
+    body = {"type": "piggy_withdraw", "amount": before + 100_000}
+    withdraw = post(client, headers, "/api/actions", **body).json()
+    undo = lambda: post(client, headers, f"/api/actions/{deposit['action_id']}/undo")  # noqa: E731
+    answers = together(monkeypatch, [confirmer(client, headers, withdraw), undo])
+    assert outcomes(answers) == [(200, ""), (422, "insufficient_piggy")]
+    assert piggy(client, headers) >= 0
 
 
 def test_two_edits_at_once_cannot_overspend(client, monkeypatch) -> None:  # noqa: F811
