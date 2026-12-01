@@ -110,3 +110,23 @@ def test_what_if_climbs_one_tier_at_a_time(toolbox):
     assert path.resulting_tier == "T1" and path.weeks_needed == 4
     assert toolbox.what_if("u_an", "T1").data == []  # An is T1 already
     assert toolbox.what_if("u_an", "T2").data[0].resulting_tier == "T2"
+
+
+# The numbers the app shows and the team quotes (plan_and_report/model_results/ML_IN_APP.md).
+# A change of artifact, feature, calibrator or persona data moves them: update the report and
+# the slides together with this table.
+GOLDEN = {
+    "u_an": ("T1", 0.1069, 554, "approve"),
+    "u_binh": ("T0", 0.1712, 538, "save_first"),
+    "u_chi": ("T1", 0.1069, 554, "approve"),
+}
+
+
+@pytest.mark.parametrize("user_id", sorted(GOLDEN))
+def test_the_model_still_gives_the_reported_numbers(toolbox, user_id):
+    tier, pd, points, status = GOLDEN[user_id]
+    result = toolbox.score_user(user_id).data
+    assert result.model_version == credit.MODEL_VERSION
+    assert (result.tier, result.scorecard_points) == (tier, points)
+    assert result.pd == pytest.approx(pd, abs=5e-4)
+    assert toolbox.decide(user_id, 1_800_000).data.status == status
