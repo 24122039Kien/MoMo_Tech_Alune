@@ -105,7 +105,7 @@ export default function TransferPage() {
     }
     if (wallet.status === "ready" && numeric > currentBalance) {
       setError(
-        `Số dư khả dụng của bạn không đủ. Bạn hiện có ${formatVND(currentBalance)}. Hãy rút tiền từ heo đất để tiếp tục.`,
+        `Số dư khả dụng của bạn không đủ. Bạn hiện có ${formatVND(currentBalance)}.`,
       );
       return;
     }
@@ -165,7 +165,7 @@ export default function TransferPage() {
     if (!review || !formReady) return;
     if (wallet.status === "ready" && review.amount > currentBalance) {
       setError(
-        `Số dư khả dụng của bạn không đủ. Bạn hiện có ${formatVND(currentBalance)}. Hãy rút tiền từ heo đất để tiếp tục.`,
+        `Số dư khả dụng của bạn không đủ. Bạn hiện có ${formatVND(currentBalance)}.`,
       );
       return;
     }
@@ -350,16 +350,8 @@ export default function TransferPage() {
       </form>
 
       {error ? (
-        <div className="mt-3 flex flex-col gap-2">
+        <div className="mt-3">
           <ErrorNote message={error} />
-          {error.includes("heo đất") ? (
-            <Link
-              href="/goal"
-              className="inline-flex h-9 self-start items-center rounded-full bg-blush-50 border border-rose px-3.5 text-[12px] font-semibold text-rose-deep"
-            >
-              🐷 Rút tiền từ heo đất ngay ›
-            </Link>
-          ) : null}
         </div>
       ) : null}
 

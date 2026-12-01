@@ -429,6 +429,11 @@ export function createPiggyDeposit(
   );
 }
 
+/** Rút tiền heo đất về ví: mức B, cần PIN. Server ghi khoản "Rút heo đất", không tính là thu nhập. */
+export function createPiggyWithdraw(userId: string, amount: number): Promise<PendingAction> {
+  return apiPost<PendingAction>("/api/actions", { type: "piggy_withdraw", amount }, userId);
+}
+
 export function createInstallmentAction(
   userId: string,
   body: { amount: number; option_id: string; item?: string | null },
