@@ -1,16 +1,39 @@
+import { getActiveDisplayPrefs, TIMEZONE_OFFSETS } from "@/lib/settings";
+
 /** "Hôm nay giả lập" của dữ liệu demo (xem implementation_plan 3.1). */
 export const SIM_TODAY = "2026-11-30";
 
 const numberFormat = new Intl.NumberFormat("vi-VN");
+const usdFormat = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 2,
+});
+const eurFormat = new Intl.NumberFormat("de-DE", {
+  style: "currency",
+  currency: "EUR",
+  maximumFractionDigits: 2,
+});
+
+const USD_RATE = 25_400;
+const EUR_RATE = 27_500;
 
 /** 2350000 -> "2.350.000" */
 export function formatNumber(amount: number): string {
   return numberFormat.format(Math.abs(amount));
 }
 
-/** 1800000 -> "1.800.000đ" (luôn bỏ dấu âm, dùng formatSignedVND nếu cần dấu). */
+/** 1800000 -> "1.800.000đ" (tự quy đổi nếu người dùng chọn USD/EUR trong Cài đặt chung). */
 export function formatVND(amount: number): string {
-  return `${formatNumber(amount)}đ`;
+  const { currency } = getActiveDisplayPrefs();
+  const abs = Math.abs(amount);
+  if (currency === "USD") {
+    return usdFormat.format(abs / USD_RATE);
+  }
+  if (currency === "EUR") {
+    return eurFormat.format(abs / EUR_RATE);
+  }
+  return `${formatNumber(abs)}đ`;
 }
 
 /** -45000 -> "−45.000đ", 850000 -> "+850.000đ" */
@@ -32,10 +55,25 @@ export function formatDayMonth(iso: string): string {
   return `${day}/${month}`;
 }
 
-/** "Hôm nay", "Hôm qua", hoặc "dd/mm" so với SIM_TODAY. */
+/** Định dạng giờ HH:mm theo múi giờ người dùng chọn trong Cài đặt chung. */
+export function formatTimeInTimezone(iso: string): string {
+  try {
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) return "";
+    const { timezone } = getActiveDisplayPrefs();
+    const offsetHours = TIMEZONE_OFFSETS[timezone] ?? 7;
+    const shifted = new Date(ms + offsetHours * 3_600_000);
+    return `${String(shifted.getUTCHours()).padStart(2, "0")}:${String(shifted.getUTCMinutes()).padStart(2, "0")} (${timezone})`;
+  } catch {
+    return "";
+  }
+}
+
+/** "Hôm nay", "Hôm qua", hoặc ngày theo định dạng đã chọn so với SIM_TODAY. */
 export function dayLabel(iso: string): string {
   const diff = dayDiff(iso, SIM_TODAY);
-  if (diff === 0) return "Hôm nay";
-  if (diff === 1) return "Hôm qua";
+  const { language } = getActiveDisplayPrefs();
+  if (diff === 0) return language === "en" ? "Today" : "Hôm nay";
+  if (diff === 1) return language === "en" ? "Yesterday" : "Hôm qua";
   return formatDayMonth(iso);
 }

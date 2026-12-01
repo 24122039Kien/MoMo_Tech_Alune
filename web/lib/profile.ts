@@ -63,11 +63,10 @@ export interface RegisteredUser {
 }
 
 /**
- * Bản demo chỉ dùng 3 tài khoản mẫu: backend chỉ có dữ liệu của An, Bình, Chi, nên trợ lý AI,
- * Scam Guard và chuyển tiền không chạy được với tài khoản tự tạo. Đặt `true` khi backend hỗ
- * trợ tài khoản mới.
+ * Cho phép người dùng tạo tài khoản mới (lưu cục bộ + băm mật khẩu PBKDF2-SHA256)
+ * song song với 3 tài khoản demo có sẵn (An, Bình, Chi).
  */
-export const ALLOW_SIGN_UP = false;
+export const ALLOW_SIGN_UP = true;
 export const DEMO_PASSWORD = "123456";
 const SIGN_UP_CLOSED =
   "Bản demo chỉ dùng 3 tài khoản mẫu (An, Bình, Chi). Bạn chọn một tài khoản ở bên dưới nhé.";
@@ -409,7 +408,9 @@ export async function resetAccountPassword(
     return { ok: false, error: SIGN_UP_CLOSED };
   }
   const users = getRegisteredUsers();
-  const idx = users.findIndex((u) => u.username.toLowerCase() === key);
+  const idx = users.findIndex(
+    (u) => u.username.toLowerCase() === key || u.persona_id.toLowerCase() === key,
+  );
   if (idx === -1) {
     return { ok: false, error: "Không tìm thấy tài khoản này." };
   }

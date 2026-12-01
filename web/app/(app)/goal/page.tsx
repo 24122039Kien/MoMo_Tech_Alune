@@ -37,6 +37,7 @@ import {
 } from "@/lib/api";
 import { isServerUser, loadWallet } from "@/lib/data";
 import { formatVND } from "@/lib/format";
+import { useLanguage } from "@/lib/i18n";
 import { usePersona } from "@/lib/session";
 import type { Persona } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
@@ -91,6 +92,7 @@ export default function GoalPage() {
 }
 
 function GoalContent({ persona }: { persona: Persona }) {
+  const en = useLanguage() === "en";
   const [refreshTick, setRefreshTick] = useState(0);
   const wallet = useResource(`${persona.user_id}:${refreshTick}`, () =>
     loadWallet(persona.user_id),
@@ -436,10 +438,12 @@ function GoalContent({ persona }: { persona: Persona }) {
       <div className="mb-4 flex items-center justify-between gap-2">
         <div>
           <h1 className="font-display text-[22px] font-bold text-ink">
-            Mục tiêu & Heo đất
+            {en ? "Goals & Piggy Banks" : "Mục tiêu & Heo đất"}
           </h1>
           <p className="text-[12px] text-muted">
-            Hành động Mức A: thực hiện ngay, cho phép Hoàn tác trong 10 giây
+            {en
+              ? "Level A actions: instant with 10-second Undo"
+              : "Hành động Mức A: thực hiện ngay, cho phép Hoàn tác trong 10 giây"}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -449,7 +453,7 @@ function GoalContent({ persona }: { persona: Persona }) {
             onClick={handleReset}
             className="shrink-0 rounded-full border border-hairline-strong bg-white px-3 py-1.5 text-[11px] font-semibold text-muted"
           >
-            Đặt lại
+            {en ? "Reset" : "Đặt lại"}
           </button>
         </div>
       </div>
@@ -483,7 +487,7 @@ function GoalContent({ persona }: { persona: Persona }) {
       ) : null}
 
       <p className="mb-3 text-[12px] text-muted">
-        Số dư ví khả dụng:{" "}
+        {en ? "Available wallet balance:" : "Số dư ví khả dụng:"}{" "}
         <strong className="text-ink">{formatVND(currentBalance)}</strong>
       </p>
 
@@ -492,13 +496,15 @@ function GoalContent({ persona }: { persona: Persona }) {
         onSubmit={handleCreate}
         className="mb-4 flex flex-col gap-3 rounded-[20px] border border-hairline bg-white p-4 shadow-sm"
       >
-        <p className="text-[14px] font-bold text-ink">Tạo heo đất mới</p>
+        <p className="text-[14px] font-bold text-ink">
+          {en ? "Create new piggy bank" : "Tạo heo đất mới"}
+        </p>
         <div className="grid grid-cols-2 gap-2.5">
           <input
             type="text"
             value={goalName}
             onChange={(e) => setGoalName(e.target.value)}
-            placeholder="Tên mục tiêu (vd: Laptop)"
+            placeholder={en ? "Goal name (e.g. Laptop)" : "Tên mục tiêu (vd: Laptop)"}
             className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
           <input
@@ -507,7 +513,7 @@ function GoalContent({ persona }: { persona: Persona }) {
             step={1}
             value={goalAmount}
             onChange={(e) => setGoalAmount(e.target.value)}
-            placeholder="Mục tiêu (VND)"
+            placeholder={en ? "Target amount (VND)" : "Mục tiêu (VND)"}
             className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
         </div>
@@ -516,7 +522,7 @@ function GoalContent({ persona }: { persona: Persona }) {
           disabled={!goalName.trim()}
           className="inline-flex h-10 w-full items-center justify-center rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
         >
-          Tạo heo đất (Mức A)
+          {en ? "Create Piggy Bank (Level A)" : "Tạo heo đất (Mức A)"}
         </button>
       </form>
 
@@ -524,15 +530,20 @@ function GoalContent({ persona }: { persona: Persona }) {
       <div className="flex flex-col gap-3">
         {allPiggies.length === 0 ? (
           <p className="rounded-[18px] border border-hairline bg-white p-5 text-center text-[13px] text-muted">
-            Chưa có mục tiêu nào. Hãy tạo heo đất đầu tiên ở trên!
+            {en
+              ? "No goals yet. Create your first piggy bank above!"
+              : "Chưa có mục tiêu nào. Hãy tạo heo đất đầu tiên ở trên!"}
           </p>
         ) : (
           allPiggies.map((piggy) => {
-            const pct = Math.min(
-              100,
-              Math.round((piggy.saved_amount / Math.max(piggy.goal_amount, 1)) * 100),
-            );
             const reached = piggy.saved_amount > 0 && piggy.saved_amount >= piggy.goal_amount;
+            const remaining = Math.max(0, piggy.goal_amount - piggy.saved_amount);
+            const pct = reached
+              ? 100
+              : Math.min(
+                  99,
+                  Math.floor((piggy.saved_amount / Math.max(piggy.goal_amount, 1)) * 100),
+                );
             // Heo đã đập nhưng lại được nạp thêm (ví dụ từ AI Chat) thì quay lại trạng thái đang tích lũy
             const completed =
               overlay.completedPiggies.includes(piggy.piggy_id) && piggy.saved_amount === 0;
@@ -562,11 +573,11 @@ function GoalContent({ persona }: { persona: Persona }) {
                         }
                         className="rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-[11px] font-semibold text-muted"
                       >
-                        Sửa
+                        {en ? "Edit" : "Sửa"}
                       </button>
                     ) : null}
                     <Badge tone={reached ? "success" : "neutral"}>
-                      {completed ? "Đã hoàn thành" : `${pct}%`}
+                      {completed ? (en ? "Completed" : "Đã hoàn thành") : `${pct}%`}
                     </Badge>
                   </div>
                 </div>
@@ -609,11 +620,16 @@ function GoalContent({ persona }: { persona: Persona }) {
                 ) : null}
 
                 <p className="mt-1 text-[12px] text-muted">
-                  Đã tiết kiệm{" "}
+                  {en ? "Saved" : "Đã tiết kiệm"}{" "}
                   <span className="font-semibold text-ink">
                     {formatVND(piggy.saved_amount)}
                   </span>{" "}
                   / {formatVND(piggy.goal_amount)}
+                  {!reached && remaining > 0 ? (
+                    <span className="ml-1 text-[11px] text-muted">
+                      ({en ? "remaining" : "còn thiếu"} {formatVND(remaining)})
+                    </span>
+                  ) : null}
                 </p>
                 <ProgressBar
                   value={pct}
@@ -623,7 +639,9 @@ function GoalContent({ persona }: { persona: Persona }) {
                 {completed ? (
                   <div className="mt-3 flex flex-col gap-2">
                     <p className="rounded-[12px] bg-white px-3 py-2 text-[12px] font-semibold text-success">
-                      🏆 Tuyệt vời! Bạn đã hoàn thành mục tiêu này và chuyển tiền về ví khả dụng.
+                      {en
+                        ? "🏆 Awesome! Goal completed and funds returned to your available wallet."
+                        : "🏆 Tuyệt vời! Bạn đã hoàn thành mục tiêu này và chuyển tiền về ví khả dụng."}
                     </p>
                     <button
                       type="button"
@@ -636,13 +654,15 @@ function GoalContent({ persona }: { persona: Persona }) {
                       }
                       className="h-9 w-full rounded-full border border-danger/30 bg-white text-[12px] font-semibold text-danger"
                     >
-                      🗑️ Xóa mục tiêu đã hoàn thành
+                      🗑️ {en ? "Delete completed goal" : "Xóa mục tiêu đã hoàn thành"}
                     </button>
                   </div>
                 ) : reached ? (
                   <div className="mt-3 flex flex-col gap-2">
                     <p className="text-[12px] font-semibold text-success">
-                      🎉 Chúc mừng! Heo đất đã đạt đủ 100% mục tiêu!
+                      {en
+                        ? "🎉 Congrats! Your piggy bank reached 100%!"
+                        : "🎉 Chúc mừng! Heo đất đã đạt đủ 100% mục tiêu!"}
                     </p>
                     <button
                       type="button"
@@ -655,7 +675,7 @@ function GoalContent({ persona }: { persona: Persona }) {
                       }
                       className="h-10 w-full rounded-full bg-success text-[13px] font-semibold text-white"
                     >
-                      🎉 Đập heo & Chuyển tiền về ví
+                      🎉 {en ? "Break piggy & move to wallet" : "Đập heo & Chuyển tiền về ví"}
                     </button>
                   </div>
                 ) : (
@@ -668,7 +688,7 @@ function GoalContent({ persona }: { persona: Persona }) {
                         }
                         className="h-9 flex-1 rounded-full border border-hairline-strong bg-blush-50 text-[12px] font-semibold text-rose-deep"
                       >
-                        + Nạp 50.000đ
+                        + {en ? "Add" : "Nạp"} {formatVND(50_000)}
                       </button>
                       <button
                         type="button"
@@ -677,7 +697,7 @@ function GoalContent({ persona }: { persona: Persona }) {
                         }
                         className="h-9 flex-1 rounded-full bg-rose text-[12px] font-semibold text-white"
                       >
-                        + Nạp 100.000đ
+                        + {en ? "Add" : "Nạp"} {formatVND(100_000)}
                       </button>
                     </div>
                     <div className="flex gap-2">
@@ -692,7 +712,9 @@ function GoalContent({ persona }: { persona: Persona }) {
                             [piggy.piggy_id]: e.target.value,
                           }))
                         }
-                        placeholder="Nhập số tiền khác (VND)"
+                        placeholder={
+                          en ? "Custom amount (VND)" : "Nhập số tiền khác (VND)"
+                        }
                         className="h-9 flex-1 rounded-full border border-hairline-strong bg-canvas px-3.5 text-[12px] text-ink outline-none focus:border-rose"
                       />
                       <button
@@ -706,7 +728,7 @@ function GoalContent({ persona }: { persona: Persona }) {
                         }
                         className="h-9 shrink-0 rounded-full bg-ink px-4 text-[12px] font-semibold text-white disabled:opacity-40"
                       >
-                        Nạp
+                        {en ? "Deposit" : "Nạp"}
                       </button>
                     </div>
                   </div>
@@ -719,14 +741,18 @@ function GoalContent({ persona }: { persona: Persona }) {
         {/* Thiết lập nhắc nhở */}
         <section className="mt-2 rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
           <h2 className="mb-2.5 text-[15px] font-bold text-ink">
-            🔔 Thiết lập nhắc nhở
+            🔔 {en ? "Savings Reminders" : "Thiết lập nhắc nhở"}
           </h2>
           <form onSubmit={handleAddReminder} className="mb-3 flex flex-col gap-2.5">
             <input
               type="text"
               value={remTitle}
               onChange={(e) => setRemTitle(e.target.value)}
-              placeholder="Nội dung nhắc (vd: Nạp heo đất, Đóng tiền điện...)"
+              placeholder={
+                en
+                  ? "Reminder note (e.g. Top up piggy bank, Pay electricity...)"
+                  : "Nội dung nhắc (vd: Nạp heo đất, Đóng tiền điện...)"
+              }
               className="h-9 rounded-[10px] border border-hairline-strong bg-canvas px-3 text-[12px] text-ink outline-none focus:border-rose"
             />
 
@@ -734,8 +760,8 @@ function GoalContent({ persona }: { persona: Persona }) {
             <div className="grid grid-cols-4 gap-1 rounded-[12px] border border-hairline bg-canvas p-1">
               {(
                 [
-                  ["once", "Một lần"],
-                  ["daily", "Hàng ngày"],
+                  ["once", en ? "Once" : "Một lần"],
+                  ["daily", en ? "Daily" : "Hàng ngày"],
                   ["weekly", "Hàng tuần"],
                   ["monthly", "Hàng tháng"],
                 ] as const

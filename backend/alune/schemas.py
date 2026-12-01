@@ -297,6 +297,7 @@ class ActionResult(BaseModel):
 class ChatRequest(BaseModel):
     conversation_id: str | None = Field(default=None, max_length=40)
     message: CleanText = Field(min_length=1, max_length=2000)
+    language: Literal["vi", "en"] = "vi"  # ngôn ngữ của câu trả lời
 
 
 class AnswerBlock(BaseModel):

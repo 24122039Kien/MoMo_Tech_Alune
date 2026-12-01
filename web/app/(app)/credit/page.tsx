@@ -13,6 +13,7 @@ import {
   type EvidenceItem,
 } from "@/lib/api";
 import { loadTransactions } from "@/lib/data";
+import { useLanguage } from "@/lib/i18n";
 import { usePersona } from "@/lib/session";
 import type { Category, Transaction } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
@@ -131,6 +132,7 @@ function relatedTransactionsForFactor(
 }
 
 export default function CreditPage() {
+  const en = useLanguage() === "en";
   const session = usePersona();
   const router = useRouter();
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -163,10 +165,10 @@ export default function CreditPage() {
           href="/wallet"
           className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3.5 text-[13px] font-medium text-ink"
         >
-          ← Tổng quan
+          {en ? "← Overview" : "← Tổng quan"}
         </Link>
         <h1 className="font-display text-[20px] font-bold text-ink">
-          Sẵn sàng tín dụng
+          {en ? "Credit Readiness" : "Sẵn sàng tín dụng"}
         </h1>
       </div>
 

@@ -1850,6 +1850,15 @@
             "maxLength": 2000,
             "minLength": 1,
             "title": "Message"
+          },
+          "language": {
+            "type": "string",
+            "enum": [
+              "vi",
+              "en"
+            ],
+            "title": "Language",
+            "default": "vi"
           }
         },
         "type": "object",

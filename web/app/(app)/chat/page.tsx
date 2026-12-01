@@ -51,7 +51,9 @@ import {
 import { loadTransactions } from "@/lib/data";
 import { removeRecord, saveRecord } from "@/lib/records";
 import { formatVND } from "@/lib/format";
+import { useLanguage } from "@/lib/i18n";
 import { usePersona } from "@/lib/session";
+import { loadAppSettings } from "@/lib/settings";
 import type { Category, Persona } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 
@@ -760,16 +762,56 @@ function ChatContent({ persona }: { persona: Persona }) {
     return txs.data.slice(0, 4);
   })();
 
+  const lang = useLanguage();
+  const en = lang === "en";
+  const aiPrefs = loadAppSettings(persona.user_id).ai;
+  const aiStyleText =
+    aiPrefs.style === "friendly"
+      ? en
+        ? "Friendly"
+        : "Thân thiện"
+      : aiPrefs.style === "professional"
+        ? en
+          ? "Professional"
+          : "Chuyên nghiệp"
+        : en
+          ? "Concise"
+          : "Ngắn gọn";
+  const restrictedParts = [
+    !aiPrefs.allowTransactions ? (en ? "Transactions" : "Giao dịch") : null,
+    !aiPrefs.allowBudget ? (en ? "Budget" : "Ngân sách") : null,
+    !aiPrefs.allowGoals ? (en ? "Goals" : "Mục tiêu") : null,
+  ].filter(Boolean);
+  const enSuggestions = [
+    "Can I afford a 5,000,000 VND laptop on installments?",
+    "Why am I at my current credit readiness tier?",
+    "Scan this message: Congratulations, transfer 200k fee to claim your prize!",
+  ];
+  const displaySuggestions = en ? enSuggestions : suggestions;
+
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-canvas">
       {/* Header luôn cố định ở trên */}
       <header className="shrink-0 flex items-center justify-between gap-2 border-b border-hairline bg-white px-4 py-3">
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-display text-[17px] font-bold text-ink">
-            {activeSession ? activeSession.title : "Trò chuyện với Alune"}
+            {activeSession
+              ? activeSession.title
+              : en
+                ? "Chat with Alune"
+                : "Trò chuyện với Alune"}
           </h1>
-          <p className="text-[11px] text-muted">
-            Trợ lý AI kèm bằng chứng · Dữ liệu mô phỏng
+          <p className="truncate text-[11px] text-muted">
+            {aiStyleText} ·{" "}
+            {aiPrefs.proactivity === "proactive"
+              ? `${en ? "Proactive" : "Chủ động"} (${aiPrefs.proactiveThresholdPct}%)`
+              : en
+                ? "On demand"
+                : "Chỉ trả lời khi hỏi"}{" "}
+            ·{" "}
+            <Link href="/profile" className="font-semibold text-rose-deep underline">
+              {en ? "AI Settings" : "Cài đặt AI"}
+            </Link>
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -781,7 +823,7 @@ function ChatContent({ persona }: { persona: Persona }) {
             }}
             className="rounded-full border border-hairline-strong bg-canvas px-2.5 py-1.5 text-[11px] font-semibold text-ink"
           >
-            💬 Phiên ({sessions.length})
+            💬 {en ? "Chats" : "Phiên"} ({sessions.length})
           </button>
           <button
             type="button"
@@ -789,10 +831,23 @@ function ChatContent({ persona }: { persona: Persona }) {
             disabled={sending}
             className="rounded-full border border-rose/40 bg-blush-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-deep disabled:opacity-50"
           >
-            ✨ Mới
+            ✨ {en ? "New" : "Mới"}
           </button>
         </div>
       </header>
+
+      {restrictedParts.length > 0 ? (
+        <div className="shrink-0 border-b border-warning/30 bg-warning-soft px-4 py-1.5 text-[11px] text-warning">
+          🔒{" "}
+          {en
+            ? "AI data access disabled for:"
+            : "Bạn đang tắt quyền AI phân tích:"}{" "}
+          <strong>{restrictedParts.join(", ")}</strong>.{" "}
+          <Link href="/profile" className="font-bold underline">
+            {en ? "Enable" : "Bật lại"}
+          </Link>
+        </div>
+      ) : null}
 
       {/* Level A Undo Toast / Confirmed Notice */}
       {undoBanner ? (
@@ -829,19 +884,20 @@ function ChatContent({ persona }: { persona: Persona }) {
           <div className="flex flex-col gap-3">
             <div className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
               <p className="text-[14px] font-semibold text-ink">
-                Chào {persona.display_name} 👋
+                {en ? `Hi ${persona.display_name} 👋` : `Chào ${persona.display_name} 👋`}
               </p>
               <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                Hỏi Alune về khoản mua trả góp, bậc tín dụng hoặc dán tin nhắn đáng
-                ngờ. Mọi con số đều kèm chip bằng chứng bấm xem được.
+                {en
+                  ? "Ask Alune about installment plans, credit readiness, or paste a suspicious message to scan. Every number comes with clickable evidence."
+                  : "Hỏi Alune về khoản mua trả góp, bậc tín dụng hoặc dán tin nhắn đáng ngờ. Mọi con số đều kèm chip bằng chứng bấm xem được."}
               </p>
             </div>
 
             <p className="mt-1 text-[12px] font-medium text-muted">
-              Câu hỏi gợi ý:
+              {en ? "Suggested questions:" : "Câu hỏi gợi ý:"}
             </p>
             <div className="flex flex-col gap-2">
-              {suggestions.map((q) => (
+              {displaySuggestions.map((q) => (
                 <button
                   key={q}
                   type="button"
@@ -1031,7 +1087,11 @@ function ChatContent({ persona }: { persona: Persona }) {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Hỏi Alune hoặc dán tin nhắn cần kiểm tra..."
+          placeholder={
+            en
+              ? "Ask Alune or paste a suspicious message..."
+              : "Hỏi Alune hoặc dán tin nhắn cần kiểm tra..."
+          }
           disabled={sending}
           className="h-11 min-w-0 flex-1 rounded-full border border-hairline-strong bg-canvas px-4 text-[13px] text-ink outline-none focus:border-rose disabled:opacity-60"
         />
@@ -1040,7 +1100,7 @@ function ChatContent({ persona }: { persona: Persona }) {
           disabled={sending || !input.trim()}
           className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-rose px-4 text-[13px] font-semibold text-white disabled:opacity-50"
         >
-          Gửi
+          {en ? "Send" : "Gửi"}
         </button>
       </form>
 
@@ -1055,13 +1115,15 @@ function ChatContent({ persona }: { persona: Persona }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="text-[15px] font-bold text-ink">📎 Bằng chứng gốc</p>
+              <p className="text-[15px] font-bold text-ink">
+                📎 {en ? "Source Evidence" : "Bằng chứng gốc"}
+              </p>
               <button
                 type="button"
                 onClick={() => setActiveEvidence(null)}
                 className="rounded-full bg-canvas px-3 py-1 text-[12px] font-semibold text-muted"
               >
-                Đóng
+                {en ? "Close" : "Đóng"}
               </button>
             </div>
             <div className="rounded-[14px] border border-hairline bg-blush-50 p-3 text-[13px] font-medium text-ink">
@@ -1164,10 +1226,12 @@ function ChatContent({ persona }: { persona: Persona }) {
             <div className="mb-3 flex items-center justify-between gap-2">
               <div>
                 <p className="text-[16px] font-bold text-ink">
-                  💬 Các phiên trò chuyện ({sessions.length})
+                  💬 {en ? "Conversations" : "Các phiên trò chuyện"} ({sessions.length})
                 </p>
                 <p className="text-[11px] text-muted">
-                  Chọn để tiếp tục, sửa tên hoặc xóa phiên cũ
+                  {en
+                    ? "Select to resume, rename, or delete a chat"
+                    : "Chọn để tiếp tục, sửa tên hoặc xóa phiên cũ"}
                 </p>
               </div>
               <button

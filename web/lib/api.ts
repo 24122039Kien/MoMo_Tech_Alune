@@ -1,3 +1,4 @@
+import { getActiveDisplayPrefs } from "@/lib/settings";
 import type { components } from "./types.gen";
 
 // Type lấy từ types.gen.ts (sinh tự động từ OpenAPI của backend: `npm run gen:types`).
@@ -366,7 +367,11 @@ export function sendChat(
 ): Promise<ChatResponse> {
   return apiPost<ChatResponse>(
     "/api/chat",
-    { message, conversation_id: conversationId ?? null },
+    {
+      message,
+      conversation_id: conversationId ?? null,
+      language: getActiveDisplayPrefs().language,
+    },
     userId,
   );
 }

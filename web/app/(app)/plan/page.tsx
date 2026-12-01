@@ -14,6 +14,7 @@ import {
 } from "@/lib/api";
 import { loadTransactions } from "@/lib/data";
 import { formatVND } from "@/lib/format";
+import { useLanguage } from "@/lib/i18n";
 import { evaluateSavingsAndAllocation } from "@/lib/insights";
 import {
   EXPENSE_CATEGORY_OPTIONS,
@@ -41,6 +42,7 @@ function PlanContent() {
   const session = usePersona();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const en = useLanguage() === "en";
   const tabParam = searchParams.get("tab");
   const resolvedMode: Mode =
     tabParam === "optimize"
@@ -227,18 +229,20 @@ function PlanContent() {
   return (
     <div className="flex-1 overflow-y-auto bg-canvas px-4 pb-8 pt-6">
       <h1 className="font-display text-[22px] font-bold text-ink">
-        Ngân sách & An toàn
+        {en ? "Budget & Safety" : "Ngân sách & An toàn"}
       </h1>
       <p className="mt-1 text-[13px] text-muted">
-        Lập kế hoạch mua, tối ưu phân bổ thu nhập và kiểm tra tin nhắn lừa đảo.
+        {en
+          ? "Plan purchases, optimize income allocation, and scan suspicious messages."
+          : "Lập kế hoạch mua, tối ưu phân bổ thu nhập và kiểm tra tin nhắn lừa đảo."}
       </p>
 
       {/* 3 Mode Switch */}
       <div className="mt-4 grid grid-cols-3 gap-1 rounded-full border border-hairline bg-white p-1">
         {(
           [
-            ["plan", "Kế hoạch mua"],
-            ["optimize", "Tối ưu ngân sách"],
+            ["plan", en ? "Buy Plan" : "Kế hoạch mua"],
+            ["optimize", en ? "Optimize" : "Tối ưu ngân sách"],
             ["scam", "Scam Guard"],
           ] as const
         ).map(([m, label]) => (
@@ -263,20 +267,20 @@ function PlanContent() {
           >
             <div>
               <label className="mb-1 block text-[12px] font-medium text-ink">
-                Món muốn mua
+                {en ? "Item to buy" : "Món muốn mua"}
               </label>
               <input
                 type="text"
                 value={item}
                 onChange={(e) => setItem(e.target.value)}
-                placeholder="Ví dụ: Tai nghe, Laptop..."
+                placeholder={en ? "e.g. Headphones, Laptop..." : "Ví dụ: Tai nghe, Laptop..."}
                 className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
               />
             </div>
 
             <div>
               <label className="mb-1 block text-[12px] font-medium text-ink">
-                Giá tiền (VND)
+                {en ? "Price (VND)" : "Giá tiền (VND)"}
               </label>
               <input
                 type="number"
@@ -284,15 +288,15 @@ function PlanContent() {
                 step={1}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder="Nhập bất kỳ mức giá nào (vd: 1850000)"
+                placeholder={en ? "Enter any amount (e.g. 1850000)" : "Nhập bất kỳ mức giá nào (vd: 1850000)"}
                 className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
               />
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {[
                   { label: "500k", val: "500000" },
-                  { label: "1,8 triệu", val: "1800000" },
-                  { label: "5 triệu", val: "5000000" },
-                  { label: "15 triệu", val: "15000000" },
+                  { label: en ? "1.8M" : "1,8 triệu", val: "1800000" },
+                  { label: en ? "5M" : "5 triệu", val: "5000000" },
+                  { label: en ? "15M" : "15 triệu", val: "15000000" },
                 ].map((preset) => (
                   <button
                     key={preset.val}
@@ -311,7 +315,13 @@ function PlanContent() {
               disabled={planLoading}
               className="mt-1 inline-flex h-11 w-full items-center justify-center rounded-full bg-rose text-[14px] font-semibold text-white disabled:opacity-60"
             >
-              {planLoading ? "Đang phân tích..." : "Phân tích phương án"}
+              {planLoading
+                ? en
+                  ? "Analyzing..."
+                  : "Đang phân tích..."
+                : en
+                  ? "Analyze Purchase Plan"
+                  : "Phân tích phương án"}
             </button>
           </form>
 

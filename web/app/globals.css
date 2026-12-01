@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@theme inline {
+@theme {
   /* Nền và vùng */
   --color-canvas: #fff8f9;
   --color-blush-50: #fdebef;
@@ -61,6 +61,61 @@
 
 html {
   color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+  /* Dark Rose Color Palette */
+  --color-canvas: #171319;
+  --color-blush-50: #2b222d;
+  --color-blush-100: #171319;
+  --color-blush-200: #71334f;
+  --color-rose: #d94b83;
+  --color-rose-deep: #f08cb4;
+  --color-ink: #f5edf2;
+  --color-body: #e8dce3;
+  --color-muted: #b8aab5;
+  --color-hairline: #403440;
+  --color-hairline-strong: #524252;
+  --color-plum: #211b23;
+  --color-plum-elevated: #2b222d;
+  --color-success: #5cd491;
+  --color-success-soft: #1a3327;
+  --color-warning: #f5c451;
+  --color-warning-soft: #362815;
+  --color-danger: #ff7a8f;
+  --color-brand: #d94b83;
+  --color-brand-strong: #f08cb4;
+  --color-brand-pale: #71334f;
+  --color-canvas-soft: #171319;
+  --color-line: #403440;
+  --color-mute: #b8aab5;
+}
+
+html.dark body {
+  background: #171319;
+  color: #f5edf2;
+}
+
+html.dark .bg-white {
+  background-color: #211b23 !important;
+}
+
+html.dark .bg-rose-tint {
+  background-color: #71334f !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #2b222d;
+  border-color: #403440;
+  color: #f5edf2;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #b8aab5;
 }
 
 body {

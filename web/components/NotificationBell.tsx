@@ -12,15 +12,20 @@ import {
   NOTIFY_EVENT,
   type AppNotification,
 } from "@/lib/actions";
+import { formatTimeInTimezone } from "@/lib/format";
 import { usePersona } from "@/lib/session";
+import {
+  DEFAULT_APP_SETTINGS,
+  loadAppSettings,
+  SETTINGS_EVENT,
+} from "@/lib/settings";
+
+function maskAmounts(text: string): string {
+  return text.replace(/[\d.,]+\s?(?:đ|VND|\$|€)/gi, "••••••");
+}
 
 function formatTime(iso: string): string {
-  try {
-    const d = new Date(iso);
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  } catch {
-    return "";
-  }
+  return formatTimeInTimezone(iso);
 }
 
 /**
@@ -38,15 +43,30 @@ export function NotificationBell() {
   useEffect(() => {
     const onNotify = () => setTick((t) => t + 1);
     window.addEventListener(NOTIFY_EVENT, onNotify);
+    window.addEventListener(SETTINGS_EVENT, onNotify);
     window.addEventListener("storage", onNotify);
     return () => {
       window.removeEventListener(NOTIFY_EVENT, onNotify);
+      window.removeEventListener(SETTINGS_EVENT, onNotify);
       window.removeEventListener("storage", onNotify);
     };
   }, []);
 
   void tick;
-  const notifications = userId ? loadOverlay(userId).notifications : [];
+  const appSettings = userId ? loadAppSettings(userId) : DEFAULT_APP_SETTINGS;
+  const hideAmt = appSettings.display.hideAmountInNotifications;
+  const isEn = appSettings.general.language === "en";
+  const showText = (s: string) => (hideAmt ? maskAmounts(s) : s);
+  const rawNotifications = userId ? loadOverlay(userId).notifications : [];
+  const notifications = rawNotifications.filter((n) => {
+    const hay = `${n.title} ${n.detail}`.toLowerCase();
+    if (!appSettings.notifications.billDue && hay.includes("hóa đơn")) return false;
+    if (!appSettings.notifications.goalReminder && (hay.includes("heo đất") || hay.includes("mục tiêu") || hay.includes("nhắc"))) return false;
+    if (!appSettings.notifications.budgetExceeded && hay.includes("ngân sách")) return false;
+    if (!appSettings.notifications.anomalyAlert && hay.includes("bất thường")) return false;
+    if (!appSettings.notifications.newTransaction && (hay.includes("chuyển") || hay.includes("giao dịch") || hay.includes("chi tiêu"))) return false;
+    return true;
+  });
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   function handleOpenItem(item: AppNotification) {
@@ -114,10 +134,11 @@ export function NotificationBell() {
             <div className="mb-3 flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-[18px] font-bold text-ink">
-                  🔔 Thông báo
+                  🔔 {isEn ? "Notifications" : "Thông báo"}
                 </h2>
                 <p className="text-[11px] text-muted">
-                  Biến động số dư & lịch nhắc nhở
+                  {isEn ? "Active hours" : "Khung giờ nhận"}: {appSettings.notifications.quietStart}–{appSettings.notifications.quietEnd}
+                  {hideAmt ? (isEn ? " · Amounts hidden" : " · Đang ẩn số tiền") : ""}
                 </p>
               </div>
               <button
@@ -128,7 +149,7 @@ export function NotificationBell() {
                 }}
                 className="rounded-full bg-canvas px-3 py-1.5 text-[12px] font-semibold text-muted"
               >
-                Đóng
+                {isEn ? "Close" : "Đóng"}
               </button>
             </div>
 
@@ -151,10 +172,10 @@ export function NotificationBell() {
                     </span>
                   </div>
                   <p className="mt-2 text-[15px] font-bold text-ink">
-                    {selected.title}
+                    {showText(selected.title)}
                   </p>
                   <p className="mt-2 text-[13px] leading-relaxed text-body">
-                    {selected.detail}
+                    {showText(selected.detail)}
                   </p>
                 </div>
               </div>
@@ -206,14 +227,14 @@ export function NotificationBell() {
                             <div className="min-w-0 flex-1">
                               <div className="flex items-baseline justify-between gap-2">
                                 <p className="truncate text-[13px] font-semibold text-ink">
-                                  {n.title}
+                                  {showText(n.title)}
                                 </p>
                                 <span className="shrink-0 text-[10px] text-muted">
                                   {formatTime(n.createdAt)}
                                 </span>
                               </div>
                               <p className="mt-0.5 line-clamp-2 text-[12px] text-muted">
-                                {n.detail}
+                                {showText(n.detail)}
                               </p>
                             </div>
                           </button>

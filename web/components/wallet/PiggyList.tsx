@@ -15,10 +15,13 @@ export function PiggyList({ piggybanks }: { piggybanks: Piggybank[] }) {
       ) : (
         <ul className="flex flex-col gap-3">
           {piggybanks.map((piggy) => {
-            const percent = Math.min(
-              100,
-              Math.round((piggy.saved_amount / piggy.goal_amount) * 100),
-            );
+            const reached = piggy.saved_amount >= piggy.goal_amount;
+            const percent = reached
+              ? 100
+              : Math.min(
+                  99,
+                  Math.floor((piggy.saved_amount / Math.max(piggy.goal_amount, 1)) * 100),
+                );
             return (
               <li
                 key={piggy.piggy_id}
