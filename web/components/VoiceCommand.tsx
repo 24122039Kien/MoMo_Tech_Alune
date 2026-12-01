@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { VoiceBox } from "@/components/VoiceBox";
 import { parseVoice, type VoiceContact, type VoiceDraft } from "@/lib/api";
+import { useLanguage } from "@/lib/i18n";
 import { useVoice } from "@/lib/useVoice";
 
 interface Props {
@@ -13,6 +14,7 @@ interface Props {
 }
 
 export function VoiceCommand({ userId, onDraft }: Props) {
+  const en = useLanguage() === "en";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<VoiceDraft | null>(null);
@@ -57,11 +59,19 @@ export function VoiceCommand({ userId, onDraft }: Props) {
   return (
     <VoiceBox
       voice={voice}
-      title="Nói để chuyển tiền"
-      example="Ví dụ: “Chuyển cho Khoa 150 nghìn tiền sách”"
-      placeholder="Hoặc gõ câu lệnh ở đây"
-      submitLabel="Điền form"
-      footer="Giọng nói chỉ điền form, không tự chuyển tiền."
+      title={en ? "Speak to transfer money" : "Nói để chuyển tiền"}
+      example={
+        en
+          ? 'Example: "Transfer 150k to Khoa for books"'
+          : "Ví dụ: “Chuyển cho Khoa 150 nghìn tiền sách”"
+      }
+      placeholder={en ? "Or type a transfer command here" : "Hoặc gõ câu lệnh ở đây"}
+      submitLabel={en ? "Fill form" : "Điền form"}
+      footer={
+        en
+          ? "Voice only fills the form — never transfers automatically."
+          : "Giọng nói chỉ điền form, không tự chuyển tiền."
+      }
       busy={busy}
       error={error}
       onTyped={(text) => void understand(text)}

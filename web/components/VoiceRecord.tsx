@@ -4,8 +4,9 @@ import { useState } from "react";
 
 import { VoiceBox } from "@/components/VoiceBox";
 import { parseVoiceRecord, type VoiceRecordDraft } from "@/lib/api";
-import { CATEGORY_LABEL } from "@/lib/categories";
+import { getCategoryLabel } from "@/lib/categories";
 import { formatVND } from "@/lib/format";
+import { useLanguage } from "@/lib/i18n";
 import { saveRecord } from "@/lib/records";
 import type { Category } from "@/lib/types";
 import { useVoice } from "@/lib/useVoice";
@@ -17,6 +18,7 @@ interface Props {
 
 /** Nói để ghi thu chi hoặc chia tiền nhóm. Chỉ lưu sau khi người dùng bấm Lưu. */
 export function VoiceRecord({ userId, onSaved }: Props) {
+  const en = useLanguage() === "en";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<VoiceRecordDraft | null>(null);
@@ -76,11 +78,19 @@ export function VoiceRecord({ userId, onSaved }: Props) {
     <div className="mx-5">
       <VoiceBox
         voice={voice}
-        title="Nói để ghi thu chi"
-        example="Ví dụ: “Ăn trưa 35 nghìn”, “Mẹ gửi 2 triệu”, “Chia 300 nghìn cho 4 người”"
-        placeholder="Hoặc gõ khoản cần ghi"
-        submitLabel="Đọc"
-        footer="Chỉ ghi chép sau khi bạn bấm Lưu, không chuyển tiền cho ai."
+        title={en ? "Speak to log income/expense" : "Nói để ghi thu chi"}
+        example={
+          en
+            ? 'Examples: "Lunch 35k", "Mom sent 2M", "Split 300k for 4 people"'
+            : "Ví dụ: “Ăn trưa 35 nghìn”, “Mẹ gửi 2 triệu”, “Chia 300 nghìn cho 4 người”"
+        }
+        placeholder={en ? "Or type an expense/income here" : "Hoặc gõ khoản cần ghi"}
+        submitLabel={en ? "Parse" : "Đọc"}
+        footer={
+          en
+            ? "Only saved after you tap Save — never transfers money."
+            : "Chỉ ghi chép sau khi bạn bấm Lưu, không chuyển tiền cho ai."
+        }
         busy={busy}
         error={error}
         onTyped={(text) => void understand(text)}
@@ -109,8 +119,8 @@ export function VoiceRecord({ userId, onSaved }: Props) {
             {ready ? (
               <>
                 <p className="mt-2 text-[12px] text-muted">
-                  {CATEGORY_LABEL[(draft.category ?? "other") as Category]}
-                  {draft.date ? ` · ngày ${draft.date.split("-").reverse().join("/")}` : ""}
+                  {getCategoryLabel((draft.category ?? "other") as Category, en ? "en" : "vi")}
+                  {draft.date ? ` · ${en ? "date" : "ngày"} ${draft.date.split("-").reverse().join("/")}` : ""}
                 </p>
                 <label className="mt-1 flex items-center gap-1.5 text-[12px]">
                   <input
@@ -119,7 +129,9 @@ export function VoiceRecord({ userId, onSaved }: Props) {
                     onChange={(e) => setFromWallet(e.target.checked)}
                     className="accent-rose"
                   />
-                  Tính vào số dư ví (bỏ chọn nếu là tiền mặt)
+                  {en
+                    ? "Apply to wallet balance (uncheck for cash)"
+                    : "Tính vào số dư ví (bỏ chọn nếu là tiền mặt)"}
                 </label>
                 <div className="mt-2 flex gap-2">
                   <button
@@ -128,14 +140,14 @@ export function VoiceRecord({ userId, onSaved }: Props) {
                     disabled={busy}
                     className="h-9 flex-1 rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
                   >
-                    Lưu {formatVND(draft.amount!)}
+                    {en ? "Save" : "Lưu"} {formatVND(draft.amount!)}
                   </button>
                   <button
                     type="button"
                     onClick={() => setDraft(null)}
                     className="h-9 rounded-full border border-hairline-strong bg-white px-4 text-[13px] font-semibold text-ink"
                   >
-                    Bỏ
+                    {en ? "Discard" : "Bỏ"}
                   </button>
                 </div>
               </>
