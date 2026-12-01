@@ -48,6 +48,7 @@ class TurnState:
     # the words only. Numbers still come from the tools.
     history: list[dict[str, str]] = field(default_factory=list)
     user_name: str | None = None
+    language: Literal["vi", "en"] = "vi"
     route: Route | None = None
     results: ToolResults = field(default_factory=ToolResults)
     findings: list[Finding] = field(default_factory=list)

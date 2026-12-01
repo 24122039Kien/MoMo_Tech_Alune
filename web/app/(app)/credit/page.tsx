@@ -13,16 +13,23 @@ import {
   type EvidenceItem,
 } from "@/lib/api";
 import { loadTransactions } from "@/lib/data";
+import { t, useLanguage } from "@/lib/i18n";
 import { usePersona } from "@/lib/session";
 import type { Category, Transaction } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 
+import { serverText } from "@/lib/serverText";
 // Khớp với quy tắc xét bậc ở backend (alune/ml/scoring/credit.py và alune/ml/toolbox.py).
 const TIER_STEPS = ["T0", "T1", "T2"] as const;
-const T1_RULES =
-  "có thu nhập ít nhất 5/6 tháng, tối đa 1 tháng chi nhiều hơn thu, tối đa 1 hóa đơn trễ hạn " +
-  "và khả năng trả đúng hạn ước tính từ khoảng 78% trở lên";
-const T2_RULE = "trả đúng hạn 3 kỳ trả góp đầu tiên trên Alune";
+const t1Rules = () =>
+  t(
+    "có thu nhập ít nhất 5/6 tháng, tối đa 1 tháng chi nhiều hơn thu, tối đa 1 hóa đơn trễ hạn " +
+      "và khả năng trả đúng hạn ước tính từ khoảng 78% trở lên",
+    "income in at least 5 of 6 months, at most 1 month spending more than income, at most 1 late " +
+      "bill, and an estimated on-time repayment chance of about 78% or more",
+  );
+const t2Rule = () =>
+  t("trả đúng hạn 3 kỳ trả góp đầu tiên trên Alune", "pay your first 3 installments on Alune on time");
 
 interface FactorGuidance {
   where: string;
@@ -31,75 +38,127 @@ interface FactorGuidance {
   cta: string;
 }
 
+// Yếu tố từ lịch sử trả hóa đơn của model (n_late_months, recent_late, late_trend, pay_ratio_*,
+// n_full_pay, n_no_pay) và cổng late_bills_6m
+const BILL_FEATURE = /bill|late|pay_ratio|full_pay|no_pay/;
+
 function guidanceForFactor(f: CreditFactor): FactorGuidance {
   const key = f.feature.toLowerCase();
-  if (key.includes("late_bill") || key.includes("bill")) {
+  const bad = f.direction === "-";
+  if (BILL_FEATURE.test(key)) {
     return {
-      where:
-        f.direction === "-"
-          ? "Phát hiện hóa đơn điện/nước/điện thoại thanh toán trễ hạn trong 6 tháng gần đây."
-          : "Bạn luôn thanh toán các hóa đơn định kỳ đúng hạn trong 6 tháng qua.",
-      action:
-        f.direction === "-"
-          ? "Bật lịch nhắc thanh toán hóa đơn trước hạn 2–3 ngày và giữ sẵn khoản dự phòng trong ví."
-          : "Tiếp tục duy trì thanh toán hóa đơn đúng hạn để giữ vững điểm tín dụng.",
+      where: bad
+        ? t(
+            "Có hóa đơn điện/nước/điện thoại trả trễ hoặc chưa trả đủ trong 6 tháng gần đây.",
+            "Some utility or phone bills were paid late or not in full in the last 6 months.",
+          )
+        : t(
+            "Bạn thanh toán các hóa đơn định kỳ đúng hạn và đủ trong 6 tháng qua.",
+            "You paid your regular bills on time and in full over the last 6 months.",
+          ),
+      action: bad
+        ? t(
+            "Bật lịch nhắc thanh toán hóa đơn trước hạn 2–3 ngày và giữ sẵn khoản dự phòng trong ví.",
+            "Set a bill reminder 2–3 days before the due date and keep a buffer in your wallet.",
+          )
+        : t(
+            "Tiếp tục trả hóa đơn đúng hạn để giữ bậc hiện tại.",
+            "Keep paying bills on time to keep your current tier.",
+          ),
       href: "/goal",
-      cta: "Đặt lịch nhắc hóa đơn",
+      cta: t("Đặt lịch nhắc hóa đơn", "Set a bill reminder"),
     };
   }
   if (key.includes("negative") || key.includes("cashflow")) {
     return {
-      where:
-        f.direction === "-"
-          ? "Có tháng tổng chi tiêu vượt quá tổng thu nhập, khiến dòng tiền bị âm."
-          : "Dòng tiền thu – chi hàng tháng ổn định, luôn có khoản dư cuối tháng.",
-      action:
-        f.direction === "-"
-          ? "Rà soát các khoản chi lớn trong tháng âm tiền và đặt hạn mức chi tiêu theo danh mục."
-          : "Duy trì chi tiêu dưới 80% thu nhập để tiếp tục tích lũy điểm lên bậc.",
+      where: bad
+        ? t(
+            "Có tháng tổng chi tiêu vượt quá tổng thu nhập, khiến dòng tiền bị âm.",
+            "In some months you spent more than you earned, so your cash flow went negative.",
+          )
+        : t(
+            "Dòng tiền thu – chi hàng tháng ổn định, luôn có khoản dư cuối tháng.",
+            "Your monthly cash flow is stable, with money left at the end of each month.",
+          ),
+      action: bad
+        ? t(
+            "Rà soát các khoản chi lớn trong tháng âm tiền và đặt hạn mức chi tiêu theo danh mục.",
+            "Review the big expenses of the negative months and set category budgets.",
+          )
+        : t(
+            "Giữ chi tiêu thấp hơn thu nhập mỗi tháng: đây là một điều kiện để giữ bậc.",
+            "Keep spending below income every month: it is one of the tier conditions.",
+          ),
       href: "/analytics",
-      cta: "Xem biểu đồ thu – chi",
+      cta: t("Xem biểu đồ thu – chi", "See income & spending charts"),
     };
   }
   if (key.includes("impulse") || key.includes("shopping") || key.includes("spend")) {
     return {
-      where:
-        f.direction === "-"
-          ? "Tỷ lệ chi tiêu mua sắm / giải trí không thiết yếu đang vượt ngưỡng an toàn (> 20%)."
-          : "Tỷ lệ chi tiêu bốc đồng được kiểm soát tốt dưới ngưỡng an toàn.",
-      action:
-        f.direction === "-"
-          ? "Áp dụng quy tắc chờ 48 giờ trước khi mua sắm và đặt ngân sách cố định cho nhóm Mong muốn."
-          : "Tiếp tục giữ kỷ luật chi tiêu hiện tại.",
+      where: bad
+        ? t(
+            "Tỷ lệ chi tiêu mua sắm / giải trí không thiết yếu đang vượt ngưỡng an toàn (> 20%).",
+            "Non-essential shopping and entertainment is above the safe share (> 20%).",
+          )
+        : t(
+            "Tỷ lệ chi tiêu bốc đồng được kiểm soát tốt dưới ngưỡng an toàn.",
+            "Impulse spending is well below the safe share.",
+          ),
+      action: bad
+        ? t(
+            "Áp dụng quy tắc chờ 48 giờ trước khi mua sắm và đặt ngân sách cố định cho nhóm Mong muốn.",
+            "Wait 48 hours before non-essential purchases and set a fixed budget for wants.",
+          )
+        : t("Tiếp tục giữ kỷ luật chi tiêu hiện tại.", "Keep up your current spending discipline."),
       href: "/plan?tab=optimize",
-      cta: "Tối ưu ngân sách",
+      cta: t("Tối ưu ngân sách", "Optimize budget"),
     };
   }
   if (key.includes("piggy") || key.includes("save")) {
     return {
-      where:
-        f.direction === "-"
-          ? "Tần suất nạp heo đất tiết kiệm còn thưa, chưa tạo được quỹ dự phòng đều đặn."
-          : "Thói quen nạp heo đất đều đặn giúp tăng độ tin cậy tài chính rõ rệt.",
-      action:
-        f.direction === "-"
-          ? "Nạp heo đất đều 50.000đ – 100.000đ mỗi tuần ngay khi có thu nhập."
-          : "Duy trì nạp heo đất hàng tuần để sớm chạm mốc bậc tiếp theo.",
+      where: bad
+        ? t(
+            "Tần suất nạp heo đất tiết kiệm còn thưa, chưa tạo được quỹ dự phòng đều đặn.",
+            "Piggy bank deposits are rare, so there is no steady emergency fund yet.",
+          )
+        : t(
+            "Bạn nạp heo đất đều đặn, có quỹ dự phòng khi cần.",
+            "You save in your piggy bank regularly and have an emergency fund.",
+          ),
+      action: bad
+        ? t(
+            "Nạp heo đất đều 50.000đ – 100.000đ mỗi tuần ngay khi có thu nhập.",
+            "Save 50,000đ – 100,000đ in your piggy bank every week as soon as you get paid.",
+          )
+        : t(
+            "Duy trì nạp heo đất hàng tuần để luôn có quỹ dự phòng.",
+            "Keep saving weekly so you always have an emergency fund.",
+          ),
       href: "/goal",
-      cta: "Mở Heo đất ngay",
+      cta: t("Mở Heo đất ngay", "Open piggy banks"),
     };
   }
   return {
-    where:
-      f.direction === "-"
-        ? "Thu nhập hàng tháng còn biến động hoặc chưa đều trong 6 tháng gần đây."
-        : "Nguồn thu nhập đều đặn trong 6 tháng qua là nền tảng tốt cho hạn mức trả góp.",
-    action:
-      f.direction === "-"
-        ? "Ghi nhận đầy đủ các khoản thu nhập (làm thêm, gia đình gửi) vào ví và giữ quỹ dự phòng."
-        : "Tiếp tục ghi nhận thu nhập đều qua ví để hệ thống cập nhật điểm chính xác.",
+    where: bad
+      ? t(
+          "Thu nhập hàng tháng còn biến động hoặc chưa đều trong 6 tháng gần đây.",
+          "Your monthly income was irregular in the last 6 months.",
+        )
+      : t(
+          "Nguồn thu nhập đều đặn trong 6 tháng qua là nền tảng tốt cho hạn mức trả góp.",
+          "Steady income over the last 6 months is a good base for an installment limit.",
+        ),
+    action: bad
+      ? t(
+          "Ghi nhận đầy đủ các khoản thu nhập (làm thêm, gia đình gửi) vào ví và giữ quỹ dự phòng.",
+          "Record all your income (part-time work, money from family) and keep an emergency fund.",
+        )
+      : t(
+          "Tiếp tục ghi nhận thu nhập đều qua ví để hệ thống cập nhật điểm chính xác.",
+          "Keep recording your income in the wallet so your score stays accurate.",
+        ),
     href: "/transactions",
-    cta: "Xem lịch sử giao dịch",
+    cta: t("Xem lịch sử giao dịch", "See transaction history"),
   };
 }
 
@@ -131,6 +190,7 @@ function relatedTransactionsForFactor(
 }
 
 export default function CreditPage() {
+  const en = useLanguage() === "en";
   const session = usePersona();
   const router = useRouter();
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -163,10 +223,10 @@ export default function CreditPage() {
           href="/wallet"
           className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3.5 text-[13px] font-medium text-ink"
         >
-          ← Tổng quan
+          {en ? "← Overview" : "← Tổng quan"}
         </Link>
         <h1 className="font-display text-[20px] font-bold text-ink">
-          Sẵn sàng tín dụng
+          {en ? "Credit Readiness" : "Sẵn sàng tín dụng"}
         </h1>
       </div>
 
@@ -176,7 +236,7 @@ export default function CreditPage() {
           <SkeletonBlock className="h-48" />
         </div>
       ) : readiness.status === "error" ? (
-        <ErrorNote message="Không kết nối được backend tín dụng. Hãy đảm bảo FastAPI đang chạy." />
+        <ErrorNote message={t("Không kết nối được backend tín dụng. Hãy đảm bảo FastAPI đang chạy.", "Could not reach the credit service. Make sure the backend is running.")} />
       ) : (
         <div className="flex flex-col gap-4">
           {/* Tier Summary + Progress bar */}
@@ -188,39 +248,39 @@ export default function CreditPage() {
             const tierIdx = TIER_STEPS.indexOf(credit.tier);
             const nextTierMsg =
               credit.tier === "T0"
-                ? `Để lên T1 (trả góp đến 3 triệu): ${T1_RULES}.`
+                ? t(`Để lên T1 (trả góp đến 3 triệu): ${t1Rules()}.`, `To reach T1 (installments up to 3 million): ${t1Rules()}.`)
                 : credit.tier === "T1"
-                  ? `Để lên T2 (trả góp đến 8 triệu, 3 hoặc 6 kỳ): ${T2_RULE}.`
+                  ? t(`Để lên T2 (trả góp đến 8 triệu, 3 hoặc 6 kỳ): ${t2Rule()}.`, `To reach T2 (up to 8 million, 3 or 6 months): ${t2Rule()}.`)
                   : "Bạn đang ở bậc cao nhất (T2). Duy trì thói quen tốt để không bị hạ bậc.";
             return (
               <section className="rounded-[20px] border border-hairline bg-white p-5 shadow-sm">
                 <div className="flex items-center justify-between">
-                  <p className="text-[13px] text-muted">Bậc hiện tại của bạn</p>
+                  <p className="text-[13px] text-muted">{t("Bậc hiện tại của bạn", "Your current tier")}</p>
                   <Badge tone={credit.tier === "T0" ? "warning" : "success"}>
-                    Bậc {credit.tier}
+                    {t("Bậc", "Tier")} {credit.tier}
                   </Badge>
                 </div>
                 <p className="mt-1 font-display text-[36px] font-bold text-ink">
                   {credit.scorecard_points}{" "}
-                  <span className="text-[14px] font-normal text-muted">điểm</span>
+                  <span className="text-[14px] font-normal text-muted">{t("điểm", "points")}</span>
                 </p>
                 <p className="mt-1 text-[12px] text-muted">
-                  Khả năng trả đúng hạn:{" "}
+                  {t("Khả năng trả đúng hạn:", "Chance of paying on time:")}{" "}
                   <span className="font-semibold text-success">{onTimePct}%</span>
                 </p>
                 <p className="mt-0.5 text-[11px] text-muted">
-                  Điểm chỉ để tham khảo. Bậc được xét theo các điều kiện bên dưới.
+                  {t("Điểm chỉ để tham khảo. Bậc được xét theo các điều kiện bên dưới.", "The score is for reference only. Tiers follow the conditions below.")}
                 </p>
 
                 {/* Thước đo bậc T0 -> T1 -> T2 */}
                 <div className="mt-3">
                   <div className="mb-1 grid grid-cols-3 text-[10px] font-semibold text-muted">
-                    <span className={credit.tier === "T0" ? "text-rose-deep" : ""}>T0 · chưa mở</span>
+                    <span className={credit.tier === "T0" ? "text-rose-deep" : ""}>{t("T0 · chưa mở", "T0 · not open")}</span>
                     <span className={`text-center ${credit.tier === "T1" ? "text-rose-deep" : ""}`}>
-                      T1 · đến 3 triệu
+                      {t("T1 · đến 3 triệu", "T1 · up to 3 million")}
                     </span>
                     <span className={`text-right ${credit.tier === "T2" ? "text-success" : ""}`}>
-                      T2 · đến 8 triệu
+                      {t("T2 · đến 8 triệu", "T2 · up to 8 million")}
                     </span>
                   </div>
                   <div className="grid h-2.5 w-full grid-cols-3 gap-1">
@@ -242,50 +302,52 @@ export default function CreditPage() {
           {/* Khi nào lên / xuống bậc T0, T1, T2 */}
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <h2 className="mb-2.5 text-[14px] font-bold text-ink">
-              Khi nào lên hoặc xuống bậc T0 · T1 · T2?
+              {t("Khi nào lên hoặc xuống bậc T0 · T1 · T2?", "When do you move between T0 · T1 · T2?")}
             </h2>
             <div className="grid grid-cols-1 gap-2.5 text-[12px]">
               <div className="rounded-[14px] border border-success/30 bg-success-soft/35 p-3">
-                <p className="font-bold text-success">📈 Điều kiện giúp LÊN bậc</p>
+                <p className="font-bold text-success">{t("📈 Điều kiện giúp LÊN bậc", "📈 What moves you UP")}</p>
                 <ul className="mt-1.5 flex flex-col gap-1 text-body">
-                  <li>• <strong className="text-ink">Lên T1</strong>, cần đủ cả 4 điều kiện:</li>
-                  <li className="pl-3">– Có thu nhập ít nhất 5 trong 6 tháng gần nhất.</li>
-                  <li className="pl-3">– Tối đa 1 tháng chi nhiều hơn thu.</li>
-                  <li className="pl-3">– Tối đa 1 hóa đơn trễ hạn trong 6 tháng.</li>
-                  <li className="pl-3">– Mô hình ước tính khả năng trả đúng hạn từ khoảng 78% trở lên.</li>
-                  <li>• <strong className="text-ink">Lên T2</strong>: {T2_RULE}.</li>
+                  <li>• <strong className="text-ink">{t("Lên T1", "Reach T1")}</strong>{t(", cần đủ cả 4 điều kiện:", ", all 4 conditions needed:")}</li>
+                  <li className="pl-3">– {t("Có thu nhập ít nhất 5 trong 6 tháng gần nhất.", "Income in at least 5 of the last 6 months.")}</li>
+                  <li className="pl-3">– {t("Tối đa 1 tháng chi nhiều hơn thu.", "At most 1 month spending more than income.")}</li>
+                  <li className="pl-3">– {t("Tối đa 1 hóa đơn trễ hạn trong 6 tháng.", "At most 1 late bill in 6 months.")}</li>
+                  <li className="pl-3">– {t("Mô hình ước tính khả năng trả đúng hạn từ khoảng 78% trở lên.", "The model estimates an on-time repayment chance of about 78% or more.")}</li>
+                  <li>• <strong className="text-ink">{t("Lên T2", "Reach T2")}</strong>: {t2Rule()}.</li>
                 </ul>
               </div>
               <div className="rounded-[14px] border border-danger/25 bg-blush-50/70 p-3">
-                <p className="font-bold text-danger">📉 Nguyên nhân khiến bị XUỐNG bậc</p>
+                <p className="font-bold text-danger">{t("📉 Nguyên nhân khiến bị XUỐNG bậc", "📉 What moves you DOWN")}</p>
                 <ul className="mt-1.5 flex flex-col gap-1 text-body">
-                  <li>• Từ 2 hóa đơn trễ hạn trở lên trong 6 tháng.</li>
-                  <li>• Từ 2 tháng chi nhiều hơn thu trở lên.</li>
-                  <li>• Thu nhập gián đoạn: dưới 5 trong 6 tháng có thu nhập.</li>
-                  <li>• Khả năng trả đúng hạn ước tính giảm xuống dưới khoảng 78%.</li>
+                  <li>• {t("Từ 2 hóa đơn trễ hạn trở lên trong 6 tháng.", "2 or more late bills in 6 months.")}</li>
+                  <li>• {t("Từ 2 tháng chi nhiều hơn thu trở lên.", "2 or more months spending more than income.")}</li>
+                  <li>• {t("Thu nhập gián đoạn: dưới 5 trong 6 tháng có thu nhập.", "Irregular income: fewer than 5 of 6 months with income.")}</li>
+                  <li>• {t("Khả năng trả đúng hạn ước tính giảm xuống dưới khoảng 78%.", "Estimated on-time repayment chance falls below about 78%.")}</li>
                 </ul>
                 <p className="mt-1.5 text-[11px] text-muted">
-                  Heo đất và chi tiêu hợp lý không phải điều kiện xét bậc, nhưng giúp bạn có quỹ dự phòng và
-                  tránh tháng chi nhiều hơn thu.
+                  {t(
+                    "Heo đất và chi tiêu hợp lý không phải điều kiện xét bậc, nhưng giúp bạn có quỹ dự phòng và tránh tháng chi nhiều hơn thu.",
+                    "Piggy banks and sensible spending are not tier conditions, but they give you an emergency fund and help avoid months spending more than income.",
+                  )}
                 </p>
               </div>
             </div>
             <details className="mt-2.5">
               <summary className="cursor-pointer select-none text-[12px] font-semibold text-rose-deep">
-                Xem chi tiết quyền lợi từng bậc T0 / T1 / T2
+                {t("Xem chi tiết quyền lợi từng bậc T0 / T1 / T2", "See what each tier T0 / T1 / T2 gives you")}
               </summary>
               <ul className="mt-2 flex flex-col gap-2 text-[12px] leading-relaxed text-body">
                 <li className="rounded-[12px] bg-canvas px-3 py-2">
-                  <strong className="text-ink">Bậc T0 (Chưa mở hạn mức):</strong>{" "}
-                  Nên tích lũy trước và nạp heo đất đều để lên bậc.
+                  <strong className="text-ink">{t("Bậc T0 (Chưa mở hạn mức):", "Tier T0 (no limit yet):")}</strong>{" "}
+                  {t("Nên tích lũy trước và nạp heo đất đều để lên bậc.", "Save first; meet the conditions above to move up.")}
                 </li>
                 <li className="rounded-[12px] bg-canvas px-3 py-2">
-                  <strong className="text-ink">Bậc T1 (Cơ bản · đến 3 triệu):</strong>{" "}
-                  Trả góp tối đa 3 kỳ, khoản trả/tháng ≤ 30% thu nhập thấp nhất.
+                  <strong className="text-ink">{t("Bậc T1 (Cơ bản · đến 3 triệu):", "Tier T1 (Basic · up to 3 million):")}</strong>{" "}
+                  {t("Trả góp tối đa 3 kỳ, khoản trả/tháng ≤ 30% thu nhập thấp nhất.", "Up to 3 installments, monthly payment ≤ 30% of your lowest income.")}
                 </li>
                 <li className="rounded-[12px] bg-canvas px-3 py-2">
-                  <strong className="text-ink">Bậc T2 (Tốt · đến 8 triệu):</strong>{" "}
-                  Mở rộng hạn mức trả góp linh hoạt 3–6 kỳ.
+                  <strong className="text-ink">{t("Bậc T2 (Tốt · đến 8 triệu):", "Tier T2 (Good · up to 8 million):")}</strong>{" "}
+                  {t("Mở rộng hạn mức trả góp linh hoạt 3–6 kỳ.", "A larger limit with flexible 3–6 month installments.")}
                 </li>
               </ul>
             </details>
@@ -295,9 +357,9 @@ export default function CreditPage() {
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="text-[15px] font-bold text-ink">
-                Yếu tố ảnh hưởng
+                {t("Yếu tố ảnh hưởng", "Factors")}
               </h2>
-              <span className="text-[11px] text-muted">Nhấn vào để xem chi tiết</span>
+              <span className="text-[11px] text-muted">{t("Nhấn vào để xem chi tiết", "Tap for details")}</span>
             </div>
             <ul className="flex flex-col gap-2.5">
               {readiness.data.credit.factors.map((f) => {
@@ -345,18 +407,18 @@ export default function CreditPage() {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[13px] font-semibold text-ink">
-                          {f.label_vi}
+                          {serverText(f.label_vi)}
                         </span>
                         <div className="flex items-center gap-1.5">
                           <Badge tone={f.direction === "+" ? "success" : "rose"}>
-                            {f.direction === "+" ? "Điểm cộng" : "Cần cải thiện"}
+                            {f.direction === "+" ? t("Điểm cộng", "Plus") : t("Cần cải thiện", "Needs work")}
                           </Badge>
                           <span className="text-[11px] font-bold text-muted">
                             {isOpen ? "▲" : "▼"}
                           </span>
                         </div>
                       </div>
-                      <p className="mt-1 text-[12px] text-muted">{f.sentence_vi}</p>
+                      <p className="mt-1 text-[12px] text-muted">{serverText(f.sentence_vi)}</p>
                     </button>
 
                     {isOpen ? (
@@ -364,21 +426,21 @@ export default function CreditPage() {
                         {ev ? (
                           <div className="mb-2 rounded-[10px] bg-canvas px-2.5 py-2 text-[11px]">
                             <span className="font-semibold text-ink">
-                              📊 Số liệu ghi nhận:{" "}
+                              {t("📊 Số liệu ghi nhận:", "📊 Recorded data:")}{" "}
                             </span>
-                            <span className="text-body">{ev.label_vi}</span>
+                            <span className="text-body">{serverText(ev.label_vi)}</span>
                           </div>
                         ) : null}
 
                         <p className="text-[12px] font-semibold text-ink">
-                          {f.direction === "-" ? "🔍 Vấn đề nằm ở đâu:" : "✅ Điểm mạnh của bạn:"}
+                          {f.direction === "-" ? t("🔍 Vấn đề nằm ở đâu:", "🔍 Where the problem is:") : t("✅ Điểm mạnh của bạn:", "✅ Your strength:")}
                         </p>
                         <p className="mt-0.5 text-[12px] leading-relaxed text-body">
                           {guide.where}
                         </p>
 
                         <p className="mt-2 text-[12px] font-semibold text-rose-deep">
-                          💡 Cách cải thiện:
+                          {t("💡 Cách cải thiện:", "💡 How to improve:")}
                         </p>
                         <p className="mt-0.5 text-[12px] leading-relaxed text-body">
                           {guide.action}
@@ -387,7 +449,7 @@ export default function CreditPage() {
                         {relTxs.length > 0 ? (
                           <div className="mt-2.5 border-t border-hairline pt-2">
                             <p className="mb-1 text-[11px] font-semibold text-muted">
-                              Giao dịch liên quan ({relTxs.length}):
+                              {t("Giao dịch liên quan", "Related transactions")} ({relTxs.length}):
                             </p>
                             <ul>
                               {relTxs.map((tx) => (
@@ -415,14 +477,14 @@ export default function CreditPage() {
           {readiness.data.what_if.length > 0 ? (
             <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
               <h2 className="mb-3 text-[15px] font-bold text-ink">
-                Lộ trình lên bậc {readiness.data.what_if[0].resulting_tier}
+                {t("Lộ trình lên bậc", "Path to tier")} {readiness.data.what_if[0].resulting_tier}
               </h2>
               {readiness.data.what_if.map((path, idx) => (
                 <div key={idx} className="flex flex-col gap-2">
                   <p className="text-[12px] text-muted">
-                    Dự kiến khoảng{" "}
+                    {t("Dự kiến khoảng", "About")}{" "}
                     <span className="font-semibold text-rose-deep">
-                      {path.weeks_needed} tuần
+                      {path.weeks_needed} {t("tuần", "weeks")}
                     </span>
                     :
                   </p>
@@ -432,7 +494,7 @@ export default function CreditPage() {
                         key={c.feature}
                         className="rounded-[12px] bg-blush-50 px-3.5 py-2.5 text-[13px] text-ink"
                       >
-                        ✓ {c.action_vi}
+                        ✓ {serverText(c.action_vi)}
                       </li>
                     ))}
                   </ul>

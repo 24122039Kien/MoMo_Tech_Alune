@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactElement } from "react";
 
+import { useLanguage } from "@/lib/i18n";
+
 type IconProps = { className?: string };
 
 /** Tổng quan: Ngôi nhà sắc nét */
@@ -110,16 +112,17 @@ function IconAIChat({ className }: IconProps): ReactElement {
 type Tab = {
   href: string;
   label: string;
+  labelEn: string;
   Icon: (p: IconProps) => ReactElement;
   also?: string[];
 };
 
 const TABS: Tab[] = [
-  { href: "/wallet", label: "Tổng quan", Icon: IconHome, also: ["/credit", "/transfer", "/analytics", "/profile"] },
-  { href: "/transactions", label: "Giao dịch", Icon: IconReceipt },
-  { href: "/plan", label: "Ngân sách", Icon: IconBudgetWallet },
-  { href: "/goal", label: "Mục tiêu", Icon: IconPiggyBank, also: ["/piggy"] },
-  { href: "/chat", label: "AI Chat", Icon: IconAIChat },
+  { href: "/wallet", label: "Tổng quan", labelEn: "Overview", Icon: IconHome, also: ["/credit", "/transfer", "/analytics", "/profile"] },
+  { href: "/transactions", label: "Giao dịch", labelEn: "History", Icon: IconReceipt },
+  { href: "/plan", label: "Ngân sách", labelEn: "Budget", Icon: IconBudgetWallet },
+  { href: "/goal", label: "Mục tiêu", labelEn: "Goals", Icon: IconPiggyBank, also: ["/piggy"] },
+  { href: "/chat", label: "AI Chat", labelEn: "AI Chat", Icon: IconAIChat },
 ];
 
 function isActive(pathname: string, tab: Tab): boolean {
@@ -130,6 +133,7 @@ function isActive(pathname: string, tab: Tab): boolean {
 
 export function TabBar() {
   const pathname = usePathname();
+  const lang = useLanguage();
 
   return (
     <nav
@@ -160,7 +164,7 @@ export function TabBar() {
                     active ? "font-bold text-rose-deep" : "font-medium text-ink/70"
                   }`}
                 >
-                  {tab.label}
+                  {lang === "en" ? tab.labelEn : tab.label}
                 </span>
               </Link>
             </li>

@@ -12,15 +12,21 @@ import {
   NOTIFY_EVENT,
   type AppNotification,
 } from "@/lib/actions";
+import { formatTimeInTimezone } from "@/lib/format";
 import { usePersona } from "@/lib/session";
+import {
+  DEFAULT_APP_SETTINGS,
+  loadAppSettings,
+  SETTINGS_EVENT,
+} from "@/lib/settings";
+
+import { t } from "@/lib/i18n";
+function maskAmounts(text: string): string {
+  return text.replace(/[\d.,]+\s?(?:đ|VND|\$|€)/gi, "••••••");
+}
 
 function formatTime(iso: string): string {
-  try {
-    const d = new Date(iso);
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  } catch {
-    return "";
-  }
+  return formatTimeInTimezone(iso);
 }
 
 /**
@@ -38,15 +44,30 @@ export function NotificationBell() {
   useEffect(() => {
     const onNotify = () => setTick((t) => t + 1);
     window.addEventListener(NOTIFY_EVENT, onNotify);
+    window.addEventListener(SETTINGS_EVENT, onNotify);
     window.addEventListener("storage", onNotify);
     return () => {
       window.removeEventListener(NOTIFY_EVENT, onNotify);
+      window.removeEventListener(SETTINGS_EVENT, onNotify);
       window.removeEventListener("storage", onNotify);
     };
   }, []);
 
   void tick;
-  const notifications = userId ? loadOverlay(userId).notifications : [];
+  const appSettings = userId ? loadAppSettings(userId) : DEFAULT_APP_SETTINGS;
+  const hideAmt = appSettings.display.hideAmountInNotifications;
+  const isEn = appSettings.general.language === "en";
+  const showText = (s: string) => (hideAmt ? maskAmounts(s) : s);
+  const rawNotifications = userId ? loadOverlay(userId).notifications : [];
+  const notifications = rawNotifications.filter((n) => {
+    const hay = `${n.title} ${n.detail}`.toLowerCase();
+    if (!appSettings.notifications.billDue && (hay.includes("hóa đơn") || hay.includes("bill"))) return false;
+    if (!appSettings.notifications.goalReminder && (hay.includes("heo đất") || hay.includes("mục tiêu") || hay.includes("nhắc") || hay.includes("piggy") || hay.includes("reminder"))) return false;
+    if (!appSettings.notifications.budgetExceeded && (hay.includes("ngân sách") || hay.includes("budget"))) return false;
+    if (!appSettings.notifications.anomalyAlert && (hay.includes("bất thường") || hay.includes("unusual"))) return false;
+    if (!appSettings.notifications.newTransaction && (hay.includes("chuyển") || hay.includes("giao dịch") || hay.includes("chi tiêu") || hay.includes("sent") || hay.includes("expense") || hay.includes("transaction"))) return false;
+    return true;
+  });
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   function handleOpenItem(item: AppNotification) {
@@ -60,7 +81,7 @@ export function NotificationBell() {
     <>
       <button
         type="button"
-        aria-label={`Thông báo${unreadCount > 0 ? ` (${unreadCount} chưa đọc)` : ""}`}
+        aria-label={`${t("Thông báo", "Notifications")}${unreadCount > 0 ? ` (${unreadCount} ${t("chưa đọc", "unread")})` : ""}`}
         onClick={() => setOpen(true)}
         className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-hairline bg-white text-ink shadow-sm transition-transform active:scale-95"
       >
@@ -100,7 +121,7 @@ export function NotificationBell() {
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Trung tâm thông báo"
+          aria-label={t("Trung tâm thông báo", "Notification center")}
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/40"
           onClick={() => {
             setOpen(false);
@@ -114,10 +135,11 @@ export function NotificationBell() {
             <div className="mb-3 flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-[18px] font-bold text-ink">
-                  🔔 Thông báo
+                  🔔 {isEn ? "Notifications" : "Thông báo"}
                 </h2>
                 <p className="text-[11px] text-muted">
-                  Biến động số dư & lịch nhắc nhở
+                  {isEn ? "Active hours" : "Khung giờ nhận"}: {appSettings.notifications.quietStart}–{appSettings.notifications.quietEnd}
+                  {hideAmt ? (isEn ? " · Amounts hidden" : " · Đang ẩn số tiền") : ""}
                 </p>
               </div>
               <button
@@ -128,7 +150,7 @@ export function NotificationBell() {
                 }}
                 className="rounded-full bg-canvas px-3 py-1.5 text-[12px] font-semibold text-muted"
               >
-                Đóng
+                {isEn ? "Close" : "Đóng"}
               </button>
             </div>
 
@@ -139,22 +161,22 @@ export function NotificationBell() {
                   onClick={() => setSelected(null)}
                   className="self-start text-[12px] font-semibold text-rose-deep"
                 >
-                  ← Quay lại danh sách
+                  {t("← Quay lại danh sách", "← Back to list")}
                 </button>
                 <div className="rounded-[18px] border border-hairline bg-canvas p-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[11px] font-medium text-muted">
-                      Lúc {formatTime(selected.createdAt)}
+                      {t("Lúc", "At")} {formatTime(selected.createdAt)}
                     </span>
                     <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-rose-deep border border-hairline">
-                      Chi tiết thông báo
+                      {t("Chi tiết thông báo", "Notification details")}
                     </span>
                   </div>
                   <p className="mt-2 text-[15px] font-bold text-ink">
-                    {selected.title}
+                    {showText(selected.title)}
                   </p>
                   <p className="mt-2 text-[13px] leading-relaxed text-body">
-                    {selected.detail}
+                    {showText(selected.detail)}
                   </p>
                 </div>
               </div>
@@ -167,14 +189,14 @@ export function NotificationBell() {
                       onClick={() => userId && markAllNotificationsRead(userId)}
                       className="font-semibold text-rose-deep"
                     >
-                      Đánh dấu đã đọc hết
+                      {t("Đánh dấu đã đọc hết", "Mark all as read")}
                     </button>
                     <button
                       type="button"
                       onClick={() => setConfirmClear(true)}
                       className="font-semibold text-danger"
                     >
-                      Xóa tất cả
+                      {t("Xóa tất cả", "Clear all")}
                     </button>
                   </div>
                 ) : null}
@@ -182,8 +204,10 @@ export function NotificationBell() {
                 <div className="flex-1 overflow-y-auto">
                   {notifications.length === 0 ? (
                     <p className="rounded-[16px] border border-hairline bg-canvas p-5 text-center text-[13px] text-muted">
-                      Chưa có thông báo nào. Khi bạn chi tiêu, chuyển tiền, nạp heo đất
-                      hoặc đến giờ nhắc nhở, thông báo sẽ hiện tại đây.
+                      {t(
+                        "Chưa có thông báo nào. Khi bạn chi tiêu, chuyển tiền, nạp heo đất hoặc đến giờ nhắc nhở, thông báo sẽ hiện tại đây.",
+                        "No notifications yet. Spending, transfers, piggy bank deposits and reminders will show up here.",
+                      )}
                     </p>
                   ) : (
                     <ul className="flex flex-col gap-2">
@@ -206,14 +230,14 @@ export function NotificationBell() {
                             <div className="min-w-0 flex-1">
                               <div className="flex items-baseline justify-between gap-2">
                                 <p className="truncate text-[13px] font-semibold text-ink">
-                                  {n.title}
+                                  {showText(n.title)}
                                 </p>
                                 <span className="shrink-0 text-[10px] text-muted">
                                   {formatTime(n.createdAt)}
                                 </span>
                               </div>
                               <p className="mt-0.5 line-clamp-2 text-[12px] text-muted">
-                                {n.detail}
+                                {showText(n.detail)}
                               </p>
                             </div>
                           </button>
@@ -230,9 +254,9 @@ export function NotificationBell() {
 
       <ConfirmDialog
         open={confirmClear}
-        title="Xóa tất cả thông báo?"
-        description="Toàn bộ lịch sử thông báo hiện tại sẽ bị xóa khỏi trung tâm thông báo."
-        confirmLabel="Xóa tất cả"
+        title={t("Xóa tất cả thông báo?", "Clear all notifications?")}
+        description={t("Toàn bộ lịch sử thông báo hiện tại sẽ bị xóa khỏi trung tâm thông báo.", "All current notifications will be removed.")}
+        confirmLabel={t("Xóa tất cả", "Clear all")}
         tone="danger"
         onConfirm={() => {
           if (userId) clearNotifications(userId);
@@ -302,12 +326,12 @@ export function NotificationWatcher() {
         >
           <p className="text-[13px] font-bold text-ink">{toast.title}</p>
           <p className="mt-0.5 text-[12px] text-muted">
-            {detailOpen ? toast.detail : "Bấm để xem chi tiết thông báo ›"}
+            {detailOpen ? toast.detail : t("Bấm để xem chi tiết thông báo ›", "Tap to see details ›")}
           </p>
         </button>
         <button
           type="button"
-          aria-label="Đóng thông báo"
+          aria-label={t("Đóng thông báo", "Close notification")}
           onClick={() => setToast(null)}
           className="shrink-0 rounded-full bg-canvas px-2 py-0.5 text-[11px] font-semibold text-muted"
         >

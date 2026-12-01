@@ -2,6 +2,8 @@
 
 import type { Category, Piggybank, Transaction, Wallet } from "@/lib/types";
 
+import { t } from "@/lib/i18n";
+import { serverText } from "@/lib/serverText";
 export type BillItem = Wallet["upcoming_bills"][number];
 
 export interface SimulatedInstallment {
@@ -64,6 +66,25 @@ export interface AppNotification {
 export type SubscriptionCycle = "monthly" | "yearly";
 export type SubscriptionStatus = "active" | "paused" | "cancelled";
 
+export type DailySpendMode = "default" | "save_pct" | "daily_cap" | "goal_based";
+
+export interface DailySpendConfig {
+  mode: DailySpendMode;
+  savePct: number;
+  customDailyCap: number;
+  horizonDays: number;
+  targetPiggyId?: string;
+  goalDays: number;
+}
+
+export const DEFAULT_DAILY_SPEND_CONFIG: DailySpendConfig = {
+  mode: "default",
+  savePct: 20,
+  customDailyCap: 100_000,
+  horizonDays: 14,
+  goalDays: 30,
+};
+
 export interface SubscriptionItem {
   id: string;
   name: string;
@@ -96,6 +117,7 @@ export interface SessionOverlay {
   triggeredReminderKeys: string[];
   subscriptions: SubscriptionItem[];
   dismissedSubKeys: string[];
+  dailySpendConfig?: DailySpendConfig;
 }
 
 const DEFAULT_REMINDERS: ReminderItem[] = [
@@ -199,6 +221,7 @@ export function loadOverlay(userId: string): SessionOverlay {
       triggeredReminderKeys: parsed.triggeredReminderKeys ?? [],
       subscriptions: parsed.subscriptions ?? DEFAULT_SUBSCRIPTIONS,
       dismissedSubKeys: parsed.dismissedSubKeys ?? [],
+      dailySpendConfig: parsed.dailySpendConfig,
     };
   } catch {
     return EMPTY_OVERLAY;
@@ -308,8 +331,11 @@ export function checkDueReminders(userId: string): AppNotification | null {
     changed = true;
     fired = {
       id: `ntf_rem_${Date.now().toString(36)}`,
-      title: `🔔 Đến giờ nhắc: ${rem.title}`,
-      detail: `Lịch nhắc "${rem.title}" (${rem.schedule}) đã đến giờ lúc ${hhmm}. Hãy kiểm tra và thực hiện ngay nhé!`,
+      title: t(`🔔 Đến giờ nhắc: ${rem.title}`, `🔔 Reminder: ${serverText(rem.title)}`),
+      detail: t(
+        `Lịch nhắc "${rem.title}" (${rem.schedule}) đã đến giờ lúc ${hhmm}. Hãy kiểm tra và thực hiện ngay nhé!`,
+        `"${serverText(rem.title)}" (${serverText(rem.schedule)}) is due at ${hhmm}. Take a look now!`,
+      ),
       tone: "warning",
       createdAt: now.toISOString(),
       read: false,
@@ -416,8 +442,11 @@ export function topupPiggy(
   });
   if (delta > 0) {
     pushNotification(userId, {
-      title: `🐷 Nạp heo đất −${delta.toLocaleString("vi-VN")}đ`,
-      detail: `Bạn vừa nạp ${delta.toLocaleString("vi-VN")}đ vào heo đất "${piggyName}" từ số dư ví.`,
+      title: t(`🐷 Nạp heo đất −${delta.toLocaleString("vi-VN")}đ`, `🐷 Piggy bank deposit −${delta.toLocaleString("vi-VN")}đ`),
+      detail: t(
+        `Bạn vừa nạp ${delta.toLocaleString("vi-VN")}đ vào heo đất "${piggyName}" từ số dư ví.`,
+        `You moved ${delta.toLocaleString("vi-VN")}đ from your wallet into "${serverText(piggyName)}".`,
+      ),
       tone: "info",
     });
   }
@@ -491,8 +520,11 @@ export function recordTransfer(
     transfers: [created, ...overlay.transfers],
   });
   pushNotification(userId, {
-    title: `💸 Biến động số dư −${tx.amount.toLocaleString("vi-VN")}đ`,
-    detail: `Đã chuyển ${tx.amount.toLocaleString("vi-VN")}đ tới ${tx.recipientName} (STK: ${tx.recipientAccount})${tx.note ? ` · Nội dung: ${tx.note}` : ""}.`,
+    title: t(`💸 Biến động số dư −${tx.amount.toLocaleString("vi-VN")}đ`, `💸 Balance change −${tx.amount.toLocaleString("vi-VN")}đ`),
+    detail: t(
+      `Đã chuyển ${tx.amount.toLocaleString("vi-VN")}đ tới ${tx.recipientName} (STK: ${tx.recipientAccount})${tx.note ? ` · Nội dung: ${tx.note}` : ""}.`,
+      `Sent ${tx.amount.toLocaleString("vi-VN")}đ to ${tx.recipientName} (account ${tx.recipientAccount})${tx.note ? ` · Note: ${tx.note}` : ""}.`,
+    ),
     tone: "warning",
   });
   return created;
@@ -514,14 +546,17 @@ export function addManualTransaction(
   const abs = Math.abs(tx.amount).toLocaleString("vi-VN");
   if (tx.amount < 0) {
     pushNotification(userId, {
-      title: `💳 Chi tiêu mới −${abs}đ`,
-      detail: `Khoản chi "${tx.counterparty}" trị giá ${abs}đ đã được trừ vào số dư ví${tx.note ? ` (${tx.note})` : ""}.`,
+      title: t(`💳 Chi tiêu mới −${abs}đ`, `💳 New expense −${abs}đ`),
+      detail: t(
+        `Khoản chi "${tx.counterparty}" trị giá ${abs}đ đã được trừ vào số dư ví${tx.note ? ` (${tx.note})` : ""}.`,
+        `"${tx.counterparty}" ${abs}đ was taken from your wallet${tx.note ? ` (${tx.note})` : ""}.`,
+      ),
       tone: "warning",
     });
   } else {
     pushNotification(userId, {
-      title: `💰 Tiền vào ví +${abs}đ`,
-      detail: `Đã ghi nhận khoản thu "${tx.counterparty}" trị giá ${abs}đ vào số dư ví.`,
+      title: t(`💰 Tiền vào ví +${abs}đ`, `💰 Money in +${abs}đ`),
+      detail: t(`Đã ghi nhận khoản thu "${tx.counterparty}" trị giá ${abs}đ vào số dư ví.`, `Income "${tx.counterparty}" ${abs}đ added to your wallet.`),
       tone: "success",
     });
   }
@@ -597,8 +632,11 @@ export function payBill(
     manualTransactions: [tx, ...overlay.manualTransactions],
   });
   pushNotification(userId, {
-    title: `🧾 Đã trả hóa đơn −${Math.abs(bill.amount).toLocaleString("vi-VN")}đ`,
-    detail: `Hóa đơn "${bill.biller}" (${Math.abs(bill.amount).toLocaleString("vi-VN")}đ) đã được thanh toán đúng hạn từ ví.`,
+    title: t(`🧾 Đã trả hóa đơn −${Math.abs(bill.amount).toLocaleString("vi-VN")}đ`, `🧾 Bill paid −${Math.abs(bill.amount).toLocaleString("vi-VN")}đ`),
+    detail: t(
+      `Hóa đơn "${bill.biller}" (${Math.abs(bill.amount).toLocaleString("vi-VN")}đ) đã được thanh toán đúng hạn từ ví.`,
+      `"${serverText(bill.biller)}" (${Math.abs(bill.amount).toLocaleString("vi-VN")}đ) was paid on time from your wallet.`,
+    ),
     tone: "success",
   });
 }
@@ -757,8 +795,8 @@ export function withdrawPiggy(
   ];
   saveOverlay(userId, overlay);
   pushNotification(userId, {
-    title: `🐷 Đã rút +${clean.toLocaleString("vi-VN")}đ từ heo đất`,
-    detail: `Đã chuyển ${clean.toLocaleString("vi-VN")}đ từ heo đất "${piggyName}" về số dư ví khả dụng.`,
+    title: t(`🐷 Đã rút +${clean.toLocaleString("vi-VN")}đ từ heo đất`, `🐷 Piggy bank withdrawal +${clean.toLocaleString("vi-VN")}đ`),
+    detail: t(`Đã chuyển ${clean.toLocaleString("vi-VN")}đ từ heo đất "${piggyName}" về số dư ví khả dụng.`, `Moved ${clean.toLocaleString("vi-VN")}đ from "${serverText(piggyName)}" to your wallet.`),
     tone: "info",
   });
 }
@@ -771,6 +809,17 @@ export function deletePiggyGoal(userId: string, piggyId: string): void {
     ...overlay,
     extraPiggies: overlay.extraPiggies.filter((p) => p.piggy_id !== piggyId),
     deletedPiggyIds: Array.from(deleted),
+  });
+}
+
+export function saveDailySpendConfig(
+  userId: string,
+  config: DailySpendConfig,
+): void {
+  const overlay = loadOverlay(userId);
+  saveOverlay(userId, {
+    ...overlay,
+    dailySpendConfig: config,
   });
 }
 
@@ -911,8 +960,8 @@ export function paySubscription(
   );
   saveOverlay(userId, overlay);
   pushNotification(userId, {
-    title: `🔄 Đã gia hạn ${sub.name}`,
-    detail: `Đã ghi nhận thanh toán −${sub.amount.toLocaleString("vi-VN")}đ cho gói định kỳ "${sub.name}".`,
+    title: t(`🔄 Đã gia hạn ${sub.name}`, `🔄 Renewed ${serverText(sub.name)}`),
+    detail: t(`Đã ghi nhận thanh toán −${sub.amount.toLocaleString("vi-VN")}đ cho gói định kỳ "${sub.name}".`, `Recorded a −${sub.amount.toLocaleString("vi-VN")}đ payment for "${serverText(sub.name)}".`),
     tone: "info",
   });
 }

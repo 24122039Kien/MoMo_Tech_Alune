@@ -8,6 +8,7 @@ import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import { loadTransactions } from "@/lib/data";
 import { dayLabel, formatVND } from "@/lib/format";
+import { t, useLanguage } from "@/lib/i18n";
 import {
   buildMonthComparisons,
   buildPeriodSeries,
@@ -23,6 +24,7 @@ import {
 import { usePersona } from "@/lib/session";
 import { useResource } from "@/lib/useResource";
 
+import { serverText } from "@/lib/serverText";
 type ChartTab = "expense" | "income";
 
 function shortAmount(v: number): string {
@@ -83,8 +85,8 @@ function LineChart({
         role="img"
         aria-label={
           tab === "income"
-            ? "Đồ thị đường thu nhập"
-            : "Đồ thị đường chi tiêu"
+            ? t("Đồ thị đường thu nhập", "Income line chart")
+            : t("Đồ thị đường chi tiêu", "Spending line chart")
         }
       >
         <defs>
@@ -176,13 +178,14 @@ function LineChart({
   );
 }
 
-const GRANULARITY_LABEL: Record<Granularity, string> = {
-  day: "14 ngày gần nhất",
-  month: "6 tháng gần nhất",
-  year: "3 năm gần nhất",
+const GRANULARITY_LABEL: Record<Granularity, () => string> = {
+  day: () => t("14 ngày gần nhất", "Last 14 days"),
+  month: () => t("6 tháng gần nhất", "Last 6 months"),
+  year: () => t("3 năm gần nhất", "Last 3 years"),
 };
 
 function AnalyticsContent() {
+  const en = useLanguage() === "en";
   const session = usePersona();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -270,11 +273,11 @@ function AnalyticsContent() {
   function handleExportCsv() {
     if (txs.status !== "ready") return;
     const rows: string[][] = [
-      ["Báo cáo tài chính Alune", session.status === "ready" ? session.persona.display_name : ""],
-      ["Tổng thu nhập", String(txs.data.filter(isIncome).reduce((s, t) => s + t.amount, 0))],
-      ["Tổng chi tiêu", String(txs.data.filter(isExpense).reduce((s, t) => s + Math.abs(t.amount), 0))],
+      [t("Báo cáo tài chính Alune", "Alune financial report"), session.status === "ready" ? session.persona.display_name : ""],
+      [t("Tổng thu nhập", "Total income"), String(txs.data.filter(isIncome).reduce((s, t) => s + t.amount, 0))],
+      [t("Tổng chi tiêu", "Total spending"), String(txs.data.filter(isExpense).reduce((s, t) => s + Math.abs(t.amount), 0))],
       [],
-      ["Ngày", "Đối tác", "Danh mục", "Số tiền (VND)", "Ghi chú"],
+      [t("Ngày", "Date"), t("Đối tác", "Counterparty"), t("Danh mục", "Category"), t("Số tiền (VND)", "Amount (VND)"), t("Ghi chú", "Note")],
       ...txs.data.map((t) => [
         t.ts.slice(0, 10),
         t.counterparty,
@@ -308,17 +311,17 @@ function AnalyticsContent() {
             href="/wallet"
             className="no-print inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3 text-[13px] font-medium text-ink"
           >
-            ← Ví
+            {en ? "← Wallet" : "← Ví"}
           </Link>
           <h1 className="font-display text-[20px] font-bold text-ink">
-            Thống kê & Xu hướng
+            {en ? "Analytics & Trends" : "Thống kê & Xu hướng"}
           </h1>
         </div>
         <Link
           href="/plan?tab=optimize"
           className="no-print text-[12px] font-semibold text-rose-deep"
         >
-          Tối ưu ›
+          {en ? "Optimize ›" : "Tối ưu ›"}
         </Link>
       </div>
 
@@ -330,14 +333,14 @@ function AnalyticsContent() {
           disabled={txs.status !== "ready"}
           className="flex-1 rounded-full border border-hairline-strong bg-white py-2 text-[12px] font-semibold text-ink disabled:opacity-50"
         >
-          📥 Xuất báo cáo CSV
+          📥 {en ? "Export CSV" : "Xuất báo cáo CSV"}
         </button>
         <button
           type="button"
           onClick={() => window.print()}
           className="flex-1 rounded-full border border-hairline-strong bg-white py-2 text-[12px] font-semibold text-rose-deep"
         >
-          🖨️ In / Lưu PDF
+          🖨️ {en ? "Print / Save PDF" : "In / Lưu PDF"}
         </button>
       </div>
 
@@ -350,7 +353,7 @@ function AnalyticsContent() {
             tab === "expense" ? "bg-rose text-white" : "text-muted hover:text-ink"
           }`}
         >
-          Chi tiêu
+          {en ? "Expenses" : "Chi tiêu"}
         </button>
         <button
           type="button"
@@ -361,7 +364,7 @@ function AnalyticsContent() {
               : "text-muted hover:text-ink"
           }`}
         >
-          Thu nhập
+          {t("Thu nhập", "Income")}
         </button>
       </div>
 
@@ -369,9 +372,9 @@ function AnalyticsContent() {
       <div className="mb-4 grid grid-cols-3 gap-1.5 rounded-[14px] border border-hairline bg-white p-1">
         {(
           [
-            ["day", "Theo ngày"],
-            ["month", "Theo tháng"],
-            ["year", "Theo năm"],
+            ["day", t("Theo ngày", "By day")],
+            ["month", t("Theo tháng", "By month")],
+            ["year", t("Theo năm", "By year")],
           ] as const
         ).map(([g, label]) => (
           <button
@@ -398,7 +401,7 @@ function AnalyticsContent() {
             <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-[12px] text-muted">Điểm sức khỏe tài chính</p>
+                  <p className="text-[12px] text-muted">{t("Điểm sức khỏe tài chính", "Financial health score")}</p>
                   <p className="font-display text-[28px] font-bold leading-tight text-ink">
                     {health.score}
                     <span className="text-[14px] font-normal text-muted">/100</span>
@@ -413,7 +416,7 @@ function AnalyticsContent() {
                         : "rose"
                   }
                 >
-                  {health.grade}
+                  {serverText(health.grade)}
                 </Badge>
               </div>
               <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-blush-100">
@@ -434,7 +437,7 @@ function AnalyticsContent() {
                     key={p.label}
                     className="flex items-center justify-between rounded-[10px] bg-canvas px-2.5 py-1.5"
                   >
-                    <span className="text-muted">{p.label}</span>
+                    <span className="text-muted">{serverText(p.label)}</span>
                     <strong className="text-ink">
                       {p.score}/{p.max}
                     </strong>
@@ -450,15 +453,15 @@ function AnalyticsContent() {
               <div>
                 <p className="text-[12px] text-muted">
                   {tab === "income"
-                    ? "Tổng thu nhập ghi nhận"
-                    : "Tổng chi tiêu ghi nhận"}
+                    ? t("Tổng thu nhập ghi nhận", "Total income recorded")
+                    : t("Tổng chi tiêu ghi nhận", "Total spending recorded")}
                 </p>
                 <p className="font-display text-[26px] font-bold text-ink">
                   {formatVND(total)}
                 </p>
               </div>
               <span className="rounded-full bg-blush-50 px-2.5 py-1 text-[11px] font-medium text-rose-deep">
-                {GRANULARITY_LABEL[granularity]}
+                {GRANULARITY_LABEL[granularity]()}
               </span>
             </div>
 
@@ -466,7 +469,7 @@ function AnalyticsContent() {
 
             {peakPoint ? (
               <p className="mt-2 border-t border-hairline pt-2.5 text-[12px] text-muted">
-                Mốc cao nhất:{" "}
+                {t("Mốc cao nhất:", "Peak:")}{" "}
                 <span className="font-semibold text-ink">{peakPoint.label}</span> (
                 {formatVND(
                   tab === "income" ? peakPoint.income : peakPoint.expense,
@@ -481,21 +484,21 @@ function AnalyticsContent() {
             <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-[14px] font-bold text-ink">
-                  Dự đoán chi tiêu cuối tháng
+                  {t("Dự đoán chi tiêu cuối tháng", "Month-end spending forecast")}
                 </h2>
                 <Badge tone={prediction.overBudget ? "rose" : "success"}>
-                  {prediction.overBudget ? "Nguy cơ vượt" : "Trong tầm kiểm soát"}
+                  {prediction.overBudget ? t("Nguy cơ vượt", "May go over") : t("Trong tầm kiểm soát", "Under control")}
                 </Badge>
               </div>
               <div className="mt-2.5 grid grid-cols-2 gap-2.5 rounded-[14px] bg-canvas p-3 text-[12px]">
                 <div>
-                  <p className="text-muted">Tốc độ chi / ngày</p>
+                  <p className="text-muted">{t("Tốc độ chi / ngày", "Spending per day")}</p>
                   <p className="mt-0.5 text-[14px] font-bold text-ink">
                     {formatVND(prediction.dailyBurn)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-muted">Dự kiến cuối tháng</p>
+                  <p className="text-muted">{t("Dự kiến cuối tháng", "Projected month end")}</p>
                   <p
                     className={`mt-0.5 text-[14px] font-bold ${
                       prediction.overBudget ? "text-danger" : "text-success"
@@ -507,8 +510,14 @@ function AnalyticsContent() {
               </div>
               <p className="mt-2 text-[12px] text-muted">
                 {prediction.overBudget
-                  ? `Nếu giữ tốc độ hiện tại, cuối tháng có thể vượt ngân sách khoảng ${formatVND(prediction.diffFromBudget)}.`
-                  : `Ước tính cuối tháng vẫn còn dư khoảng ${formatVND(Math.abs(prediction.diffFromBudget))} so với ngân sách.`}
+                  ? t(
+                      `Nếu giữ tốc độ hiện tại, cuối tháng có thể vượt ngân sách khoảng ${formatVND(prediction.diffFromBudget)}.`,
+                      `At this pace you may go over budget by about ${formatVND(prediction.diffFromBudget)} by month end.`,
+                    )
+                  : t(
+                      `Ước tính cuối tháng vẫn còn dư khoảng ${formatVND(Math.abs(prediction.diffFromBudget))} so với ngân sách.`,
+                      `You should end the month about ${formatVND(Math.abs(prediction.diffFromBudget))} under budget.`,
+                    )}
               </p>
             </section>
           ) : null}
@@ -517,7 +526,7 @@ function AnalyticsContent() {
           {monthCompare.length > 0 ? (
             <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
               <h2 className="mb-3 text-[14px] font-bold text-ink">
-                So sánh chi tiêu giữa các tháng
+                {t("So sánh chi tiêu giữa các tháng", "Spending by month")}
               </h2>
               <div className="flex flex-col gap-2.5">
                 {monthCompare.map((m) => {
@@ -526,11 +535,11 @@ function AnalyticsContent() {
                     <div key={m.month} className="text-[12px]">
                       <div className="mb-1 flex items-center justify-between">
                         <span className="font-semibold text-ink">
-                          Tháng {m.label.replace("T", "")}
+                          {t(`Tháng ${m.label.replace("T", "")}`, m.label)}
                         </span>
                         <span className="tabular-nums text-muted">
-                          Chi <strong className="text-ink">{formatVND(m.expense)}</strong>
-                          {m.income > 0 ? ` · Thu ${shortAmount(m.income)}` : ""}
+                          {t("Chi", "Spent")} <strong className="text-ink">{formatVND(m.expense)}</strong>
+                          {m.income > 0 ? ` · ${t("Thu", "Income")} ${shortAmount(m.income)}` : ""}
                         </span>
                       </div>
                       <div className="h-2 w-full overflow-hidden rounded-full bg-blush-100">
@@ -550,15 +559,15 @@ function AnalyticsContent() {
           {categories.length > 0 ? (
             <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
               <h2 className="mb-3 text-[14px] font-bold text-ink">
-                Phân tích chi tiêu theo danh mục
+                {t("Phân tích chi tiêu theo danh mục", "Spending by category")}
               </h2>
               <div className="flex flex-col gap-2.5">
                 {categories.map((cat) => (
                   <div key={cat.category} className="text-[12px]">
                     <div className="mb-1 flex items-center justify-between">
                       <span className="font-medium text-ink">
-                        {cat.label}{" "}
-                        <span className="text-muted">({cat.count} lần)</span>
+                        {serverText(cat.label)}{" "}
+                        <span className="text-muted">({cat.count} {t("lần", "times")})</span>
                       </span>
                       <span className="font-semibold text-ink tabular-nums">
                         {formatVND(cat.total)} ({cat.pct}%)
@@ -580,15 +589,15 @@ function AnalyticsContent() {
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-[14px] font-bold text-ink">
-                Phát hiện khoản chi bất thường
+                {t("Phát hiện khoản chi bất thường", "Unusual expenses")}
               </h2>
               <Badge tone={anomalies.length > 0 ? "warning" : "success"}>
-                {anomalies.length > 0 ? `${anomalies.length} khoản` : "Ổn định"}
+                {anomalies.length > 0 ? t(`${anomalies.length} khoản`, `${anomalies.length} item(s)`) : t("Ổn định", "Stable")}
               </Badge>
             </div>
             {anomalies.length === 0 ? (
               <p className="text-[12px] text-muted">
-                Chưa phát hiện khoản chi nào cao bất thường so với thói quen của bạn.
+                {t("Chưa phát hiện khoản chi nào cao bất thường so với thói quen của bạn.", "No unusually high expenses compared to your habits.")}
               </p>
             ) : (
               <ul className="flex flex-col gap-2">
@@ -599,14 +608,14 @@ function AnalyticsContent() {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-semibold text-ink">
-                        {tx.counterparty}
+                        {serverText(tx.counterparty)}
                       </span>
                       <span className="font-bold text-danger tabular-nums">
                         {formatVND(Math.abs(tx.amount))}
                       </span>
                     </div>
                     <p className="mt-0.5 text-warning">
-                      Cao gấp <strong>{ratioToAvg}×</strong> mức chi trung bình ({dayLabel(tx.ts)})
+                      {t("Cao gấp", "")} <strong>{ratioToAvg}×</strong> {t("mức chi trung bình", "your average spend")} ({dayLabel(tx.ts)})
                     </p>
                   </li>
                 ))}
@@ -617,12 +626,12 @@ function AnalyticsContent() {
           {/* 6. Danh sách giao dịch thuộc tab đang chọn */}
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <h2 className="mb-2 text-[15px] font-semibold text-ink">
-              {tab === "income" ? "Các khoản thu" : "Các khoản chi"} (
+              {tab === "income" ? t("Các khoản thu", "Income items") : t("Các khoản chi", "Expenses")} (
               {filteredTxs.length})
             </h2>
             {filteredTxs.length === 0 ? (
               <p className="py-4 text-center text-[13px] text-muted">
-                Chưa có giao dịch nào.
+                {t("Chưa có giao dịch nào.", "No transactions yet.")}
               </p>
             ) : (
               <ul>

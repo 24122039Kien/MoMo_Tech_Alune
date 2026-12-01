@@ -1,18 +1,22 @@
+"use client";
+
 import Link from "next/link";
 
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import { ErrorNote, SectionHeading, SkeletonBlock } from "@/components/ui";
+import { useLanguage } from "@/lib/i18n";
 import type { Transaction } from "@/lib/types";
 import type { Resource } from "@/lib/useResource";
 
 export function RecentTransactions({ state }: { state: Resource<Transaction[]> }) {
+  const en = useLanguage() === "en";
   return (
-    <section aria-label="Giao dịch gần đây">
+    <section aria-label={en ? "Recent transactions" : "Giao dịch gần đây"}>
       <SectionHeading
-        title="Giao dịch gần đây"
+        title={en ? "Recent transactions" : "Giao dịch gần đây"}
         action={
           <Link href="/transactions" className="text-sm font-semibold text-rose-deep">
-            Xem tất cả
+            {en ? "View all" : "Xem tất cả"}
           </Link>
         }
       />
@@ -23,7 +27,7 @@ export function RecentTransactions({ state }: { state: Resource<Transaction[]> }
       {state.status === "ready" ? (
         state.data.length === 0 ? (
           <p className="rounded-[20px] border border-hairline-strong p-5 text-[14px] text-body">
-            Chưa có giao dịch nào.
+            {en ? "No transactions yet." : "Chưa có giao dịch nào."}
           </p>
         ) : (
           <ul>

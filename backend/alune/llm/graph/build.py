@@ -1,4 +1,4 @@
-"""
+r"""
 The agent graph of one chat turn, built with LangGraph (implementation_plan.md 13.2,
 answer.md 2, decisions_2811.md 2.1):
 
@@ -143,8 +143,11 @@ class Orchestrator:
         conversation_id: str | None = None,
         history: list[dict[str, str]] | None = None,
         user_name: str | None = None,
+        language: Literal["vi", "en"] = "vi",
     ) -> ChatResponse:
-        return (await self.run(user_id, message, conversation_id, history, user_name)).response
+        return (
+            await self.run(user_id, message, conversation_id, history, user_name, language)
+        ).response
 
     async def run(
         self,
@@ -153,6 +156,7 @@ class Orchestrator:
         conversation_id: str | None = None,
         history: list[dict[str, str]] | None = None,
         user_name: str | None = None,
+        language: Literal["vi", "en"] = "vi",
     ) -> TurnOutcome:
         if self._active >= self.config.max_concurrent_chats:
             raise AluneError(
@@ -160,7 +164,9 @@ class Orchestrator:
             )
         self._active += 1
         try:
-            return await self._turn(user_id, message, conversation_id, history or [], user_name)
+            return await self._turn(
+                user_id, message, conversation_id, history or [], user_name, language
+            )
         finally:
             self._active -= 1
 
@@ -184,6 +190,7 @@ class Orchestrator:
         conversation_id: str | None,
         history: list[dict[str, str]],
         user_name: str | None,
+        language: Literal["vi", "en"] = "vi",
     ) -> TurnOutcome:
         turn = TurnState(
             user_id,
@@ -191,6 +198,7 @@ class Orchestrator:
             time.monotonic() + self.config.turn_deadline_s,
             history=history,
             user_name=user_name,
+            language=language,
         )
         initial: GraphState = {
             "turn": turn,
@@ -390,7 +398,8 @@ class Orchestrator:
         blocks = composed.blocks
         scam = turn.results.scam
         if scam is not None and scam.risk == "high":  # handoff: always the safe way out
-            blocks = [*blocks, AnswerBlock(text=load_policy().hotline_vi)]
+            hotline = HOTLINE_EN if turn.language == "en" else load_policy().hotline_vi
+            blocks = [*blocks, AnswerBlock(text=hotline)]
         response = ChatResponse(
             conversation_id=conversation_id or f"c_{uuid.uuid4().hex[:12]}",
             answer_blocks=blocks,
@@ -550,6 +559,13 @@ def _cards(state: TurnState) -> list[Card]:
             Card(type="what_if", data={"paths": [p.model_dump(mode="json") for p in r.what_if]})
         )
     return cards
+
+
+# alune/policy.yaml hotline_vi, for the English app
+HOTLINE_EN = (
+    "If you suspect a scam, call your wallet's or bank's official hotline right away and "
+    "report it to the police (113)."
+)
 
 
 def build_toolbox(ml_impl: str) -> Toolbox:

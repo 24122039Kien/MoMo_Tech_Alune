@@ -64,7 +64,7 @@ async def chat(
     )
     history = await run_in_threadpool(chat_service.load_history, db, conversation_id)
     own_money = await run_in_threadpool(
-        chat_service.answer_spending, db, ctx, conversation_id, message
+        chat_service.answer_spending, db, ctx, conversation_id, message, body.language
     )
     if own_money is not None:
         await run_in_threadpool(
@@ -79,6 +79,7 @@ async def chat(
         conversation_id,
         history,
         persona.persona.display_name if persona else None,
+        body.language,
     )
     outcome.response.pending_action = await run_in_threadpool(
         chat_service.finish, db, ctx, conversation_id, message, outcome, orchestrator.toolbox
@@ -113,17 +114,21 @@ class CreditReadinessResponse(BaseModel):
 
 
 @router.get("/credit/readiness", response_model=CreditReadinessResponse)
-async def credit_readiness(ctx: CurrentSession) -> CreditReadinessResponse:
+async def credit_readiness(ctx: CurrentSession, db: DbSession) -> CreditReadinessResponse:
     toolbox = get_orchestrator().toolbox
     score = await run_in_threadpool(toolbox.score_user, ctx.user_id)
     outputs = [score]
     if target := NEXT_TIER.get(score.data.tier):
         outputs.append(await run_in_threadpool(toolbox.what_if, ctx.user_id, target))
+    evidence = {e.evidence_id: e for out in outputs for e in out.evidence}
+    # The credit screen opens these with GET /api/evidence/{id}: keep them for the session,
+    # as the chat does, or a factor opened before any chat is a 404
+    await run_in_threadpool(chat_service.remember_evidence, db, ctx, list(evidence.values()))
     return CreditReadinessResponse(
         user_id=ctx.user_id,
         credit=score.data,
         what_if=outputs[1].data if len(outputs) > 1 else [],
-        evidence={e.evidence_id: e for out in outputs for e in out.evidence},
+        evidence=evidence,
     )
 
 

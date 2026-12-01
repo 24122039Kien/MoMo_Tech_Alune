@@ -51,10 +51,13 @@ import {
 import { loadTransactions } from "@/lib/data";
 import { removeRecord, saveRecord } from "@/lib/records";
 import { formatVND } from "@/lib/format";
+import { currentLanguage, t, useLanguage } from "@/lib/i18n";
 import { usePersona } from "@/lib/session";
+import { loadAppSettings } from "@/lib/settings";
 import type { Category, Persona } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 
+import { serverText } from "@/lib/serverText";
 function foldVi(text: string): string {
   return text
     .toLowerCase()
@@ -93,32 +96,32 @@ function parseQuickTransaction(text: string): QuickExpenseDraft | null {
     lower,
   );
   let category: Category = isIncome ? "income_parttime" : "other";
-  let label = isIncome ? "Khoản thu mới" : "Khoản chi mới";
+  let label = isIncome ? t("Khoản thu mới", "New income") : t("Khoản chi mới", "New expense");
 
   if (isIncome) {
     if (/me|bo|gia dinh/.test(lower)) {
       category = "income_family";
-      label = "Gia đình gửi";
+      label = t("Gia đình gửi", "From family");
     } else {
       category = "income_parttime";
-      label = "Lương làm thêm";
+      label = t("Lương làm thêm", "Part-time pay");
     }
   } else if (/an|uong|ca phe|cafe|tra sua|bun|pho|com/.test(lower)) {
     category = "food";
     label = /ca phe|cafe/.test(lower)
-      ? "Cà phê"
+      ? t("Cà phê", "Coffee")
       : /tra sua/.test(lower)
-        ? "Trà sữa"
-        : "Ăn uống";
+        ? t("Trà sữa", "Milk tea")
+        : t("Ăn uống", "Food");
   } else if (/grab|be|xang|xe buyt|di lai/.test(lower)) {
     category = "transport";
-    label = "Di chuyển";
+    label = t("Di chuyển", "Transport");
   } else if (/phim|game|giai tri|du lich/.test(lower)) {
     category = "entertainment";
-    label = "Giải trí";
+    label = t("Giải trí", "Entertainment");
   } else if (/mua|sach|ao|quan|giay/.test(lower)) {
     category = "shopping";
-    label = "Mua sắm";
+    label = t("Mua sắm", "Shopping");
   }
 
   return { kind: isIncome ? "income" : "expense", amount, counterparty: label, category };
@@ -148,13 +151,26 @@ interface UndoBanner {
   secondsLeft: number;
 }
 
-const SCAM_SAMPLE =
+const SCAM_SAMPLE_VI =
   "Kiểm tra tin nhắn này giúp mình: Vay duyệt trong 5 phút không cần thẩm định, chuyển phí hồ sơ 500k vào STK cá nhân để giải ngân ngay";
+const SCAM_SAMPLE_EN =
+  "Check this message for me: Loan approved in 5 minutes with no checks, transfer a 500k processing fee to this account 5556667778 to receive the money";
 
-const EVERYDAY_SAMPLES = [
+const EVERYDAY_SAMPLES_VI = [
   "Tháng này mình chi nhiều nhất vào việc gì?",
   "Tuần này mình còn được tiêu bao nhiêu?",
 ];
+const EVERYDAY_SAMPLES_EN = [
+  "What did I spend the most on this month?",
+  "How much can I still spend this week?",
+];
+
+// Câu hỏi gợi ý của từng nhân vật khi app ở chế độ tiếng Anh (bản tiếng Việt ở lib/data.ts)
+const PERSONA_SAMPLES_EN: Record<string, string[]> = {
+  p_an: ["Can I buy headphones for 1.8 million on installments?", "What credit tier am I at?"],
+  p_binh: ["I want to buy a 15 million laptop", "How can I get installments?"],
+  p_chi: ["Is this loan message a scam?", "What should I do if I need money urgently?"],
+};
 
 export default function ChatPage() {
   const session = usePersona();
@@ -242,11 +258,14 @@ function ChatContent({ persona }: { persona: Persona }) {
     return () => clearTimeout(timer);
   }, [undoBanner]);
 
-  const suggestions = [
-    ...persona.suggested_questions,
-    ...EVERYDAY_SAMPLES,
-    SCAM_SAMPLE,
-  ];
+  const isEnglish = currentLanguage() === "en";
+  const suggestions = isEnglish
+    ? [
+        ...(PERSONA_SAMPLES_EN[persona.persona_id] ?? []),
+        ...EVERYDAY_SAMPLES_EN,
+        SCAM_SAMPLE_EN,
+      ]
+    : [...persona.suggested_questions, ...EVERYDAY_SAMPLES_VI, SCAM_SAMPLE_VI];
   const lastTurn = messages[messages.length - 1];
   const followUps = lastTurn?.role === "assistant" ? followUpQuestions(lastTurn.response) : [];
   const quickReplies = followUps.length > 0 ? followUps : suggestions;
@@ -270,7 +289,7 @@ function ChatContent({ persona }: { persona: Persona }) {
         : {
             id: sessionId,
             conversationId: nextConversationId,
-            title: fallbackTitle ?? "Cuộc trò chuyện mới",
+            title: fallbackTitle ?? t("Cuộc trò chuyện mới", "New chat"),
             updatedAt: new Date().toISOString(),
             messages: updater([]),
           };
@@ -349,7 +368,7 @@ function ChatContent({ persona }: { persona: Persona }) {
       const combinedText =
         res.answer_blocks.map((b) => b.text).join("\n\n") ||
         res.recommendation?.title_vi ||
-        "Alune đã nhận được câu hỏi của bạn.";
+        t("Alune đã nhận được câu hỏi của bạn.", "Alune received your question.");
       const assistantTurn: ChatTurn = {
         id: makeChatId("a"),
         role: "assistant",
@@ -433,12 +452,12 @@ function ChatContent({ persona }: { persona: Persona }) {
     if (!undoBanner) return;
     if (undoBanner.kind === "piggy") {
       removeSimulatedPiggy(persona.user_id, undoBanner.targetId);
-      setConfirmedNote("Đã hoàn tác việc tạo heo đất.");
+      setConfirmedNote(t("Đã hoàn tác việc tạo heo đất.", "Piggy bank creation undone."));
     } else {
       removeRecord(persona.user_id, undoBanner.targetId).catch(() =>
-        setActionErr("Không hoàn tác được, bạn xóa ở màn Giao dịch nhé."),
+        setActionErr(t("Không hoàn tác được, bạn xóa ở màn Giao dịch nhé.", "Could not undo; please delete it on the Transactions screen.")),
       );
-      setConfirmedNote("Đã hoàn tác giao dịch vừa ghi.");
+      setConfirmedNote(t("Đã hoàn tác giao dịch vừa ghi.", "The recorded transaction was undone."));
     }
     setUndoBanner(null);
     setTimeout(() => setConfirmedNote(null), 3000);
@@ -501,7 +520,10 @@ function ChatContent({ persona }: { persona: Persona }) {
       });
       setPendingB(null);
       closePin();
-      setConfirmedNote(res.message_vi || `Đã xác thực PIN và ghi nhận "${pendingB.title}" (Mức B).`);
+      setConfirmedNote(
+        serverText(res.message_vi) ||
+          t(`Đã xác thực PIN và ghi nhận "${pendingB.title}" (Mức B).`, `PIN verified, "${pendingB.title}" recorded (Level B).`),
+      );
       setTimeout(() => setConfirmedNote(null), 4000);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : undefined;
@@ -531,26 +553,39 @@ function ChatContent({ persona }: { persona: Persona }) {
     if (card.type === "scam_alert") {
       const data = card.data as unknown as ScamResult;
       const isHigh = data.risk === "high";
+      // Rủi ro thấp: không hiện tiêu đề "cảnh báo" kèm nhãn "Cảnh giác (0%)" tự mâu thuẫn
+      const isLow = data.risk === "low";
       return (
         <div
           key={`card_${idx}`}
-          role="alert"
+          role={isLow ? "status" : "alert"}
           className={`mt-3 rounded-[14px] border p-3.5 ${
             isHigh
               ? "border-danger/40 bg-[#fff0f2]"
-              : "border-warning/30 bg-warning-soft/50"
+              : isLow
+                ? "border-success/30 bg-success-soft/40"
+                : "border-warning/30 bg-warning-soft/50"
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[13px] font-bold text-danger">
-              {isHigh ? "⛔ Chặn giao dịch — Mức D" : "⚠️ Cảnh báo rủi ro"}
+            <p className={`text-[13px] font-bold ${isLow ? "text-success" : "text-danger"}`}>
+              {isHigh
+                ? t("⛔ Chặn giao dịch — Mức D", "⛔ Transaction blocked — Level D")
+                : isLow
+                  ? t("✅ Chưa thấy dấu hiệu lừa đảo rõ ràng", "✅ No clear scam signs")
+                  : t("⚠️ Cảnh báo rủi ro", "⚠️ Risk warning")}
             </p>
-            <Badge tone={isHigh ? "rose" : "warning"}>
-              {isHigh ? "Rủi ro CAO" : "Cảnh giác"} ({Math.round((data.score ?? 0) * 100)}%)
+            <Badge tone={isHigh ? "rose" : isLow ? "success" : "warning"}>
+              {isHigh
+                ? t("Rủi ro CAO", "HIGH risk")
+                : isLow
+                  ? t("Rủi ro thấp", "Low risk")
+                  : t("Cảnh giác", "Caution")}{" "}
+              ({Math.round((data.score ?? 0) * 100)}%)
             </Badge>
           </div>
           <p className="mt-1.5 text-[12px] leading-relaxed text-ink">
-            {data.advice_vi}
+            {serverText(data.advice_vi)}
           </p>
 
           {data.signals && data.signals.length > 0 ? (
@@ -561,7 +596,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                   className="rounded-[10px] border border-danger/20 bg-white px-2.5 py-1.5 text-[11px]"
                 >
                   <span className="font-semibold text-danger">“{sig.quote}”</span>
-                  <span className="text-body"> — {sig.reason_vi}</span>
+                  <span className="text-body"> — {serverText(sig.reason_vi)}</span>
                 </li>
               ))}
             </ul>
@@ -569,7 +604,10 @@ function ChatContent({ persona }: { persona: Persona }) {
 
           {isHigh ? (
             <div className="mt-2.5 rounded-[10px] bg-white/80 px-2.5 py-2 text-[11px] font-medium text-danger">
-              Không có nút tiếp tục chuyển tiền vì phát hiện dấu hiệu lừa đảo nghiêm trọng.
+              {t(
+                "Không có nút tiếp tục chuyển tiền vì phát hiện dấu hiệu lừa đảo nghiêm trọng.",
+                "There is no button to continue the transfer: serious scam signs were found.",
+              )}
             </div>
           ) : null}
 
@@ -578,13 +616,13 @@ function ChatContent({ persona }: { persona: Persona }) {
               href="/credit"
               className="rounded-full border border-hairline-strong bg-white px-3 py-1 text-[11px] font-semibold text-ink"
             >
-              Xem hạn mức hợp pháp
+              {t("Xem hạn mức hợp pháp", "See your legal limit")}
             </Link>
             <Link
               href="/plan"
               className="rounded-full border border-hairline-strong bg-white px-3 py-1 text-[11px] font-semibold text-ink"
             >
-              Lập kế hoạch an toàn
+              {t("Lập kế hoạch an toàn", "Make a safe plan")}
             </Link>
           </div>
         </div>
@@ -600,10 +638,10 @@ function ChatContent({ persona }: { persona: Persona }) {
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[12px] font-bold text-ink">
-              Mức sẵn sàng tín dụng
+              {t("Mức sẵn sàng tín dụng", "Credit readiness")}
             </span>
             <Badge tone={credit.tier === "T0" ? "warning" : "success"}>
-              Bậc {credit.tier} · {credit.scorecard_points} điểm
+              {t("Bậc", "Tier")} {credit.tier} · {credit.scorecard_points} {t("điểm", "pts")}
             </Badge>
           </div>
           {credit.factors && credit.factors.length > 0 ? (
@@ -619,7 +657,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                   >
                     {f.direction === "+" ? "+ " : "− "}
                   </span>
-                  {f.sentence_vi}
+                  {serverText(f.sentence_vi)}
                 </li>
               ))}
             </ul>
@@ -628,7 +666,7 @@ function ChatContent({ persona }: { persona: Persona }) {
             href="/credit"
             className="mt-2 inline-block text-[11px] font-semibold text-rose-deep"
           >
-            Xem chi tiết điểm tín dụng ›
+            {t("Xem chi tiết điểm tín dụng ›", "See credit details ›")}
           </Link>
         </div>
       );
@@ -643,7 +681,7 @@ function ChatContent({ persona }: { persona: Persona }) {
           className="mt-3 rounded-[14px] border border-hairline bg-canvas p-3.5"
         >
           <p className="mb-2 text-[12px] font-bold text-ink">
-            So sánh phương án ({options.length})
+            {t("So sánh phương án", "Compare options")} ({options.length})
           </p>
           <div className="flex flex-col gap-2">
             {options.map((opt) => (
@@ -652,15 +690,18 @@ function ChatContent({ persona }: { persona: Persona }) {
                 className="rounded-[12px] border border-hairline bg-white p-2.5 text-[12px]"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-ink">{opt.title_vi}</span>
+                  <span className="font-semibold text-ink">{serverText(opt.title_vi)}</span>
                   <Badge tone={opt.affordable ? "success" : "warning"}>
-                    {opt.affordable ? "Phù hợp" : "Áp lực cao"}
+                    {opt.affordable ? t("Phù hợp", "Affordable") : t("Áp lực cao", "High pressure")}
                   </Badge>
                 </div>
                 <p className="mt-1 text-[11px] text-muted">
                   {opt.monthly_payment > 0
-                    ? `${formatVND(opt.monthly_payment)}/tháng · ${Math.round(opt.payment_to_min_income * 100)}% thu nhập min`
-                    : "Không phát sinh khoản trả góp"}
+                    ? t(
+                        `${formatVND(opt.monthly_payment)}/tháng · ${Math.round(opt.payment_to_min_income * 100)}% thu nhập min`,
+                        `${formatVND(opt.monthly_payment)}/mo · ${Math.round(opt.payment_to_min_income * 100)}% of lowest income`,
+                      )
+                    : t("Không phát sinh khoản trả góp", "No installment payments")}
                 </p>
 
                 {opt.type === "installment" && opt.affordable ? (
@@ -669,7 +710,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                     onClick={() => void handleSelectInstallment(opt)}
                     className="mt-2 inline-flex h-8 items-center rounded-full bg-rose px-3.5 text-[11px] font-semibold text-white"
                   >
-                    Chọn {opt.title_vi} (Mức B)
+                    {t("Chọn", "Choose")} {serverText(opt.title_vi)} ({t("Mức B", "Level B")})
                   </button>
                 ) : null}
 
@@ -678,13 +719,13 @@ function ChatContent({ persona }: { persona: Persona }) {
                     type="button"
                     onClick={() =>
                       handleCreatePiggyLevelA(
-                        `Tích lũy mua (${formatVND(opt.total_cost)})`,
+                        t(`Tích lũy mua (${formatVND(opt.total_cost)})`, `Save to buy (${formatVND(opt.total_cost)})`),
                         Math.round(opt.total_cost * 0.3),
                       )
                     }
                     className="mt-2 inline-flex h-8 items-center rounded-full border border-rose bg-blush-50 px-3.5 text-[11px] font-semibold text-rose-deep"
                   >
-                    Tạo heo đất tích lũy (Mức A)
+                    {t("Tạo heo đất tích lũy (Mức A)", "Create a savings piggy bank (Level A)")}
                   </button>
                 ) : null}
               </div>
@@ -705,24 +746,24 @@ function ChatContent({ persona }: { persona: Persona }) {
           className="mt-3 rounded-[14px] border border-hairline bg-blush-50/70 p-3.5"
         >
           <p className="text-[12px] font-bold text-rose-deep">
-            Lộ trình lên bậc {first.resulting_tier} ({first.weeks_needed} tuần)
+            {t("Lộ trình lên bậc", "Path to tier")} {first.resulting_tier} ({first.weeks_needed} {t("tuần", "weeks")})
           </p>
           <ul className="mt-1.5 flex flex-col gap-1 text-[11px] text-ink">
             {first.changes.map((c) => (
-              <li key={c.feature}>✓ {c.action_vi}</li>
+              <li key={c.feature}>✓ {serverText(c.action_vi)}</li>
             ))}
           </ul>
           <button
             type="button"
             onClick={() =>
               handleCreatePiggyLevelA(
-                `Lộ trình lên bậc ${first.resulting_tier}`,
+                t(`Lộ trình lên bậc ${first.resulting_tier}`, `Path to tier ${first.resulting_tier}`),
                 first.weeks_needed * 100_000,
               )
             }
             className="mt-2 inline-flex h-8 items-center rounded-full bg-rose px-3.5 text-[11px] font-semibold text-white"
           >
-            Tạo heo đất theo lộ trình (Mức A)
+            {t("Tạo heo đất theo lộ trình (Mức A)", "Create a piggy bank for this path (Level A)")}
           </button>
         </div>
       );
@@ -760,16 +801,56 @@ function ChatContent({ persona }: { persona: Persona }) {
     return txs.data.slice(0, 4);
   })();
 
+  const lang = useLanguage();
+  const en = lang === "en";
+  const aiPrefs = loadAppSettings(persona.user_id).ai;
+  const aiStyleText =
+    aiPrefs.style === "friendly"
+      ? en
+        ? "Friendly"
+        : "Thân thiện"
+      : aiPrefs.style === "professional"
+        ? en
+          ? "Professional"
+          : "Chuyên nghiệp"
+        : en
+          ? "Concise"
+          : "Ngắn gọn";
+  const restrictedParts = [
+    !aiPrefs.allowTransactions ? (en ? "Transactions" : "Giao dịch") : null,
+    !aiPrefs.allowBudget ? (en ? "Budget" : "Ngân sách") : null,
+    !aiPrefs.allowGoals ? (en ? "Goals" : "Mục tiêu") : null,
+  ].filter(Boolean);
+  const enSuggestions = [
+    "Can I afford a 5,000,000 VND laptop on installments?",
+    "Why am I at my current credit readiness tier?",
+    "Scan this message: Congratulations, transfer 200k fee to claim your prize!",
+  ];
+  const displaySuggestions = en ? enSuggestions : suggestions;
+
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-canvas">
       {/* Header luôn cố định ở trên */}
       <header className="shrink-0 flex items-center justify-between gap-2 border-b border-hairline bg-white px-4 py-3">
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-display text-[17px] font-bold text-ink">
-            {activeSession ? activeSession.title : "Trò chuyện với Alune"}
+            {activeSession
+              ? activeSession.title
+              : en
+                ? "Chat with Alune"
+                : "Trò chuyện với Alune"}
           </h1>
-          <p className="text-[11px] text-muted">
-            Trợ lý AI kèm bằng chứng · Dữ liệu mô phỏng
+          <p className="truncate text-[11px] text-muted">
+            {aiStyleText} ·{" "}
+            {aiPrefs.proactivity === "proactive"
+              ? `${en ? "Proactive" : "Chủ động"} (${aiPrefs.proactiveThresholdPct}%)`
+              : en
+                ? "On demand"
+                : "Chỉ trả lời khi hỏi"}{" "}
+            ·{" "}
+            <Link href="/profile" className="font-semibold text-rose-deep underline">
+              {en ? "AI Settings" : "Cài đặt AI"}
+            </Link>
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -781,7 +862,7 @@ function ChatContent({ persona }: { persona: Persona }) {
             }}
             className="rounded-full border border-hairline-strong bg-canvas px-2.5 py-1.5 text-[11px] font-semibold text-ink"
           >
-            💬 Phiên ({sessions.length})
+            💬 {en ? "Chats" : "Phiên"} ({sessions.length})
           </button>
           <button
             type="button"
@@ -789,10 +870,23 @@ function ChatContent({ persona }: { persona: Persona }) {
             disabled={sending}
             className="rounded-full border border-rose/40 bg-blush-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-deep disabled:opacity-50"
           >
-            ✨ Mới
+            ✨ {en ? "New" : "Mới"}
           </button>
         </div>
       </header>
+
+      {restrictedParts.length > 0 ? (
+        <div className="shrink-0 border-b border-warning/30 bg-warning-soft px-4 py-1.5 text-[11px] text-warning">
+          🔒{" "}
+          {en
+            ? "AI data access disabled for:"
+            : "Bạn đang tắt quyền AI phân tích:"}{" "}
+          <strong>{restrictedParts.join(", ")}</strong>.{" "}
+          <Link href="/profile" className="font-bold underline">
+            {en ? "Enable" : "Bật lại"}
+          </Link>
+        </div>
+      ) : null}
 
       {/* Level A Undo Toast / Confirmed Notice */}
       {undoBanner ? (
@@ -803,7 +897,7 @@ function ChatContent({ persona }: { persona: Persona }) {
             onClick={handleUndoPiggy}
             className="shrink-0 rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
           >
-            Hoàn tác ({undoBanner.secondsLeft}s)
+            {t("Hoàn tác", "Undo")} ({undoBanner.secondsLeft}s)
           </button>
         </div>
       ) : null}
@@ -829,19 +923,20 @@ function ChatContent({ persona }: { persona: Persona }) {
           <div className="flex flex-col gap-3">
             <div className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
               <p className="text-[14px] font-semibold text-ink">
-                Chào {persona.display_name} 👋
+                {en ? `Hi ${persona.display_name} 👋` : `Chào ${persona.display_name} 👋`}
               </p>
               <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                Hỏi Alune về khoản mua trả góp, bậc tín dụng hoặc dán tin nhắn đáng
-                ngờ. Mọi con số đều kèm chip bằng chứng bấm xem được.
+                {en
+                  ? "Ask Alune about installment plans, credit readiness, or paste a suspicious message to scan. Every number comes with clickable evidence."
+                  : "Hỏi Alune về khoản mua trả góp, bậc tín dụng hoặc dán tin nhắn đáng ngờ. Mọi con số đều kèm chip bằng chứng bấm xem được."}
               </p>
             </div>
 
             <p className="mt-1 text-[12px] font-medium text-muted">
-              Câu hỏi gợi ý:
+              {en ? "Suggested questions:" : "Câu hỏi gợi ý:"}
             </p>
             <div className="flex flex-col gap-2">
-              {suggestions.map((q) => (
+              {displaySuggestions.map((q) => (
                 <button
                   key={q}
                   type="button"
@@ -874,12 +969,12 @@ function ChatContent({ persona }: { persona: Persona }) {
                           {turn.response?.recommendation ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-blush-50 px-3 py-1 text-[11px] font-semibold text-rose-deep">
                               <span>✨</span>
-                              <span>{turn.response.recommendation.title_vi}</span>
+                              <span>{serverText(turn.response.recommendation.title_vi)}</span>
                             </span>
                           ) : null}
                           {turn.response?.meta.fallback ? (
                             <span className="inline-flex items-center rounded-full bg-canvas px-2.5 py-1 text-[10px] font-medium text-muted border border-hairline">
-                              Trả lời nhanh từ dữ liệu
+                              {t("Trả lời nhanh từ dữ liệu", "Quick answer from your data")}
                             </span>
                           ) : null}
                         </div>
@@ -889,7 +984,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                           <div className="mb-2.5 rounded-[14px] border border-rose/30 bg-blush-50/70 p-3 text-[12px]">
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-bold text-rose-deep">
-                                📝 Ghi nhanh vào sổ giao dịch
+                                {t("📝 Ghi nhanh vào sổ giao dịch", "📝 Quick-add to transactions")}
                               </span>
                               <span className="font-bold text-ink tabular-nums">
                                 {turn.quickDraft.kind === "income" ? "+" : "−"}
@@ -897,12 +992,12 @@ function ChatContent({ persona }: { persona: Persona }) {
                               </span>
                             </div>
                             <p className="mt-1 text-body">
-                              {turn.quickDraft.counterparty} ·{" "}
+                              {serverText(turn.quickDraft.counterparty)} ·{" "}
                               {CATEGORY_LABEL[turn.quickDraft.category]}
                             </p>
                             {turn.quickDraft.recordedTxId ? (
                               <p className="mt-2 font-semibold text-success">
-                                ✓ Đã lưu vào lịch sử giao dịch
+                                {t("✓ Đã lưu vào lịch sử giao dịch", "✓ Saved to your transactions")}
                               </p>
                             ) : (
                               <button
@@ -912,7 +1007,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                                 }
                                 className="mt-2 inline-flex h-8 items-center rounded-full bg-rose px-3.5 text-[11px] font-semibold text-white"
                               >
-                                Ghi ngay (Mức A)
+                                {t("Ghi ngay (Mức A)", "Record now (Level A)")}
                               </button>
                             )}
                           </div>
@@ -941,7 +1036,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                         Object.keys(turn.response.evidence).length > 0 ? (
                           <details className="mt-2.5">
                             <summary className="cursor-pointer select-none text-[11px] font-semibold text-rose-deep">
-                              📎 Xem {Object.keys(turn.response.evidence).length} bằng chứng từ dữ liệu
+                              📎 {t("Xem", "See")} {Object.keys(turn.response.evidence).length} {t("bằng chứng từ dữ liệu", "pieces of evidence from your data")}
                             </summary>
                             <div className="mt-2 flex flex-wrap gap-1.5">
                               {Object.values(turn.response.evidence).map((ev) => (
@@ -953,7 +1048,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                                 >
                                   <span>📎</span>
                                   <span className="max-w-[220px] truncate">
-                                    {ev.label_vi}
+                                    {serverText(ev.label_vi)}
                                   </span>
                                 </button>
                               ))}
@@ -970,7 +1065,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                               onClick={() => handleCopy(turn.id, turn.text)}
                               className="inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-muted hover:text-ink"
                             >
-                              {copiedId === turn.id ? "✓ Đã chép" : "Sao chép"}
+                              {copiedId === turn.id ? t("✓ Đã chép", "✓ Copied") : t("Sao chép", "Copy")}
                             </button>
                           </div>
                           {turn.time ? (
@@ -996,12 +1091,12 @@ function ChatContent({ persona }: { persona: Persona }) {
       {/* Câu hỏi nối tiếp theo ngữ cảnh câu trả lời gần nhất (DESIGN.md 6.3) */}
       {messages.length > 0 && !sending ? (
         <div
-          aria-label={followUps.length > 0 ? "Câu hỏi nối tiếp" : "Câu hỏi gợi ý nhanh"}
+          aria-label={followUps.length > 0 ? t("Câu hỏi nối tiếp", "Follow-up questions") : t("Câu hỏi gợi ý nhanh", "Suggested questions")}
           className="flex gap-1.5 overflow-x-auto border-t border-hairline bg-canvas px-4 py-2 [scrollbar-width:none]"
         >
           {followUps.length > 0 ? (
             <span className="shrink-0 self-center text-[11px] font-semibold text-muted">
-              Hỏi tiếp:
+              {t("Hỏi tiếp:", "Ask next:")}
             </span>
           ) : null}
           {quickReplies.map((q) => (
@@ -1031,7 +1126,11 @@ function ChatContent({ persona }: { persona: Persona }) {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Hỏi Alune hoặc dán tin nhắn cần kiểm tra..."
+          placeholder={
+            en
+              ? "Ask Alune or paste a suspicious message..."
+              : "Hỏi Alune hoặc dán tin nhắn cần kiểm tra..."
+          }
           disabled={sending}
           className="h-11 min-w-0 flex-1 rounded-full border border-hairline-strong bg-canvas px-4 text-[13px] text-ink outline-none focus:border-rose disabled:opacity-60"
         />
@@ -1040,7 +1139,7 @@ function ChatContent({ persona }: { persona: Persona }) {
           disabled={sending || !input.trim()}
           className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-rose px-4 text-[13px] font-semibold text-white disabled:opacity-50"
         >
-          Gửi
+          {en ? "Send" : "Gửi"}
         </button>
       </form>
 
@@ -1055,20 +1154,22 @@ function ChatContent({ persona }: { persona: Persona }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="mb-3 flex items-center justify-between gap-2">
-              <p className="text-[15px] font-bold text-ink">📎 Bằng chứng gốc</p>
+              <p className="text-[15px] font-bold text-ink">
+                📎 {en ? "Source Evidence" : "Bằng chứng gốc"}
+              </p>
               <button
                 type="button"
                 onClick={() => setActiveEvidence(null)}
                 className="rounded-full bg-canvas px-3 py-1 text-[12px] font-semibold text-muted"
               >
-                Đóng
+                {en ? "Close" : "Đóng"}
               </button>
             </div>
             <div className="rounded-[14px] border border-hairline bg-blush-50 p-3 text-[13px] font-medium text-ink">
-              {activeEvidence.label_vi}
+              {serverText(activeEvidence.label_vi)}
             </div>
             <p className="mt-3 mb-1.5 text-[12px] font-semibold text-muted">
-              Giao dịch liên quan ({drawerTxs.length}):
+              {t("Giao dịch liên quan", "Related transactions")} ({drawerTxs.length}):
             </p>
             {drawerTxs.length > 0 ? (
               <ul>
@@ -1078,7 +1179,7 @@ function ChatContent({ persona }: { persona: Persona }) {
               </ul>
             ) : (
               <p className="text-[12px] text-muted">
-                Bằng chứng được tính trực tiếp từ quy tắc kiểm tra / mô hình điểm.
+                {t("Bằng chứng được tính trực tiếp từ quy tắc kiểm tra / mô hình điểm.", "This evidence is computed directly by the check rules or the scoring model.")}
               </p>
             )}
           </div>
@@ -1095,27 +1196,29 @@ function ChatContent({ persona }: { persona: Persona }) {
             className="w-full max-w-[430px] rounded-t-[24px] bg-white p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <Badge tone="warning">Xác nhận Mức B · Yêu cầu PIN</Badge>
+            <Badge tone="warning">{t("Xác nhận Mức B · Yêu cầu PIN", "Level B confirmation · PIN required")}</Badge>
             <h2 className="mt-2 font-display text-[18px] font-bold text-ink">
               {pendingB.title}
             </h2>
             <dl className="mt-3 grid grid-cols-2 gap-y-2 rounded-[14px] bg-canvas p-3.5 text-[13px]">
-              <dt className="text-muted">Trả mỗi tháng</dt>
+              <dt className="text-muted">{t("Trả mỗi tháng", "Monthly payment")}</dt>
               <dd className="text-right font-bold text-ink">
                 {formatVND(pendingB.monthlyPayment)}
               </dd>
-              <dt className="text-muted">Số kỳ</dt>
+              <dt className="text-muted">{t("Số kỳ", "Installments")}</dt>
               <dd className="text-right font-semibold text-ink">
-                {pendingB.months} tháng
+                {pendingB.months} {t("tháng", "months")}
               </dd>
-              <dt className="text-muted">Tổng chi phí</dt>
+              <dt className="text-muted">{t("Tổng chi phí", "Total cost")}</dt>
               <dd className="text-right font-semibold text-ink">
                 {formatVND(pendingB.totalCost)}
               </dd>
             </dl>
             <p className="mt-2.5 text-[11px] text-muted">
-              Hành động được xác nhận bằng mã PIN demo trên máy chủ — không phát
-              sinh khoản vay thật.
+              {t(
+                "Hành động được xác nhận bằng mã PIN demo trên máy chủ — không phát sinh khoản vay thật.",
+                "Confirmed with the demo PIN on the server — no real loan is created.",
+              )}
             </p>
             <div className="mt-4 grid grid-cols-2 gap-2.5">
               <button
@@ -1123,14 +1226,14 @@ function ChatContent({ persona }: { persona: Persona }) {
                 onClick={handleCancelPendingB}
                 className="h-11 rounded-full border border-hairline-strong bg-white text-[13px] font-semibold text-ink"
               >
-                Huỷ
+                {t("Huỷ", "Cancel")}
               </button>
               <button
                 type="button"
                 onClick={() => void handleOpenInstallmentPin()}
                 className="h-11 rounded-full bg-rose text-[13px] font-semibold text-white"
               >
-                Nhập PIN xác nhận
+                {t("Nhập PIN xác nhận", "Enter PIN to confirm")}
               </button>
             </div>
           </div>
@@ -1140,7 +1243,7 @@ function ChatContent({ persona }: { persona: Persona }) {
       {pinMode && pendingB ? (
         <PinPad
           mode={pinMode}
-          summary={`${pendingB.title} (${formatVND(pendingB.monthlyPayment)}/tháng)`}
+          summary={`${pendingB.title} (${formatVND(pendingB.monthlyPayment)}/${t("tháng", "mo")})`}
           busy={pinBusy}
           error={pinErr}
           onSubmit={(pin) => void handleInstallmentPin(pin)}
@@ -1164,10 +1267,12 @@ function ChatContent({ persona }: { persona: Persona }) {
             <div className="mb-3 flex items-center justify-between gap-2">
               <div>
                 <p className="text-[16px] font-bold text-ink">
-                  💬 Các phiên trò chuyện ({sessions.length})
+                  💬 {en ? "Conversations" : "Các phiên trò chuyện"} ({sessions.length})
                 </p>
                 <p className="text-[11px] text-muted">
-                  Chọn để tiếp tục, sửa tên hoặc xóa phiên cũ
+                  {en
+                    ? "Select to resume, rename, or delete a chat"
+                    : "Chọn để tiếp tục, sửa tên hoặc xóa phiên cũ"}
                 </p>
               </div>
               <button
@@ -1178,7 +1283,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                 }}
                 className="rounded-full bg-canvas px-3 py-1 text-[12px] font-semibold text-muted"
               >
-                Đóng
+                {t("Đóng", "Close")}
               </button>
             </div>
 
@@ -1187,13 +1292,13 @@ function ChatContent({ persona }: { persona: Persona }) {
               onClick={handleNewChat}
               className="mb-3 inline-flex h-10 w-full shrink-0 items-center justify-center rounded-full bg-rose text-[13px] font-semibold text-white"
             >
-              + Bắt đầu cuộc trò chuyện mới
+              {t("+ Bắt đầu cuộc trò chuyện mới", "+ Start a new chat")}
             </button>
 
             <div className="flex-1 overflow-y-auto">
               {sessions.length === 0 ? (
                 <p className="rounded-[14px] bg-canvas p-4 text-center text-[12px] text-muted">
-                  Chưa có phiên trò chuyện nào được lưu. Hãy gửi câu hỏi đầu tiên cho Alune!
+                  {t("Chưa có phiên trò chuyện nào được lưu. Hãy gửi câu hỏi đầu tiên cho Alune!", "No saved chats yet. Send Alune your first question!")}
                 </p>
               ) : (
                 <ul className="flex flex-col gap-2">
@@ -1224,7 +1329,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                               onChange={(e) => setEditingTitle(e.target.value)}
                               maxLength={60}
                               autoFocus
-                              placeholder="Nhập tên phiên trò chuyện..."
+                              placeholder={t("Nhập tên phiên trò chuyện...", "Chat name...")}
                               className="h-9 w-full rounded-[10px] border border-hairline-strong bg-white px-3 text-[13px] text-ink outline-none focus:border-rose"
                             />
                             <div className="flex justify-end gap-2">
@@ -1233,14 +1338,14 @@ function ChatContent({ persona }: { persona: Persona }) {
                                 onClick={() => setEditingSessionId(null)}
                                 className="rounded-full border border-hairline-strong bg-white px-3 py-1 text-[11px] font-semibold text-muted"
                               >
-                                Hủy
+                                {t("Hủy", "Cancel")}
                               </button>
                               <button
                                 type="submit"
                                 disabled={!editingTitle.trim()}
                                 className="rounded-full bg-rose px-3.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
                               >
-                                Lưu tên
+                                {t("Lưu tên", "Save name")}
                               </button>
                             </div>
                           </form>
@@ -1256,7 +1361,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                                   {s.title}
                                 </p>
                                 {isCurrent ? (
-                                  <Badge tone="rose">Đang mở</Badge>
+                                  <Badge tone="rose">{t("Đang mở", "Open")}</Badge>
                                 ) : null}
                               </div>
                               {lastMsg?.text ? (
@@ -1265,7 +1370,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                                 </p>
                               ) : null}
                               <p className="mt-1 text-[10px] text-muted">
-                                {s.messages.length} tin nhắn · {formatSessionTime(s.updatedAt)}
+                                {s.messages.length} {t("tin nhắn", "messages")} · {formatSessionTime(s.updatedAt)}
                               </p>
                             </button>
                             <div className="mt-2 flex items-center justify-end gap-3 border-t border-hairline/70 pt-1.5">
@@ -1274,14 +1379,14 @@ function ChatContent({ persona }: { persona: Persona }) {
                                 onClick={() => handleStartRename(s)}
                                 className="text-[11px] font-semibold text-rose-deep"
                               >
-                                Sửa tên
+                                {t("Sửa tên", "Rename")}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setPendingDeleteSession(s)}
                                 className="text-[11px] font-semibold text-danger"
                               >
-                                Xóa
+                                {t("Xóa", "Delete")}
                               </button>
                             </div>
                           </>
@@ -1298,13 +1403,13 @@ function ChatContent({ persona }: { persona: Persona }) {
 
       <ConfirmDialog
         open={pendingDeleteSession !== null}
-        title="Xóa phiên trò chuyện?"
+        title={t("Xóa phiên trò chuyện?", "Delete this chat?")}
         description={
           pendingDeleteSession
-            ? `Bạn có chắc muốn xóa phiên "${pendingDeleteSession.title}"? Lịch sử tin nhắn trong phiên này sẽ không thể khôi phục.`
+            ? t(`Bạn có chắc muốn xóa phiên "${pendingDeleteSession.title}"? Lịch sử tin nhắn trong phiên này sẽ không thể khôi phục.`, `Delete "${pendingDeleteSession.title}"? Its messages cannot be recovered.`)
             : ""
         }
-        confirmLabel="Xóa phiên"
+        confirmLabel={t("Xóa phiên", "Delete chat")}
         tone="danger"
         onConfirm={handleConfirmDeleteSession}
         onCancel={() => setPendingDeleteSession(null)}

@@ -16,6 +16,7 @@ import {
 import { setPersonaId } from "@/lib/session";
 import type { Persona } from "@/lib/types";
 
+import { t } from "@/lib/i18n";
 const DEFAULT_USERNAME: Record<string, string> = {
   p_an: "an@alune.vn",
   p_binh: "binh@alune.vn",
@@ -75,7 +76,7 @@ export default function LoginPage() {
     setNotice(null);
 
     if (regPassword !== regConfirm) {
-      setError("Mật khẩu nhập lại không khớp.");
+      setError(t("Mật khẩu nhập lại không khớp.", "The passwords do not match."));
       return;
     }
 
@@ -92,7 +93,7 @@ export default function LoginPage() {
     setRegConfirm("");
     setMode("login");
     setNotice(
-      `Tạo tài khoản "${res.user.username}" thành công! Hãy đăng nhập để thiết lập thông tin cá nhân.`,
+      t(`Tạo tài khoản "${res.user.username}" thành công! Hãy đăng nhập để thiết lập thông tin cá nhân.`, `Account "${res.user.username}" created! Sign in to set up your profile.`),
     );
   }
 
@@ -102,7 +103,7 @@ export default function LoginPage() {
     setNotice(null);
 
     if (newPassword !== confirmPassword) {
-      setError("Mật khẩu xác nhận không khớp.");
+      setError(t("Mật khẩu xác nhận không khớp.", "The confirmation password does not match."));
       return;
     }
 
@@ -117,7 +118,7 @@ export default function LoginPage() {
     setNewPassword("");
     setConfirmPassword("");
     setMode("login");
-    setNotice(`Đã đặt lại mật khẩu cho "${res.label}". Bạn có thể đăng nhập ngay.`);
+    setNotice(t(`Đã đặt lại mật khẩu cho "${res.label}". Bạn có thể đăng nhập ngay.`, `Password reset for "${res.label}". You can sign in now.`));
   }
 
   function fillDemoAccount(persona: Persona) {
@@ -139,7 +140,7 @@ export default function LoginPage() {
           </span>
         </div>
         <p className="text-center text-[14px] leading-relaxed text-muted">
-          Trợ lý tài chính AI cho sinh viên
+          {t("Trợ lý tài chính AI cho sinh viên", "AI finance assistant for students")}
         </p>
       </div>
 
@@ -148,7 +149,7 @@ export default function LoginPage() {
         {/* Tabs Đăng nhập / Tạo tài khoản (bản demo: chỉ 3 tài khoản mẫu) */}
         {!ALLOW_SIGN_UP && mode === "login" ? (
           <p className="mb-4 rounded-[14px] bg-canvas px-4 py-2.5 text-[12.5px] text-muted">
-            Tài khoản mô phỏng cho bản demo. Đừng dùng mật khẩu thật của bạn.
+            {t("Tài khoản mô phỏng cho bản demo. Đừng dùng mật khẩu thật của bạn.", "Simulated accounts for the demo. Don't use your real password.")}
           </p>
         ) : null}
         {ALLOW_SIGN_UP && mode !== "reset" ? (
@@ -160,7 +161,7 @@ export default function LoginPage() {
                 mode === "login" ? "bg-rose text-white" : "text-muted"
               }`}
             >
-              Đăng nhập
+              {t("Đăng nhập", "Sign in")}
             </button>
             <button
               type="button"
@@ -169,7 +170,7 @@ export default function LoginPage() {
                 mode === "register" ? "bg-rose text-white" : "text-muted"
               }`}
             >
-              Tạo tài khoản
+              {t("Tạo tài khoản", "Create account")}
             </button>
           </div>
         ) : null}
@@ -197,7 +198,7 @@ export default function LoginPage() {
                   htmlFor="login-account"
                   className="mb-1.5 block text-[13px] font-medium text-ink"
                 >
-                  Tài khoản
+                  {t("Tài khoản", "Username")}
                 </label>
                 <input
                   id="login-account"
@@ -205,7 +206,7 @@ export default function LoginPage() {
                   autoComplete="username"
                   value={account}
                   onChange={(e) => setAccount(e.target.value)}
-                  placeholder="Email hoặc tên đăng nhập"
+                  placeholder={t("Email hoặc tên đăng nhập", "Email or username")}
                   className="h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas px-4 text-[14px] text-ink outline-none focus:border-rose"
                 />
               </div>
@@ -216,7 +217,7 @@ export default function LoginPage() {
                     htmlFor="login-password"
                     className="text-[13px] font-medium text-ink"
                   >
-                    Mật khẩu
+                    {t("Mật khẩu", "Password")}
                   </label>
                   <button
                     type="button"
@@ -226,7 +227,7 @@ export default function LoginPage() {
                     }}
                     className="text-[12px] font-semibold text-rose-deep"
                   >
-                    Quên mật khẩu?
+                    {t("Quên mật khẩu?", "Forgot password?")}
                   </button>
                 </div>
                 <div className="relative">
@@ -236,7 +237,7 @@ export default function LoginPage() {
                     autoComplete="current-password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Nhập mật khẩu"
+                    placeholder={t("Nhập mật khẩu", "Password")}
                     className="h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas pl-4 pr-14 text-[14px] text-ink outline-none focus:border-rose"
                   />
                   <button
@@ -244,7 +245,7 @@ export default function LoginPage() {
                     onClick={() => setShowPassword((v) => !v)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-medium text-muted"
                   >
-                    {showPassword ? "Ẩn" : "Hiện"}
+                    {showPassword ? t("Ẩn", "Hide") : t("Hiện", "Show")}
                   </button>
                 </div>
               </div>
@@ -254,14 +255,14 @@ export default function LoginPage() {
                 disabled={loading}
                 className="mt-1 inline-flex h-12 w-full items-center justify-center rounded-full bg-rose text-[15px] font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-60"
               >
-                {loading ? "Đang đăng nhập..." : "Đăng nhập"}
+                {loading ? t("Đang đăng nhập...", "Signing in...") : t("Đăng nhập", "Sign in")}
               </button>
             </form>
 
             {/* Quick demo account selector */}
             <div className="mt-6 border-t border-hairline pt-4">
               <p className="mb-2.5 text-[12px] text-muted">
-                Điền nhanh tài khoản demo (mật khẩu mặc định:{" "}
+                {t("Điền nhanh tài khoản demo (mật khẩu mặc định:", "Quick-fill a demo account (default password:")}{" "}
                 <span className="font-semibold text-ink">123456</span>):
               </p>
               <div className="grid grid-cols-3 gap-2">
@@ -286,10 +287,10 @@ export default function LoginPage() {
         ) : mode === "register" ? (
           <>
             <h1 className="mb-1 font-display text-[20px] font-bold text-ink">
-              Tạo tài khoản mới
+              {t("Tạo tài khoản mới", "Create a new account")}
             </h1>
             <p className="mb-4 text-[13px] text-muted">
-              Sau khi tạo xong, lần đầu đăng nhập Alune sẽ hỏi vài thông tin để cá nhân hóa cho bạn.
+              {t("Sau khi tạo xong, lần đầu đăng nhập Alune sẽ hỏi vài thông tin để cá nhân hóa cho bạn.", "After you sign up, Alune asks a few questions the first time you sign in, to personalize the app.")}
             </p>
 
             <form onSubmit={handleRegister} className="flex flex-col gap-3.5">
@@ -298,7 +299,7 @@ export default function LoginPage() {
                   htmlFor="reg-account"
                   className="mb-1.5 block text-[13px] font-medium text-ink"
                 >
-                  Tài khoản
+                  {t("Tài khoản", "Username")}
                 </label>
                 <input
                   id="reg-account"
@@ -306,7 +307,7 @@ export default function LoginPage() {
                   autoComplete="username"
                   value={regAccount}
                   onChange={(e) => setRegAccount(e.target.value)}
-                  placeholder="Ví dụ: minh@alune.vn hoặc minh123"
+                  placeholder={t("Ví dụ: minh@alune.vn hoặc minh123", "e.g. minh@alune.vn or minh123")}
                   className="h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas px-4 text-[14px] text-ink outline-none focus:border-rose"
                 />
               </div>
@@ -316,7 +317,7 @@ export default function LoginPage() {
                   htmlFor="reg-password"
                   className="mb-1.5 block text-[13px] font-medium text-ink"
                 >
-                  Mật khẩu
+                  {t("Mật khẩu", "Password")}
                 </label>
                 <input
                   id="reg-password"
@@ -324,7 +325,7 @@ export default function LoginPage() {
                   autoComplete="new-password"
                   value={regPassword}
                   onChange={(e) => setRegPassword(e.target.value)}
-                  placeholder="Ít nhất 4 ký tự"
+                  placeholder={t("Ít nhất 4 ký tự", "At least 4 characters")}
                   className="h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas px-4 text-[14px] text-ink outline-none focus:border-rose"
                 />
               </div>
@@ -334,7 +335,7 @@ export default function LoginPage() {
                   htmlFor="reg-confirm"
                   className="mb-1.5 block text-[13px] font-medium text-ink"
                 >
-                  Nhập lại mật khẩu
+                  {t("Nhập lại mật khẩu", "Repeat password")}
                 </label>
                 <input
                   id="reg-confirm"
@@ -342,7 +343,7 @@ export default function LoginPage() {
                   autoComplete="new-password"
                   value={regConfirm}
                   onChange={(e) => setRegConfirm(e.target.value)}
-                  placeholder="Nhập lại giống mật khẩu trên"
+                  placeholder={t("Nhập lại giống mật khẩu trên", "Repeat the password above")}
                   className="h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas px-4 text-[14px] text-ink outline-none focus:border-rose"
                 />
               </div>
@@ -351,7 +352,7 @@ export default function LoginPage() {
                 type="submit"
                 className="mt-1 inline-flex h-12 w-full items-center justify-center rounded-full bg-rose text-[15px] font-semibold text-white transition-transform active:scale-[0.98]"
               >
-                Tạo tài khoản
+                {t("Tạo tài khoản", "Create account")}
               </button>
             </form>
           </>
@@ -359,18 +360,18 @@ export default function LoginPage() {
           <>
             <div className="mb-4 flex items-center justify-between">
               <h1 className="font-display text-[22px] font-bold text-ink">
-                Đặt lại mật khẩu
+                {t("Đặt lại mật khẩu", "Reset password")}
               </h1>
               <button
                 type="button"
                 onClick={() => switchMode("login")}
                 className="text-[13px] font-semibold text-rose-deep"
               >
-                ← Quay lại
+                {t("← Quay lại", "← Back")}
               </button>
             </div>
             <p className="mb-5 text-[13px] text-muted">
-              Nhập tài khoản và mật khẩu mới bạn muốn sử dụng.
+              {t("Nhập tài khoản và mật khẩu mới bạn muốn sử dụng.", "Enter your username and the new password you want.")}
             </p>
 
             <form onSubmit={handleResetPassword} className="flex flex-col gap-3.5">
@@ -379,14 +380,14 @@ export default function LoginPage() {
                   htmlFor="reset-account"
                   className="mb-1.5 block text-[13px] font-medium text-ink"
                 >
-                  Tài khoản cần đổi mật khẩu
+                  {t("Tài khoản cần đổi mật khẩu", "Account to reset")}
                 </label>
                 <input
                   id="reset-account"
                   type="text"
                   value={resetAccount}
                   onChange={(e) => setResetAccount(e.target.value)}
-                  placeholder="Nhập tài khoản đã đăng ký"
+                  placeholder={t("Nhập tài khoản đã đăng ký", "Your registered username")}
                   className="h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas px-4 text-[14px] text-ink outline-none focus:border-rose"
                 />
               </div>
@@ -396,7 +397,7 @@ export default function LoginPage() {
                   htmlFor="new-password"
                   className="mb-1.5 block text-[13px] font-medium text-ink"
                 >
-                  Mật khẩu mới
+                  {t("Mật khẩu mới", "New password")}
                 </label>
                 <input
                   id="new-password"
@@ -404,7 +405,7 @@ export default function LoginPage() {
                   autoComplete="new-password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Ít nhất 4 ký tự"
+                  placeholder={t("Ít nhất 4 ký tự", "At least 4 characters")}
                   className="h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas px-4 text-[14px] text-ink outline-none focus:border-rose"
                 />
               </div>
@@ -414,7 +415,7 @@ export default function LoginPage() {
                   htmlFor="confirm-password"
                   className="mb-1.5 block text-[13px] font-medium text-ink"
                 >
-                  Nhập lại mật khẩu mới
+                  {t("Nhập lại mật khẩu mới", "Repeat new password")}
                 </label>
                 <input
                   id="confirm-password"
@@ -422,7 +423,7 @@ export default function LoginPage() {
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Nhập lại giống mật khẩu mới"
+                  placeholder={t("Nhập lại giống mật khẩu mới", "Repeat the new password")}
                   className="h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas px-4 text-[14px] text-ink outline-none focus:border-rose"
                 />
               </div>
@@ -431,14 +432,14 @@ export default function LoginPage() {
                 type="submit"
                 className="mt-2 inline-flex h-12 w-full items-center justify-center rounded-full bg-rose text-[15px] font-semibold text-white transition-transform active:scale-[0.98]"
               >
-                Lưu mật khẩu mới
+                {t("Lưu mật khẩu mới", "Save new password")}
               </button>
             </form>
           </>
         )}
 
         <p className="mt-auto pt-6 text-center text-[11px] text-muted">
-          Dữ liệu mô phỏng · Không phải khoản vay thật
+          {t("Dữ liệu mô phỏng · Không phải khoản vay thật", "Simulated data · Not a real loan")}
         </p>
       </div>
     </div>
