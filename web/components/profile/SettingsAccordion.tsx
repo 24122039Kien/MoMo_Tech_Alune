@@ -300,6 +300,10 @@ export function SettingsAccordion({
       { ...settings, general: { ...settings.general, [key]: val } },
       nextEn ? "General settings saved." : "Đã cập nhật cài đặt chung.",
     );
+    if (key === "language" && val !== settings.general.language) {
+      // Tự động tải lại trang để toàn bộ màn hình đồng bộ ngôn ngữ mới ngay lập tức
+      setTimeout(() => window.location.reload(), 120);
+    }
   }
 
   function updateNotifications<K extends keyof AppSettings["notifications"]>(
@@ -448,17 +452,13 @@ export function SettingsAccordion({
           : "Ngắn gọn";
 
   const themeLabel =
-    settings.general.theme === "light"
+    settings.general.theme === "dark"
       ? en
+        ? "Dark"
+        : "Tối"
+      : en
         ? "Light"
-        : "Sáng"
-      : settings.general.theme === "dark"
-        ? en
-          ? "Dark"
-          : "Tối"
-        : en
-          ? "System"
-          : "Theo hệ thống";
+        : "Sáng";
 
   const sampleTimeNow = formatTimeInTimezone("2026-11-30T09:30:00Z");
   const projectedNextMonthBudget =
@@ -489,7 +489,6 @@ export function SettingsAccordion({
           options={[
             { value: "light", label: en ? "☀️ Light" : "☀️ Sáng" },
             { value: "dark", label: en ? "🌙 Dark" : "🌙 Tối" },
-            { value: "system", label: en ? "💻 System" : "💻 Theo hệ thống" },
           ]}
           onSelect={(v) => updateGeneral("theme", v)}
         />

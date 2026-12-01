@@ -1,7 +1,7 @@
 "use client";
 
 export type AppLanguage = "vi" | "en";
-export type AppTheme = "light" | "dark" | "system";
+export type AppTheme = "light" | "dark";
 export type AppCurrency = "VND" | "USD" | "EUR";
 export type TimezoneOption = "GMT+7" | "GMT+8" | "GMT+9" | "GMT+0" | "GMT+1" | "GMT-5";
 export type ReportFrequency = "off" | "daily" | "weekly" | "monthly";
@@ -248,15 +248,9 @@ export function syncActiveDisplay(settings: AppSettings): void {
 }
 
 export function applyThemeAndLang(settings: AppSettings): void {
-  if (typeof document === "undefined" || typeof window === "undefined") return;
+  if (typeof document === "undefined") return;
   document.documentElement.lang = settings.general.language;
-  const prefersDark =
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const isDark =
-    settings.general.theme === "dark" ||
-    (settings.general.theme === "system" && prefersDark);
-  document.documentElement.classList.toggle("dark", isDark);
+  document.documentElement.classList.toggle("dark", settings.general.theme === "dark");
 }
 
 export function triggerAppLock(): void {

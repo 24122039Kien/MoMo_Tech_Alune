@@ -846,12 +846,14 @@ function GoalContent({ persona }: { persona: Persona }) {
 
             {/* Chọn giờ + Nút thêm */}
             <div className="flex items-center gap-2">
-              <label className="text-[12px] font-medium text-muted">Giờ:</label>
+              <label className="text-[12px] font-medium text-muted">
+                {en ? "Time:" : "Giờ:"}
+              </label>
               <input
                 type="time"
                 value={remTime}
                 onChange={(e) => setRemTime(e.target.value)}
-                aria-label="Giờ nhắc nhở"
+                aria-label={en ? "Reminder time" : "Giờ nhắc nhở"}
                 className="h-9 w-28 shrink-0 rounded-[10px] border border-hairline-strong bg-canvas px-2 text-[12px] font-semibold text-ink outline-none focus:border-rose"
               />
               <button
@@ -859,17 +861,19 @@ function GoalContent({ persona }: { persona: Persona }) {
                 disabled={!remTitle.trim()}
                 className="h-9 flex-1 rounded-full bg-rose px-3.5 text-[12px] font-semibold text-white disabled:opacity-50"
               >
-                + Đặt lịch nhắc
+                {en ? "+ Add Reminder" : "+ Đặt lịch nhắc"}
               </button>
             </div>
             <p className="text-[11px] text-muted">
-              Lịch đã chọn:{" "}
+              {en ? "Selected schedule:" : "Lịch đã chọn:"}{" "}
               <strong className="text-rose-deep">{buildScheduleLabel()}</strong>
             </p>
           </form>
 
           {overlay.reminders.length === 0 ? (
-            <p className="text-[12px] text-muted">Chưa có lịch nhắc nào.</p>
+            <p className="text-[12px] text-muted">
+              {en ? "No reminders yet." : "Chưa có lịch nhắc nào."}
+            </p>
           ) : (
             <ul className="flex flex-col gap-2">
               {overlay.reminders.map((rem) => (
@@ -900,7 +904,7 @@ function GoalContent({ persona }: { persona: Persona }) {
                           : "bg-blush-50 text-muted"
                       }`}
                     >
-                      {rem.enabled ? "Bật" : "Tắt"}
+                      {rem.enabled ? (en ? "On" : "Bật") : en ? "Off" : "Tắt"}
                     </button>
                     <button
                       type="button"
@@ -913,7 +917,7 @@ function GoalContent({ persona }: { persona: Persona }) {
                       }
                       className="text-[11px] font-semibold text-danger"
                     >
-                      Xóa
+                      {en ? "Delete" : "Xóa"}
                     </button>
                   </div>
                 </li>

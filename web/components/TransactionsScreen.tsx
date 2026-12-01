@@ -9,7 +9,7 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import { scanReceipt, type ReceiptScanResponse } from "@/lib/api";
-import { CATEGORY_LABEL, TX_FILTERS, type FilterId } from "@/lib/categories";
+import { CATEGORY_LABEL, getCategoryLabel, TX_FILTERS, type FilterId } from "@/lib/categories";
 import { isServerUser, loadTransactions } from "@/lib/data";
 import { dayLabel, formatVND } from "@/lib/format";
 import { useLanguage } from "@/lib/i18n";
@@ -326,10 +326,12 @@ export function TransactionsScreen() {
           <div className="mb-2 flex items-center justify-between gap-2">
             <div>
               <p className="text-[14px] font-bold text-ink">
-                📷 AI Quét hóa đơn & Ảnh giao dịch
+                📷 {en ? "AI Receipt & Screenshot Scanner" : "AI Quét hóa đơn & Ảnh giao dịch"}
               </p>
               <p className="text-[11px] text-muted">
-                Chụp hóa đơn hoặc chọn ảnh chuyển khoản để tự động điền giao dịch
+                {en
+                  ? "Snap a receipt or choose a transfer screenshot to auto-fill"
+                  : "Chụp hóa đơn hoặc chọn ảnh chuyển khoản để tự động điền giao dịch"}
               </p>
             </div>
             <button
@@ -340,7 +342,7 @@ export function TransactionsScreen() {
               }}
               className="text-[12px] font-semibold text-muted"
             >
-              Đóng
+              {en ? "Close" : "Đóng"}
             </button>
           </div>
 
@@ -367,7 +369,7 @@ export function TransactionsScreen() {
               onClick={() => cameraInputRef.current?.click()}
               className="h-10 rounded-full bg-rose text-[12px] font-semibold text-white disabled:opacity-60"
             >
-              📸 Chụp bằng Camera
+              📸 {en ? "Use Camera" : "Chụp bằng Camera"}
             </button>
             <button
               type="button"
@@ -375,13 +377,13 @@ export function TransactionsScreen() {
               onClick={() => galleryInputRef.current?.click()}
               className="h-10 rounded-full border border-hairline-strong bg-canvas text-[12px] font-semibold text-ink disabled:opacity-60"
             >
-              🖼️ Chọn ảnh có sẵn
+              🖼️ {en ? "Choose Image" : "Chọn ảnh có sẵn"}
             </button>
           </div>
 
           {scanning ? (
             <p className="mt-3 rounded-[12px] bg-blush-50 px-3 py-2 text-[12px] font-medium text-rose-deep">
-              ✨ AI đang đọc thông tin từ ảnh hóa đơn…
+              ✨ {en ? "AI is reading your receipt..." : "AI đang đọc thông tin từ ảnh hóa đơn…"}
             </p>
           ) : null}
 
@@ -462,7 +464,9 @@ export function TransactionsScreen() {
           onSubmit={handleAddSubmit}
           className="mx-5 mb-4 flex flex-col gap-3 rounded-[20px] border border-hairline bg-white p-4 shadow-sm"
         >
-          <p className="text-[14px] font-bold text-ink">Tạo giao dịch mới</p>
+          <p className="text-[14px] font-bold text-ink">
+            {en ? "Add new transaction" : "Tạo giao dịch mới"}
+          </p>
           <div className="grid grid-cols-2 gap-1.5 rounded-full border border-hairline bg-canvas p-1">
             <button
               type="button"
@@ -471,7 +475,7 @@ export function TransactionsScreen() {
                 kind === "expense" ? "bg-rose text-white" : "text-muted"
               }`}
             >
-              Chi tiêu
+              {en ? "Expense" : "Chi tiêu"}
             </button>
             <button
               type="button"
@@ -480,7 +484,7 @@ export function TransactionsScreen() {
                 kind === "income" ? "bg-[#22a65a] text-white" : "text-muted"
               }`}
             >
-              Thu nhập
+              {en ? "Income" : "Thu nhập"}
             </button>
           </div>
 
@@ -491,7 +495,7 @@ export function TransactionsScreen() {
               step={1}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="Số tiền (VND)"
+              placeholder={en ? "Amount (VND)" : "Số tiền (VND)"}
               className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
             />
             <select
@@ -501,7 +505,7 @@ export function TransactionsScreen() {
             >
               {(kind === "expense" ? EXPENSE_CATS : INCOME_CATS).map((c) => (
                 <option key={c} value={c}>
-                  {CATEGORY_LABEL[c]}
+                  {getCategoryLabel(c, en ? "en" : "vi")}
                 </option>
               ))}
             </select>
@@ -513,8 +517,12 @@ export function TransactionsScreen() {
             onChange={(e) => setCounterparty(e.target.value)}
             placeholder={
               kind === "expense"
-                ? "Tên quán / khoản chi (vd: Cà phê, Ăn trưa)"
-                : "Nguồn thu (vd: Lương part-time, Mẹ gửi)"
+                ? en
+                  ? "Merchant / item (e.g. Coffee, Lunch)"
+                  : "Tên quán / khoản chi (vd: Cà phê, Ăn trưa)"
+                : en
+                  ? "Income source (e.g. Part-time job, Family)"
+                  : "Nguồn thu (vd: Lương part-time, Mẹ gửi)"
             }
             className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
@@ -523,7 +531,7 @@ export function TransactionsScreen() {
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Ghi chú (không bắt buộc)"
+            placeholder={en ? "Note (optional)" : "Ghi chú (không bắt buộc)"}
             className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
 
@@ -535,7 +543,9 @@ export function TransactionsScreen() {
                 onChange={(e) => setFromWallet(e.target.checked)}
                 className="accent-rose"
               />
-              Tính vào số dư ví (bỏ chọn nếu là tiền mặt)
+              {en
+                ? "Apply to wallet balance (uncheck for cash)"
+                : "Tính vào số dư ví (bỏ chọn nếu là tiền mặt)"}
             </label>
           ) : null}
 
@@ -544,7 +554,7 @@ export function TransactionsScreen() {
             disabled={!counterparty.trim() || Number(amount) < 1000}
             className="h-10 w-full rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
           >
-            Lưu giao dịch
+            {en ? "Save transaction" : "Lưu giao dịch"}
           </button>
         </form>
       ) : null}

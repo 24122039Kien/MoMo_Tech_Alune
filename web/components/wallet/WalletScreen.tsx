@@ -18,6 +18,7 @@ import { usePersona } from "@/lib/session";
 import {
   DEFAULT_APP_SETTINGS,
   loadAppSettings,
+  saveAppSettings,
   SETTINGS_EVENT,
   type AppSettings,
   type PrimaryBalanceView,
@@ -145,8 +146,12 @@ function TotalAssetsCard({
   const sign = momPct >= 0 ? "+" : "";
   const showAvailableFirst = primaryView === "available";
   return (
-    <div className="rounded-[20px] border border-hairline bg-white px-5 py-5 shadow-sm">
-      <div className="flex items-center justify-between gap-2">
+    <div className="hero-card-rose relative overflow-hidden rounded-[22px] border border-rose/25 px-5 py-5">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-rose/10 blur-2xl"
+      />
+      <div className="relative flex items-center justify-between gap-2">
         <p className="text-[13px] text-muted">
           {showAvailableFirst
             ? en
@@ -558,7 +563,30 @@ export function WalletScreen() {
             {en ? `Hi ${persona.display_name} 👋` : `Chào ${persona.display_name} 👋`}
           </h1>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (!userId) return;
+              const nextTheme = appSettings.general.theme === "dark" ? "light" : "dark";
+              saveAppSettings(userId, {
+                ...appSettings,
+                general: { ...appSettings.general, theme: nextTheme },
+              });
+            }}
+            aria-label={
+              appSettings.general.theme === "dark"
+                ? en
+                  ? "Switch to Light Mode"
+                  : "Chuyển sang giao diện Sáng"
+                : en
+                  ? "Switch to Dark Mode"
+                  : "Chuyển sang giao diện Tối"
+            }
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-hairline bg-white text-[16px] shadow-sm transition-transform active:scale-95"
+          >
+            {appSettings.general.theme === "dark" ? "☀️" : "🌙"}
+          </button>
           <NotificationBell />
           <Link
             href="/profile"
