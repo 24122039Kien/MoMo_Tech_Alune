@@ -1,5 +1,6 @@
 import type { Persona } from "@/lib/types";
 
+import { t } from "@/lib/i18n";
 export const OCCUPATION_OPTIONS = [
   "Sinh viên",
   "Nhân viên văn phòng",
@@ -68,8 +69,11 @@ export interface RegisteredUser {
  */
 export const ALLOW_SIGN_UP = true;
 export const DEMO_PASSWORD = "123456";
-const SIGN_UP_CLOSED =
-  "Bản demo chỉ dùng 3 tài khoản mẫu (An, Bình, Chi). Bạn chọn một tài khoản ở bên dưới nhé.";
+const SIGN_UP_CLOSED = () =>
+  t(
+    "Bản demo chỉ dùng 3 tài khoản mẫu (An, Bình, Chi). Bạn chọn một tài khoản ở bên dưới nhé.",
+    "The demo only uses the 3 sample accounts (An, Bình, Chi). Please pick one below.",
+  );
 
 // ── Mật khẩu: chỉ là mật khẩu mô phỏng chạy trên trình duyệt, nhưng vẫn không lưu nguyên
 // văn, vì người dùng có thể gõ mật khẩu thật họ hay dùng.
@@ -117,7 +121,11 @@ async function passwordMatches(
   return (await derive(password, fromBase64(stored.salt))) === stored.hash;
 }
 
-const NO_WEBCRYPTO = "Trình duyệt chưa hỗ trợ mã hóa mật khẩu (cần mở trang qua HTTPS).";
+const NO_WEBCRYPTO = () =>
+  t(
+    "Trình duyệt chưa hỗ trợ mã hóa mật khẩu (cần mở trang qua HTTPS).",
+    "This browser cannot encrypt passwords (open the page over HTTPS).",
+  );
 
 export interface UserProfile {
   onboarded: boolean;
@@ -280,32 +288,32 @@ export async function registerAccount(
   password: string,
 ): Promise<{ ok: true; user: RegisteredUser } | { ok: false; error: string }> {
   if (!ALLOW_SIGN_UP) {
-    return { ok: false, error: SIGN_UP_CLOSED };
+    return { ok: false, error: SIGN_UP_CLOSED() };
   }
   const username = usernameInput.trim();
   const normalized = username.toLowerCase();
 
   if (normalized.length < 3) {
-    return { ok: false, error: "Tên tài khoản cần ít nhất 3 ký tự." };
+    return { ok: false, error: t("Tên tài khoản cần ít nhất 3 ký tự.", "The username needs at least 3 characters.") };
   }
   if (password.length < 4) {
-    return { ok: false, error: "Mật khẩu cần ít nhất 4 ký tự." };
+    return { ok: false, error: t("Mật khẩu cần ít nhất 4 ký tự.", "The password needs at least 4 characters.") };
   }
 
   if (DEMO_ACCOUNT_MAP[normalized]) {
-    return { ok: false, error: "Tài khoản này đã tồn tại." };
+    return { ok: false, error: t("Tài khoản này đã tồn tại.", "This account already exists.") };
   }
 
   const users = getRegisteredUsers();
   if (users.some((u) => u.username.toLowerCase() === normalized)) {
-    return { ok: false, error: "Tài khoản này đã được đăng ký trước đó." };
+    return { ok: false, error: t("Tài khoản này đã được đăng ký trước đó.", "This account is already registered.") };
   }
 
   let password_hash: PasswordHash;
   try {
     password_hash = await hashPassword(password);
   } catch {
-    return { ok: false, error: NO_WEBCRYPTO };
+    return { ok: false, error: NO_WEBCRYPTO() };
   }
   const slug = `${Date.now().toString(36)}`;
   const user: RegisteredUser = {
@@ -325,7 +333,11 @@ export async function registerAccount(
   return { ok: true, user };
 }
 
-const WRONG_PASSWORD = "Mật khẩu chưa đúng. Bạn có thể bấm 'Quên mật khẩu?' để đặt lại.";
+const WRONG_PASSWORD = () =>
+  t(
+    "Mật khẩu chưa đúng. Bạn có thể bấm 'Quên mật khẩu?' để đặt lại.",
+    "Wrong password. Tap 'Forgot password?' to reset it.",
+  );
 
 export async function authenticateAccount(
   accountInput: string,
@@ -333,7 +345,7 @@ export async function authenticateAccount(
 ): Promise<{ ok: true; personaId: string } | { ok: false; error: string }> {
   const key = accountInput.trim().toLowerCase();
   if (!key) {
-    return { ok: false, error: "Vui lòng nhập tài khoản." };
+    return { ok: false, error: t("Vui lòng nhập tài khoản.", "Please enter your username.") };
   }
 
   try {
@@ -342,7 +354,7 @@ export async function authenticateAccount(
     if (demoId) {
       const saved = getDemoPasswords();
       if (!(await passwordMatches(password, saved[demoId], DEMO_PASSWORD))) {
-        return { ok: false, error: WRONG_PASSWORD };
+        return { ok: false, error: WRONG_PASSWORD() };
       }
       if (typeof saved[demoId] === "string") {
         saved[demoId] = await hashPassword(password); // bản cũ nguyên văn: băm lại
@@ -353,7 +365,7 @@ export async function authenticateAccount(
 
     // 2. Tài khoản tự tạo (chỉ khi bật đăng ký)
     if (!ALLOW_SIGN_UP) {
-      return { ok: false, error: SIGN_UP_CLOSED };
+      return { ok: false, error: SIGN_UP_CLOSED() };
     }
     const users = getRegisteredUsers();
     const idx = users.findIndex(
@@ -362,12 +374,12 @@ export async function authenticateAccount(
     if (idx === -1) {
       return {
         ok: false,
-        error: "Không tìm thấy tài khoản. Bạn có thể bấm 'Tạo tài khoản' để đăng ký mới.",
+        error: t("Không tìm thấy tài khoản. Bạn có thể bấm 'Tạo tài khoản' để đăng ký mới.", "Account not found. Tap 'Create account' to sign up."),
       };
     }
     const found = users[idx];
     if (!(await passwordMatches(password, found.password_hash ?? found.password))) {
-      return { ok: false, error: WRONG_PASSWORD };
+      return { ok: false, error: WRONG_PASSWORD() };
     }
     if (found.password !== undefined) {
       const { password: _plain, ...rest } = found; // bỏ bản nguyên văn cũ
@@ -377,7 +389,7 @@ export async function authenticateAccount(
     }
     return { ok: true, personaId: found.persona_id };
   } catch {
-    return { ok: false, error: NO_WEBCRYPTO };
+    return { ok: false, error: NO_WEBCRYPTO() };
   }
 }
 
@@ -387,13 +399,13 @@ export async function resetAccountPassword(
 ): Promise<{ ok: true; label: string } | { ok: false; error: string }> {
   const key = accountInput.trim().toLowerCase();
   if (newPassword.length < 4) {
-    return { ok: false, error: "Mật khẩu mới cần ít nhất 4 ký tự." };
+    return { ok: false, error: t("Mật khẩu mới cần ít nhất 4 ký tự.", "The new password needs at least 4 characters.") };
   }
   let hashed: PasswordHash;
   try {
     hashed = await hashPassword(newPassword);
   } catch {
-    return { ok: false, error: NO_WEBCRYPTO };
+    return { ok: false, error: NO_WEBCRYPTO() };
   }
 
   const demoId = DEMO_ACCOUNT_MAP[key];
@@ -405,14 +417,14 @@ export async function resetAccountPassword(
   }
 
   if (!ALLOW_SIGN_UP) {
-    return { ok: false, error: SIGN_UP_CLOSED };
+    return { ok: false, error: SIGN_UP_CLOSED() };
   }
   const users = getRegisteredUsers();
   const idx = users.findIndex(
     (u) => u.username.toLowerCase() === key || u.persona_id.toLowerCase() === key,
   );
   if (idx === -1) {
-    return { ok: false, error: "Không tìm thấy tài khoản này." };
+    return { ok: false, error: t("Không tìm thấy tài khoản này.", "This account was not found.") };
   }
   const { password: _plain, ...rest } = users[idx];
   void _plain;

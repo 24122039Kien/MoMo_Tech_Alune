@@ -7,6 +7,41 @@ import { currentLanguage } from "@/lib/i18n";
 // alune/actions.py, alune/scam/rules.yaml, alune/scam/guard.py.
 
 const EXACT: Record<string, string> = {
+  "Dừng lại, đừng chuyển tiền": "Stop, don't transfer money",
+  "Kiểm tra lại người nhận trước khi chuyển": "Double-check the recipient before transferring",
+  "Mình chưa nghe rõ số tiền. Ví dụ: “ăn trưa ba mươi lăm nghìn”.":
+    "I didn't catch the amount. Say it in Vietnamese, e.g. “ăn trưa ba mươi lăm nghìn”.",
+  // ghi chú giao dịch trong dữ liệu demo
+  "Thu nhập làm thêm": "Part-time income",
+  "Thanh toán hóa đơn": "Bill payment",
+  "Đi ăn cùng bạn": "Meal with friends",
+  "Bạn trả lại tiền ăn": "Friend paid back for a meal",
+  "Gia hạn gói định kỳ (mô phỏng)": "Subscription renewal (simulated)",
+  "Nạp tiết kiệm (Mức A · mô phỏng)": "Savings deposit (Level A · simulated)",
+  "Rút tiền heo đất về ví (mô phỏng)": "Piggy bank withdrawal (simulated)",
+  "Thanh toán hóa đơn đúng hạn (mô phỏng)": "Bill paid on time (simulated)",
+  "Thông tin cơ bản": "Basic info",
+  "Thu nhập": "Income",
+  "Chi tiêu": "Spending",
+  "Mục tiêu tài chính": "Financial goals",
+  // lựa chọn trong hồ sơ (lib/profile.ts), lưu bằng tiếng Việt
+  "Sinh viên": "Student",
+  "Nhân viên văn phòng": "Office worker",
+  "Kinh doanh tự do": "Self-employed",
+  "Lương": "Salary",
+  "Kinh doanh": "Business",
+  "Trợ cấp gia đình": "Family allowance",
+  "Đầu tư": "Investments",
+  "Hàng tuần": "Weekly",
+  "Hàng tháng": "Monthly",
+  "Không cố định": "Irregular",
+  "Tiết kiệm tiền": "Save money",
+  "Kiểm soát chi tiêu": "Control spending",
+  "Trả nợ": "Pay off debt",
+  "Mua điện thoại/laptop": "Buy a phone/laptop",
+  "Du lịch": "Travel",
+  "Xây dựng quỹ khẩn cấp": "Build an emergency fund",
+  "Thành viên mới": "New member",
   // mức đánh giá (lib/insights.ts)
   "Tốt": "Good",
   "Trung bình": "Fair",
@@ -255,6 +290,17 @@ export function serverText(text: string | null | undefined): string {
   if (currentLanguage() !== "en") return text;
   const piggy = text.match(/^Heo đất:? (.+)$/);
   if (piggy) return `Piggy bank: ${serverText(piggy[1])}`;
+  // alune/voice.py: hỏi lại phần chưa nghe rõ
+  const heard = text.match(/^Mình chưa nghe rõ (.+?)\. Bạn nói lại hoặc gõ vào ô nhé\./);
+  if (heard) {
+    const what: Record<string, string> = {
+      "số tiền": "the amount",
+      "người nhận": "the recipient",
+      "số tài khoản của người nhận": "the recipient's account number",
+    };
+    const parts = heard[1].split(" và ").map((part) => what[part] ?? part);
+    return `I didn't catch ${parts.join(" and ")}. Please say it again or type it in.`;
+  }
   const exact = EXACT[text.trim()];
   if (exact) return exact;
   for (const [pattern, replacement] of PATTERNS) {

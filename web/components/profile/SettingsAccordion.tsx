@@ -31,6 +31,7 @@ import {
 } from "@/lib/settings";
 import type { Persona } from "@/lib/types";
 
+import { serverText } from "@/lib/serverText";
 interface SettingsAccordionProps {
   persona: Persona;
   settings: AppSettings;
@@ -507,11 +508,11 @@ export function SettingsAccordion({
           label={en ? "Timezone" : "Múi giờ"}
           value={settings.general.timezone}
           options={[
-            { value: "GMT+7", label: "GMT+7 (Việt Nam)" },
+            { value: "GMT+7", label: en ? "GMT+7 (Vietnam)" : "GMT+7 (Việt Nam)" },
             { value: "GMT+8", label: "GMT+8 (Singapore)" },
-            { value: "GMT+9", label: "GMT+9 (Nhật / Hàn)" },
+            { value: "GMT+9", label: en ? "GMT+9 (Japan / Korea)" : "GMT+9 (Nhật / Hàn)" },
             { value: "GMT+0", label: "GMT+0 (London / UTC)" },
-            { value: "GMT+1", label: "GMT+1 (Châu Âu)" },
+            { value: "GMT+1", label: en ? "GMT+1 (Europe)" : "GMT+1 (Châu Âu)" },
             { value: "GMT-5", label: "GMT-5 (New York)" },
           ]}
           onSelect={(v) => updateGeneral("timezone", v)}
@@ -1090,7 +1091,7 @@ export function SettingsAccordion({
               {en ? (
                 <>
                   Alune will <strong>proactively warn you</strong> if{" "}
-                  <strong>{settings.ai.proactiveCategory}</strong> exceeds{" "}
+                  <strong>{serverText(settings.ai.proactiveCategory)}</strong> exceeds{" "}
                   <strong>{settings.ai.proactiveThresholdPct}%</strong> of your
                   monthly budget.
                 </>

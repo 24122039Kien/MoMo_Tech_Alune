@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { getActiveDisplayPrefs, TIMEZONE_OFFSETS } from "@/lib/settings";
 
 /** "Hôm nay giả lập" của dữ liệu demo (xem implementation_plan 3.1). */
@@ -72,8 +73,7 @@ export function formatTimeInTimezone(iso: string): string {
 /** "Hôm nay", "Hôm qua", hoặc ngày theo định dạng đã chọn so với SIM_TODAY. */
 export function dayLabel(iso: string): string {
   const diff = dayDiff(iso, SIM_TODAY);
-  const { language } = getActiveDisplayPrefs();
-  if (diff === 0) return language === "en" ? "Today" : "Hôm nay";
-  if (diff === 1) return language === "en" ? "Yesterday" : "Hôm qua";
+  if (diff === 0) return t("Hôm nay", "Today");
+  if (diff === 1) return t("Hôm qua", "Yesterday");
   return formatDayMonth(iso);
 }

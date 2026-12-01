@@ -11,9 +11,10 @@ import {
   type DailySpendMode,
 } from "@/lib/actions";
 import { formatVND } from "@/lib/format";
-import { useLanguage } from "@/lib/i18n";
+import { t, useLanguage } from "@/lib/i18n";
 import type { Piggybank, Wallet } from "@/lib/types";
 
+import { serverText } from "@/lib/serverText";
 interface DailySpendCardProps {
   userId: string;
   safe: NonNullable<Wallet["safe_to_spend"]>;
@@ -332,9 +333,11 @@ export function DailySpendCard({
           {/* Mode-specific controls */}
           {draft.mode === "default" ? (
             <p className="mt-2.5 rounded-[10px] bg-canvas px-3 py-2 text-[11px] leading-relaxed text-muted">
-              Công thức mặc định giữ lại <strong>20%</strong> số dư khả dụng (sau khi
-              trừ hóa đơn sắp đến hạn) làm quỹ dự phòng và chia đều 80% còn lại cho ít
-              nhất 14 ngày.
+              {t("Công thức mặc định giữ lại", "The default formula keeps")} <strong>20%</strong>{" "}
+              {t(
+                "số dư khả dụng (sau khi trừ hóa đơn sắp đến hạn) làm quỹ dự phòng và chia đều 80% còn lại cho ít nhất 14 ngày.",
+                "of your available balance (after upcoming bills) as a buffer and spreads the other 80% over at least 14 days.",
+              )}
             </p>
           ) : null}
 
@@ -343,7 +346,7 @@ export function DailySpendCard({
               <div>
                 <div className="flex items-center justify-between text-[11px]">
                   <span className="font-semibold text-ink">
-                    Tỷ lệ muốn giữ lại (tiết kiệm)
+                    {t("Tỷ lệ muốn giữ lại (tiết kiệm)", "Share to keep (savings)")}
                   </span>
                   <span className="font-bold text-rose-deep tabular-nums">
                     {draft.savePct}%
@@ -369,7 +372,7 @@ export function DailySpendCard({
 
               <div>
                 <p className="text-[11px] font-semibold text-ink">
-                  Chia đều cho số ngày
+                  {t("Chia đều cho số ngày", "Spread over days")}
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {HORIZON_PRESETS.map((d) => (
@@ -395,7 +398,7 @@ export function DailySpendCard({
             <div className="mt-2.5 flex flex-col gap-2.5 rounded-[10px] bg-canvas p-3">
               <div>
                 <label className="block text-[11px] font-semibold text-ink">
-                  Mức bạn muốn tiêu mỗi ngày (đ)
+                  {t("Mức bạn muốn tiêu mỗi ngày (đ)", "Your daily spending cap (đ)")}
                 </label>
                 <input
                   type="number"
@@ -432,7 +435,7 @@ export function DailySpendCard({
 
               <div>
                 <p className="text-[11px] font-semibold text-ink">
-                  Kiểm tra an toàn trong
+                  {t("Kiểm tra an toàn trong", "Safety check over")}
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {HORIZON_PRESETS.map((d) => (
@@ -458,19 +461,19 @@ export function DailySpendCard({
             <div className="mt-2.5 flex flex-col gap-2.5 rounded-[10px] bg-canvas p-3">
               {activePiggies.length === 0 ? (
                 <div className="text-[11px] text-muted">
-                  <p>Bạn chưa có mục tiêu heo đất nào đang tích lũy.</p>
+                  <p>{t("Bạn chưa có mục tiêu heo đất nào đang tích lũy.", "You have no piggy bank goal in progress.")}</p>
                   <Link
                     href="/goal"
                     className="mt-1 inline-block font-semibold text-rose-deep underline"
                   >
-                    Tạo mục tiêu heo đất ngay →
+                    {t("Tạo mục tiêu heo đất ngay →", "Create a piggy bank goal →")}
                   </Link>
                 </div>
               ) : (
                 <>
                   <div>
                     <label className="block text-[11px] font-semibold text-ink">
-                      Ưu tiên mục tiêu heo đất
+                      {t("Ưu tiên mục tiêu heo đất", "Prioritize a piggy bank goal")}
                     </label>
                     <select
                       value={draft.targetPiggyId ?? activePiggies[0]?.piggy_id ?? ""}
@@ -486,7 +489,7 @@ export function DailySpendCard({
                         const remain = Math.max(0, p.goal_amount - p.saved_amount);
                         return (
                           <option key={p.piggy_id} value={p.piggy_id}>
-                            {p.goal_name} (còn thiếu {formatVND(remain)})
+                            {serverText(p.goal_name)} ({t("còn thiếu", "missing")} {formatVND(remain)})
                           </option>
                         );
                       })}
@@ -495,7 +498,7 @@ export function DailySpendCard({
 
                   <div>
                     <p className="text-[11px] font-semibold text-ink">
-                      Muốn hoàn thành trong
+                      {t("Muốn hoàn thành trong", "Finish within")}
                     </p>
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
                       {GOAL_DAYS_PRESETS.map((d) => (

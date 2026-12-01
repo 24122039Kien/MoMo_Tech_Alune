@@ -21,7 +21,7 @@ import {
 import { createRecord } from "@/lib/api";
 import { isServerUser, loadTransactions, loadWallet } from "@/lib/data";
 import { dayDiff, formatDayMonth, formatVND, SIM_TODAY } from "@/lib/format";
-import { useLanguage } from "@/lib/i18n";
+import { t, useLanguage } from "@/lib/i18n";
 import {
   detectRecurringSubscriptions,
   type DetectedSubscription,
@@ -30,6 +30,7 @@ import { usePersona } from "@/lib/session";
 import type { Persona } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 
+import { serverText } from "@/lib/serverText";
 const SUB_CATEGORIES = [
   "Giải trí",
   "Viễn thông",
@@ -174,7 +175,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
     setName("");
     setNote("");
     setShowAddForm(false);
-    showNotice(`Đã thêm gói định kỳ "${name.trim()}".`);
+    showNotice(t(`Đã thêm gói định kỳ "${name.trim()}".`, `Subscription "${name.trim()}" added.`));
   }
 
   function handleAcceptDetected(det: DetectedSubscription) {
@@ -189,7 +190,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
       note: `Tự động phát hiện từ ${det.monthsCount} tháng gần đây`,
     });
     sync();
-    showNotice(`Đã thêm "${det.name}" vào danh sách theo dõi.`);
+    showNotice(t(`Đã thêm "${det.name}" vào danh sách theo dõi.`, `"${serverText(det.name)}" is now tracked.`));
   }
 
   function handleDismissDetected(key: string) {
@@ -205,17 +206,17 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
       updateSubscriptionStatus(persona.user_id, sub.id, "cancelled");
       sync();
       showNotice(
-        `Đã đánh dấu hủy "${sub.name}" — tiết kiệm ~${formatVND(monthlyEquivalent(sub) * 12)}/năm.`,
+        t(`Đã đánh dấu hủy "${sub.name}" — tiết kiệm ~${formatVND(monthlyEquivalent(sub) * 12)}/năm.`, `"${serverText(sub.name)}" marked cancelled — saves ~${formatVND(monthlyEquivalent(sub) * 12)}/year.`),
       );
     } else if (confirmState.kind === "delete") {
       deleteSubscription(persona.user_id, sub.id);
       sync();
-      showNotice(`Đã xóa gói "${sub.name}" khỏi danh sách.`);
+      showNotice(t(`Đã xóa gói "${sub.name}" khỏi danh sách.`, `"${serverText(sub.name)}" removed from the list.`));
     } else if (confirmState.kind === "pay") {
       const balance = wallet.status === "ready" ? wallet.data.balance : 0;
       if (sub.amount > balance) {
         setErrorMsg(
-          `Số dư ví không đủ để gia hạn "${sub.name}" (hiện còn ${formatVND(balance)}).`,
+          t(`Số dư ví không đủ để gia hạn "${sub.name}" (hiện còn ${formatVND(balance)}).`, `Not enough balance to renew "${serverText(sub.name)}" (you have ${formatVND(balance)}).`),
         );
         setConfirmState(null);
         return;
@@ -239,7 +240,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
       paySubscription(persona.user_id, sub, SIM_TODAY);
       sync();
       showNotice(
-        `Đã ghi nhận gia hạn "${sub.name}" (${formatVND(sub.amount)}) và dời kỳ tiếp theo.`,
+        t(`Đã ghi nhận gia hạn "${sub.name}" (${formatVND(sub.amount)}) và dời kỳ tiếp theo.`, `Renewal of "${serverText(sub.name)}" (${formatVND(sub.amount)}) recorded; next date moved.`),
       );
     }
     setConfirmState(null);
@@ -261,7 +262,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
               {en ? "Subscriptions" : "Đăng ký định kỳ"}
             </h1>
             <p className="text-[11px] text-muted">
-              Subscription Tracker · Theo dõi & kiểm soát gia hạn
+              {t("Subscription Tracker · Theo dõi & kiểm soát gia hạn", "Subscription Tracker · Track and control renewals")}
             </p>
           </div>
         </div>
@@ -287,34 +288,38 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
       <section className="mb-4 rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[13px] font-medium text-muted">
-            Tổng chi định kỳ / tháng
+            {t("Tổng chi định kỳ / tháng", "Total subscriptions / month")}
           </p>
           <Badge tone={upcomingSoon.length > 0 ? "warning" : "success"}>
-            {activeSubs.length} gói đang bật
+            {activeSubs.length} {t("gói đang bật", "active")}
           </Badge>
         </div>
         <p className="mt-1 font-display text-[28px] font-bold tabular-nums text-ink">
           {formatVND(monthlyTotal)}
         </p>
         <p className="mt-0.5 text-[12px] text-muted">
-          Ước tính mỗi năm:{" "}
+          {t("Ước tính mỗi năm:", "Estimated per year:")}{" "}
           <strong className="text-rose-deep">{formatVND(monthlyTotal * 12)}</strong>
         </p>
 
         {upcomingSoon.length > 0 ? (
           <div className="mt-3 rounded-[12px] border border-warning/30 bg-warning-soft/70 px-3 py-2 text-[12px] text-warning">
-            ⏰ Có <strong>{upcomingSoon.length} gói</strong> sắp gia hạn trong 7 ngày tới:{" "}
-            {upcomingSoon.map((s) => s.name).join(", ")}.
+            ⏰ {t("Có", "")} <strong>{upcomingSoon.length} {t("gói", "subscription(s)")}</strong>{" "}
+            {t("sắp gia hạn trong 7 ngày tới:", "renew in the next 7 days:")}{" "}
+            {upcomingSoon.map((s) => serverText(s.name)).join(", ")}.
           </div>
         ) : null}
 
         {discretionaryAnnual >= 300_000 ? (
           <p className="mt-2.5 rounded-[12px] bg-blush-50 px-3 py-2 text-[11px] text-ink">
-            💡 Các gói Giải trí & Lưu trữ đang tốn khoảng{" "}
+            💡 {t("Các gói Giải trí & Lưu trữ đang tốn khoảng", "Entertainment & storage subscriptions cost about")}{" "}
             <strong className="text-rose-deep">
-              {formatVND(discretionaryAnnual)}/năm
+              {formatVND(discretionaryAnnual)}/{t("năm", "year")}
             </strong>
-            . Hãy rà soát và tạm dừng gói ít dùng để tăng tiết kiệm nhé.
+            {t(
+              ". Hãy rà soát và tạm dừng gói ít dùng để tăng tiết kiệm nhé.",
+              ". Review them and pause the ones you rarely use to save more.",
+            )}
           </p>
         ) : null}
       </section>
@@ -323,10 +328,10 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
       {detectedSuggestions.length > 0 ? (
         <section className="mb-4 rounded-[20px] border border-rose/25 bg-blush-50/70 p-4 shadow-sm">
           <p className="text-[14px] font-bold text-rose-deep">
-            ✨ Phát hiện từ lịch sử giao dịch ({detectedSuggestions.length})
+            {t("✨ Phát hiện từ lịch sử giao dịch", "✨ Found in your transaction history")} ({detectedSuggestions.length})
           </p>
           <p className="mt-0.5 text-[11px] text-muted">
-            Alune thấy các khoản chi này lặp lại nhiều tháng liên tiếp:
+            {t("Alune thấy các khoản chi này lặp lại nhiều tháng liên tiếp:", "Alune sees these expenses repeating for several months:")}
           </p>
           <ul className="mt-2.5 flex flex-col gap-2">
             {detectedSuggestions.map((det) => (
@@ -335,9 +340,9 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
                 className="flex items-center justify-between gap-2 rounded-[14px] border border-hairline bg-white px-3 py-2.5 text-[12px]"
               >
                 <div className="min-w-0">
-                  <p className="truncate font-semibold text-ink">{det.name}</p>
+                  <p className="truncate font-semibold text-ink">{serverText(det.name)}</p>
                   <p className="text-[11px] text-muted">
-                    ~{formatVND(det.avgAmount)}/tháng · lặp {det.monthsCount} tháng
+                    ~{formatVND(det.avgAmount)}/{t("tháng", "mo")} · {t("lặp", "repeats for")} {det.monthsCount} {t("tháng", "months")}
                   </p>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -346,14 +351,14 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
                     onClick={() => handleAcceptDetected(det)}
                     className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
                   >
-                    + Theo dõi
+                    {t("+ Theo dõi", "+ Track")}
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDismissDetected(det.key)}
                     className="rounded-full border border-hairline bg-canvas px-2.5 py-1 text-[11px] font-medium text-muted"
                   >
-                    Bỏ qua
+                    {t("Bỏ qua", "Dismiss")}
                   </button>
                 </div>
               </li>
@@ -370,7 +375,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
             onClick={() => setShowAddForm(true)}
             className="inline-flex h-11 w-full items-center justify-center rounded-full bg-rose text-[13px] font-semibold text-white shadow-sm"
           >
-            + Thêm gói đăng ký định kỳ
+            {t("+ Thêm gói đăng ký định kỳ", "+ Add a subscription")}
           </button>
         ) : (
           <form
@@ -378,13 +383,13 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
             className="flex flex-col gap-3 rounded-[20px] border border-hairline bg-white p-4 shadow-sm"
           >
             <div className="flex items-center justify-between">
-              <p className="text-[14px] font-bold text-ink">Thêm gói định kỳ mới</p>
+              <p className="text-[14px] font-bold text-ink">{t("Thêm gói định kỳ mới", "New subscription")}</p>
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
                 className="text-[12px] font-medium text-muted"
               >
-                Đóng
+                {t("Đóng", "Close")}
               </button>
             </div>
 
@@ -411,7 +416,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Tên dịch vụ (vd: Netflix)"
+                placeholder={t("Tên dịch vụ (vd: Netflix)", "Service name (e.g. Netflix)")}
                 className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
               />
               <input
@@ -420,7 +425,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
                 step={1}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder="Số tiền (VND)"
+                placeholder={t("Số tiền (VND)", "Amount (VND)")}
                 className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
               />
             </div>
@@ -431,8 +436,8 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
                 onChange={(e) => setCycle(e.target.value as SubscriptionCycle)}
                 className="h-9 rounded-[10px] border border-hairline-strong bg-canvas px-2 text-[12px] text-ink outline-none focus:border-rose"
               >
-                <option value="monthly">Hàng tháng</option>
-                <option value="yearly">Hàng năm</option>
+                <option value="monthly">{t("Hàng tháng", "Monthly")}</option>
+                <option value="yearly">{t("Hàng năm", "Yearly")}</option>
               </select>
               <select
                 value={category}
@@ -441,7 +446,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
               >
                 {SUB_CATEGORIES.map((c) => (
                   <option key={c} value={c}>
-                    {c}
+                    {serverText(c)}
                   </option>
                 ))}
               </select>
@@ -449,7 +454,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
                 type="date"
                 value={nextDate}
                 onChange={(e) => setNextDate(e.target.value)}
-                aria-label="Ngày gia hạn tiếp theo"
+                aria-label={t("Ngày gia hạn tiếp theo", "Next renewal date")}
                 className="h-9 rounded-[10px] border border-hairline-strong bg-canvas px-2 text-[11px] text-ink outline-none focus:border-rose"
               />
             </div>
@@ -458,7 +463,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
               type="text"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder="Ghi chú (không bắt buộc)"
+              placeholder={t("Ghi chú (không bắt buộc)", "Note (optional)")}
               className="h-9 rounded-[10px] border border-hairline-strong bg-canvas px-3 text-[12px] text-ink outline-none focus:border-rose"
             />
 
@@ -467,7 +472,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
               disabled={!name.trim()}
               className="h-10 w-full rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
             >
-              Lưu gói đăng ký
+              {t("Lưu gói đăng ký", "Save subscription")}
             </button>
           </form>
         )}
@@ -476,12 +481,12 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
       {/* Danh sách gói đăng ký */}
       <section className="flex flex-col gap-2.5">
         <h2 className="text-[14px] font-bold text-ink">
-          Danh sách gói đang quản lý ({overlay.subscriptions.length})
+          {t("Danh sách gói đang quản lý", "Your subscriptions")} ({overlay.subscriptions.length})
         </h2>
 
         {overlay.subscriptions.length === 0 ? (
           <p className="rounded-[18px] border border-hairline bg-white p-5 text-center text-[13px] text-muted">
-            Chưa có gói đăng ký nào. Hãy thêm gói đầu tiên ở trên!
+            {t("Chưa có gói đăng ký nào. Hãy thêm gói đầu tiên ở trên!", "No subscriptions yet. Add your first one above!")}
           </p>
         ) : (
           overlay.subscriptions.map((sub) => {
@@ -507,13 +512,13 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
                           : "text-ink"
                       }`}
                     >
-                      🔄 {sub.name}
+                      🔄 {serverText(sub.name)}
                     </p>
                     <p className="mt-0.5 text-[11px] text-muted">
-                      {sub.category} ·{" "}
-                      {sub.cycle === "yearly" ? "Hàng năm" : "Hàng tháng"}
+                      {serverText(sub.category)} ·{" "}
+                      {sub.cycle === "yearly" ? t("Hàng năm", "Yearly") : t("Hàng tháng", "Monthly")}
                       {sub.status === "active"
-                        ? ` · Gia hạn ${formatDayMonth(sub.nextBillingDate)}`
+                        ? ` · ${t("Gia hạn", "Renews")} ${formatDayMonth(sub.nextBillingDate)}`
                         : ""}
                     </p>
                   </div>
@@ -533,20 +538,20 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
                       }
                     >
                       {sub.status === "cancelled"
-                        ? "Đã hủy"
+                        ? t("Đã hủy", "Cancelled")
                         : sub.status === "paused"
-                          ? "Tạm dừng"
+                          ? t("Tạm dừng", "Paused")
                           : daysLeft < 0
-                            ? "Quá hạn"
+                            ? t("Quá hạn", "Overdue")
                             : daysLeft === 0
-                              ? "Gia hạn hôm nay"
-                              : `Còn ${daysLeft} ngày`}
+                              ? t("Gia hạn hôm nay", "Renews today")
+                              : t(`Còn ${daysLeft} ngày`, `${daysLeft} days left`)}
                     </Badge>
                   </div>
                 </div>
 
                 {sub.note ? (
-                  <p className="mt-1.5 text-[11px] text-muted">{sub.note}</p>
+                  <p className="mt-1.5 text-[11px] text-muted">{serverText(sub.note)}</p>
                 ) : null}
 
                 <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline pt-2.5">
@@ -557,25 +562,25 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
                         onClick={() => setConfirmState({ kind: "pay", sub })}
                         className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
                       >
-                        Thanh toán kỳ này
+                        {t("Thanh toán kỳ này", "Pay this period")}
                       </button>
                       <button
                         type="button"
                         onClick={() => {
                           updateSubscriptionStatus(persona.user_id, sub.id, "paused");
                           sync();
-                          showNotice(`Đã tạm dừng gói "${sub.name}".`);
+                          showNotice(t(`Đã tạm dừng gói "${sub.name}".`, `"${serverText(sub.name)}" paused.`));
                         }}
                         className="rounded-full border border-hairline-strong bg-canvas px-3 py-1 text-[11px] font-semibold text-ink"
                       >
-                        Tạm dừng
+                        {t("Tạm dừng", "Pause")}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmState({ kind: "cancel", sub })}
                         className="rounded-full border border-danger/30 bg-blush-50 px-3 py-1 text-[11px] font-semibold text-danger"
                       >
-                        Hủy gói
+                        {t("Hủy gói", "Cancel it")}
                       </button>
                     </>
                   ) : (
@@ -585,18 +590,18 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
                         onClick={() => {
                           updateSubscriptionStatus(persona.user_id, sub.id, "active");
                           sync();
-                          showNotice(`Đã kích hoạt lại gói "${sub.name}".`);
+                          showNotice(t(`Đã kích hoạt lại gói "${sub.name}".`, `"${serverText(sub.name)}" reactivated.`));
                         }}
                         className="rounded-full bg-success-soft px-3 py-1 text-[11px] font-semibold text-success"
                       >
-                        Kích hoạt lại
+                        {t("Kích hoạt lại", "Reactivate")}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmState({ kind: "delete", sub })}
                         className="text-[11px] font-semibold text-danger"
                       >
-                        Xóa hẳn
+                        {t("Xóa hẳn", "Delete")}
                       </button>
                     </>
                   )}
@@ -611,26 +616,35 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
         open={confirmState !== null}
         title={
           confirmState?.kind === "pay"
-            ? "Xác nhận thanh toán gói định kỳ?"
+            ? t("Xác nhận thanh toán gói định kỳ?", "Pay this subscription?")
             : confirmState?.kind === "cancel"
-              ? "Xác nhận hủy gói định kỳ?"
-              : "Xác nhận xóa gói định kỳ?"
+              ? t("Xác nhận hủy gói định kỳ?", "Cancel this subscription?")
+              : t("Xác nhận xóa gói định kỳ?", "Delete this subscription?")
         }
         description={
           confirmState?.kind === "pay"
-            ? `Ghi nhận thanh toán ${formatVND(confirmState.sub.amount)} cho "${confirmState.sub.name}" từ số dư ví và tự động chuyển kỳ gia hạn tiếp theo?`
+            ? t(
+                `Ghi nhận thanh toán ${formatVND(confirmState.sub.amount)} cho "${confirmState.sub.name}" từ số dư ví và tự động chuyển kỳ gia hạn tiếp theo?`,
+                `Record a ${formatVND(confirmState.sub.amount)} payment for "${serverText(confirmState.sub.name)}" from your wallet and move to the next renewal date?`,
+              )
             : confirmState?.kind === "cancel"
-              ? `Đánh dấu đã hủy "${confirmState.sub.name}" (tiết kiệm ~${formatVND(monthlyEquivalent(confirmState.sub) * 12)}/năm)?`
+              ? t(
+                  `Đánh dấu đã hủy "${confirmState.sub.name}" (tiết kiệm ~${formatVND(monthlyEquivalent(confirmState.sub) * 12)}/năm)?`,
+                  `Mark "${serverText(confirmState.sub.name)}" as cancelled (saves ~${formatVND(monthlyEquivalent(confirmState.sub) * 12)}/year)?`,
+                )
               : confirmState
-                ? `Xóa hoàn toàn "${confirmState.sub.name}" khỏi danh sách quản lý?`
+                ? t(
+                    `Xóa hoàn toàn "${confirmState.sub.name}" khỏi danh sách quản lý?`,
+                    `Remove "${serverText(confirmState.sub.name)}" from your list?`,
+                  )
                 : ""
         }
         confirmLabel={
           confirmState?.kind === "pay"
-            ? "Thanh toán"
+            ? t("Thanh toán", "Pay")
             : confirmState?.kind === "cancel"
-              ? "Hủy gói"
-              : "Xóa"
+              ? t("Hủy gói", "Cancel it")
+              : t("Xóa", "Delete")
         }
         tone={confirmState?.kind === "pay" ? "primary" : "danger"}
         onConfirm={executeConfirm}

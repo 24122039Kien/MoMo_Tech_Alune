@@ -6,6 +6,8 @@ import { VoiceBox } from "@/components/VoiceBox";
 import { parseVoice, type VoiceContact, type VoiceDraft } from "@/lib/api";
 import { useVoice } from "@/lib/useVoice";
 
+import { t } from "@/lib/i18n";
+import { serverText } from "@/lib/serverText";
 interface Props {
   userId: string;
   // Bản nháp chỉ điền form; trang chuyển tiền vẫn bắt bấm Kiểm tra và nhập PIN
@@ -45,7 +47,7 @@ export function VoiceCommand({ userId, onDraft }: Props) {
       known_contact: true,
       candidates: [],
       missing: (draft.missing ?? []).filter((m) => m !== "account" && m !== "recipient"),
-      readback_vi: `Đã chọn ${contact.name} (${contact.account}).`,
+      readback_vi: t(`Đã chọn ${contact.name} (${contact.account}).`, `Selected ${contact.name} (${contact.account}).`),
     };
     setDraft(picked);
     onDraft(picked);
@@ -57,11 +59,11 @@ export function VoiceCommand({ userId, onDraft }: Props) {
   return (
     <VoiceBox
       voice={voice}
-      title="Nói để chuyển tiền"
-      example="Ví dụ: “Chuyển cho Khoa 150 nghìn tiền sách”"
-      placeholder="Hoặc gõ câu lệnh ở đây"
-      submitLabel="Điền form"
-      footer="Giọng nói chỉ điền form, không tự chuyển tiền."
+      title={t("Nói để chuyển tiền", "Say it to transfer")}
+      example={t("Ví dụ: “Chuyển cho Khoa 150 nghìn tiền sách”", "Speak Vietnamese, e.g. “Chuyển cho Khoa 150 nghìn tiền sách” (send Khoa 150k for books)")}
+      placeholder={t("Hoặc gõ câu lệnh ở đây", "Or type the command here")}
+      submitLabel={t("Điền form", "Fill form")}
+      footer={t("Giọng nói chỉ điền form, không tự chuyển tiền.", "Voice only fills the form; it never sends money by itself.")}
       busy={busy}
       error={error}
       onTyped={(text) => void understand(text)}
@@ -75,11 +77,11 @@ export function VoiceCommand({ userId, onDraft }: Props) {
         >
           <p className="font-medium">
             {missing.length ? "⚠️ " : "✓ "}
-            {draft.readback_vi}
+            {serverText(draft.readback_vi)}
           </p>
           {candidates.length > 0 ? (
             <div className="mt-2 flex flex-wrap gap-2">
-              <span className="text-[12px] text-muted">Bạn muốn chuyển cho ai?</span>
+              <span className="text-[12px] text-muted">{t("Bạn muốn chuyển cho ai?", "Who do you want to send to?")}</span>
               {candidates.map((c) => (
                 <button
                   key={c.account}
@@ -94,7 +96,7 @@ export function VoiceCommand({ userId, onDraft }: Props) {
           ) : null}
           {!missing.length ? (
             <p className="mt-1 text-[12px] text-muted">
-              Mình đã điền form bên dưới. Bạn kiểm tra lại rồi bấm “Kiểm tra &amp; Chuyển tiền”.
+              {t("Mình đã điền form bên dưới. Bạn kiểm tra lại rồi bấm “Kiểm tra & Chuyển tiền”.", "The form below is filled in. Check it, then tap “Check & Transfer”.")}
             </p>
           ) : null}
         </div>

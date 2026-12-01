@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 
+import { t } from "@/lib/i18n";
 export interface ConfirmDialogProps {
   open: boolean;
   title: string;
@@ -18,8 +19,8 @@ export function ConfirmDialog({
   open,
   title,
   description,
-  confirmLabel = "Xác nhận",
-  cancelLabel = "Huỷ",
+  confirmLabel,
+  cancelLabel,
   tone = "primary",
   onConfirm,
   onCancel,
@@ -62,7 +63,7 @@ export function ConfirmDialog({
             onClick={onCancel}
             className="h-10 rounded-full border border-hairline-strong bg-white text-[13px] font-semibold text-ink"
           >
-            {cancelLabel}
+            {cancelLabel ?? t("Huỷ", "Cancel")}
           </button>
           <button
             type="button"
@@ -71,7 +72,7 @@ export function ConfirmDialog({
               tone === "danger" ? "bg-danger" : "bg-rose"
             }`}
           >
-            {confirmLabel}
+            {confirmLabel ?? t("Xác nhận", "Confirm")}
           </button>
         </div>
       </div>

@@ -5,6 +5,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { IconMic } from "@/components/icons";
 import type { useVoice } from "@/lib/useVoice";
 
+import { t } from "@/lib/i18n";
 interface Props {
   voice: ReturnType<typeof useVoice>;
   title: string;
@@ -58,7 +59,7 @@ export function VoiceBox({
         </button>
         <div className="min-w-0">
           <p className="text-[14px] font-semibold text-ink">
-            {voice.listening ? "Mình đang nghe..." : busy ? "Mình đang đọc câu bạn nói..." : title}
+            {voice.listening ? t("Mình đang nghe...", "Listening...") : busy ? t("Mình đang đọc câu bạn nói...", "Reading what you said...") : title}
           </p>
           <p className="text-[12px] text-muted">{example}</p>
         </div>
@@ -66,12 +67,12 @@ export function VoiceBox({
 
       {voice.supported === false ? (
         <p className="mt-3 rounded-[12px] bg-warning-soft px-3 py-2 text-[12px] text-ink">
-          Trình duyệt này chưa nhận được giọng nói. Bạn dùng Chrome hoặc Edge, hoặc gõ câu lệnh bên dưới.
+          {t("Trình duyệt này chưa nhận được giọng nói. Bạn dùng Chrome hoặc Edge, hoặc gõ câu lệnh bên dưới.", "This browser can't take voice input. Use Chrome or Edge, or type below.")}
         </p>
       ) : null}
 
       <p aria-live="polite" className="mt-3 min-h-[1.25rem] text-[13px] text-body">
-        {voice.heard ? <>Bạn nói: “{voice.heard}”</> : null}
+        {voice.heard ? <>{t("Bạn nói", "You said")}: “{voice.heard}”</> : null}
       </p>
 
       <form onSubmit={handleTyped} className="mt-2 flex gap-2">
@@ -109,16 +110,16 @@ export function VoiceBox({
             onChange={(e) => voice.setReadAloud(e.target.checked)}
             className="accent-rose"
           />
-          Đọc lại bằng giọng nói
+          {t("Đọc lại bằng giọng nói", "Read back aloud")}
         </label>
         {voice.serverVoice ? (
-          <span>Giọng đọc: VieNeu-TTS</span>
+          <span>{t("Giọng đọc", "Voice")}: VieNeu-TTS</span>
         ) : voice.noVietnameseVoice ? (
-          <span>Thiết bị chưa có giọng đọc tiếng Việt.</span>
+          <span>{t("Thiết bị chưa có giọng đọc tiếng Việt.", "This device has no Vietnamese voice.")}</span>
         ) : null}
       </div>
       <p className="mt-1 text-[11px] text-muted">
-        {footer} Chrome và Edge gửi âm thanh tới máy chủ của hãng để đổi thành chữ.
+        {footer} {t("Chrome và Edge gửi âm thanh tới máy chủ của hãng để đổi thành chữ.", "Chrome and Edge send the audio to their servers to turn it into text.")}
       </p>
     </section>
   );

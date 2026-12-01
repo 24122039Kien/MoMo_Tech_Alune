@@ -5,6 +5,8 @@ import type { Category, Transaction } from "@/lib/types";
 import { t } from "@/lib/i18n";
 export type Granularity = "day" | "month" | "year";
 
+const MONTH_SHORT_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
 export interface SeriesPoint {
   key: string;
   label: string;
@@ -103,7 +105,7 @@ export function buildPeriodSeries(
     for (let i = 5; i >= 0; i--) {
       const d = new Date(Date.UTC(endYear, endMonth - i, 1));
       const key = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-      const label = `T${d.getUTCMonth() + 1}`;
+      const label = t(`T${d.getUTCMonth() + 1}`, MONTH_SHORT_EN[d.getUTCMonth()]);
       map.set(key, { label, expense: 0, income: 0 });
     }
     for (const tx of txs) {

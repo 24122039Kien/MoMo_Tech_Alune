@@ -17,6 +17,8 @@ import {
 import { usePersona } from "@/lib/session";
 import type { Persona } from "@/lib/types";
 
+import { t } from "@/lib/i18n";
+import { serverText } from "@/lib/serverText";
 const STEP_TITLES = [
   "Thông tin cơ bản",
   "Thu nhập",
@@ -37,7 +39,7 @@ export default function OnboardingPage() {
   if (session.status !== "ready") {
     return (
       <div className="flex flex-1 items-center justify-center bg-canvas text-sm text-muted">
-        Đang tải...
+        {t("Đang tải...", "Loading...")}
       </div>
     );
   }
@@ -85,9 +87,9 @@ function OnboardingContent({ persona }: { persona: Persona }) {
       <div className="mb-6">
         <div className="mb-2 flex items-center justify-between text-[12px]">
           <span className="font-semibold text-rose-deep">
-            Bước {step} / 4
+            {t("Bước", "Step")} {step} / 4
           </span>
-          <span className="text-muted">{STEP_TITLES[step - 1]}</span>
+          <span className="text-muted">{serverText(STEP_TITLES[step - 1])}</span>
         </div>
         <div className="grid grid-cols-4 gap-1.5">
           {[1, 2, 3, 4].map((idx) => (
@@ -107,16 +109,16 @@ function OnboardingContent({ persona }: { persona: Persona }) {
           <div className="flex flex-col gap-4">
             <div>
               <h1 className="font-display text-[22px] font-bold text-ink">
-                Thông tin cơ bản
+                {t("Thông tin cơ bản", "Basic info")}
               </h1>
               <p className="mt-1 text-[13px] text-muted">
-                Giúp Alune xưng hô thân thiện và hiểu đặc điểm dòng tiền của bạn.
+                {t("Giúp Alune xưng hô thân thiện và hiểu đặc điểm dòng tiền của bạn.", "Helps Alune address you warmly and understand your cash flow.")}
               </p>
             </div>
 
             <div>
               <label className="mb-1.5 block text-[13px] font-medium text-ink">
-                Biệt danh muốn được gọi
+                {t("Biệt danh muốn được gọi", "What should we call you?")}
               </label>
               <input
                 type="text"
@@ -124,7 +126,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
                 onChange={(e) =>
                   setProfile({ ...profile, nickname: e.target.value })
                 }
-                placeholder="Ví dụ: Minh, Mèo, Ken..."
+                placeholder={t("Ví dụ: Minh, Mèo, Ken...", "e.g. Minh, Ken...")}
                 className="h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas px-4 text-[14px] text-ink outline-none focus:border-rose"
               />
             </div>
@@ -132,7 +134,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
             <div>
               <div className="mb-1.5 flex items-center justify-between">
                 <label className="text-[13px] font-medium text-ink">
-                  Độ tuổi <span className="font-normal text-muted">(có thể bỏ qua)</span>
+                  {t("Độ tuổi", "Age")} <span className="font-normal text-muted">{t("(có thể bỏ qua)", "(optional)")}</span>
                 </label>
               </div>
               <input
@@ -141,14 +143,14 @@ function OnboardingContent({ persona }: { persona: Persona }) {
                 max={99}
                 value={profile.age}
                 onChange={(e) => setProfile({ ...profile, age: e.target.value })}
-                placeholder="Ví dụ: 20"
+                placeholder={t("Ví dụ: 20", "e.g. 20")}
                 className="h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas px-4 text-[14px] text-ink outline-none focus:border-rose"
               />
             </div>
 
             <div>
               <label className="mb-2 block text-[13px] font-medium text-ink">
-                Nghề nghiệp / tình trạng công việc
+                {t("Nghề nghiệp / tình trạng công việc", "Occupation / work status")}
               </label>
               <div className="flex flex-wrap gap-2">
                 {OCCUPATION_OPTIONS.map((occ) => {
@@ -164,7 +166,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
                           : "border-hairline bg-blush-50 text-ink"
                       }`}
                     >
-                      {occ}
+                      {serverText(occ)}
                     </button>
                   );
                 })}
@@ -176,7 +178,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
                   onChange={(e) =>
                     setProfile({ ...profile, occupationCustom: e.target.value })
                   }
-                  placeholder="Nhập nghề nghiệp của bạn"
+                  placeholder={t("Nhập nghề nghiệp của bạn", "Your occupation")}
                   className="mt-2.5 h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas px-4 text-[14px] text-ink outline-none focus:border-rose"
                 />
               ) : null}
@@ -184,7 +186,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
 
             <div>
               <label className="mb-2 block text-[13px] font-medium text-ink">
-                Đơn vị tiền tệ
+                {t("Đơn vị tiền tệ", "Currency")}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {CURRENCY_OPTIONS.map((cur) => {
@@ -211,16 +213,16 @@ function OnboardingContent({ persona }: { persona: Persona }) {
           <div className="flex flex-col gap-4">
             <div>
               <h1 className="font-display text-[22px] font-bold text-ink">
-                Thu nhập
+                {t("Thu nhập", "Income")}
               </h1>
               <p className="mt-1 text-[13px] text-muted">
-                Cho Alune biết mức thu nhập và chu kỳ nhận tiền của bạn.
+                {t("Cho Alune biết mức thu nhập và chu kỳ nhận tiền của bạn.", "Tell Alune your income and how often you get paid.")}
               </p>
             </div>
 
             <div>
               <label className="mb-1.5 block text-[13px] font-medium text-ink">
-                Thu nhập trung bình mỗi tháng ({profile.currency})
+                {t("Thu nhập trung bình mỗi tháng", "Average monthly income")} ({profile.currency})
               </label>
               <input
                 type="number"
@@ -229,14 +231,14 @@ function OnboardingContent({ persona }: { persona: Persona }) {
                 onChange={(e) =>
                   setProfile({ ...profile, monthlyIncome: e.target.value })
                 }
-                placeholder="Ví dụ: 5000000"
+                placeholder={t("Ví dụ: 5000000", "e.g. 5000000")}
                 className="h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas px-4 text-[14px] text-ink outline-none focus:border-rose"
               />
             </div>
 
             <div>
               <label className="mb-2 block text-[13px] font-medium text-ink">
-                Nguồn thu nhập <span className="font-normal text-muted">(chọn nhiều)</span>
+                {t("Nguồn thu nhập", "Income sources")} <span className="font-normal text-muted">{t("(chọn nhiều)", "(pick any)")}</span>
               </label>
               <div className="flex flex-wrap gap-2">
                 {INCOME_SOURCE_OPTIONS.map((src) => {
@@ -253,7 +255,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
                       }`}
                     >
                       {active ? "✓ " : ""}
-                      {src}
+                      {serverText(src)}
                     </button>
                   );
                 })}
@@ -262,7 +264,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
 
             <div>
               <label className="mb-2 block text-[13px] font-medium text-ink">
-                Chu kỳ nhận tiền
+                {t("Chu kỳ nhận tiền", "Pay cycle")}
               </label>
               <div className="grid grid-cols-3 gap-2">
                 {INCOME_CYCLE_OPTIONS.map((cycle) => {
@@ -278,7 +280,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
                           : "border-hairline bg-blush-50 text-ink"
                       }`}
                     >
-                      {cycle}
+                      {serverText(cycle)}
                     </button>
                   );
                 })}
@@ -289,10 +291,10 @@ function OnboardingContent({ persona }: { persona: Persona }) {
           <div className="flex flex-col gap-4">
             <div>
               <h1 className="font-display text-[22px] font-bold text-ink">
-                Chi tiêu thường xuyên
+                {t("Chi tiêu thường xuyên", "Regular spending")}
               </h1>
               <p className="mt-1 text-[13px] text-muted">
-                Chọn các danh mục bạn hay chi và nhập ngân sách dự kiến nếu muốn.
+                {t("Chọn các danh mục bạn hay chi và nhập ngân sách dự kiến nếu muốn.", "Pick the categories you spend on and add a budget if you like.")}
               </p>
             </div>
 
@@ -311,7 +313,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
                     }`}
                   >
                     {active ? "✓ " : ""}
-                    {cat}
+                    {serverText(cat)}
                   </button>
                 );
               })}
@@ -320,7 +322,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
             {profile.expenseCategories.length > 0 ? (
               <div className="mt-2 flex flex-col gap-2.5 border-t border-hairline pt-3">
                 <p className="text-[12px] font-semibold text-ink">
-                  Ngân sách dự kiến cho từng danh mục ({profile.currency}):
+                  {t("Ngân sách dự kiến cho từng danh mục", "Planned budget per category")} ({profile.currency}):
                 </p>
                 {profile.expenseCategories.map((cat) => (
                   <div key={cat} className="flex items-center justify-between gap-3">
@@ -338,7 +340,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
                           },
                         })
                       }
-                      placeholder="Không bắt buộc"
+                      placeholder={t("Không bắt buộc", "Optional")}
                       className="h-9 w-40 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-right text-[13px] text-ink outline-none focus:border-rose"
                     />
                   </div>
@@ -350,16 +352,16 @@ function OnboardingContent({ persona }: { persona: Persona }) {
           <div className="flex flex-col gap-4">
             <div>
               <h1 className="font-display text-[22px] font-bold text-ink">
-                Mục tiêu tài chính
+                {t("Mục tiêu tài chính", "Financial goals")}
               </h1>
               <p className="mt-1 text-[13px] text-muted">
-                Dữ liệu này giúp AI tư vấn kế hoạch phù hợp nhất với bạn.
+                {t("Dữ liệu này giúp AI tư vấn kế hoạch phù hợp nhất với bạn.", "This helps the AI suggest the plan that fits you best.")}
               </p>
             </div>
 
             <div>
               <label className="mb-2 block text-[13px] font-medium text-ink">
-                Bạn muốn ưu tiên điều gì? <span className="font-normal text-muted">(chọn nhiều)</span>
+                {t("Bạn muốn ưu tiên điều gì?", "What matters most to you?")} <span className="font-normal text-muted">{t("(chọn nhiều)", "(pick any)")}</span>
               </label>
               <div className="flex flex-wrap gap-2">
                 {GOAL_OPTIONS.map((goal) => {
@@ -376,7 +378,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
                       }`}
                     >
                       {active ? "✓ " : ""}
-                      {goal}
+                      {serverText(goal)}
                     </button>
                   );
                 })}
@@ -385,7 +387,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
 
             <div>
               <label className="mb-1.5 block text-[13px] font-medium text-ink">
-                Số tiền muốn tiết kiệm ({profile.currency})
+                {t("Số tiền muốn tiết kiệm", "Amount to save")} ({profile.currency})
               </label>
               <input
                 type="number"
@@ -394,14 +396,14 @@ function OnboardingContent({ persona }: { persona: Persona }) {
                 onChange={(e) =>
                   setProfile({ ...profile, goalAmount: e.target.value })
                 }
-                placeholder="Ví dụ: 10000000"
+                placeholder={t("Ví dụ: 10000000", "e.g. 10000000")}
                 className="h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas px-4 text-[14px] text-ink outline-none focus:border-rose"
               />
             </div>
 
             <div>
               <label className="mb-1.5 block text-[13px] font-medium text-ink">
-                Thời hạn đạt mục tiêu
+                {t("Thời hạn đạt mục tiêu", "Target date")}
               </label>
               <input
                 type="date"
@@ -424,7 +426,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
             onClick={() => setStep((s) => s - 1)}
             className="inline-flex h-12 flex-1 items-center justify-center rounded-full border border-hairline-strong bg-white text-[14px] font-semibold text-ink"
           >
-            Quay lại
+            {t("Quay lại", "Back")}
           </button>
         ) : null}
 
@@ -434,7 +436,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
             onClick={() => setStep((s) => s + 1)}
             className="inline-flex h-12 flex-[2] items-center justify-center rounded-full bg-rose text-[14px] font-semibold text-white"
           >
-            Tiếp tục
+            {t("Tiếp tục", "Continue")}
           </button>
         ) : (
           <button
@@ -442,7 +444,7 @@ function OnboardingContent({ persona }: { persona: Persona }) {
             onClick={handleFinish}
             className="inline-flex h-12 flex-[2] items-center justify-center rounded-full bg-rose text-[14px] font-semibold text-white"
           >
-            Hoàn tất & vào Alune
+            {t("Hoàn tất & vào Alune", "Finish & open Alune")}
           </button>
         )}
       </div>

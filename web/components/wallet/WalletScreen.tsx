@@ -25,14 +25,16 @@ import {
 import { useResource } from "@/lib/useResource";
 import type { Transaction } from "@/lib/types";
 
+import { t } from "@/lib/i18n";
+import { serverText } from "@/lib/serverText";
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
 function trieuStr(amount: number): string {
-  const t = Math.abs(amount) / 1_000_000;
-  if (Number.isInteger(t)) return `${t} triệu`;
-  return `${parseFloat(t.toFixed(1))} triệu`;
+  const millions = Math.abs(amount) / 1_000_000;
+  const value = Number.isInteger(millions) ? millions : parseFloat(millions.toFixed(1));
+  return `${value} ${t("triệu", "M")}`;
 }
 
 function getMonth(iso: string) {
@@ -561,8 +563,11 @@ export function WalletScreen() {
           <div className="flex items-center gap-2">
             <p className="truncate text-[12px] text-muted">
               {persona.study_year > 0
-                ? `${persona.university}, năm ${persona.study_year}`
-                : persona.university}
+                ? t(
+                    `${persona.university}, năm ${persona.study_year}`,
+                    `${serverText(persona.university)}, year ${persona.study_year}`,
+                  )
+                : serverText(persona.university)}
             </p>
             <span className="shrink-0 rounded-full bg-blush-50 px-2 py-0.5 text-[10px] font-semibold text-rose-deep border border-hairline">
               {en ? "Simulated" : "Mô phỏng"}
@@ -631,12 +636,12 @@ export function WalletScreen() {
                 className="rounded-[16px] border border-danger/40 bg-[#fff0f2] px-4 py-3 text-[12px] text-danger"
               >
                 <p className="font-bold">
-                  🚨 Số dư ví khả dụng đã hết (0đ)
+                  {t("🚨 Số dư ví khả dụng đã hết (0đ)", "🚨 Your wallet balance is empty (0đ)")}
                 </p>
                 <p className="mt-0.5 text-ink">
                   {readyPiggyTotal > 0
-                    ? `Bạn có heo đất đã đủ mục tiêu (${formatVND(readyPiggyTotal)}). Có thể đập heo để chuyển tiền về ví, hoặc ghi khoản thu mới.`
-                    : "Hãy ghi nhận khoản thu mới hoặc tạm hoãn các khoản chi chưa cấp thiết."}
+                    ? t(`Bạn có heo đất đã đủ mục tiêu (${formatVND(readyPiggyTotal)}). Có thể đập heo để chuyển tiền về ví, hoặc ghi khoản thu mới.`, `You have piggy banks that reached their goal (${formatVND(readyPiggyTotal)}). Break one to move the money to your wallet, or record new income.`)
+                    : t("Hãy ghi nhận khoản thu mới hoặc tạm hoãn các khoản chi chưa cấp thiết.", "Record new income or put off non-urgent spending.")}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {readyPiggyTotal > 0 ? (
@@ -644,14 +649,14 @@ export function WalletScreen() {
                       href="/goal"
                       className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
                     >
-                      🐷 Đập heo đã đủ mục tiêu
+                      {t("🐷 Đập heo đã đủ mục tiêu", "🐷 Break a full piggy bank")}
                     </Link>
                   ) : null}
                   <Link
                     href="/transactions"
                     className="rounded-full border border-hairline-strong bg-white px-3 py-1 text-[11px] font-semibold text-ink"
                   >
-                    + Ghi khoản thu
+                    {t("+ Ghi khoản thu", "+ Record income")}
                   </Link>
                 </div>
               </div>
@@ -661,17 +666,17 @@ export function WalletScreen() {
                 className="rounded-[16px] border border-warning/40 bg-warning-soft/80 px-4 py-3 text-[12px] text-warning"
               >
                 <p className="font-bold">
-                  ⚠️ Số dư ví khả dụng đang thấp ({formatVND(wallet.data.balance)})
+                  {t("⚠️ Số dư ví khả dụng đang thấp", "⚠️ Your wallet balance is low")} ({formatVND(wallet.data.balance)})
                 </p>
                 <p className="mt-0.5 text-ink">
-                  Ưu tiên các hóa đơn sắp đến hạn và tạm hoãn khoản chi chưa cấp thiết.
+                  {t("Ưu tiên các hóa đơn sắp đến hạn và tạm hoãn khoản chi chưa cấp thiết.", "Put upcoming bills first and postpone non-urgent spending.")}
                 </p>
                 {readyPiggyTotal > 0 ? (
                   <Link
                     href="/goal"
                     className="mt-1.5 inline-block text-[11px] font-bold text-rose-deep underline"
                   >
-                    Có heo đất đã đủ mục tiêu, mở để đập heo ›
+                    {t("Có heo đất đã đủ mục tiêu, mở để đập heo ›", "A piggy bank reached its goal — open it to break ›")}
                   </Link>
                 ) : null}
               </div>
@@ -757,7 +762,7 @@ export function WalletScreen() {
                       >
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-ink">
-                            {bill.biller}
+                            {serverText(bill.biller)}
                           </p>
                           <p className="text-[11px] text-muted">
                             {en ? "Due" : "Hạn"} {formatDayMonth(bill.due_date)}
@@ -810,19 +815,19 @@ export function WalletScreen() {
 
       <ConfirmDialog
         open={pendingBill !== null}
-        title="Xác nhận thanh toán hóa đơn?"
+        title={t("Xác nhận thanh toán hóa đơn?", "Pay this bill?")}
         description={
           pendingBill
-            ? `Thanh toán hóa đơn "${pendingBill.biller}" số tiền ${formatVND(pendingBill.amount)} từ số dư ví?`
+            ? t(`Thanh toán hóa đơn "${pendingBill.biller}" số tiền ${formatVND(pendingBill.amount)} từ số dư ví?`, `Pay "${serverText(pendingBill.biller)}" ${formatVND(pendingBill.amount)} from your wallet?`)
             : ""
         }
-        confirmLabel="Thanh toán"
+        confirmLabel={t("Thanh toán", "Pay")}
         onConfirm={async () => {
           if (!pendingBill || !userId) return;
           if (wallet.status === "ready" && pendingBill.amount > wallet.data.balance) {
             setPendingBill(null);
             setBillNotice(
-              `Số dư ví không đủ để trả hóa đơn ${pendingBill.biller}.`,
+              t(`Số dư ví không đủ để trả hóa đơn ${pendingBill.biller}.`, `Not enough balance to pay ${serverText(pendingBill.biller)}.`),
             );
             setTimeout(() => setBillNotice(null), 3500);
             return;
@@ -848,7 +853,7 @@ export function WalletScreen() {
           }
           payBill(userId, pendingBill, SIM_TODAY);
           setBillNotice(
-            `Đã thanh toán hóa đơn "${pendingBill.biller}" (${formatVND(pendingBill.amount)}).`,
+            t(`Đã thanh toán hóa đơn "${pendingBill.biller}" (${formatVND(pendingBill.amount)}).`, `Bill "${serverText(pendingBill.biller)}" paid (${formatVND(pendingBill.amount)}).`),
           );
           setPendingBill(null);
           setRefreshTick((t) => t + 1);

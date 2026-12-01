@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { t } from "@/lib/i18n";
 /** Hiện khi được render: cha render có điều kiện, nên mỗi lần mở là một ô trống mới. */
 export interface PinPadProps {
   /** "set": phiên chưa có PIN, nhập 2 lần để đặt. "verify": nhập PIN để xác nhận. */
@@ -42,13 +43,13 @@ export function PinPad({ mode, summary, busy, error, onSubmit, onCancel }: PinPa
 
   const confirming = mode === "set" && first !== null;
   const title =
-    mode === "verify" ? "Nhập PIN để xác nhận" : confirming ? "Nhập lại PIN" : "Đặt PIN demo";
+    mode === "verify" ? t("Nhập PIN để xác nhận", "Enter PIN to confirm") : confirming ? t("Nhập lại PIN", "Repeat PIN") : t("Đặt PIN demo", "Set demo PIN");
   const hint =
     mode === "verify"
-      ? "PIN bạn đã đặt cho phiên demo này."
+      ? t("PIN bạn đã đặt cho phiên demo này.", "The PIN you set for this demo session.")
       : confirming
-        ? "Nhập lại 6 số vừa chọn."
-        : "Chọn 6 số để xác nhận chuyển tiền trong phiên này.";
+        ? t("Nhập lại 6 số vừa chọn.", "Enter the same 6 digits again.")
+        : t("Chọn 6 số để xác nhận chuyển tiền trong phiên này.", "Choose 6 digits to confirm money actions in this session.");
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -62,7 +63,7 @@ export function PinPad({ mode, summary, busy, error, onSubmit, onCancel }: PinPa
     if (mode === "set" && pin !== first) {
       setFirst(null);
       setPin("");
-      setLocalError("Hai lần nhập không khớp, bạn đặt lại nhé.");
+      setLocalError(t("Hai lần nhập không khớp, bạn đặt lại nhé.", "The two entries don't match. Please set it again."));
       return;
     }
     onSubmit(pin);
@@ -91,7 +92,7 @@ export function PinPad({ mode, summary, busy, error, onSubmit, onCancel }: PinPa
         <p className="mt-1 text-[12px] text-muted">{hint}</p>
 
         <label htmlFor="pin-input" className="sr-only">
-          PIN 6 số
+          {t("PIN 6 số", "6-digit PIN")}
         </label>
         <input
           id="pin-input"
@@ -115,7 +116,7 @@ export function PinPad({ mode, summary, busy, error, onSubmit, onCancel }: PinPa
         ) : null}
 
         <p className="mt-3 rounded-[10px] bg-canvas px-3 py-2 text-[11px] text-muted">
-          PIN demo, tiền mô phỏng. Đừng dùng PIN ngân hàng hay mật khẩu thật.
+          {t("PIN demo, tiền mô phỏng. Đừng dùng PIN ngân hàng hay mật khẩu thật.", "Demo PIN, simulated money. Don't use your bank PIN or a real password.")}
         </p>
 
         <div className="mt-4 grid grid-cols-2 gap-2.5">
@@ -124,14 +125,14 @@ export function PinPad({ mode, summary, busy, error, onSubmit, onCancel }: PinPa
             onClick={onCancel}
             className="h-10 rounded-full border border-hairline-strong bg-white text-[13px] font-semibold text-ink"
           >
-            Huỷ
+            {t("Huỷ", "Cancel")}
           </button>
           <button
             type="submit"
             disabled={busy || pin.length !== PIN_LENGTH}
             className="h-10 rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
           >
-            {busy ? "Đang kiểm tra..." : mode === "set" && !confirming ? "Tiếp tục" : "Xác nhận"}
+            {busy ? t("Đang kiểm tra...", "Checking...") : mode === "set" && !confirming ? t("Tiếp tục", "Continue") : t("Xác nhận", "Confirm")}
           </button>
         </div>
       </form>

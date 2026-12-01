@@ -553,22 +553,35 @@ function ChatContent({ persona }: { persona: Persona }) {
     if (card.type === "scam_alert") {
       const data = card.data as unknown as ScamResult;
       const isHigh = data.risk === "high";
+      // Rủi ro thấp: không hiện tiêu đề "cảnh báo" kèm nhãn "Cảnh giác (0%)" tự mâu thuẫn
+      const isLow = data.risk === "low";
       return (
         <div
           key={`card_${idx}`}
-          role="alert"
+          role={isLow ? "status" : "alert"}
           className={`mt-3 rounded-[14px] border p-3.5 ${
             isHigh
               ? "border-danger/40 bg-[#fff0f2]"
-              : "border-warning/30 bg-warning-soft/50"
+              : isLow
+                ? "border-success/30 bg-success-soft/40"
+                : "border-warning/30 bg-warning-soft/50"
           }`}
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="text-[13px] font-bold text-danger">
-              {isHigh ? t("⛔ Chặn giao dịch — Mức D", "⛔ Transaction blocked — Level D") : t("⚠️ Cảnh báo rủi ro", "⚠️ Risk warning")}
+            <p className={`text-[13px] font-bold ${isLow ? "text-success" : "text-danger"}`}>
+              {isHigh
+                ? t("⛔ Chặn giao dịch — Mức D", "⛔ Transaction blocked — Level D")
+                : isLow
+                  ? t("✅ Chưa thấy dấu hiệu lừa đảo rõ ràng", "✅ No clear scam signs")
+                  : t("⚠️ Cảnh báo rủi ro", "⚠️ Risk warning")}
             </p>
-            <Badge tone={isHigh ? "rose" : "warning"}>
-              {isHigh ? t("Rủi ro CAO", "HIGH risk") : t("Cảnh giác", "Caution")} ({Math.round((data.score ?? 0) * 100)}%)
+            <Badge tone={isHigh ? "rose" : isLow ? "success" : "warning"}>
+              {isHigh
+                ? t("Rủi ro CAO", "HIGH risk")
+                : isLow
+                  ? t("Rủi ro thấp", "Low risk")
+                  : t("Cảnh giác", "Caution")}{" "}
+              ({Math.round((data.score ?? 0) * 100)}%)
             </Badge>
           </div>
           <p className="mt-1.5 text-[12px] leading-relaxed text-ink">
