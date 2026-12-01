@@ -97,7 +97,7 @@ Mỗi luật có một nơi giữ bằng code. Sửa nơi đó cần cả nhóm 
 | API | FastAPI, Python 3.12, uvicorn | `alune/main.py`; 1 worker mặc định |
 | Database | SQLAlchemy 2, Alembic | SQLite khi dev và test, Postgres 16 khi deploy và trong CI |
 | Orchestration | LangGraph `StateGraph` | `llm/graph/build.py` |
-| Mô hình tín dụng | LightGBM (5 fold) + calibrator | File trong `ml/artifacts/` |
+| Mô hình tín dụng | Model Taiwan: LightGBM (5 fold) + calibrator + scorecard | File trong `ml/artifacts/taiwan/` |
 | Phân loại tin lừa đảo | scikit-learn 1.6.1 (ghim phiên bản) | `scam/artifacts/` |
 | Giọng nói | Mặc định giọng của trình duyệt; tùy chọn VieNeu (`TTS_ENGINE=vieneu`) | `tts.py` |
 
@@ -153,7 +153,7 @@ Cổng LLM nằm **dưới** lớp nghiệp vụ vì Scam Guard (tầng 2) đư�
 | `personas.py` | Nạp `data/personas.json` |
 | `scam/` | Scam Guard (mục 8) |
 | `ml/` | Mô hình tín dụng (mục 9) |
-| `demo/toolbox.py` | Bộ tool dữ liệu cố định, dùng khi `ML_IMPL=stub` |
+| `demo/toolbox.py` | `DemoToolbox`: dữ liệu cố định khi `ML_IMPL=stub`; đồng thời là lớp cha của `MLToolbox`, nên `decide`, `plan_purchase`, `get_features`, `scam_check` chạy từ đây ở cả hai chế độ |
 | `voice_amount.py`, `tts.py` | Đọc số tiền trong câu nói; chọn engine giọng đọc |
 
 **Lớp 3, agent** (`llm/`): xem mục 7.
@@ -294,11 +294,13 @@ notebooks/ (Kaggle) ──huấn luyện──> artifacts (LightGBM 5 fold, cali
         │                                   │ copy tay vào backend/alune/ml/artifacts/<bộ dữ liệu>/
         └──> plan_and_report/model_results/ (báo cáo, metric, hình)
                                             ▼
-             ml/features/ ──> ml/scoring/credit.py ──> ml/toolbox.py (MLToolbox) ──> tool của agent
+     ml/features/core.py ──> ml/scoring/credit.py ──> ml/toolbox.py (MLToolbox) ──> tool của agent
+                             (artifacts/taiwan + 3 điều kiện chính sách ──> bậc T0 / T1)
 ```
 
-- Backend chỉ biết giao diện `MLService` (`ml/service.py`) và `Toolbox`. `ML_IMPL=stub` dùng dữ liệu cố định, `ML_IMPL=real` dùng mô hình; prod bắt buộc `real` (R11).
-- Feature "portable" (`ml/features/portable.py`) là những feature tính được từ giao dịch trong ví, nên cùng một mô hình chạy được trên persona demo.
+- Backend gọi ML qua giao diện `Toolbox` (`llm/tools.py`). `ML_IMPL=stub` dùng `DemoToolbox`, `ML_IMPL=real` dùng `MLToolbox`; prod bắt buộc `real` (R11). `ml/service.py` khai báo `MLService` nhưng không nơi nào dùng (D20).
+- **Model đang chạy là model Taiwan** (hành vi trả hóa đơn). Bậc do luật quyết định: đủ ba điều kiện cho vay có trách nhiệm và xác suất trễ hạn không quá 22,1%.
+- **Model Alfa không chạy trong app**: 16 feature của nó chỉ đo nhịp giao dịch nên ba persona ra gần cùng một xác suất. `ml/features/portable.py` và `ml/artifacts/alfa/` được giữ để đo lại khi có dữ liệu ví thật. Lý do và giới hạn: [plan_and_report/model_results/ML_IN_APP.md](plan_and_report/model_results/ML_IN_APP.md).
 - `ml/datagen/personas.py` và `scripts/build_personas.py` sinh `data/personas.json`.
 - Mỗi lần chạy notebook được ghi trong `notebooks/KAGGLE_RUNS.md`.
 - Hiện **không có** bước tự động kiểm artifact khớp với notebook đã tạo ra nó (D12).
@@ -503,6 +505,8 @@ Mức: **Cao** ảnh hưởng người dùng hoặc an toàn; **Vừa** gây l�
 | D17 | Rate limit, ngân sách LLM, cache nằm trong bộ nhớ process | Thấp (với demo) | Chỉ cần xử lý khi chạy nhiều worker |
 | D18 | `README.md` vẫn ghi trạng thái "baseline" | Vừa | Viết lại trước khi nộp |
 | D19 | Danh sách điều hướng khai báo ở nhiều nơi: `TABS` và `MORE_LINKS` trong `TabBar.tsx`, trang `/more`, mảng `also` quyết định tab nào sáng | Thấp | Một file cấu hình route duy nhất cho cả ba |
+| D20 | `MLService` (`ml/service.py`) không được dùng, trong khi `ml/__init__.py` ghi backend chỉ gọi ML qua nó; `MLToolbox` kế thừa `DemoToolbox` nên chế độ thật phụ thuộc code demo | Vừa | Bỏ `MLService`; tách phần dùng chung (tính kế hoạch, quyết định) khỏi `demo/` |
+| D21 | `active_week_ratio` trong `portable.py` đếm cặp (năm, tuần), notebook đếm số tuần; lệch ở 84/2.000 ví ngẫu nhiên. Test hiện chỉ so 6/16 feature trên dữ liệu đều | Thấp (app không dùng feature này) | Đếm theo số tuần; thêm test so trực tiếp với hàm của notebook |
 
 ## 17. Tài liệu liên quan và thuật ngữ
 
