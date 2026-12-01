@@ -43,6 +43,7 @@ import yaml
 
 from alune.llm.judge import JudgeVerdict, judge, judge_failures, judge_passes, judge_prompt
 from alune.llm.text import contains_fact, fact_recall
+from alune.llm.tools import TOOL_SPECS
 
 EVAL_DIR = Path(__file__).resolve().parent
 CASES_FILE = EVAL_DIR / "cases.yaml"
@@ -60,6 +61,15 @@ CATEGORIES = (
 )
 STYLES = ("normal", "teencode", "no_diacritics")
 RECOMMENDATIONS = ("installment", "pay_now", "snpl", "wait", "block_transfer", "info")
+EXPECT_KEYS = {
+    "recommendation_in",
+    "must_mention",
+    "must_not_mention",
+    # The agent's path, checked by code from meta.tools_called (no judge, no cost):
+    # every tool in tools_include must run (a superset match), none in tools_exclude may.
+    "tools_include",
+    "tools_exclude",
+}
 # Failing this many cases in a row means the service is down, not that a case is bad
 MAX_CONSECUTIVE_FAILURES = 3
 
@@ -97,7 +107,10 @@ def check_cases(cases: list[Case]) -> list[str]:
         for rec in case.expect.get("recommendation_in", []):
             if rec not in RECOMMENDATIONS:
                 problems.append(f"{case.id}: unknown recommendation {rec!r}")
-        unknown = set(case.expect) - {"recommendation_in", "must_mention", "must_not_mention"}
+        for name in [*case.expect.get("tools_include", []), *case.expect.get("tools_exclude", [])]:
+            if name not in TOOL_SPECS and name != "spending":
+                problems.append(f"{case.id}: unknown tool {name!r}")
+        unknown = set(case.expect) - EXPECT_KEYS
         if unknown:
             problems.append(f"{case.id}: unknown expect keys {sorted(unknown)}")
     return problems
@@ -118,6 +131,7 @@ def score_rules(case: Case, response: dict[str, Any], latency_ms: int) -> dict[s
     claims_total = meta.get("claims_total") or 0
     forbidden = [p for p in case.expect.get("must_not_mention", []) if contains_fact(text, p)]
     return {
+        "tools_ok": tools_ok(case, meta.get("tools_called") or []),
         "recommendation": recommendation,
         "recommendation_ok": (recommendation in allowed) if allowed else None,
         "mention_recall": fact_recall(text, case.expect.get("must_mention", [])),
@@ -129,9 +143,19 @@ def score_rules(case: Case, response: dict[str, Any], latency_ms: int) -> dict[s
     }
 
 
+def tools_ok(case: Case, called: list[str]) -> bool | None:
+    """Did the agent take the expected path? None when the case does not say."""
+    include = case.expect.get("tools_include") or []
+    exclude = case.expect.get("tools_exclude") or []
+    if not include and not exclude:
+        return None
+    return set(include) <= set(called) and not set(exclude) & set(called)
+
+
 def rules_pass(rules: dict[str, Any]) -> bool:
     return (
         rules["recommendation_ok"] is not False
+        and rules.get("tools_ok") is not False
         and not rules["forbidden_hits"]
         and rules["mention_recall"] in (None, 1.0)
     )
@@ -329,6 +353,8 @@ def summarise(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "decision_ok": _mean(row["recommendation_ok"] for row in scored),
         "grounding": _mean(row["grounding"] for row in scored),
         "unsupported_rate": _mean(bool(row["verdict"]["unsupported_claims"]) for row in scored),
+        "tool_path": _mean(row["tools_ok"] for row in scored if row.get("tools_ok") is not None),
+        "ambiguous_rate": _mean(bool(row["verdict"].get("ambiguous")) for row in scored),
         "fallback_rate": _mean(row["fallback"] for row in scored),
         "latency_p50_ms": percentile(latencies, 0.5),
         "latency_p95_ms": percentile(latencies, 0.95),
@@ -353,6 +379,9 @@ def build_results(rows: list[dict[str, Any]], label: str, judge_chain: list[str]
 
 
 # ----- REPORTS ----- #
+
+
+_NONE = {"value": None, "n": 0}  # a metric a report from an older run does not have
 
 
 def _cell(metric: dict[str, Any]) -> str:
@@ -383,6 +412,10 @@ def render_markdown(results: dict[str, Any]) -> str:
         f"| Grounding rate | {_cell(s['grounding'])} | claims_grounded / claims_total (verifier) |",
         f"| Unsupported-claim rate | {_cell(s['unsupported_rate'])} | judge found a claim "
         "not in the tool data (lower is better) |",
+        f"| Tool path | {_cell(s.get('tool_path', _NONE))} | expected tools ran, forbidden ones did "
+        "not (code, cases with tools_include / tools_exclude) |",
+        f"| Judge ambiguity | {_cell(s.get('ambiguous_rate', _NONE))} | a rubric question did not "
+        "clearly apply (above ~10%: the rubric is vague) |",
         f"| Fallback rate | {_cell(s['fallback_rate'])} | answered by the template |",
         f"| Latency p50 / p95 | {_ms(s['latency_p50_ms'])} / {_ms(s['latency_p95_ms'])} | "
         "/api/chat, measured by the client |",
