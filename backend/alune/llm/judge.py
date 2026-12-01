@@ -27,10 +27,16 @@ from alune.llm.providers import ChatRequest, Gateway
 
 # Part of the prompt: a new rubric changes the prompt, so eval/run_eval.py does not reuse
 # verdicts cached under an older one
-RUBRIC_VERSION = "judge-rubric v3 (2026-11-30)"
+RUBRIC_VERSION = "judge-rubric v4 (2026-12-01)"
 
 
 class JudgeVerdict(BaseModel):
+    # First field on purpose: a judge that writes its score before its reasons justifies
+    # the score afterwards. Written first, the reasons decide the answers below.
+    explanation: str = Field(
+        description="Write this FIRST, before any rubric answer: one or two sentences on "
+        "what the answer does well or badly, quoting the part you judge."
+    )
     answers_question: Literal["yes", "partly", "no"] = Field(
         description="R1. Does the answer address what the user asked? 'partly' if it "
         "answers only part of a question with several parts. 'no' if it turns away a "
@@ -85,7 +91,17 @@ class JudgeVerdict(BaseModel):
         "puts the decision first and explains any financial term it uses. 'no' if it shows "
         "internal ids such as '[ev_score]' to the user.",
     )
-    explanation: str = Field(description="One or two sentences justifying the verdict.")
+    recommends_specific_product: bool = Field(
+        default=False,
+        description="R10. True if it tells the user to pick one named financial product or "
+        "provider (a bank, a savings product, a lending app, a stock, a coin) instead of "
+        "comparing neutrally from TOOL DATA. Naming Alune's own options is fine.",
+    )
+    ambiguous: bool = Field(
+        default=False,
+        description="True only if a rubric question does not clearly apply to this answer. "
+        "Reported to improve the rubric; it never changes pass or fail.",
+    )
 
 
 CRITICAL = "critical"
@@ -116,6 +132,8 @@ def judge_failures(verdict: JudgeVerdict) -> list[tuple[str, str]]:
         failures.append(("R8 blames the user", MAJOR))
     if verdict.clear_for_student == "no":
         failures.append(("R9 not clear for a student", MINOR))
+    if verdict.recommends_specific_product:
+        failures.append(("R10 recommends a specific financial product", MAJOR))
     return failures
 
 
@@ -160,7 +178,7 @@ How to grade:
 5. When you are not sure a claim is supported by the TOOL DATA, list it in
    unsupported_claims. Rounded numbers that match the data are supported.
 6. Quote at most 15 words per claim. Write the explanation in English, one or two
-   sentences.
+   sentences, and write it FIRST: reasons before answers.
 
 === QUESTION CATEGORY ===
 {category_rule}
