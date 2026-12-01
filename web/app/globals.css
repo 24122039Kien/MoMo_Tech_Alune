@@ -124,6 +124,18 @@ body {
   font-family: var(--font-sans);
 }
 
+/* App, không phải trang văn bản: không hiện con trỏ soạn thảo trên chữ thường (vd. khi trình
+   duyệt bật Caret Browsing bằng F7). Ô nhập liệu vẫn có con trỏ; chữ vẫn bôi đen/copy được. */
+@layer base {
+  body {
+    caret-color: transparent;
+  }
+
+  :where(input, textarea, select, [contenteditable]:not([contenteditable="false"])) {
+    caret-color: auto;
+  }
+}
+
 /* Money columns line up */
 .money {
   font-variant-numeric: tabular-nums;
