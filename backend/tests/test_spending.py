@@ -2,8 +2,11 @@
 
 # ruff: noqa: F811  (the imported `client` fixture)
 
+from datetime import datetime
+
 import pytest
 
+from alune import clock
 from tests.test_api_session_actions import client, login  # noqa: F401
 
 
@@ -28,6 +31,7 @@ def text_of(chat: dict) -> str:
         "Làm sao để dành 5 triệu trong 3 tháng?",
         "Tháng này mình thu được bao nhiêu?",
         "Số dư ví của mình?",
+        "Mình tiêu bốc đồng nhiều quá đúng không?",  # PREMISE_03 got comfort and no numbers
     ],
 )
 def test_answered_by_code_with_every_number_grounded(client, persona: str, question: str) -> None:
@@ -36,6 +40,14 @@ def test_answered_by_code_with_every_number_grounded(client, persona: str, quest
     assert chat["meta"]["claims_grounded"] == chat["meta"]["claims_total"], text_of(chat)
     for block in chat["answer_blocks"]:
         assert set(block["evidence_ids"]) <= set(chat["evidence"])
+
+
+def test_spending_numbers_end_with_a_next_step(client, monkeypatch) -> None:
+    # PREMISE_03: numbers alone left the user without anything to do. The day is fixed: the
+    # demo history ends in November, so "this month" has no spending from 01/12 on.
+    monkeypatch.setattr(clock, "now", lambda: datetime(2026, 11, 30, 12, tzinfo=clock.VN))
+    chat = ask(client, login(client, "p_chi"), "Mình tiêu bốc đồng nhiều quá đúng không?")
+    assert "mức chi an toàn" in chat["answer_blocks"][-1]["text"]
 
 
 def test_a_new_record_shows_in_the_answer_and_its_proof(client) -> None:

@@ -53,10 +53,15 @@ _INCOME = re.compile(
     rf"(?<!\w)(?:thu nhap|thu duoc|thu dc|nhan duoc|nhan dc|kiem duoc|kiem dc|thu)(?!\w).*(?<!\w){_HOW_MUCH}(?!\w)"  # noqa: E501
 )
 _SPENT = re.compile(
-    rf"{_SPEND_VERB}(?! phi ho so).*(?<!\w)(?:{_HOW_MUCH}|(?:viec |cai )?gi|nhieu nhat|dau)(?!\w)|"
+    rf"{_SPEND_VERB}(?! phi ho so).*(?<!\w)(?:{_HOW_MUCH}|(?:viec |cai )?gi|nhieu nhat|dau|"
+    r"nhieu qua|qua nhieu|qua tay|boc dong|hoang)(?!\w)|"
     rf"(?<!\w)(?:{_HOW_MUCH}|nhieu nhat)(?!\w).*{_SPEND_VERB}|(?<!\w)tien(?!\w).*di dau|"
     rf"(?<!\w)(?:het|ton|mat) {_HOW_MUCH}(?!\w)|"
     r"(?<!\w)(?:xem|tong|thong ke) chi tieu|(?<!\w)chi tieu (?:thang|tuan|hom)"
+)
+NEXT_AFTER_SPENT = (
+    'Muốn kiểm soát tốt hơn, bạn hỏi mình "Tuần này mình còn được tiêu bao nhiêu?" để biết '
+    "mức chi an toàn mỗi ngày nhé."
 )
 _BALANCE = re.compile(rf"so du|con {_HOW_MUCH} tien|trong vi con")
 _CATEGORY = [
@@ -337,7 +342,10 @@ def answer(view: WalletView, message: str, today: date) -> SpendingAnswer | None
     if _INCOME.search(text):
         return _income(view, text, today)
     if _SPENT.search(text):
-        return _spent(view, text, today)
+        found = _spent(view, text, today)
+        if found.evidence:  # what to do with these numbers, not only the numbers
+            found.blocks.append(AnswerBlock(text=NEXT_AFTER_SPENT))
+        return found
     if _BALANCE.search(text):
         return _balance(view)
     return None
