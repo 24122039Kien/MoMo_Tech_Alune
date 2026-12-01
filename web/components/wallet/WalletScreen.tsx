@@ -147,7 +147,21 @@ function TotalAssetsCard({
       <p className="mt-1 font-display text-[32px] font-bold leading-tight tabular-nums text-ink">
         {hidden ? "•••••••• đ" : formatVND(total)}
       </p>
-      <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-0.5 text-[12px] font-medium text-success">
+      <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-[14px] bg-canvas px-3 py-2 text-[12px]">
+        <div>
+          <p className="text-[11px] text-muted">Số dư ví khả dụng</p>
+          <p className="font-bold tabular-nums text-rose-deep">
+            {hidden ? "••••••" : formatVND(balance)}
+          </p>
+        </div>
+        <div className="border-l border-hairline pl-2.5">
+          <p className="text-[11px] text-muted">Đang trong heo đất</p>
+          <p className="font-bold tabular-nums text-ink">
+            {hidden ? "••••••" : formatVND(piggyTotal)}
+          </p>
+        </div>
+      </div>
+      <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-0.5 text-[12px] font-medium text-success">
         {sign}{parseFloat(momPct.toFixed(1))}%
         <span className="font-normal text-muted">So với tháng trước</span>
       </span>
@@ -425,6 +439,59 @@ export function WalletScreen() {
               onToggleHidden={() => setHideBalance((v) => !v)}
             />
 
+            {/* Cảnh báo khi số dư ví khả dụng hết hoặc xuống thấp (< 200.000đ) */}
+            {wallet.data.balance <= 0 ? (
+              <div
+                role="alert"
+                className="rounded-[16px] border border-danger/40 bg-[#fff0f2] px-4 py-3 text-[12px] text-danger"
+              >
+                <p className="font-bold">
+                  🚨 Số dư ví khả dụng đã hết (0đ)
+                </p>
+                <p className="mt-0.5 text-ink">
+                  {piggyTotal > 0
+                    ? `Bạn vẫn còn ${formatVND(piggyTotal)} trong heo đất. Hãy rút một phần từ heo đất hoặc ghi khoản thu mới để tiếp tục thanh toán.`
+                    : "Hãy ghi nhận khoản thu mới hoặc tạm hoãn các khoản chi chưa cấp thiết."}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {piggyTotal > 0 ? (
+                    <Link
+                      href="/goal"
+                      className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
+                    >
+                      🐷 Rút từ heo đất
+                    </Link>
+                  ) : null}
+                  <Link
+                    href="/transactions"
+                    className="rounded-full border border-hairline-strong bg-white px-3 py-1 text-[11px] font-semibold text-ink"
+                  >
+                    + Ghi khoản thu
+                  </Link>
+                </div>
+              </div>
+            ) : wallet.data.balance < 200_000 ? (
+              <div
+                role="status"
+                className="rounded-[16px] border border-warning/40 bg-warning-soft/80 px-4 py-3 text-[12px] text-warning"
+              >
+                <p className="font-bold">
+                  ⚠️ Số dư ví khả dụng đang thấp ({formatVND(wallet.data.balance)})
+                </p>
+                <p className="mt-0.5 text-ink">
+                  Cân nhắc rút thêm từ heo đất nếu sắp có hóa đơn đến hạn hoặc cần chuyển tiền.
+                </p>
+                {piggyTotal > 0 ? (
+                  <Link
+                    href="/goal"
+                    className="mt-1.5 inline-block text-[11px] font-bold text-rose-deep underline"
+                  >
+                    Mở Heo đất để rút tiền ›
+                  </Link>
+                ) : null}
+              </div>
+            ) : null}
+
             {/* Thanh thao tác nhanh nổi bật bên ngoài */}
             <div className="grid grid-cols-2 gap-2">
               <Link
@@ -465,8 +532,8 @@ export function WalletScreen() {
                 </p>
                 <p className="mt-1 text-[11px] text-muted">
                   {hideBalance
-                    ? `Trong ${wallet.data.safe_to_spend.days} ngày tới.`
-                    : `(Số dư ${formatVND(wallet.data.safe_to_spend.balance)} − hóa đơn đến hạn ${formatVND(wallet.data.safe_to_spend.bills_total)}) ÷ ${wallet.data.safe_to_spend.days} ngày, đến ${formatDayMonth(wallet.data.safe_to_spend.until)}.`}
+                    ? `Trong ${wallet.data.safe_to_spend.days} ngày tới (giữ lại 20% dự phòng).`
+                    : `80% × (Ví khả dụng ${formatVND(wallet.data.safe_to_spend.balance)} − hóa đơn ${formatVND(wallet.data.safe_to_spend.bills_total)}) ÷ ${wallet.data.safe_to_spend.days} ngày (giữ lại 20% dự phòng).`}
                 </p>
               </section>
             ) : null}

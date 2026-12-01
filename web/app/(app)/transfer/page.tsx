@@ -350,8 +350,16 @@ export default function TransferPage() {
       </form>
 
       {error ? (
-        <div className="mt-3">
+        <div className="mt-3 flex flex-col gap-2">
           <ErrorNote message={error} />
+          {error.includes("heo đất") ? (
+            <Link
+              href="/goal"
+              className="inline-flex h-9 self-start items-center rounded-full bg-blush-50 border border-rose px-3.5 text-[12px] font-semibold text-rose-deep"
+            >
+              🐷 Rút tiền từ heo đất ngay ›
+            </Link>
+          ) : null}
         </div>
       ) : null}
 
