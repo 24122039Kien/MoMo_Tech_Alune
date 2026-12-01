@@ -48,6 +48,7 @@ function computeDailySpend(
   config: DailySpendConfig,
   safe: NonNullable<Wallet["safe_to_spend"]>,
   piggybanks: Piggybank[],
+  en: boolean,
 ): ComputedDailySpend {
   const net = Math.max(0, safe.balance - safe.bills_total);
   const defaultDays = Math.max(safe.days, 14);
@@ -62,18 +63,26 @@ function computeDailySpend(
 
     return {
       perDay,
-      badge: `Giữ lại ${keepPct}%`,
-      formula: `${spendPct}% × (Ví khả dụng ${formatVND(safe.balance)} − hóa đơn ${formatVND(safe.bills_total)}) ÷ ${days} ngày.`,
-      hiddenFormula: `Chi ${spendPct}% số dư khả dụng trong ${days} ngày (giữ lại ${keepPct}%).`,
+      badge: en ? `Save ${keepPct}%` : `Giữ lại ${keepPct}%`,
+      formula: en
+        ? `${spendPct}% × (Available ${formatVND(safe.balance)} − bills ${formatVND(safe.bills_total)}) ÷ ${days} days.`
+        : `${spendPct}% × (Ví khả dụng ${formatVND(safe.balance)} − hóa đơn ${formatVND(safe.bills_total)}) ÷ ${days} ngày.`,
+      hiddenFormula: en
+        ? `Spend ${spendPct}% of available balance over ${days} days (keep ${keepPct}%).`
+        : `Chi ${spendPct}% số dư khả dụng trong ${days} ngày (giữ lại ${keepPct}%).`,
       note:
         keepPct > 0
           ? {
               tone: "ok",
-              text: `Mục tiêu giữ lại ${keepPct}% (~${formatVND(savedTarget)}) sau ${days} ngày.`,
+              text: en
+                ? `Goal: keep ${keepPct}% (~${formatVND(savedTarget)}) over ${days} days.`
+                : `Mục tiêu giữ lại ${keepPct}% (~${formatVND(savedTarget)}) sau ${days} ngày.`,
             }
           : {
               tone: "warn",
-              text: "Bạn đang đặt 0% dự phòng — nên giữ ít nhất 10–20% để tránh hụt ví khi có việc đột xuất.",
+              text: en
+                ? "0% buffer set — keeping at least 10–20% is safer for unexpected expenses."
+                : "Bạn đang đặt 0% dự phòng — nên giữ ít nhất 10–20% để tránh hụt ví khi có việc đột xuất.",
             },
     };
   }
@@ -87,23 +96,33 @@ function computeDailySpend(
 
     return {
       perDay,
-      badge: "Tự đặt mức tiêu",
-      formula: `Mức bạn tự đặt: ${formatVND(perDay)}/ngày × ${days} ngày = ${formatVND(projectedSpend)} (số dư sau hóa đơn: ${formatVND(net)}).`,
-      hiddenFormula: `Mức tiêu bạn tự thiết lập cho ${days} ngày tới.`,
+      badge: en ? "Custom cap" : "Tự đặt mức tiêu",
+      formula: en
+        ? `Custom cap: ${formatVND(perDay)}/day × ${days} days = ${formatVND(projectedSpend)} (available after bills: ${formatVND(net)}).`
+        : `Mức bạn tự đặt: ${formatVND(perDay)}/ngày × ${days} ngày = ${formatVND(projectedSpend)} (số dư sau hóa đơn: ${formatVND(net)}).`,
+      hiddenFormula: en
+        ? `Custom daily spend limit for the next ${days} days.`
+        : `Mức tiêu bạn tự thiết lập cho ${days} ngày tới.`,
       note:
         perDay === 0
           ? {
               tone: "ok",
-              text: "Chế độ không chi tiêu — giữ nguyên toàn bộ số dư hiện có.",
+              text: en
+                ? "No-spend mode — keeping 100% of your current balance."
+                : "Chế độ không chi tiêu — giữ nguyên toàn bộ số dư hiện có.",
             }
           : projectedLeft >= 0
             ? {
                 tone: "ok",
-                text: `An toàn! Nếu giữ mức này trong ${days} ngày, bạn vẫn còn dư khoảng ${formatVND(projectedLeft)}.`,
+                text: en
+                  ? `Safe! After ${days} days you will still have ~${formatVND(projectedLeft)} left.`
+                  : `An toàn! Nếu giữ mức này trong ${days} ngày, bạn vẫn còn dư khoảng ${formatVND(projectedLeft)}.`,
               }
             : {
                 tone: "warn",
-                text: `Vượt khả năng ví — với số dư hiện tại, mức này chỉ đủ tiêu khoảng ${daysLast} ngày (thiếu ${formatVND(Math.abs(projectedLeft))} cho ${days} ngày).`,
+                text: en
+                  ? `Exceeds wallet capacity — current balance lasts ~${daysLast} days (short by ${formatVND(Math.abs(projectedLeft))}).`
+                  : `Vượt khả năng ví — với số dư hiện tại, mức này chỉ đủ tiêu khoảng ${daysLast} ngày (thiếu ${formatVND(Math.abs(projectedLeft))} cho ${days} ngày).`,
               },
     };
   }
@@ -117,12 +136,18 @@ function computeDailySpend(
     if (!chosen) {
       return {
         perDay: safe.per_day,
-        badge: "Theo mục tiêu",
-        formula: `80% × (Ví khả dụng ${formatVND(safe.balance)} − hóa đơn ${formatVND(safe.bills_total)}) ÷ ${safe.days} ngày (giữ lại 20% dự phòng).`,
-        hiddenFormula: `Trong ${safe.days} ngày tới (giữ lại 20% dự phòng).`,
+        badge: en ? "By Goal" : "Theo mục tiêu",
+        formula: en
+          ? `80% × (Available ${formatVND(safe.balance)} − bills ${formatVND(safe.bills_total)}) ÷ ${safe.days} days (20% buffer).`
+          : `80% × (Ví khả dụng ${formatVND(safe.balance)} − hóa đơn ${formatVND(safe.bills_total)}) ÷ ${safe.days} ngày (giữ lại 20% dự phòng).`,
+        hiddenFormula: en
+          ? `Over the next ${safe.days} days (20% buffer).`
+          : `Trong ${safe.days} ngày tới (giữ lại 20% dự phòng).`,
         note: {
           tone: "ok",
-          text: "Chưa có mục tiêu heo đất nào đang cần tích lũy — đang dùng công thức mặc định.",
+          text: en
+            ? "No active piggy bank goals — using default formula."
+            : "Chưa có mục tiêu heo đất nào đang cần tích lũy — đang dùng công thức mặc định.",
         },
       };
     }
@@ -135,18 +160,26 @@ function computeDailySpend(
 
     return {
       perDay,
-      badge: `Mục tiêu: ${chosen.goal_name}`,
-      formula: `Ví/ngày (${formatVND(basePerDay)}) − để dành cho "${chosen.goal_name}" (${formatVND(needSavePerDay)}/ngày = ${formatVND(remaining)} ÷ ${goalDays} ngày).`,
-      hiddenFormula: `Tự động trừ khoản cần để dành mỗi ngày cho "${chosen.goal_name}" trong ${goalDays} ngày.`,
+      badge: `${en ? "Goal" : "Mục tiêu"}: ${chosen.goal_name}`,
+      formula: en
+        ? `Wallet/day (${formatVND(basePerDay)}) − save for "${chosen.goal_name}" (${formatVND(needSavePerDay)}/day = ${formatVND(remaining)} ÷ ${goalDays} days).`
+        : `Ví/ngày (${formatVND(basePerDay)}) − để dành cho "${chosen.goal_name}" (${formatVND(needSavePerDay)}/ngày = ${formatVND(remaining)} ÷ ${goalDays} ngày).`,
+      hiddenFormula: en
+        ? `Automatically reserves daily savings for "${chosen.goal_name}" over ${goalDays} days.`
+        : `Tự động trừ khoản cần để dành mỗi ngày cho "${chosen.goal_name}" trong ${goalDays} ngày.`,
       note:
         needSavePerDay >= basePerDay
           ? {
               tone: "warn",
-              text: `Cần để dành ${formatVND(needSavePerDay)}/ngày hơi cao so với ví hiện tại (${formatVND(basePerDay)}/ngày). Hãy thử kéo dài thời hạn mục tiêu lên ${Math.max(goalDays * 2, 60)} ngày.`,
+              text: en
+                ? `Saving ${formatVND(needSavePerDay)}/day is steep vs your current wallet (${formatVND(basePerDay)}/day). Try extending to ${Math.max(goalDays * 2, 60)} days.`
+                : `Cần để dành ${formatVND(needSavePerDay)}/ngày hơi cao so với ví hiện tại (${formatVND(basePerDay)}/ngày). Hãy thử kéo dài thời hạn mục tiêu lên ${Math.max(goalDays * 2, 60)} ngày.`,
             }
           : {
               tone: "ok",
-              text: `Để dành ${formatVND(needSavePerDay)}/ngày, bạn sẽ hoàn thành "${chosen.goal_name}" sau ${goalDays} ngày mà vẫn chi tiêu an toàn.`,
+              text: en
+                ? `Save ${formatVND(needSavePerDay)}/day to finish "${chosen.goal_name}" in ${goalDays} days safely.`
+                : `Để dành ${formatVND(needSavePerDay)}/ngày, bạn sẽ hoàn thành "${chosen.goal_name}" sau ${goalDays} ngày mà vẫn chi tiêu an toàn.`,
             },
     };
   }
@@ -154,8 +187,12 @@ function computeDailySpend(
   return {
     perDay: safe.per_day,
     badge: null,
-    formula: `80% × (Ví khả dụng ${formatVND(safe.balance)} − hóa đơn ${formatVND(safe.bills_total)}) ÷ ${safe.days} ngày (giữ lại 20% dự phòng).`,
-    hiddenFormula: `Trong ${safe.days} ngày tới (giữ lại 20% dự phòng).`,
+    formula: en
+      ? `80% × (Available ${formatVND(safe.balance)} − bills ${formatVND(safe.bills_total)}) ÷ ${safe.days} days (20% safety buffer).`
+      : `80% × (Ví khả dụng ${formatVND(safe.balance)} − hóa đơn ${formatVND(safe.bills_total)}) ÷ ${safe.days} ngày (giữ lại 20% dự phòng).`,
+    hiddenFormula: en
+      ? `Over the next ${safe.days} days (20% safety buffer).`
+      : `Trong ${safe.days} ngày tới (giữ lại 20% dự phòng).`,
   };
 }
 
@@ -180,8 +217,8 @@ export function DailySpendCard({
   );
 
   const computed = useMemo(
-    () => computeDailySpend(activeConfig, safe, piggybanks),
-    [activeConfig, safe, piggybanks],
+    () => computeDailySpend(activeConfig, safe, piggybanks, en),
+    [activeConfig, safe, piggybanks, en],
   );
 
   function handleToggle() {

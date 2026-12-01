@@ -2,19 +2,21 @@
 
 import { useEffect, useState } from "react";
 
+import { usePersona } from "@/lib/session";
 import {
   getActiveDisplayPrefs,
+  loadAppSettings,
   SETTINGS_EVENT,
   type AppLanguage,
 } from "@/lib/settings";
 
 export function useLanguage(): AppLanguage {
-  const [lang, setLang] = useState<AppLanguage>(
-    () => getActiveDisplayPrefs().language,
-  );
+  const session = usePersona();
+  const userId = session.status === "ready" ? session.persona.user_id : null;
+  const [tick, setTick] = useState(0);
 
   useEffect(() => {
-    const sync = () => setLang(getActiveDisplayPrefs().language);
+    const sync = () => setTick((t) => t + 1);
     window.addEventListener(SETTINGS_EVENT, sync);
     window.addEventListener("storage", sync);
     return () => {
@@ -23,7 +25,11 @@ export function useLanguage(): AppLanguage {
     };
   }, []);
 
-  return lang;
+  void tick;
+  if (userId) {
+    return loadAppSettings(userId).general.language;
+  }
+  return getActiveDisplayPrefs().language;
 }
 
 const EXPENSE_CAT_EN: Record<string, string> = {

@@ -295,9 +295,10 @@ export function SettingsAccordion({
     key: K,
     val: AppSettings["general"][K],
   ) {
+    const nextEn = key === "language" ? val === "en" : en;
     onChange(
       { ...settings, general: { ...settings.general, [key]: val } },
-      en ? "General settings saved." : "Đã cập nhật cài đặt chung.",
+      nextEn ? "General settings saved." : "Đã cập nhật cài đặt chung.",
     );
   }
 

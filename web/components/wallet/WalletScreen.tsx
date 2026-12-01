@@ -718,8 +718,14 @@ export function WalletScreen() {
                             {bill.biller}
                           </p>
                           <p className="text-[11px] text-muted">
-                            Hạn {formatDayMonth(bill.due_date)}
-                            {daysLeft >= 0 ? ` (còn ${daysLeft} ngày)` : " (quá hạn)"}
+                            {en ? "Due" : "Hạn"} {formatDayMonth(bill.due_date)}
+                            {daysLeft >= 0
+                              ? en
+                                ? ` (${daysLeft}d left)`
+                                : ` (còn ${daysLeft} ngày)`
+                              : en
+                                ? " (overdue)"
+                                : " (quá hạn)"}
                           </p>
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
@@ -731,7 +737,7 @@ export function WalletScreen() {
                             onClick={() => setPendingBill(bill)}
                             className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
                           >
-                            Trả ngay
+                            {en ? "Pay now" : "Trả ngay"}
                           </button>
                         </div>
                       </li>

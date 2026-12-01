@@ -242,6 +242,11 @@ export function addSupportTicket(
   return next;
 }
 
+export function syncActiveDisplay(settings: AppSettings): void {
+  writeActiveDisplay(settings);
+  applyThemeAndLang(settings);
+}
+
 export function applyThemeAndLang(settings: AppSettings): void {
   if (typeof document === "undefined" || typeof window === "undefined") return;
   document.documentElement.lang = settings.general.language;

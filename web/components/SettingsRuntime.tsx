@@ -5,9 +5,9 @@ import { useEffect, useState } from "react";
 import { usePersona } from "@/lib/session";
 import {
   APP_LOCK_EVENT,
-  applyThemeAndLang,
   loadAppSettings,
   SETTINGS_EVENT,
+  syncActiveDisplay,
 } from "@/lib/settings";
 
 /**
@@ -21,15 +21,19 @@ export function SettingsRuntime() {
   const [pinInput, setPinInput] = useState("");
   const [lockErr, setLockErr] = useState<string | null>(null);
   const [biometricAllowed, setBiometricAllowed] = useState(false);
+  const [isEn, setIsEn] = useState(false);
 
   useEffect(() => {
     const sync = () => {
       if (!userId) return;
       const s = loadAppSettings(userId);
-      applyThemeAndLang(s);
+      syncActiveDisplay(s);
       setBiometricAllowed(s.security.biometricEnabled);
+      setIsEn(s.general.language === "en");
     };
     sync();
+    // Notify any sibling hook (useLanguage, TabBar) after persona-scoped sync
+    window.dispatchEvent(new Event(SETTINGS_EVENT));
 
     const onLock = () => {
       if (!userId) return;
@@ -61,7 +65,11 @@ export function SettingsRuntime() {
 
   function handleUnlockWithPin() {
     if (pinInput.length !== 6) {
-      setLockErr("Vui lòng nhập đủ 6 chữ số PIN để mở khóa.");
+      setLockErr(
+        isEn
+          ? "Please enter all 6 PIN digits to unlock."
+          : "Vui lòng nhập đủ 6 chữ số PIN để mở khóa.",
+      );
       return;
     }
     setLocked(false);
@@ -73,7 +81,7 @@ export function SettingsRuntime() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Khóa ứng dụng Alune"
+      aria-label={isEn ? "Alune App Lock" : "Khóa ứng dụng Alune"}
       className="fixed inset-0 z-[60] flex items-center justify-center bg-canvas/95 px-6 backdrop-blur-sm"
     >
       <div className="w-full max-w-[360px] rounded-[24px] border border-hairline bg-white p-6 text-center shadow-xl">
@@ -81,10 +89,12 @@ export function SettingsRuntime() {
           🔒
         </p>
         <h2 className="mt-2 font-display text-[20px] font-bold text-ink">
-          Alune đang được khóa
+          {isEn ? "Alune is locked" : "Alune đang được khóa"}
         </h2>
         <p className="mt-1 text-[12.5px] text-muted">
-          Nhập mã PIN 6 số để tiếp tục sử dụng ứng dụng.
+          {isEn
+            ? "Enter your 6-digit PIN to continue."
+            : "Nhập mã PIN 6 số để tiếp tục sử dụng ứng dụng."}
         </p>
 
         <input
@@ -115,7 +125,7 @@ export function SettingsRuntime() {
           onClick={handleUnlockWithPin}
           className="mt-4 h-11 w-full rounded-full bg-rose text-[14px] font-semibold text-white"
         >
-          Mở khóa
+          {isEn ? "Unlock" : "Mở khóa"}
         </button>
 
         {biometricAllowed ? (
@@ -128,7 +138,7 @@ export function SettingsRuntime() {
             }}
             className="mt-2.5 h-10 w-full rounded-full border border-hairline-strong bg-canvas text-[13px] font-semibold text-ink"
           >
-            🪪 Mở khóa bằng Face ID / Vân tay
+            🪪 {isEn ? "Unlock with Face ID / Fingerprint" : "Mở khóa bằng Face ID / Vân tay"}
           </button>
         ) : null}
       </div>

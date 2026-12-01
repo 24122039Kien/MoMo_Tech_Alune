@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactElement } from "react";
+import type { ReactElement } from "react";
 
-import { getActiveDisplayPrefs, SETTINGS_EVENT } from "@/lib/settings";
+import { useLanguage } from "@/lib/i18n";
 
 type IconProps = { className?: string };
 
@@ -133,17 +133,7 @@ function isActive(pathname: string, tab: Tab): boolean {
 
 export function TabBar() {
   const pathname = usePathname();
-  const [lang, setLang] = useState<"vi" | "en">(() => getActiveDisplayPrefs().language);
-
-  useEffect(() => {
-    const sync = () => setLang(getActiveDisplayPrefs().language);
-    window.addEventListener(SETTINGS_EVENT, sync);
-    window.addEventListener("storage", sync);
-    return () => {
-      window.removeEventListener(SETTINGS_EVENT, sync);
-      window.removeEventListener("storage", sync);
-    };
-  }, []);
+  const lang = useLanguage();
 
   return (
     <nav
