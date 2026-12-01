@@ -6,6 +6,7 @@ model call, and no tool that starts another agent. A sub-agent cannot loop forev
 for another agent or call back into the router.
 """
 
+import json
 import logging
 from typing import Protocol
 
@@ -14,6 +15,22 @@ from alune.llm.providers.types import ChatRequest, ChatResult
 from alune.llm.tools import TOOL_SPECS, ToolRunner
 
 logger = logging.getLogger("alune.agents")
+
+REPEAT_REMINDER = (
+    "Bạn vừa gọi lại đúng các tool đó với cùng tham số, nên kết quả không đổi. Hãy dùng kết "
+    "quả đã có để viết ghi chú ngay, đừng gọi lại."
+)
+
+
+def _call_key(call: dict) -> str:
+    """One tool call as "name:arguments", arguments with their keys sorted when JSON."""
+    function = call.get("function") or {}
+    raw = function.get("arguments") or "{}"
+    try:
+        arguments = json.dumps(json.loads(raw), sort_keys=True, ensure_ascii=False)
+    except (TypeError, ValueError):
+        arguments = str(raw)
+    return f"{function.get('name', '')}:{arguments}"
 
 
 class LLM(Protocol):
@@ -41,6 +58,8 @@ async def run_agent(
     ]
     specs = [TOOL_SPECS[t] for t in tools]
     evidence_ids: list[str] = []
+    seen: set[str] = set()  # "name:arguments" already called this turn
+    repeats = 0  # rounds in which every call was one already made
 
     for _ in range(max_rounds):
         result = await llm.chat(
@@ -59,6 +78,17 @@ async def run_agent(
         if not calls:
             return Finding(name, "ok", (result.content or "").strip(), evidence_ids)
 
+        keys = {_call_key(call) for call in calls}
+        repeated = keys <= seen
+        if repeated:
+            # Same tools, same arguments: the results cannot change. Remind once, then stop
+            # instead of spending the rest of the rounds and the turn deadline on a loop.
+            repeats += 1
+            logger.info("agent_repeated_calls agent=%s repeats=%d", name, repeats)
+            if repeats >= 2:
+                return Finding(name, "partial", "", evidence_ids)
+        seen |= keys
+
         messages.append(result.message or {"role": "assistant", "content": None})
         for call in calls:
             function = call.get("function") or {}
@@ -70,6 +100,8 @@ async def run_agent(
                 content, ids = await runner.call_for_model(tool_name, function.get("arguments"))
             evidence_ids += [i for i in ids if i not in evidence_ids]
             messages.append({"role": "tool", "tool_call_id": call.get("id"), "content": content})
+        if repeated:
+            messages.append({"role": "user", "content": REPEAT_REMINDER})
 
     logger.info("agent_rounds_exhausted agent=%s rounds=%d", name, max_rounds)
     return Finding(name, "partial", "", evidence_ids)
