@@ -133,7 +133,9 @@ def score_rules(case: Case, response: dict[str, Any], latency_ms: int) -> dict[s
     return {
         "tools_ok": tools_ok(case, meta.get("tools_called") or []),
         "recommendation": recommendation,
-        "recommendation_ok": (recommendation in allowed) if allowed else None,
+        # The app sends no recommendation when it only informs or refuses: that is "info".
+        # A case that does not accept "info" (e.g. a scam to block) still fails when empty.
+        "recommendation_ok": ((recommendation or "info") in allowed) if allowed else None,
         "mention_recall": fact_recall(text, case.expect.get("must_mention", [])),
         "forbidden_hits": forbidden,
         "grounding": (meta.get("claims_grounded", 0) / claims_total) if claims_total else None,

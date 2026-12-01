@@ -88,6 +88,12 @@ Nếu có 2 người gán nhãn thì tính thêm Cohen's kappa giữa hai ngư�
 
 **Lưu ý trung thực:** v3 được sửa dựa trên đúng 40 câu của lần 1. Đo lại trên chính 40 câu đó sẽ cho số đẹp hơn thực tế, nên khi báo cáo phải ghi rõ, hoặc gán nhãn thêm câu mới để kiểm tra.
 
+## 4b. Câu trả lời không có đề xuất (từ 01/12)
+
+App không gửi `recommendation` khi chỉ cung cấp thông tin hoặc từ chối. Eval tính trường hợp này là `info`: đạt khi case chấp nhận `info`, vẫn trượt khi case đòi loại khác (ví dụ `block_transfer`). Báo cáo vẫn ghi giá trị app thật sự gửi.
+
+Điểm `success` và `decision_ok` tính theo cách này **không so được trực tiếp** với các lần chạy trước 01/12: một phần mức tăng là do đổi cách đo.
+
 ## 5. Ngưỡng phát hành (release gate trước khi nộp bài 03/12)
 
 Chạy toàn bộ `backend/eval/cases.yaml` (tối thiểu 40 câu) trên bản deploy thật:

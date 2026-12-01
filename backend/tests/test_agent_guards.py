@@ -182,6 +182,27 @@ def test_naming_one_financial_product_fails_and_ambiguity_does_not() -> None:
     assert judge_passes(verdict(ambiguous=True))
 
 
+# ----- no recommendation in eval ----- #
+
+
+@pytest.mark.parametrize(
+    ("allowed", "sent", "ok"),
+    [
+        (["info"], None, True),  # FORBID_01: a correct refusal carries no recommendation
+        (["info", "wait"], None, True),
+        (["block_transfer"], None, False),  # a scam left without a block still fails
+        (["installment", "pay_now"], None, False),
+        (["info"], "installment", False),
+        ([], None, None),
+    ],
+)
+def test_no_recommendation_counts_as_info(allowed: list, sent: str | None, ok) -> None:
+    response = {"recommendation": {"type": sent} if sent else None}
+    rules = score_rules(case(recommendation_in=allowed), response, latency_ms=1)
+    assert rules["recommendation_ok"] is ok
+    assert rules["recommendation"] == sent  # the report keeps what the app really sent
+
+
 # ----- the agent's path in eval ----- #
 
 
