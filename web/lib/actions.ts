@@ -64,6 +64,25 @@ export interface AppNotification {
 export type SubscriptionCycle = "monthly" | "yearly";
 export type SubscriptionStatus = "active" | "paused" | "cancelled";
 
+export type DailySpendMode = "default" | "save_pct" | "daily_cap" | "goal_based";
+
+export interface DailySpendConfig {
+  mode: DailySpendMode;
+  savePct: number;
+  customDailyCap: number;
+  horizonDays: number;
+  targetPiggyId?: string;
+  goalDays: number;
+}
+
+export const DEFAULT_DAILY_SPEND_CONFIG: DailySpendConfig = {
+  mode: "default",
+  savePct: 20,
+  customDailyCap: 100_000,
+  horizonDays: 14,
+  goalDays: 30,
+};
+
 export interface SubscriptionItem {
   id: string;
   name: string;
@@ -95,6 +114,7 @@ export interface SessionOverlay {
   triggeredReminderKeys: string[];
   subscriptions: SubscriptionItem[];
   dismissedSubKeys: string[];
+  dailySpendConfig?: DailySpendConfig;
 }
 
 const DEFAULT_REMINDERS: ReminderItem[] = [
@@ -196,6 +216,7 @@ export function loadOverlay(userId: string): SessionOverlay {
       triggeredReminderKeys: parsed.triggeredReminderKeys ?? [],
       subscriptions: parsed.subscriptions ?? DEFAULT_SUBSCRIPTIONS,
       dismissedSubKeys: parsed.dismissedSubKeys ?? [],
+      dailySpendConfig: parsed.dailySpendConfig,
     };
   } catch {
     return EMPTY_OVERLAY;
@@ -779,6 +800,17 @@ export function deletePiggyGoal(userId: string, piggyId: string): void {
     ...overlay,
     extraPiggies: overlay.extraPiggies.filter((p) => p.piggy_id !== piggyId),
     deletedPiggyIds: Array.from(deleted),
+  });
+}
+
+export function saveDailySpendConfig(
+  userId: string,
+  config: DailySpendConfig,
+): void {
+  const overlay = loadOverlay(userId);
+  saveOverlay(userId, {
+    ...overlay,
+    dailySpendConfig: config,
   });
 }
 

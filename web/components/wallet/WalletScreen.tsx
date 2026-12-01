@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { NotificationBell } from "@/components/NotificationBell";
+import { DailySpendCard } from "@/components/wallet/DailySpendCard";
 import { RecentTransactions } from "@/components/wallet/RecentTransactions";
 import { ErrorNote, SkeletonBlock } from "@/components/ui";
 import { createRecord } from "@/lib/api";
@@ -525,17 +526,13 @@ export function WalletScreen() {
             </div>
 
             {wallet.data.safe_to_spend ? (
-              <section className="rounded-[16px] border border-hairline bg-white px-4 py-4 shadow-sm">
-                <p className="text-[12px] text-muted">Nên tiêu tối đa mỗi ngày</p>
-                <p className="font-display text-[24px] font-bold text-ink tabular-nums">
-                  {hideBalance ? "••••••" : formatVND(wallet.data.safe_to_spend.per_day)}
-                </p>
-                <p className="mt-1 text-[11px] text-muted">
-                  {hideBalance
-                    ? `Trong ${wallet.data.safe_to_spend.days} ngày tới (giữ lại 20% dự phòng).`
-                    : `80% × (Ví khả dụng ${formatVND(wallet.data.safe_to_spend.balance)} − hóa đơn ${formatVND(wallet.data.safe_to_spend.bills_total)}) ÷ ${wallet.data.safe_to_spend.days} ngày (giữ lại 20% dự phòng).`}
-                </p>
-              </section>
+              <DailySpendCard
+                key={persona.user_id}
+                userId={persona.user_id}
+                safe={wallet.data.safe_to_spend}
+                piggybanks={wallet.data.piggybanks}
+                hidden={hideBalance}
+              />
             ) : null}
 
             <SummaryCards
