@@ -35,7 +35,7 @@ from alune.db import migrate
 from alune.errors import install_error_handlers
 from alune.keepalive import start_keepalive
 from alune.llm.providers.registry import get_gateway
-from alune.middleware import RateLimitMiddleware, RequestIDMiddleware
+from alune.middleware import RateLimitMiddleware, RequestIDMiddleware, SecurityHeadersMiddleware
 from alune.routers import actions, assistant, meta, session, voice, wallet
 
 
@@ -88,7 +88,9 @@ def create_app() -> FastAPI:
     )
     # 2. Request ID — gán X-Request-ID cho mọi request (trace log)
     app.add_middleware(RequestIDMiddleware)
-    # 3. CORS thêm cuối để bọc ngoài cùng: cả phản hồi 429 cũng có header CORS,
+    # 3. Header bảo mật — bọc cả 429 và 500 ở trên (alune/middleware.py)
+    app.add_middleware(SecurityHeadersMiddleware)
+    # 4. CORS thêm cuối để bọc ngoài cùng: cả phản hồi 429 cũng có header CORS,
     # nếu không trình duyệt chỉ báo "Failed to fetch"
     app.add_middleware(
         CORSMiddleware,
