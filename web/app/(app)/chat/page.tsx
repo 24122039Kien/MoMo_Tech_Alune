@@ -52,6 +52,7 @@ import { loadTransactions } from "@/lib/data";
 import { removeRecord, saveRecord } from "@/lib/records";
 import { formatVND } from "@/lib/format";
 import { usePersona } from "@/lib/session";
+import { loadAppSettings } from "@/lib/settings";
 import type { Category, Persona } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 
@@ -760,6 +761,19 @@ function ChatContent({ persona }: { persona: Persona }) {
     return txs.data.slice(0, 4);
   })();
 
+  const aiPrefs = loadAppSettings(persona.user_id).ai;
+  const aiStyleText =
+    aiPrefs.style === "friendly"
+      ? "Thân thiện"
+      : aiPrefs.style === "professional"
+        ? "Chuyên nghiệp"
+        : "Ngắn gọn";
+  const restrictedParts = [
+    !aiPrefs.allowTransactions ? "Giao dịch" : null,
+    !aiPrefs.allowBudget ? "Ngân sách" : null,
+    !aiPrefs.allowGoals ? "Mục tiêu" : null,
+  ].filter(Boolean);
+
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-canvas">
       {/* Header luôn cố định ở trên */}
@@ -768,8 +782,15 @@ function ChatContent({ persona }: { persona: Persona }) {
           <h1 className="truncate font-display text-[17px] font-bold text-ink">
             {activeSession ? activeSession.title : "Trò chuyện với Alune"}
           </h1>
-          <p className="text-[11px] text-muted">
-            Trợ lý AI kèm bằng chứng · Dữ liệu mô phỏng
+          <p className="truncate text-[11px] text-muted">
+            {aiStyleText} ·{" "}
+            {aiPrefs.proactivity === "proactive"
+              ? `Chủ động (${aiPrefs.proactiveThresholdPct}%)`
+              : "Chỉ trả lời khi hỏi"}{" "}
+            ·{" "}
+            <Link href="/profile" className="font-semibold text-rose-deep underline">
+              Cài đặt AI
+            </Link>
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -793,6 +814,15 @@ function ChatContent({ persona }: { persona: Persona }) {
           </button>
         </div>
       </header>
+
+      {restrictedParts.length > 0 ? (
+        <div className="shrink-0 border-b border-warning/30 bg-warning-soft px-4 py-1.5 text-[11px] text-warning">
+          🔒 Bạn đang tắt quyền AI phân tích: <strong>{restrictedParts.join(", ")}</strong>.{" "}
+          <Link href="/profile" className="font-bold underline">
+            Bật lại
+          </Link>
+        </div>
+      ) : null}
 
       {/* Level A Undo Toast / Confirmed Notice */}
       {undoBanner ? (

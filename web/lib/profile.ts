@@ -408,7 +408,9 @@ export async function resetAccountPassword(
     return { ok: false, error: SIGN_UP_CLOSED };
   }
   const users = getRegisteredUsers();
-  const idx = users.findIndex((u) => u.username.toLowerCase() === key);
+  const idx = users.findIndex(
+    (u) => u.username.toLowerCase() === key || u.persona_id.toLowerCase() === key,
+  );
   if (idx === -1) {
     return { ok: false, error: "Không tìm thấy tài khoản này." };
   }

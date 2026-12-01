@@ -63,6 +63,40 @@ html {
   color-scheme: light;
 }
 
+html.dark {
+  color-scheme: dark;
+  --color-canvas: #191117;
+  --color-blush-50: #2a1a24;
+  --color-blush-100: #120b10;
+  --color-blush-200: #3d2433;
+  --color-rose: #e35383;
+  --color-rose-deep: #f489ab;
+  --color-ink: #f7ecf0;
+  --color-body: #dfd0d6;
+  --color-muted: #a9939d;
+  --color-hairline: #36232e;
+  --color-hairline-strong: #4c3341;
+  --color-success: #5cd491;
+  --color-success-soft: #173324;
+  --color-warning: #f5c451;
+  --color-warning-soft: #362811;
+  --color-danger: #ff7a8f;
+  --color-brand: #e35383;
+  --color-brand-strong: #f489ab;
+  --color-brand-pale: #2a1a24;
+  --color-canvas-soft: #191117;
+  --color-line: #36232e;
+  --color-mute: #a9939d;
+}
+
+html.dark .bg-white {
+  background-color: #231720 !important;
+}
+
+html.dark .bg-rose-tint {
+  background-color: #361e2b !important;
+}
+
 body {
   background: var(--color-blush-100);
   color: var(--color-ink);

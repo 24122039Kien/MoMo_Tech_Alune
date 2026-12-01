@@ -10,6 +10,8 @@ import {
   resetAccountPassword,
 } from "@/lib/profile";
 import {
+  resetAppSettings,
+  triggerAppLock,
   type AiAnalysisFrequency,
   type AiPriorityGoal,
   type AiProactivity,
@@ -590,6 +592,15 @@ export function SettingsAccordion({
               checked={settings.security.pinLockApp}
               onToggle={(v) => updateSecurity("pinLockApp", v)}
             />
+            {settings.security.pinLockApp ? (
+              <button
+                type="button"
+                onClick={triggerAppLock}
+                className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-rose/40 bg-rose-tint px-3 py-1 text-[11.5px] font-semibold text-rose-deep"
+              >
+                🔒 Khóa ứng dụng ngay
+              </button>
+            ) : null}
             <div className="mt-2 flex items-center justify-between gap-2 rounded-[12px] bg-canvas px-3 py-2.5">
               <div>
                 <p className="text-[12px] font-semibold text-ink">
@@ -1201,6 +1212,17 @@ export function SettingsAccordion({
           <span className="font-semibold text-ink">Alune v1.0.0 · Hackathon 2026</span>
         </div>
       </GroupCard>
+
+      <button
+        type="button"
+        onClick={() => {
+          const defaults = resetAppSettings(persona.user_id);
+          onChange(defaults, "Đã khôi phục toàn bộ 7 nhóm cài đặt về mặc định.");
+        }}
+        className="inline-flex h-10 w-full items-center justify-center rounded-full border border-hairline-strong bg-white text-[12.5px] font-semibold text-muted hover:text-ink"
+      >
+        ↺ Khôi phục cài đặt mặc định
+      </button>
     </div>
   );
 }

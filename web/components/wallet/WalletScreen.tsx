@@ -14,7 +14,13 @@ import { payBill, type BillItem } from "@/lib/actions";
 import { isServerUser, loadTransactions, loadWallet } from "@/lib/data";
 import { dayDiff, formatDayMonth, formatVND, SIM_TODAY } from "@/lib/format";
 import { usePersona } from "@/lib/session";
-import { DEFAULT_APP_SETTINGS, loadAppSettings } from "@/lib/settings";
+import {
+  DEFAULT_APP_SETTINGS,
+  loadAppSettings,
+  SETTINGS_EVENT,
+  type AppSettings,
+  type PrimaryBalanceView,
+} from "@/lib/settings";
 import { useResource } from "@/lib/useResource";
 import type { Transaction } from "@/lib/types";
 
@@ -122,20 +128,25 @@ function TotalAssetsCard({
   piggyTotal,
   momPct,
   hidden,
+  primaryView,
   onToggleHidden,
 }: {
   balance: number;
   piggyTotal: number;
   momPct: number;
   hidden: boolean;
+  primaryView: PrimaryBalanceView;
   onToggleHidden: () => void;
 }) {
   const total = balance + piggyTotal;
   const sign = momPct >= 0 ? "+" : "";
+  const showAvailableFirst = primaryView === "available";
   return (
     <div className="rounded-[20px] border border-hairline bg-white px-5 py-5 shadow-sm">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[13px] text-muted">Tổng tài sản của bạn 💗</p>
+        <p className="text-[13px] text-muted">
+          {showAvailableFirst ? "Số dư ví khả dụng 💗" : "Tổng tài sản của bạn 💗"}
+        </p>
         <button
           type="button"
           onClick={onToggleHidden}
@@ -147,13 +158,15 @@ function TotalAssetsCard({
         </button>
       </div>
       <p className="mt-1 font-display text-[32px] font-bold leading-tight tabular-nums text-ink">
-        {hidden ? "•••••••• đ" : formatVND(total)}
+        {hidden ? "••••••••" : formatVND(showAvailableFirst ? balance : total)}
       </p>
       <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-[14px] bg-canvas px-3 py-2 text-[12px]">
         <div>
-          <p className="text-[11px] text-muted">Số dư ví khả dụng</p>
+          <p className="text-[11px] text-muted">
+            {showAvailableFirst ? "Tổng tài sản" : "Số dư ví khả dụng"}
+          </p>
           <p className="font-bold tabular-nums text-rose-deep">
-            {hidden ? "••••••" : formatVND(balance)}
+            {hidden ? "••••••" : formatVND(showAvailableFirst ? total : balance)}
           </p>
         </div>
         <div className="border-l border-hairline pl-2.5">
@@ -234,11 +247,22 @@ function SummaryCards({
   );
 }
 
-function SpendingProgress({ spent, budget }: { spent: number; budget: number }) {
+function SpendingProgress({
+  spent,
+  budget,
+  thresholds,
+}: {
+  spent: number;
+  budget: number;
+  thresholds: number[];
+}) {
   const rawPct = budget > 0 ? (spent / budget) * 100 : 0;
   const pct = Math.min(rawPct, 100);
-  const isOver = rawPct >= 100;
-  const isNear = !isOver && rawPct >= 80;
+  const isOver = rawPct >= 100 && (thresholds.includes(100) || thresholds.length === 0);
+  const crossedWarn = thresholds
+    .filter((t) => t < 100 && rawPct >= t)
+    .sort((a, b) => b - a)[0];
+  const isNear = !isOver && crossedWarn !== undefined;
 
   return (
     <div className="rounded-[16px] border border-hairline bg-white px-5 py-5 shadow-sm">
@@ -269,7 +293,9 @@ function SpendingProgress({ spent, budget }: { spent: number; budget: number }) 
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="mt-1.5 text-[11px] text-muted">Ngân sách {trieuStr(budget)}</p>
+      <p className="mt-1.5 text-[11px] text-muted">
+        Ngân sách {trieuStr(budget)} ({formatVND(budget)})
+      </p>
 
       {isOver ? (
         <div
@@ -286,7 +312,9 @@ function SpendingProgress({ spent, budget }: { spent: number; budget: number }) 
           role="status"
           className="mt-3 flex items-center justify-between gap-2 rounded-[12px] border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-warning"
         >
-          <span>⚠️ Sắp vượt ngân sách ({Math.round(rawPct)}%). Cân nhắc chi tiêu cuối tháng.</span>
+          <span>
+            ⚠️ Đã chạm ngưỡng cảnh báo {crossedWarn}% ({Math.round(rawPct)}%). Cân nhắc chi tiêu cuối tháng.
+          </span>
           <Link href="/plan?tab=optimize" className="shrink-0 font-bold underline">
             Điều chỉnh
           </Link>
@@ -296,19 +324,56 @@ function SpendingProgress({ spent, budget }: { spent: number; budget: number }) 
   );
 }
 
-function AIBubble({ name }: { name: string }) {
+function AIBubble({
+  name,
+  ai,
+  spent,
+  budget,
+}: {
+  name: string;
+  ai: AppSettings["ai"];
+  spent: number;
+  budget: number;
+}) {
+  const spentPct = budget > 0 ? Math.round((spent / budget) * 100) : 0;
+  const triggerProactive =
+    ai.proactivity === "proactive" && spentPct >= ai.proactiveThresholdPct;
+
+  const message = triggerProactive
+    ? `⚠️ Cảnh báo chủ động: Chi tiêu tháng này đã đạt ${spentPct}% ngân sách (vượt ngưỡng ${ai.proactiveThresholdPct}% bạn đặt theo dõi cho mục ${ai.proactiveCategory}). Bấm hỏi Alune để tối ưu ngay nhé!`
+    : ai.style === "concise"
+      ? `Tiến độ tháng: đã dùng ${spentPct}% ngân sách. Mục tiêu ưu tiên: ${
+          ai.priorityGoal === "save"
+            ? "Tiết kiệm"
+            : ai.priorityGoal === "control"
+              ? "Kiểm soát chi tiêu"
+              : ai.priorityGoal === "debt"
+                ? "Trả nợ"
+                : "Đầu tư"
+        }.`
+      : ai.style === "professional"
+        ? `Báo cáo nhanh cho ${name}: tỷ lệ sử dụng ngân sách hiện tại là ${spentPct}%. Bạn có thể trao đổi với trợ lý Alune để tối ưu dòng tiền theo mục tiêu đã chọn.`
+        : `Tháng này ${name} đã sử dụng ${spentPct}% ngân sách rồi đó! Giữ nhịp chi tiêu đều để sớm đạt mục tiêu nhé 🎀`;
+
   return (
-    <div className="rounded-[16px] bg-blush-50 px-5 py-4 border border-rose/20">
+    <div
+      className={`rounded-[16px] border px-5 py-4 ${
+        triggerProactive
+          ? "border-warning/40 bg-warning-soft/70"
+          : "border-rose/20 bg-blush-50"
+      }`}
+    >
       <div className="mb-1 flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-[13px] font-semibold text-rose-deep">
-          <span>✨</span> Alune nhắn bạn
+          <span>{triggerProactive ? "🔔" : "✨"}</span>{" "}
+          {triggerProactive ? "Alune cảnh báo chủ động" : "Alune nhắn bạn"}
         </p>
         <div className="flex items-center gap-3">
           <Link
-            href="/transfer"
+            href="/chat"
             className="text-[12px] font-semibold text-rose-deep"
           >
-            Chuyển tiền ›
+            Hỏi Alune ›
           </Link>
           <Link
             href="/credit"
@@ -318,9 +383,7 @@ function AIBubble({ name }: { name: string }) {
           </Link>
         </div>
       </div>
-      <p className="text-[13px] leading-relaxed text-ink">
-        Tháng này {name} đã tiết kiệm tốt hơn 12% rồi đó! Cố gắng duy trì nhé 🎀
-      </p>
+      <p className="text-[13px] leading-relaxed text-ink">{message}</p>
     </div>
   );
 }
@@ -342,10 +405,22 @@ export function WalletScreen() {
   }, [session.status, router]);
 
   const userId = session.status === "ready" ? session.persona.user_id : null;
-  const appSettings = useMemo(
-    () => (userId ? loadAppSettings(userId) : DEFAULT_APP_SETTINGS),
-    [userId],
-  );
+  const [settingsTick, setSettingsTick] = useState(0);
+
+  useEffect(() => {
+    const onSettings = () => setSettingsTick((t) => t + 1);
+    window.addEventListener(SETTINGS_EVENT, onSettings);
+    window.addEventListener("storage", onSettings);
+    return () => {
+      window.removeEventListener(SETTINGS_EVENT, onSettings);
+      window.removeEventListener("storage", onSettings);
+    };
+  }, []);
+
+  const appSettings = useMemo(() => {
+    void settingsTick;
+    return userId ? loadAppSettings(userId) : DEFAULT_APP_SETTINGS;
+  }, [userId, settingsTick]);
   const hideBalance =
     hideBalanceOverride ?? appSettings.display.hideBalanceByDefault;
   const widgets = appSettings.display.dashboardWidgets;
@@ -446,6 +521,7 @@ export function WalletScreen() {
                 piggyTotal={piggyTotal}
                 momPct={stats.momPct}
                 hidden={hideBalance}
+                primaryView={appSettings.display.primaryBalanceView}
                 onToggleHidden={() => setHideBalanceOverride(!hideBalance)}
               />
             ) : null}
@@ -553,7 +629,15 @@ export function WalletScreen() {
                   txs={txs.status === "ready" ? txs.data : []}
                   hidden={hideBalance}
                 />
-                <SpendingProgress spent={stats.expense} budget={stats.budget} />
+                <SpendingProgress
+                  spent={stats.expense}
+                  budget={
+                    appSettings.budget.monthlyDefault > 0
+                      ? appSettings.budget.monthlyDefault
+                      : stats.budget
+                  }
+                  thresholds={appSettings.budget.alertThresholds}
+                />
               </>
             ) : null}
 
@@ -599,7 +683,16 @@ export function WalletScreen() {
               </section>
             ) : null}
 
-            <AIBubble name={persona.display_name} />
+            <AIBubble
+              name={persona.display_name}
+              ai={appSettings.ai}
+              spent={stats.expense}
+              budget={
+                appSettings.budget.monthlyDefault > 0
+                  ? appSettings.budget.monthlyDefault
+                  : stats.budget
+              }
+            />
           </>
         )}
 

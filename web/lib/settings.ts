@@ -129,6 +129,84 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 };
 
 const STORAGE_PREFIX = "alune.settings.";
+const ACTIVE_DISPLAY_KEY = "alune.settings.active_display";
+export const SETTINGS_EVENT = "alune-settings-changed";
+export const APP_LOCK_EVENT = "alune-app-lock";
+
+export interface ActiveDisplayPrefs {
+  currency: AppCurrency;
+  dateFormat: DateFormatOption;
+  language: AppLanguage;
+  theme: AppTheme;
+}
+
+function writeActiveDisplay(settings: AppSettings): void {
+  if (typeof window === "undefined") return;
+  try {
+    const payload: ActiveDisplayPrefs = {
+      currency: settings.general.currency,
+      dateFormat: settings.general.dateFormat,
+      language: settings.general.language,
+      theme: settings.general.theme,
+    };
+    window.localStorage.setItem(ACTIVE_DISPLAY_KEY, JSON.stringify(payload));
+  } catch {
+    // Ignore
+  }
+}
+
+export function getActiveDisplayPrefs(): ActiveDisplayPrefs {
+  if (typeof window === "undefined") {
+    return {
+      currency: DEFAULT_APP_SETTINGS.general.currency,
+      dateFormat: DEFAULT_APP_SETTINGS.general.dateFormat,
+      language: DEFAULT_APP_SETTINGS.general.language,
+      theme: DEFAULT_APP_SETTINGS.general.theme,
+    };
+  }
+  try {
+    const raw = window.localStorage.getItem(ACTIVE_DISPLAY_KEY);
+    if (!raw) {
+      return {
+        currency: DEFAULT_APP_SETTINGS.general.currency,
+        dateFormat: DEFAULT_APP_SETTINGS.general.dateFormat,
+        language: DEFAULT_APP_SETTINGS.general.language,
+        theme: DEFAULT_APP_SETTINGS.general.theme,
+      };
+    }
+    const parsed = JSON.parse(raw) as Partial<ActiveDisplayPrefs>;
+    return {
+      currency: parsed.currency ?? DEFAULT_APP_SETTINGS.general.currency,
+      dateFormat: parsed.dateFormat ?? DEFAULT_APP_SETTINGS.general.dateFormat,
+      language: parsed.language ?? DEFAULT_APP_SETTINGS.general.language,
+      theme: parsed.theme ?? DEFAULT_APP_SETTINGS.general.theme,
+    };
+  } catch {
+    return {
+      currency: DEFAULT_APP_SETTINGS.general.currency,
+      dateFormat: DEFAULT_APP_SETTINGS.general.dateFormat,
+      language: DEFAULT_APP_SETTINGS.general.language,
+      theme: DEFAULT_APP_SETTINGS.general.theme,
+    };
+  }
+}
+
+export function applyThemeAndLang(settings: AppSettings): void {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
+  document.documentElement.lang = settings.general.language;
+  const prefersDark =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const isDark =
+    settings.general.theme === "dark" ||
+    (settings.general.theme === "system" && prefersDark);
+  document.documentElement.classList.toggle("dark", isDark);
+}
+
+export function triggerAppLock(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(APP_LOCK_EVENT));
+}
 
 export function loadAppSettings(userId: string): AppSettings {
   if (typeof window === "undefined") return DEFAULT_APP_SETTINGS;
@@ -172,6 +250,9 @@ export function saveAppSettings(userId: string, next: AppSettings): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(`${STORAGE_PREFIX}${userId}`, JSON.stringify(next));
+    writeActiveDisplay(next);
+    applyThemeAndLang(next);
+    window.dispatchEvent(new Event(SETTINGS_EVENT));
   } catch {
     // Ignore storage quota errors
   }
@@ -181,6 +262,9 @@ export function resetAppSettings(userId: string): AppSettings {
   if (typeof window !== "undefined") {
     try {
       window.localStorage.removeItem(`${STORAGE_PREFIX}${userId}`);
+      writeActiveDisplay(DEFAULT_APP_SETTINGS);
+      applyThemeAndLang(DEFAULT_APP_SETTINGS);
+      window.dispatchEvent(new Event(SETTINGS_EVENT));
     } catch {
       // Ignore
     }
