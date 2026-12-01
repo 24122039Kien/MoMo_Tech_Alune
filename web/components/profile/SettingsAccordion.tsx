@@ -1481,6 +1481,19 @@ export function SettingsAccordion({
           </p>
         ) : null}
 
+        <Link
+          href="/about"
+          className="mb-2.5 flex items-center justify-between gap-2 rounded-[12px] border border-rose/30 bg-rose-tint/60 px-3 py-2.5 text-[12px] font-semibold text-rose-deep transition-colors hover:bg-rose-tint"
+        >
+          <span>
+            ℹ️{" "}
+            {en
+              ? "About Alune (Data, AI Model & Limits)"
+              : "Giới thiệu Alune (Dữ liệu, Mô hình & Giới hạn)"}
+          </span>
+          <span>›</span>
+        </Link>
+
         <div className="grid grid-cols-2 gap-2">
           {(
             [
