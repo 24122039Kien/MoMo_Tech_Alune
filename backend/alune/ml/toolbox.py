@@ -124,7 +124,7 @@ class MLToolbox(DemoToolbox):
                 changes.append(WhatIfChange(
                     feature="income_months_active", label_vi="Tháng có thu nhập làm thêm",
                     from_value=u.income_months, to_value=credit.MIN_INCOME_MONTHS,
-                    action_vi=f"Có thu nhập làm thêm thêm {need} tháng liên tiếp",
+                    action_vi=f"Có thu nhập làm thêm trong {need} tháng liên tiếp nữa",
                 ))  # fmt: skip
             if u.negative_months > credit.MAX_NEGATIVE_MONTHS:
                 need = u.negative_months - credit.MAX_NEGATIVE_MONTHS

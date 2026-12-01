@@ -76,6 +76,8 @@ class WalletView:
         piggy = self.data.piggy
         added = sum(
             e.payload["amount"] for e in self.events if e.kind == "piggy_deposit" and not e.undone
+        ) - sum(
+            e.payload["amount"] for e in self.events if e.kind == "piggy_withdraw" and not e.undone
         )
         return Piggybank(
             piggy_id=piggy["piggy_id"],

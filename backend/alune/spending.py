@@ -117,7 +117,7 @@ def safe_to_spend(view: WalletView, today: date) -> SafeToSpend:
     if days > raw_days:
         until = today + timedelta(days=days)
     bills = sum(b.amount for b in view.upcoming_bills(today) if b.due_date <= until)
-    spendable = max(0, int((view.balance - bills) * 0.8))
+    spendable = max(0, (view.balance - bills) * 4 // 5)  # 80%, in whole VND
     per_day = spendable // days // 1_000 * 1_000
     return SafeToSpend(
         per_day=per_day, days=days, until=until, balance=view.balance, bills_total=bills

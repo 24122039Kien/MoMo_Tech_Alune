@@ -1573,7 +1573,8 @@
             "enum": [
               "transfer",
               "installment",
-              "piggy_deposit"
+              "piggy_deposit",
+              "piggy_withdraw"
             ],
             "title": "Type"
           },
@@ -2374,7 +2375,8 @@
             "enum": [
               "transfer",
               "installment",
-              "piggy_deposit"
+              "piggy_deposit",
+              "piggy_withdraw"
             ],
             "title": "Type"
           },

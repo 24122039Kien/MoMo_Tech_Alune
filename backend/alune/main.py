@@ -42,6 +42,10 @@ from alune.routers import actions, assistant, meta, session, voice, wallet
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # ── Startup ──────────────────────────────────────────────────────────────
+    # Prod refuses SQLite and the stub model: better not to start than to serve fake data
+    problems = get_settings().production_problems()
+    if problems:
+        raise RuntimeError("; ".join(problems))
     # Keepalive: giữ Render Free sống, tắt tự động trên Render Starter+
     _keepalive_task = start_keepalive()
     # Database: apply the Alembic migrations (a fresh server or SQLite file is ready)

@@ -3,6 +3,8 @@
 #   docker build -t alune-api backend/
 #   docker run --env-file backend/.env -p 8000:8000 alune-api
 #
+# APP_ENV=prod: the app refuses to start without Postgres (DATABASE_URL=postgresql+psycopg://...)
+#
 # Multi-stage: the runtime image has the virtualenv and the code only (no pip, no
 # compilers, no tests), runs as an unprivileged user and reports its own health.
 
@@ -30,6 +32,7 @@ ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     APP_ENV=prod \
+    ML_IMPL=real \
     PORT=8000
 
 # LightGBM needs the OpenMP runtime, which the slim image does not have

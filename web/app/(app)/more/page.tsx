@@ -48,6 +48,12 @@ const ITEMS = [
     inDev: false,
   },
   {
+    href: "/about",
+    title: "Cách Alune hoạt động",
+    description: "Dữ liệu từ đâu, ai tính con số, giới hạn của mô hình",
+    inDev: false,
+  },
+  {
     href: "/",
     title: "Đổi nhân vật",
     description: "Quay về màn chọn nhân vật mẫu",

@@ -12,6 +12,7 @@ import { createRecord } from "@/lib/api";
 import { payBill, type BillItem } from "@/lib/actions";
 import { isServerUser, loadTransactions, loadWallet } from "@/lib/data";
 import { dayDiff, formatDayMonth, formatVND, SIM_TODAY } from "@/lib/format";
+import { isExpense, isIncome } from "@/lib/insights";
 import { usePersona } from "@/lib/session";
 import { useResource } from "@/lib/useResource";
 import type { Transaction } from "@/lib/types";
@@ -47,11 +48,11 @@ function computeStats(txs: Transaction[]) {
   for (const tx of txs) {
     const mo = getMonth(tx.ts);
     if (mo === thisMonth) {
-      if (tx.amount > 0) income += tx.amount;
-      else if (tx.category !== "piggy_in") expense += Math.abs(tx.amount);
+      if (isIncome(tx)) income += tx.amount;
+      else if (isExpense(tx)) expense += Math.abs(tx.amount);
     } else if (mo === lastMonth) {
-      if (tx.amount > 0) lastIncome += tx.amount;
-      else if (tx.category !== "piggy_in") lastExpense += Math.abs(tx.amount);
+      if (isIncome(tx)) lastIncome += tx.amount;
+      else if (isExpense(tx)) lastExpense += Math.abs(tx.amount);
     }
   }
 
@@ -99,7 +100,7 @@ function weeklyBars(txs: Transaction[], positive: boolean): number[] {
   const bars: number[] = Array(6).fill(0);
   const today = new Date(`${SIM_TODAY}T00:00:00Z`);
   for (const tx of txs) {
-    const isMatch = positive ? tx.amount > 0 : tx.amount < 0 && tx.category !== "piggy_in";
+    const isMatch = positive ? isIncome(tx) : isExpense(tx);
     if (!isMatch) continue;
     const d = new Date(`${tx.ts.slice(0, 10)}T00:00:00Z`);
     const daysAgo = Math.floor((today.getTime() - d.getTime()) / 86_400_000);
@@ -294,7 +295,25 @@ function SpendingProgress({ spent, budget }: { spent: number; budget: number }) 
   );
 }
 
-function AIBubble({ name }: { name: string }) {
+/** Lời nhắn tính từ thu và chi thật của tháng này, không phải câu cố định. */
+function nudgeText(name: string, income: number, expense: number): string {
+  if (income <= 0) {
+    return expense > 0
+      ? `Tháng này ${name} chưa có khoản thu nào nhưng đã chi ${formatVND(expense)}. Nhớ ghi lại các khoản thu nhé.`
+      : `Tháng này ${name} chưa có khoản thu chi nào được ghi nhận.`;
+  }
+  const net = income - expense;
+  const ratePct = Math.round((net / income) * 100);
+  if (net < 0) {
+    return `Tháng này ${name} đã chi nhiều hơn thu ${formatVND(-net)}. Xem gợi ý tối ưu ngân sách để cân lại nhé.`;
+  }
+  if (ratePct >= 20) {
+    return `Tháng này ${name} đang để dành được ${ratePct}% thu nhập. Cố gắng duy trì nhé 🎀`;
+  }
+  return `Tháng này ${name} mới để dành được ${ratePct}% thu nhập. Thử giữ lại ít nhất 20% nhé.`;
+}
+
+function AIBubble({ name, income, expense }: { name: string; income: number; expense: number }) {
   return (
     <div className="rounded-[16px] bg-blush-50 px-5 py-4 border border-rose/20">
       <div className="mb-1 flex items-center justify-between gap-2">
@@ -317,7 +336,7 @@ function AIBubble({ name }: { name: string }) {
         </div>
       </div>
       <p className="text-[13px] leading-relaxed text-ink">
-        Tháng này {name} đã tiết kiệm tốt hơn 12% rồi đó! Cố gắng duy trì nhé 🎀
+        {nudgeText(name, income, expense)}
       </p>
     </div>
   );
@@ -358,6 +377,16 @@ export function WalletScreen() {
     () =>
       wallet.status === "ready"
         ? wallet.data.piggybanks.reduce((s, p) => s + p.saved_amount, 0)
+        : 0,
+    [wallet],
+  );
+  // Heo đất chỉ rút được khi đã đủ mục tiêu ("Đập heo" ở trang Mục tiêu)
+  const readyPiggyTotal = useMemo(
+    () =>
+      wallet.status === "ready"
+        ? wallet.data.piggybanks
+            .filter((p) => p.saved_amount > 0 && p.saved_amount >= p.goal_amount)
+            .reduce((s, p) => s + p.saved_amount, 0)
         : 0,
     [wallet],
   );
@@ -449,17 +478,17 @@ export function WalletScreen() {
                   🚨 Số dư ví khả dụng đã hết (0đ)
                 </p>
                 <p className="mt-0.5 text-ink">
-                  {piggyTotal > 0
-                    ? `Bạn vẫn còn ${formatVND(piggyTotal)} trong heo đất. Hãy rút một phần từ heo đất hoặc ghi khoản thu mới để tiếp tục thanh toán.`
+                  {readyPiggyTotal > 0
+                    ? `Bạn có heo đất đã đủ mục tiêu (${formatVND(readyPiggyTotal)}). Có thể đập heo để chuyển tiền về ví, hoặc ghi khoản thu mới.`
                     : "Hãy ghi nhận khoản thu mới hoặc tạm hoãn các khoản chi chưa cấp thiết."}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {piggyTotal > 0 ? (
+                  {readyPiggyTotal > 0 ? (
                     <Link
                       href="/goal"
                       className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
                     >
-                      🐷 Rút từ heo đất
+                      🐷 Đập heo đã đủ mục tiêu
                     </Link>
                   ) : null}
                   <Link
@@ -479,14 +508,14 @@ export function WalletScreen() {
                   ⚠️ Số dư ví khả dụng đang thấp ({formatVND(wallet.data.balance)})
                 </p>
                 <p className="mt-0.5 text-ink">
-                  Cân nhắc rút thêm từ heo đất nếu sắp có hóa đơn đến hạn hoặc cần chuyển tiền.
+                  Ưu tiên các hóa đơn sắp đến hạn và tạm hoãn khoản chi chưa cấp thiết.
                 </p>
-                {piggyTotal > 0 ? (
+                {readyPiggyTotal > 0 ? (
                   <Link
                     href="/goal"
                     className="mt-1.5 inline-block text-[11px] font-bold text-rose-deep underline"
                   >
-                    Mở Heo đất để rút tiền ›
+                    Có heo đất đã đủ mục tiêu, mở để đập heo ›
                   </Link>
                 ) : null}
               </div>
@@ -588,7 +617,7 @@ export function WalletScreen() {
               </section>
             ) : null}
 
-            <AIBubble name={persona.display_name} />
+            <AIBubble name={persona.display_name} income={stats.income} expense={stats.expense} />
           </>
         )}
 

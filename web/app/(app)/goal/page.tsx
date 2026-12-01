@@ -28,15 +28,15 @@ import {
   cancelAction,
   confirmAction,
   createPiggyDeposit,
+  createPiggyWithdraw,
   getPinStatus,
   resetSession,
   setPin,
   undoAction,
   type PendingAction,
 } from "@/lib/api";
-import { loadWallet } from "@/lib/data";
+import { isServerUser, loadWallet } from "@/lib/data";
 import { formatVND } from "@/lib/format";
-import { saveRecord } from "@/lib/records";
 import { usePersona } from "@/lib/session";
 import type { Persona } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
@@ -104,8 +104,6 @@ function GoalContent({ persona }: { persona: Persona }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
   const [editAmount, setEditAmount] = useState("");
-  const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
-  const [withdrawAmt, setWithdrawAmt] = useState("");
   const [undo, setUndo] = useState<UndoAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [balanceErr, setBalanceErr] = useState<string | null>(null);
@@ -122,15 +120,15 @@ function GoalContent({ persona }: { persona: Persona }) {
   const [confirmActionState, setConfirmActionState] = useState<
     | { kind: "save_goal"; piggyId: string; name: string; amount: number }
     | { kind: "complete_goal"; piggyId: string; name: string; savedAmount: number }
-    | { kind: "withdraw_piggy"; piggyId: string; name: string; amount: number }
     | { kind: "delete_goal"; piggyId: string; name: string }
     | { kind: "delete_reminder"; id: string; title: string }
     | { kind: "reset_all" }
     | null
   >(null);
 
-  // Server PIN confirmation state for Level B piggy deposit (> 200k)
+  // Xác nhận PIN ở server cho hành động mức B: nạp heo trên 200k, hoặc đập heo (rút về ví)
   const [pendingTopup, setPendingTopup] = useState<{
+    kind: "topup" | "withdraw";
     piggyId: string;
     name: string;
     amount: number;
@@ -193,7 +191,7 @@ function GoalContent({ persona }: { persona: Persona }) {
   async function handleTopup(piggyId: string, name: string, amount = 100_000) {
     if (wallet.status !== "ready" || amount > currentBalance) {
       setBalanceErr(
-        `Số dư khả dụng của bạn không đủ. Bạn hiện có ${formatVND(currentBalance)}. Hãy rút tiền từ heo đất để tiếp tục.`,
+        `Số dư khả dụng của bạn không đủ. Bạn hiện có ${formatVND(currentBalance)}.`,
       );
       return;
     }
@@ -215,7 +213,7 @@ function GoalContent({ persona }: { persona: Persona }) {
         return;
       }
       const status = await getPinStatus(persona.user_id);
-      setPendingTopup({ piggyId, name, amount, action });
+      setPendingTopup({ kind: "topup", piggyId, name, amount, action });
       setPinError(null);
       setPinMode(status.pin_set ? "verify" : "set");
     } catch (err) {
@@ -236,13 +234,17 @@ function GoalContent({ persona }: { persona: Persona }) {
         pinIsSet = true;
       }
       const res = await confirmAction(persona.user_id, pendingTopup.action.action_id, { pin });
-      topupPiggy(persona.user_id, pendingTopup.piggyId, pendingTopup.amount, pendingTopup.name);
-      syncAfterMutation();
-      setNotice(
-        res.message_vi ||
-          `Đã xác thực PIN và nạp ${formatVND(pendingTopup.amount)} vào "${pendingTopup.name}" (Mức B).`,
-      );
-      setTimeout(() => setNotice(null), 4000);
+      if (pendingTopup.kind === "withdraw") {
+        finishSmash(pendingTopup.piggyId, pendingTopup.name, pendingTopup.amount);
+      } else {
+        topupPiggy(persona.user_id, pendingTopup.piggyId, pendingTopup.amount, pendingTopup.name);
+        syncAfterMutation();
+        setNotice(
+          res.message_vi ||
+            `Đã xác thực PIN và nạp ${formatVND(pendingTopup.amount)} vào "${pendingTopup.name}" (Mức B).`,
+        );
+        setTimeout(() => setNotice(null), 4000);
+      }
       setPendingTopup(null);
       setPinMode(null);
       setPinError(null);
@@ -361,54 +363,23 @@ function GoalContent({ persona }: { persona: Persona }) {
       setEditingId(null);
       setNotice(`Đã cập nhật mục tiêu "${confirmActionState.name}".`);
     } else if (confirmActionState.kind === "complete_goal") {
-      if (confirmActionState.savedAmount > 0) {
+      const { piggyId, name, savedAmount } = confirmActionState;
+      setConfirmActionState(null);
+      if (savedAmount > 0 && isServerUser(persona.user_id)) {
+        // Rút tiền là hành động có tiền: server phân mức (B, cần PIN) và ghi khoản "Rút heo đất"
         try {
-          await saveRecord(persona.user_id, {
-            amount: confirmActionState.savedAmount,
-            category: "other",
-            counterparty: `Đập heo: ${confirmActionState.name}`,
-            note: "Chuyển tiền từ heo đất hoàn thành về ví khả dụng",
-            source: "wallet",
-          });
-        } catch {
-          // nếu offline vẫn cập nhật cục bộ
+          const action = await createPiggyWithdraw(persona.user_id, savedAmount);
+          const status = await getPinStatus(persona.user_id);
+          setPendingTopup({ kind: "withdraw", piggyId, name, amount: savedAmount, action });
+          setPinError(null);
+          setPinMode(status.pin_set ? "verify" : "set");
+        } catch (err) {
+          setBalanceErr(err instanceof Error ? err.message : "Không kết nối được máy chủ.");
         }
-        withdrawPiggy(
-          persona.user_id,
-          confirmActionState.piggyId,
-          confirmActionState.savedAmount,
-          confirmActionState.name,
-        );
+        return;
       }
-      completePiggy(persona.user_id, confirmActionState.piggyId);
-      syncAfterMutation();
-      setNotice(
-        `🎉 Chúc mừng! Đã đập heo "${confirmActionState.name}" và chuyển ${formatVND(confirmActionState.savedAmount)} về ví khả dụng!`,
-      );
-    } else if (confirmActionState.kind === "withdraw_piggy") {
-      try {
-        await saveRecord(persona.user_id, {
-          amount: confirmActionState.amount,
-          category: "other",
-          counterparty: `Rút heo đất: ${confirmActionState.name}`,
-          note: "Rút tiền từ heo đất về ví khả dụng",
-          source: "wallet",
-        });
-      } catch {
-        // nếu offline vẫn cập nhật cục bộ
-      }
-      withdrawPiggy(
-        persona.user_id,
-        confirmActionState.piggyId,
-        confirmActionState.amount,
-        confirmActionState.name,
-      );
-      syncAfterMutation();
-      setWithdrawingId(null);
-      setWithdrawAmt("");
-      setNotice(
-        `Đã rút ${formatVND(confirmActionState.amount)} từ heo đất "${confirmActionState.name}" về ví khả dụng.`,
-      );
+      finishSmash(piggyId, name, savedAmount);
+      return;
     } else if (confirmActionState.kind === "delete_goal") {
       deletePiggyGoal(persona.user_id, confirmActionState.piggyId);
       syncAfterMutation();
@@ -430,6 +401,20 @@ function GoalContent({ persona }: { persona: Persona }) {
     setTimeout(() => setNotice(null), 3500);
   }
 
+  /** Sau khi rút xong: ghi phần của heo tạo trên trình duyệt và đánh dấu mục tiêu đã hoàn thành. */
+  function finishSmash(piggyId: string, name: string, amount: number) {
+    // Heo của server đã được server trừ; heo tạo thêm trên trình duyệt (và tài khoản tự tạo) ghi ở đây
+    if (amount > 0 && (!isServerUser(persona.user_id) || piggyId.startsWith("pg_sim_"))) {
+      withdrawPiggy(persona.user_id, piggyId, amount, name);
+    }
+    completePiggy(persona.user_id, piggyId);
+    // Lần nạp vừa rồi không còn hoàn tác được: tiền đã rút khỏi heo
+    setUndo(null);
+    syncAfterMutation();
+    setNotice(`🎉 Chúc mừng! Đã đập heo "${name}" và chuyển ${formatVND(amount)} về ví khả dụng!`);
+    setTimeout(() => setNotice(null), 4000);
+  }
+
   function handleCustomTopup(piggyId: string, name: string) {
     const raw = customTopups[piggyId] ?? "";
     const amt = Number(raw);
@@ -440,22 +425,6 @@ function GoalContent({ persona }: { persona: Persona }) {
 
   function handleCompleteGoal(piggyId: string, name: string, savedAmount: number) {
     setConfirmActionState({ kind: "complete_goal", piggyId, name, savedAmount });
-  }
-
-  function handleRequestWithdraw(piggyId: string, name: string, maxSaved: number) {
-    const num = Math.round(Number(withdrawAmt));
-    if (!Number.isFinite(num) || num < 1000) {
-      setBalanceErr("Vui lòng nhập số tiền rút hợp lệ (tối thiểu 1.000đ).");
-      return;
-    }
-    if (num > maxSaved) {
-      setBalanceErr(
-        `Heo đất "${name}" hiện chỉ có ${formatVND(maxSaved)}, không thể rút quá số dư heo.`,
-      );
-      return;
-    }
-    setBalanceErr(null);
-    setConfirmActionState({ kind: "withdraw_piggy", piggyId, name, amount: num });
   }
 
   function handleReset() {
@@ -563,8 +532,10 @@ function GoalContent({ persona }: { persona: Persona }) {
               100,
               Math.round((piggy.saved_amount / Math.max(piggy.goal_amount, 1)) * 100),
             );
-            const reached = pct >= 100;
-            const completed = overlay.completedPiggies.includes(piggy.piggy_id);
+            const reached = piggy.saved_amount > 0 && piggy.saved_amount >= piggy.goal_amount;
+            // Heo đã đập nhưng lại được nạp thêm (ví dụ từ AI Chat) thì quay lại trạng thái đang tích lũy
+            const completed =
+              overlay.completedPiggies.includes(piggy.piggy_id) && piggy.saved_amount === 0;
             return (
               <section
                 key={piggy.piggy_id}
@@ -579,20 +550,6 @@ function GoalContent({ persona }: { persona: Persona }) {
                     {completed ? "🏆" : reached ? "🎉" : "🐷"} {piggy.goal_name}
                   </p>
                   <div className="flex items-center gap-1.5">
-                    {!completed && piggy.saved_amount > 0 && withdrawingId !== piggy.piggy_id ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingId(null);
-                          setWithdrawingId(piggy.piggy_id);
-                          setWithdrawAmt(String(piggy.saved_amount));
-                          setBalanceErr(null);
-                        }}
-                        className="rounded-full border border-rose/40 bg-blush-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-deep"
-                      >
-                        Rút tiền
-                      </button>
-                    ) : null}
                     {!completed && editingId !== piggy.piggy_id ? (
                       <button
                         type="button"
@@ -646,58 +603,6 @@ function GoalContent({ persona }: { persona: Persona }) {
                         className="h-8 flex-1 rounded-full bg-rose text-[12px] font-semibold text-white"
                       >
                         Lưu mục tiêu
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
-
-                {withdrawingId === piggy.piggy_id ? (
-                  <div className="mt-2.5 flex flex-col gap-2 rounded-[14px] border border-rose/30 bg-blush-50/60 p-3">
-                    <div className="flex items-center justify-between text-[12px]">
-                      <span className="font-semibold text-ink">
-                        Rút về ví khả dụng (tối đa {formatVND(piggy.saved_amount)})
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setWithdrawAmt(String(piggy.saved_amount))}
-                        className="text-[11px] font-semibold text-rose-deep underline"
-                      >
-                        Rút hết
-                      </button>
-                    </div>
-                    <input
-                      type="number"
-                      min={1000}
-                      max={piggy.saved_amount}
-                      step={1}
-                      value={withdrawAmt}
-                      onChange={(e) => setWithdrawAmt(e.target.value)}
-                      placeholder="Nhập số tiền muốn rút (VND)"
-                      className="h-9 rounded-[10px] border border-hairline-strong bg-white px-3 text-[13px] text-ink outline-none focus:border-rose"
-                    />
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setWithdrawingId(null);
-                          setWithdrawAmt("");
-                        }}
-                        className="h-8 flex-1 rounded-full border border-hairline-strong bg-white text-[12px] font-semibold text-muted"
-                      >
-                        Hủy
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleRequestWithdraw(
-                            piggy.piggy_id,
-                            piggy.goal_name,
-                            piggy.saved_amount,
-                          )
-                        }
-                        className="h-8 flex-1 rounded-full bg-rose text-[12px] font-semibold text-white"
-                      >
-                        Xác nhận rút
                       </button>
                     </div>
                   </div>
@@ -1023,8 +928,6 @@ function GoalContent({ persona }: { persona: Persona }) {
               ? "Xác nhận đặt lại dữ liệu?"
               : confirmActionState?.kind === "complete_goal"
                 ? "Xác nhận đập heo đất?"
-                : confirmActionState?.kind === "withdraw_piggy"
-                  ? "Xác nhận rút tiền từ heo đất?"
                   : confirmActionState?.kind === "delete_goal"
                     ? "Xác nhận xóa mục tiêu?"
                     : "Xác nhận thay đổi mục tiêu?"
@@ -1036,8 +939,6 @@ function GoalContent({ persona }: { persona: Persona }) {
               ? "Toàn bộ giao dịch tự ghi, heo đất tạo thêm và chuyển khoản mô phỏng sẽ trở về trạng thái ban đầu."
               : confirmActionState?.kind === "complete_goal"
                 ? `Đập heo "${confirmActionState.name}" và chuyển toàn bộ ${formatVND(confirmActionState.savedAmount)} về số dư ví khả dụng? Sau khi hoàn thành bạn có thể xóa mục tiêu này.`
-                : confirmActionState?.kind === "withdraw_piggy"
-                  ? `Rút ${formatVND(confirmActionState.amount)} từ heo đất "${confirmActionState.name}" về số dư ví khả dụng? Lưu ý: rút tiền sớm có thể làm chậm tiến độ mục tiêu.`
                   : confirmActionState?.kind === "delete_goal"
                     ? `Xóa mục tiêu "${confirmActionState.name}" khỏi danh sách heo đất?`
                     : confirmActionState
@@ -1049,16 +950,13 @@ function GoalContent({ persona }: { persona: Persona }) {
             ? "Lưu thay đổi"
             : confirmActionState?.kind === "complete_goal"
               ? "Đập heo"
-              : confirmActionState?.kind === "withdraw_piggy"
-                ? "Rút về ví"
                 : confirmActionState?.kind === "delete_goal"
                   ? "Xóa mục tiêu"
                   : "Xác nhận"
         }
         tone={
           confirmActionState?.kind === "save_goal" ||
-          confirmActionState?.kind === "complete_goal" ||
-          confirmActionState?.kind === "withdraw_piggy"
+          confirmActionState?.kind === "complete_goal"
             ? "primary"
             : "danger"
         }
@@ -1069,7 +967,11 @@ function GoalContent({ persona }: { persona: Persona }) {
       {pinMode && pendingTopup ? (
         <PinPad
           mode={pinMode}
-          summary={`Nạp ${formatVND(pendingTopup.amount)} vào "${pendingTopup.name}"`}
+          summary={
+            pendingTopup.kind === "withdraw"
+              ? `Đập heo "${pendingTopup.name}": rút ${formatVND(pendingTopup.amount)} về ví`
+              : `Nạp ${formatVND(pendingTopup.amount)} vào "${pendingTopup.name}"`
+          }
           busy={pinBusy}
           error={pinError}
           onSubmit={(pin) => void handleConfirmPin(pin)}
