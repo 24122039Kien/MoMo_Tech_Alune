@@ -559,11 +559,14 @@ function GoalContent({ persona }: { persona: Persona }) {
           </p>
         ) : (
           allPiggies.map((piggy) => {
-            const pct = Math.min(
-              100,
-              Math.round((piggy.saved_amount / Math.max(piggy.goal_amount, 1)) * 100),
-            );
-            const reached = pct >= 100;
+            const reached = piggy.saved_amount >= piggy.goal_amount;
+            const remaining = Math.max(0, piggy.goal_amount - piggy.saved_amount);
+            const pct = reached
+              ? 100
+              : Math.min(
+                  99,
+                  Math.floor((piggy.saved_amount / Math.max(piggy.goal_amount, 1)) * 100),
+                );
             const completed = overlay.completedPiggies.includes(piggy.piggy_id);
             return (
               <section
@@ -709,6 +712,11 @@ function GoalContent({ persona }: { persona: Persona }) {
                     {formatVND(piggy.saved_amount)}
                   </span>{" "}
                   / {formatVND(piggy.goal_amount)}
+                  {!reached && remaining > 0 ? (
+                    <span className="ml-1 text-[11px] text-muted">
+                      (còn thiếu {formatVND(remaining)})
+                    </span>
+                  ) : null}
                 </p>
                 <ProgressBar
                   value={pct}
