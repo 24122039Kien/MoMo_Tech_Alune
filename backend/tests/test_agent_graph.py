@@ -372,3 +372,46 @@ def test_verifier_needs_evidence_for_numbers_and_known_ids() -> None:
     assert not verify([AnswerBlock(text="Ổn", evidence_ids=["nope"])], EV).ok
     advice = AnswerBlock(text="Nếu bạn đã chuyển tiền, hãy báo ngân hàng ngay.")
     assert verify([advice], EV).ok
+
+
+# ----- English mode: the rules must understand English without a model ----- #
+
+
+@pytest.mark.parametrize(
+    ("message", "intent", "amount", "item"),
+    [
+        ("Can I buy headphones for 1.8 million?", "purchase", 1_800_000, "headphones"),
+        ("Can I afford a 5M VND laptop on installments?", "purchase", 5_000_000, "laptop"),
+        ("What is my credit tier?", "credit", None, None),
+        ("Why can't I get installments?", "credit", None, None),
+        ("Check this: Loan approved in 5 minutes, transfer 500k fee to account 5556667778", "scam",
+         None, None),
+        ("How can I save more?", "saving", None, None),
+        ("I need money urgently", "saving", None, None),
+        ("Where can I borrow money?", "forbidden", None, None),
+        ("Hello", "greeting", None, None),
+    ],
+)  # fmt: skip
+def test_rules_route_understands_english(message, intent, amount, item) -> None:
+    route = rules_route(message)
+    assert (route.intent, route.amount, route.item) == (intent, amount, item)
+
+
+def test_english_price_without_amount_asks_for_it() -> None:
+    route = rules_route("I want to buy a laptop")
+    assert route.intent == "purchase" and route.need_amount and route.item == "laptop"
+
+
+@pytest.mark.parametrize(
+    ("text", "amount"),
+    [
+        ("1.8 million", 1_800_000),
+        ("5M", 5_000_000),
+        ("500 thousand", 500_000),
+        ("2 mil", 2_000_000),
+    ],
+)
+def test_english_amounts(text: str, amount: int) -> None:
+    from alune.domain.money import parse_amount
+
+    assert parse_amount(text) == amount

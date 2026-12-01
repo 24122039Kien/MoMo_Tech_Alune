@@ -38,6 +38,13 @@ _MONEY_UNITS = {
     "nghin": 1_000,
     "ngan": 1_000,
     "dong": 1,
+    # English (the app has an English mode): "1.8 million", "500 thousand", "5M"
+    "millions": 1_000_000,
+    "million": 1_000_000,
+    "mil": 1_000_000,
+    "m": 1_000_000,
+    "thousands": 1_000,
+    "thousand": 1_000,
 }
 _UNIT_ALT = "|".join(sorted((re.escape(u) for u in _MONEY_UNITS), key=len, reverse=True))
 _MONEY_RE = re.compile(rf"(?<![\w.,])({_NUM})\s*({_UNIT_ALT})(?!\w)")

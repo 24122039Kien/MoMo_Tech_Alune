@@ -1,4 +1,4 @@
-"""
+r"""
 The agent graph of one chat turn, built with LangGraph (implementation_plan.md 13.2,
 answer.md 2, decisions_2811.md 2.1):
 

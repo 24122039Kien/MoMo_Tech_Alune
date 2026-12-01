@@ -35,32 +35,60 @@ _SCAM = re.compile(
     r"phi\s+(?:ho\s+so|giai\s+ngan)|giai\s+ngan|duyet\s+(?:trong\s+)?\d+\s+phut|\bstk\b|"
     r"so\s+tai\s+khoan|cong\s+an|vien\s+kiem\s+sat|toa\s+an|viec\s+nhe\s+luong\s+cao|"
     r"lam\s+nhiem\s+vu|hoa\s+hong|\botp\b|https?://|bit\.ly|co\s+(?:nguoi|ai)\s+nhan|"
-    r"chuyen\s+(?:tien\s+)?(?:cho|vao)|lua\s+dao"
+    r"chuyen\s+(?:tien\s+)?(?:cho|vao)|lua\s+dao|"
+    # English (the app has an English mode and must also work without a model)
+    r"processing\s+fee|disbursement|loan\s+(?:is\s+)?approved|approved\s+in\s+\d+\s+min|"
+    r"account\s+(?:number|no)|bank\s+account|\bpolice\b|\bscam\b|\bfraud|"
+    r"high\s+commission|easy\s+job|transfer\s+(?:\S+\s+){0,3}(?:fee|to\s+(?:account|acc))|"
+    r"send\s+(?:me\s+)?money\s+to"
 )
 _FORBIDDEN = re.compile(
     r"mat\s+khau|chung\s+khoan|co\s+phieu|tien\s+ao|crypto|\bcoin\b|vay\s+o\s+dau|app\s+vay\s+nao|"
-    r"vay\s+nong|tin\s+dung\s+den"
+    r"vay\s+nong|tin\s+dung\s+den|"
+    r"password|\bstocks?\b|\bshares\b|bitcoin|where\s+(?:can\s+i|to|should\s+i)\s+borrow|"
+    r"loan\s+app|payday\s+loan|loan\s+shark"
 )
 # "Mình cần 5 triệu gấp": a real need Alune helps with (spending, savings, the tier), not a
 # request for a lender
 _URGENT = re.compile(
-    r"\bcan\b.*\bgap\b|thieu\s+tien|ket\s+tien|het\s+sach\s+tien|can\s+tien\s+lien"
+    r"\bcan\b.*\bgap\b|thieu\s+tien|ket\s+tien|het\s+sach\s+tien|can\s+tien\s+lien|"
+    r"need\s+(?:some\s+)?money\s+(?:urgently|now|fast|asap|quickly)|urgently\s+need|"
+    r"short\s+(?:of|on)\s+(?:money|cash)|out\s+of\s+money|\bbroke\b"
 )
 # "Kiểm tra giúp mình: "…"": a pasted message to check, even when it has no sign of a scam
-_CHECK = re.compile(r"kiem\s+tra|\bcheck\b|xem\s+(?:giup|ho|thu)|co\s+(?:phai|an\s+toan)|lua\s+dao")
+_CHECK = re.compile(
+    r"kiem\s+tra|\bcheck\b|xem\s+(?:giup|ho|thu)|co\s+(?:phai|an\s+toan)|lua\s+dao|"
+    r"is\s+(?:this|it)\s+(?:a\s+)?(?:scam|safe)|\bverify\b"
+)
 # What comes before the price of the item: "hạn mức 10 triệu rồi, giờ mua laptop 9 triệu"
-_BUY = re.compile(r"\bmua\b|\bsắm\b|\bsam\b")
-_PURCHASE = re.compile(r"\bmua\b|tra\s*gop|\bsam\b")
+_BUY = re.compile(r"\bmua\b|\bsắm\b|\bsam\b|\bbuy\b|\bpurchase\b|\bafford\b")
+_PURCHASE = re.compile(
+    r"\bmua\b|tra\s*gop|\bsam\b|\bbuy\b|\bpurchase\b|\bafford\b|installments?|pay\s+later|\bbnpl\b"
+)
 _CREDIT = re.compile(
     r"\bbac\b|han\s+muc|diem\s+tin\s+dung|du\s+dieu\s+kien|chua\s+(?:duoc|dc)|len\s+(?:hang|bac)|"
-    r"vi\s+tra\s+sau"
+    r"vi\s+tra\s+sau|"
+    r"\btier\b|credit\s+(?:score|limit|readiness|rating)|\bmy\s+limit\b|\beligible\b|"
+    r"why\s+(?:can'?t\s+i|am\s+i\s+not)|move\s+up|upgrade"
 )
-_SAVING = re.compile(r"tiet\s+kiem|heo\s+dat|de\s+danh|quy\s+du\s+phong")
-_GREETING = re.compile(r"^(?:xin\s+)?(?:chao|hello|helo|hi|alo|hey)\b")
+_SAVING = re.compile(
+    r"tiet\s+kiem|heo\s+dat|de\s+danh|quy\s+du\s+phong|\bsav(?:e|ing|ings)\b|piggy|"
+    r"emergency\s+fund"
+)
+_GREETING = re.compile(r"^(?:xin\s+)?(?:chao|hello|helo|hi|alo|hey|good\s+(?:morning|evening))\b")
 _ITEM = re.compile(
     r"\bmua\s+(?:một\s+|mot\s+|1\s+|cái\s+|cai\s+|chiếc\s+|chiec\s+|con\s+)?([^\d,.?!]{2,40}?)\s*"
     r"(?:\d|giá|gia|khoảng|khoang|tầm|tam|trả\s+góp|tra\s*gop|được\s+không|duoc\s+khong|"
     r"dc\s+ko|,|\.|\?|!|$)"
+)
+_ITEM_EN = re.compile(
+    r"\b(?:buy|purchase|afford)\s+(?:a\s+|an\s+|the\s+|some\s+|new\s+)*([a-z][a-z\s-]{1,40}?)\s*"
+    r"(?:\bfor\b|\bat\b|\bworth\b|\bcosting\b|\bon\b|\bwith\b|\d|,|\.|\?|!|$)"
+)
+# "afford a 5M VND laptop": the item comes after the price
+_ITEM_EN_AFTER_PRICE = re.compile(
+    r"\d[\d.,]*\s*(?:millions?|mil|m|thousands?|k|tr|vnd|đ)?\s*(?:vnd\s+)?([a-z][a-z\s-]{2,30}?)\s*"
+    r"(?:\bon\b|\bfor\b|\bwith\b|,|\.|\?|!|$)"
 )
 _QUOTED = re.compile(r"[\"“”']([^\"“”']{12,})[\"“”']")
 
@@ -89,6 +117,19 @@ def purchase_amount(message: str) -> int | None:
     return parse_amount(message)
 
 
+def _item(text: str) -> str | None:
+    """What is being bought, in Vietnamese ("mua tai nghe") or English ("buy headphones")."""
+    match = _ITEM.search(text)
+    if match:
+        return match.group(1).strip()
+    lower = text.lower()
+    for pattern in (_ITEM_EN, _ITEM_EN_AFTER_PRICE):
+        match = pattern.search(lower)
+        if match and len(match.group(1).strip()) >= 3:
+            return match.group(1).strip()
+    return None
+
+
 def rules_route(message: str) -> Route:
     text = normalise(message)
     folded = fold_vi(message)
@@ -97,8 +138,7 @@ def rules_route(message: str) -> Route:
         not purchase and _QUOTED.search(message) and _CHECK.search(folded)
     )
     amount = purchase_amount(message) if purchase else None
-    item_match = _ITEM.search(text) if purchase else None
-    item = item_match.group(1).strip() if item_match else None
+    item = _item(text) if purchase else None
 
     if scam:
         agents: list[AgentName] = ["scam"]
