@@ -235,7 +235,7 @@ class CreditResponse(CreditResult):
 
 
 # ---------- Hành động có tiền, mức A–D (decisions_2811.md 2.2, flows.md mục 9) ----------
-ActionType = Literal["transfer", "installment", "piggy_deposit"]
+ActionType = Literal["transfer", "installment", "piggy_deposit", "piggy_withdraw"]
 ActionLevel = Literal["A", "B", "C", "D"]
 ActionStatus = Literal["pending", "done", "cancelled", "expired", "blocked", "undone"]
 

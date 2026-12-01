@@ -96,7 +96,7 @@ def _context(
 
 
 def _check_feasible(request: ActionRequest, view: WalletView) -> None:
-    if request.type == "piggy_deposit" and request.piggy_id not in (
+    if request.type in ("piggy_deposit", "piggy_withdraw") and request.piggy_id not in (
         None,
         view.data.piggy["piggy_id"],
     ):
@@ -105,9 +105,14 @@ def _check_feasible(request: ActionRequest, view: WalletView) -> None:
         )
     if request.type in ("transfer", "piggy_deposit") and request.amount > view.balance:
         raise AluneError(
-            f"Số dư khả dụng của bạn không đủ. Bạn hiện có {format_vnd(view.balance)}. "
-            "Hãy rút tiền từ heo đất để tiếp tục.",
+            f"Số dư khả dụng của bạn không đủ. Bạn hiện có {format_vnd(view.balance)}.",
             code="insufficient_balance",
+            status_code=422,
+        )
+    if request.type == "piggy_withdraw" and request.amount > view.piggy().saved_amount:
+        raise AluneError(
+            f"Heo đất chỉ còn {format_vnd(view.piggy().saved_amount)}, không rút quá số này được.",
+            code="insufficient_piggy",
             status_code=422,
         )
     if request.type == "transfer" and not (request.recipient_account or request.recipient_name):
@@ -115,7 +120,7 @@ def _check_feasible(request: ActionRequest, view: WalletView) -> None:
 
 
 def _recipient(request: ActionRequest, view: WalletView) -> str | None:
-    if request.type == "piggy_deposit":
+    if request.type in ("piggy_deposit", "piggy_withdraw"):
         return f"Heo đất: {view.data.piggy['goal_name']}"
     if request.type == "installment":
         return request.item
@@ -141,7 +146,7 @@ def propose(
     now = clock.now()
 
     params: dict = {"recipient": _recipient(request, view)}
-    if request.type == "piggy_deposit":
+    if request.type in ("piggy_deposit", "piggy_withdraw"):
         params["piggy_id"] = view.data.piggy["piggy_id"]
     if option is not None:
         params |= {
@@ -237,6 +242,18 @@ def _execute(
             note=None,
         )
         payload = {"amount": row.amount, "piggy_id": row.params["piggy_id"]}
+    elif request.type == "piggy_withdraw":
+        # Money comes back from the piggy bank: it is savings moved, not income
+        transaction = Transaction(
+            tx_id=f"tx_sim_{row.action_id}",
+            ts=now,
+            amount=row.amount,
+            category="piggy_out",
+            counterparty=row.params["recipient"],
+            counterparty_type="piggy",
+            note=None,
+        )
+        payload = {"amount": row.amount, "piggy_id": row.params["piggy_id"]}
     else:
         payload = {
             "amount": row.amount,
@@ -315,6 +332,7 @@ def confirm(
     message = {
         "transfer": f"Đã ghi nhận chuyển {format_vnd(row.amount)} (mô phỏng).",
         "piggy_deposit": f"Đã nạp {format_vnd(row.amount)} vào heo đất (mô phỏng).",
+        "piggy_withdraw": f"Đã rút {format_vnd(row.amount)} từ heo đất về ví (mô phỏng).",
         "installment": "Đã ghi nhận đăng ký trả góp (mô phỏng).",
     }[row.type]
     return ActionResult(action=to_schema(row), message_vi=message, transaction=transaction)

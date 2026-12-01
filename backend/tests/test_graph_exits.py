@@ -239,7 +239,7 @@ def test_policy_levels(request_: ActionRequest, ctx: PolicyContext, level: str) 
 # ----- the migration creates exactly the tables of the models ----- #
 
 
-def test_migration_matches_the_models(tmp_path, monkeypatch) -> None:
+def test_migration_matches_the_models(database_url, monkeypatch) -> None:
     from alembic.autogenerate import compare_metadata
     from alembic.migration import MigrationContext
 
@@ -247,7 +247,7 @@ def test_migration_matches_the_models(tmp_path, monkeypatch) -> None:
     from alune.config import get_settings
     from alune.models import Base
 
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'm.db'}")
+    monkeypatch.setenv("DATABASE_URL", database_url)
     get_settings.cache_clear()
     db.get_engine.cache_clear()
     try:

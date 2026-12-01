@@ -1,5 +1,9 @@
+import os
+from collections.abc import Iterator
+
 import httpx
 import pytest
+from sqlalchemy import create_engine, text
 
 from alune.config import get_settings
 from alune.llm.providers import registry
@@ -44,3 +48,22 @@ def fresh_settings():
     reset()
     yield
     reset()
+
+
+@pytest.fixture
+def database_url(tmp_path) -> Iterator[str]:
+    """
+    The database of one test. A new SQLite file by default (fast, nothing to install).
+    With TEST_DATABASE_URL=postgresql+psycopg://... the same tests run on Postgres, the
+    database the app uses when deployed, from an empty schema each time (CI does this).
+    """
+    url = os.environ.get("TEST_DATABASE_URL", "")
+    if not url:
+        yield f"sqlite:///{tmp_path / 'test.db'}"
+        return
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        connection.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
+    engine.dispose()
+    yield url
