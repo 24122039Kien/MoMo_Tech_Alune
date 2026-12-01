@@ -118,6 +118,40 @@ html.dark textarea::placeholder {
   color: #b8aab5;
 }
 
+/* Thẻ số dư nổi bật (Light Pink-White & Dark Rose gradient) */
+.hero-card-rose {
+  background: linear-gradient(135deg, #ffffff 0%, #fff4f7 62%, #fdebef 100%);
+  box-shadow: 0 6px 22px -10px rgba(201, 59, 107, 0.22);
+}
+
+html.dark .hero-card-rose {
+  background: linear-gradient(135deg, #211b23 0%, #2b222d 62%, #3c2233 100%) !important;
+  box-shadow: 0 8px 26px -10px rgba(217, 75, 131, 0.28);
+}
+
+/* Chuyển giao diện Sáng / Tối mượt mà */
+body,
+section,
+header,
+nav {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+/* Thanh cuộn mảnh, đồng bộ tone hồng */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(201, 59, 107, 0.25);
+  border-radius: 9999px;
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(217, 75, 131, 0.4);
+}
+
 body {
   background: var(--color-blush-100);
   color: var(--color-ink);

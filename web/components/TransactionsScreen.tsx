@@ -413,9 +413,21 @@ export function TransactionsScreen() {
                       >
                         {scanResult.source === "gemini_vision"
                           ? `Gemini Vision · ${Math.round(scanResult.confidence * 100)}%`
-                          : "Mô phỏng OCR"}
+                          : t("Mô phỏng OCR (demo_ocr)", "Simulated OCR (demo_ocr)")}
                       </Badge>
                     </div>
+                    {scanResult.source !== "gemini_vision" ? (
+                      <p
+                        role="alert"
+                        className="mt-1.5 rounded-[10px] border border-warning/40 bg-warning-soft px-2.5 py-1.5 text-[11px] leading-snug text-warning"
+                      >
+                        ⚠️{" "}
+                        {t(
+                          "Không đọc được ảnh hóa đơn thật — số liệu tự điền bên dưới là dữ liệu mô phỏng (demo_ocr). Vui lòng kiểm tra và chỉnh lại trước khi lưu.",
+                          "Could not read text clearly from this image — the pre-filled figures below are simulated (demo_ocr). Please edit before saving.",
+                        )}
+                      </p>
+                    ) : null}
                     {scanResult.items.length > 0 ? (
                       <ul className="mt-1.5 flex flex-col gap-0.5 text-[11px] text-body">
                         {scanResult.items.map((it, idx) => (

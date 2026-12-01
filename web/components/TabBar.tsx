@@ -118,7 +118,7 @@ type Tab = {
 };
 
 const TABS: Tab[] = [
-  { href: "/wallet", label: "Tổng quan", labelEn: "Overview", Icon: IconHome, also: ["/credit", "/transfer", "/analytics", "/profile"] },
+  { href: "/wallet", label: "Tổng quan", labelEn: "Overview", Icon: IconHome, also: ["/credit", "/transfer", "/analytics", "/profile", "/about"] },
   { href: "/transactions", label: "Giao dịch", labelEn: "History", Icon: IconReceipt },
   { href: "/plan", label: "Ngân sách", labelEn: "Budget", Icon: IconBudgetWallet },
   { href: "/goal", label: "Mục tiêu", labelEn: "Goals", Icon: IconPiggyBank, also: ["/piggy"] },

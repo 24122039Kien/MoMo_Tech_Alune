@@ -18,6 +18,7 @@ import { usePersona } from "@/lib/session";
 import {
   DEFAULT_APP_SETTINGS,
   loadAppSettings,
+  saveAppSettings,
   SETTINGS_EVENT,
   type AppSettings,
   type PrimaryBalanceView,
@@ -147,8 +148,12 @@ function TotalAssetsCard({
   const sign = momPct >= 0 ? "+" : "";
   const showAvailableFirst = primaryView === "available";
   return (
-    <div className="rounded-[20px] border border-hairline bg-white px-5 py-5 shadow-sm">
-      <div className="flex items-center justify-between gap-2">
+    <div className="hero-card-rose relative overflow-hidden rounded-[22px] border border-rose/25 px-5 py-5">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -right-8 -top-8 h-28 w-28 rounded-full bg-rose/10 blur-2xl"
+      />
+      <div className="relative flex items-center justify-between gap-2">
         <p className="text-[13px] text-muted">
           {showAvailableFirst
             ? en
@@ -394,15 +399,15 @@ function nudgeText(name: string, income: number, expense: number, en: boolean): 
 
 function AIBubble({
   name,
-  ai,
   income,
+  ai,
   spent,
   budget,
   en,
 }: {
   name: string;
-  ai: AppSettings["ai"];
   income: number;
+  ai: AppSettings["ai"];
   spent: number;
   budget: number;
   en: boolean;
@@ -411,29 +416,15 @@ function AIBubble({
   const triggerProactive =
     ai.proactivity === "proactive" && spentPct >= ai.proactiveThresholdPct;
 
-  const message = en
-    ? triggerProactive
+  const message = triggerProactive
+    ? en
       ? `⚠️ Proactive alert: Monthly spending reached ${spentPct}% of budget (above your ${ai.proactiveThresholdPct}% threshold). Tap Ask Alune to optimize!`
-      : ai.style === "concise"
+      : `⚠️ Cảnh báo chủ động: Chi tiêu tháng này đã đạt ${spentPct}% ngân sách (vượt ngưỡng ${ai.proactiveThresholdPct}% bạn đặt theo dõi cho mục ${ai.proactiveCategory}). Bấm hỏi Alune để tối ưu ngay nhé!`
+    : ai.style === "concise"
+      ? en
         ? `Monthly progress: ${spentPct}% of budget used.`
-        : ai.style === "professional"
-          ? `Quick summary for ${name}: budget utilization is at ${spentPct}%. Ask Alune for cashflow optimization.`
-          : nudgeText(name, income, spent, true)
-    : triggerProactive
-      ? `⚠️ Cảnh báo chủ động: Chi tiêu tháng này đã đạt ${spentPct}% ngân sách (vượt ngưỡng ${ai.proactiveThresholdPct}% bạn đặt theo dõi cho mục ${ai.proactiveCategory}). Bấm hỏi Alune để tối ưu ngay nhé!`
-      : ai.style === "concise"
-        ? `Tiến độ tháng: đã dùng ${spentPct}% ngân sách. Mục tiêu ưu tiên: ${
-            ai.priorityGoal === "save"
-              ? "Tiết kiệm"
-              : ai.priorityGoal === "control"
-                ? "Kiểm soát chi tiêu"
-                : ai.priorityGoal === "debt"
-                  ? "Trả nợ"
-                  : "Đầu tư"
-          }.`
-        : ai.style === "professional"
-          ? `Báo cáo nhanh cho ${name}: tỷ lệ sử dụng ngân sách hiện tại là ${spentPct}%. Bạn có thể trao đổi với trợ lý Alune để tối ưu dòng tiền theo mục tiêu đã chọn.`
-          : nudgeText(name, income, spent, false);
+        : `Tiến độ tháng: đã dùng ${spentPct}% ngân sách.`
+      : nudgeText(name, income, spent, en);
 
   return (
     <div
@@ -577,7 +568,30 @@ export function WalletScreen() {
             {en ? `Hi ${persona.display_name} 👋` : `Chào ${persona.display_name} 👋`}
           </h1>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (!userId) return;
+              const nextTheme = appSettings.general.theme === "dark" ? "light" : "dark";
+              saveAppSettings(userId, {
+                ...appSettings,
+                general: { ...appSettings.general, theme: nextTheme },
+              });
+            }}
+            aria-label={
+              appSettings.general.theme === "dark"
+                ? en
+                  ? "Switch to Light Mode"
+                  : "Chuyển sang giao diện Sáng"
+                : en
+                  ? "Switch to Dark Mode"
+                  : "Chuyển sang giao diện Tối"
+            }
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-hairline bg-white text-[16px] shadow-sm transition-transform active:scale-95"
+          >
+            {appSettings.general.theme === "dark" ? "☀️" : "🌙"}
+          </button>
           <NotificationBell />
           <Link
             href="/profile"
@@ -796,8 +810,8 @@ export function WalletScreen() {
 
             <AIBubble
               name={persona.display_name}
-              ai={appSettings.ai}
               income={stats.income}
+              ai={appSettings.ai}
               spent={stats.expense}
               budget={
                 appSettings.budget.monthlyDefault > 0

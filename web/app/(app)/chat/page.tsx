@@ -8,6 +8,7 @@ import { ChatMicButton } from "@/components/chat/ChatMicButton";
 import { SpeakReplyButton } from "@/components/chat/SpeakReplyButton";
 import { TypingBubble } from "@/components/chat/TypingBubble";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { HighlightedScamText } from "@/components/HighlightedScamText";
 import { PinPad } from "@/components/PinPad";
 import { Badge, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
@@ -549,12 +550,13 @@ function ChatContent({ persona }: { persona: Persona }) {
     closePin();
   }
 
-  function renderCard(card: ChatCard, idx: number) {
+  function renderCard(card: ChatCard, idx: number, userSourceText?: string) {
     if (card.type === "scam_alert") {
       const data = card.data as unknown as ScamResult;
       const isHigh = data.risk === "high";
       // Rủi ro thấp: không hiện tiêu đề "cảnh báo" kèm nhãn "Cảnh giác (0%)" tự mâu thuẫn
       const isLow = data.risk === "low";
+      const quotes = (data.signals ?? []).map((s) => s.quote).filter(Boolean);
       return (
         <div
           key={`card_${idx}`}
@@ -587,6 +589,21 @@ function ChatContent({ persona }: { persona: Persona }) {
           <p className="mt-1.5 text-[12px] leading-relaxed text-ink">
             {serverText(data.advice_vi)}
           </p>
+
+          {userSourceText && quotes.length > 0 ? (
+            <div className="mt-2 rounded-[10px] border border-danger/20 bg-white/90 px-2.5 py-2">
+              <p className="mb-1 text-[10px] font-semibold text-muted">
+                {en
+                  ? "Highlighted in original message:"
+                  : "Dấu hiệu tô đậm trong tin nhắn gốc:"}
+              </p>
+              <HighlightedScamText
+                text={userSourceText}
+                quotes={quotes}
+                className="text-[11.5px] text-ink"
+              />
+            </div>
+          ) : null}
 
           {data.signals && data.signals.length > 0 ? (
             <ul className="mt-2 flex flex-col gap-1.5">
@@ -950,8 +967,15 @@ function ChatContent({ persona }: { persona: Persona }) {
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            {messages.map((turn) =>
-              turn.role === "user" ? (
+            {messages.map((turn, turnIdx) => {
+              const prevUserText =
+                turnIdx > 0 && messages[turnIdx - 1]?.role === "user"
+                  ? messages[turnIdx - 1].text
+                  : undefined;
+              const steps = turn.response?.meta.steps ?? [];
+              const claimsTotal = turn.response?.meta.claims_total ?? 0;
+              const claimsGrounded = turn.response?.meta.claims_grounded ?? 0;
+              return turn.role === "user" ? (
                 <div key={turn.id} className="flex justify-end">
                   <div className="max-w-[85%] rounded-[18px] rounded-br-sm bg-rose px-4 py-2.5 text-[13px] leading-relaxed text-white">
                     {turn.text}
@@ -1028,7 +1052,7 @@ function ChatContent({ persona }: { persona: Persona }) {
 
                         {/* Interactive Cards (scam_alert, credit_readiness, plan_compare, what_if) */}
                         {turn.response?.cards.map((card, idx) =>
-                          renderCard(card, idx),
+                          renderCard(card, idx, prevUserText),
                         )}
 
                         {/* Compact collapsible evidence chips so chat reads naturally */}
@@ -1056,6 +1080,60 @@ function ChatContent({ persona }: { persona: Persona }) {
                           </details>
                         ) : null}
 
+                        {/* Cách Alune hoạt động: các bước agent (meta.steps) & số khẳng định có bằng chứng */}
+                        {turn.response && (steps.length > 0 || claimsTotal > 0) ? (
+                          <details className="mt-2 rounded-[12px] border border-hairline bg-canvas px-2.5 py-1.5">
+                            <summary className="flex cursor-pointer select-none flex-wrap items-center justify-between gap-1.5 text-[10.5px] font-semibold text-muted">
+                              <span>
+                                ⚡{" "}
+                                {en
+                                  ? `How Alune worked (${steps.length} steps)`
+                                  : `Cách Alune hoạt động (${steps.length} bước)`}
+                              </span>
+                              {claimsTotal > 0 ? (
+                                <span className="rounded-full bg-success-soft px-2 py-0.5 text-[10px] font-bold text-success tabular-nums">
+                                  ✓ {claimsGrounded}/{claimsTotal}{" "}
+                                  {en ? "grounded" : "có bằng chứng"}
+                                </span>
+                              ) : null}
+                            </summary>
+                            {steps.length > 0 ? (
+                              <ol className="mt-2 flex flex-col gap-1 border-t border-hairline pt-2 text-[11px]">
+                                {steps.map((step, sIdx) => {
+                                  const dur = Math.max(0, step.end_ms - step.start_ms);
+                                  const dotColor =
+                                    step.status === "ok" || step.status === "pass"
+                                      ? "bg-success"
+                                      : step.status === "error" || step.status === "fail"
+                                        ? "bg-danger"
+                                        : "bg-warning";
+                                  return (
+                                    <li
+                                      key={`${step.name}_${sIdx}`}
+                                      className="flex items-center justify-between gap-2 text-body"
+                                    >
+                                      <span className="flex items-center gap-1.5">
+                                        <span
+                                          className={`inline-block h-1.5 w-1.5 rounded-full ${dotColor}`}
+                                        />
+                                        <span className="font-medium text-ink">
+                                          {step.name}
+                                        </span>
+                                        <span className="text-[10px] text-muted">
+                                          ({step.status})
+                                        </span>
+                                      </span>
+                                      <span className="text-[10px] text-muted tabular-nums">
+                                        {dur}ms
+                                      </span>
+                                    </li>
+                                  );
+                                })}
+                              </ol>
+                            ) : null}
+                          </details>
+                        ) : null}
+
                         {/* Actions footer: nghe đọc, sao chép, giờ gửi */}
                         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2">
                           <div className="flex items-center gap-1.5">
@@ -1079,8 +1157,8 @@ function ChatContent({ persona }: { persona: Persona }) {
                     )}
                   </div>
                 </div>
-              ),
-            )}
+              );
+            })}
 
             {sending ? <TypingBubble question={lastUserQuestion} /> : null}
             <div ref={bottomRef} />
