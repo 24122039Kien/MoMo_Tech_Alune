@@ -2,6 +2,7 @@
 
 # ruff: noqa: F811  (the imported `client` fixture)
 
+import re
 from datetime import datetime
 
 import pytest
@@ -84,3 +85,28 @@ def test_a_new_record_shows_in_the_answer_and_its_proof(client) -> None:
 def test_other_questions_go_to_the_agent_graph(client, question: str) -> None:
     chat = ask(client, login(client), question)
     assert chat["meta"]["tools_called"] != ["spending"]
+
+
+# ----- English mode: English questions, English answers, every number still grounded ----- #
+VI_LETTERS = re.compile(r"[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹ]")
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What did I spend the most on this month?",
+        "How much can I still spend this week?",
+        "What bills are due soon?",
+        "How much did I earn this month?",
+        "What is my wallet balance?",
+        "How can I save 5 million in 3 months?",
+        "Tuần này mình còn được tiêu bao nhiêu?",  # a Vietnamese question, English app
+    ],
+)
+def test_english_mode_answers_in_english(client, question: str) -> None:
+    headers = login(client, "p_an")
+    res = client.post("/api/chat", headers=headers, json={"message": question, "language": "en"})
+    chat = res.json()
+    assert chat["meta"]["tools_called"] == ["spending"], text_of(chat)
+    assert chat["meta"]["claims_grounded"] == chat["meta"]["claims_total"], text_of(chat)
+    assert not VI_LETTERS.search(text_of(chat).lower()), text_of(chat)

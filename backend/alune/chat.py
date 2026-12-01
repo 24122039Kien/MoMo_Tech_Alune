@@ -160,11 +160,11 @@ def _keep_evidence(db: Session, ctx: SessionContext, evidence: list[Evidence]) -
 
 
 def answer_spending(
-    db: Session, ctx: SessionContext, conversation_id: str, message: str
+    db: Session, ctx: SessionContext, conversation_id: str, message: str, language: str = "vi"
 ) -> ChatResponse | None:
     """Questions about the user's own money, answered by code (alune/spending.py)."""
     started = time.monotonic()
-    found = spending.answer(load_view(db, ctx), message, clock.now().date())
+    found = spending.answer(load_view(db, ctx), message, clock.now().date(), language)
     if found is None:
         return None
     evidence = {e.evidence_id: e for e in found.evidence}

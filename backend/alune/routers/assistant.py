@@ -63,12 +63,8 @@ async def chat(
         chat_service.prepare, db, ctx, body.conversation_id, body.message
     )
     history = await run_in_threadpool(chat_service.load_history, db, conversation_id)
-    own_money = (
-        None
-        if body.language == "en"
-        else await run_in_threadpool(
-            chat_service.answer_spending, db, ctx, conversation_id, message
-        )
+    own_money = await run_in_threadpool(
+        chat_service.answer_spending, db, ctx, conversation_id, message, body.language
     )
     if own_money is not None:
         await run_in_threadpool(
