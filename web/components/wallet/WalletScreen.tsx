@@ -616,197 +616,203 @@ export function WalletScreen() {
         ) : null}
 
         {wallet.status === "ready" && stats && (
-          <>
-            {widgets.totalAssets ? (
-              <TotalAssetsCard
-                balance={wallet.data.balance}
-                piggyTotal={piggyTotal}
-                momPct={stats.momPct}
-                hidden={hideBalance}
-                primaryView={appSettings.display.primaryBalanceView}
-                en={en}
-                onToggleHidden={() => setHideBalanceOverride(!hideBalance)}
-              />
-            ) : null}
+          // Desktop: 2 cột (số dư + thao tác | thống kê + hóa đơn). Điện thoại: `contents`
+          // nên các thẻ vẫn xếp một cột theo đúng thứ tự cũ.
+          <div className="contents lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
+            <div className="contents lg:flex lg:flex-col lg:gap-3">
+              {widgets.totalAssets ? (
+                <TotalAssetsCard
+                  balance={wallet.data.balance}
+                  piggyTotal={piggyTotal}
+                  momPct={stats.momPct}
+                  hidden={hideBalance}
+                  primaryView={appSettings.display.primaryBalanceView}
+                  en={en}
+                  onToggleHidden={() => setHideBalanceOverride(!hideBalance)}
+                />
+              ) : null}
 
-            {/* Cảnh báo khi số dư ví khả dụng hết hoặc xuống thấp (< 200.000đ) */}
-            {wallet.data.balance <= 0 ? (
-              <div
-                role="alert"
-                className="rounded-[16px] border border-danger/40 bg-[#fff0f2] px-4 py-3 text-[12px] text-danger"
-              >
-                <p className="font-bold">
-                  {t("🚨 Số dư ví khả dụng đã hết (0đ)", "🚨 Your wallet balance is empty (0đ)")}
-                </p>
-                <p className="mt-0.5 text-ink">
-                  {readyPiggyTotal > 0
-                    ? t(`Bạn có heo đất đã đủ mục tiêu (${formatVND(readyPiggyTotal)}). Có thể đập heo để chuyển tiền về ví, hoặc ghi khoản thu mới.`, `You have piggy banks that reached their goal (${formatVND(readyPiggyTotal)}). Break one to move the money to your wallet, or record new income.`)
-                    : t("Hãy ghi nhận khoản thu mới hoặc tạm hoãn các khoản chi chưa cấp thiết.", "Record new income or put off non-urgent spending.")}
-                </p>
-                <div className="mt-2 flex flex-wrap gap-2">
+              {/* Cảnh báo khi số dư ví khả dụng hết hoặc xuống thấp (< 200.000đ) */}
+              {wallet.data.balance <= 0 ? (
+                <div
+                  role="alert"
+                  className="rounded-[16px] border border-danger/40 bg-[#fff0f2] px-4 py-3 text-[12px] text-danger"
+                >
+                  <p className="font-bold">
+                    {t("🚨 Số dư ví khả dụng đã hết (0đ)", "🚨 Your wallet balance is empty (0đ)")}
+                  </p>
+                  <p className="mt-0.5 text-ink">
+                    {readyPiggyTotal > 0
+                      ? t(`Bạn có heo đất đã đủ mục tiêu (${formatVND(readyPiggyTotal)}). Có thể đập heo để chuyển tiền về ví, hoặc ghi khoản thu mới.`, `You have piggy banks that reached their goal (${formatVND(readyPiggyTotal)}). Break one to move the money to your wallet, or record new income.`)
+                      : t("Hãy ghi nhận khoản thu mới hoặc tạm hoãn các khoản chi chưa cấp thiết.", "Record new income or put off non-urgent spending.")}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {readyPiggyTotal > 0 ? (
+                      <Link
+                        href="/goal"
+                        className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
+                      >
+                        {t("🐷 Đập heo đã đủ mục tiêu", "🐷 Break a full piggy bank")}
+                      </Link>
+                    ) : null}
+                    <Link
+                      href="/transactions"
+                      className="rounded-full border border-hairline-strong bg-white px-3 py-1 text-[11px] font-semibold text-ink"
+                    >
+                      {t("+ Ghi khoản thu", "+ Record income")}
+                    </Link>
+                  </div>
+                </div>
+              ) : wallet.data.balance < 200_000 ? (
+                <div
+                  role="status"
+                  className="rounded-[16px] border border-warning/40 bg-warning-soft/80 px-4 py-3 text-[12px] text-warning"
+                >
+                  <p className="font-bold">
+                    {t("⚠️ Số dư ví khả dụng đang thấp", "⚠️ Your wallet balance is low")} ({formatVND(wallet.data.balance)})
+                  </p>
+                  <p className="mt-0.5 text-ink">
+                    {t("Ưu tiên các hóa đơn sắp đến hạn và tạm hoãn khoản chi chưa cấp thiết.", "Put upcoming bills first and postpone non-urgent spending.")}
+                  </p>
                   {readyPiggyTotal > 0 ? (
                     <Link
                       href="/goal"
-                      className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
+                      className="mt-1.5 inline-block text-[11px] font-bold text-rose-deep underline"
                     >
-                      {t("🐷 Đập heo đã đủ mục tiêu", "🐷 Break a full piggy bank")}
+                      {t("Có heo đất đã đủ mục tiêu, mở để đập heo ›", "A piggy bank reached its goal — open it to break ›")}
                     </Link>
                   ) : null}
-                  <Link
-                    href="/transactions"
-                    className="rounded-full border border-hairline-strong bg-white px-3 py-1 text-[11px] font-semibold text-ink"
-                  >
-                    {t("+ Ghi khoản thu", "+ Record income")}
-                  </Link>
                 </div>
-              </div>
-            ) : wallet.data.balance < 200_000 ? (
-              <div
-                role="status"
-                className="rounded-[16px] border border-warning/40 bg-warning-soft/80 px-4 py-3 text-[12px] text-warning"
-              >
-                <p className="font-bold">
-                  {t("⚠️ Số dư ví khả dụng đang thấp", "⚠️ Your wallet balance is low")} ({formatVND(wallet.data.balance)})
-                </p>
-                <p className="mt-0.5 text-ink">
-                  {t("Ưu tiên các hóa đơn sắp đến hạn và tạm hoãn khoản chi chưa cấp thiết.", "Put upcoming bills first and postpone non-urgent spending.")}
-                </p>
-                {readyPiggyTotal > 0 ? (
-                  <Link
-                    href="/goal"
-                    className="mt-1.5 inline-block text-[11px] font-bold text-rose-deep underline"
-                  >
-                    {t("Có heo đất đã đủ mục tiêu, mở để đập heo ›", "A piggy bank reached its goal — open it to break ›")}
-                  </Link>
-                ) : null}
-              </div>
-            ) : null}
+              ) : null}
 
-            {/* Thanh thao tác nhanh nổi bật bên ngoài */}
-            <div className="grid grid-cols-2 gap-2">
-              <Link
-                href="/transfer"
-                className="flex items-center justify-center gap-1.5 rounded-[16px] bg-rose px-3 py-3 text-[13px] font-bold text-white shadow-sm transition-transform active:scale-[0.98]"
-              >
-                <span aria-hidden>💸</span>
-                <span>{en ? "Transfer" : "Chuyển tiền"}</span>
-              </Link>
-              <Link
-                href="/subscriptions"
-                className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-3 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
-              >
-                <span aria-hidden>🔄</span>
-                <span>{en ? "Subscriptions" : "Đăng ký định kỳ"}</span>
-              </Link>
-              <Link
-                href="/goal"
-                className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-2.5 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
-              >
-                <span aria-hidden>🐷</span>
-                <span>{en ? "Piggy Bank" : "Heo đất"}</span>
-              </Link>
-              <Link
-                href="/plan?tab=scam"
-                className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-2.5 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
-              >
-                <span aria-hidden>🛡️</span>
-                <span>{en ? "Scam Guard" : "Quét lừa đảo"}</span>
-              </Link>
+              {/* Thanh thao tác nhanh nổi bật bên ngoài */}
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/transfer"
+                  className="flex items-center justify-center gap-1.5 rounded-[16px] bg-rose px-3 py-3 text-[13px] font-bold text-white shadow-sm transition-transform active:scale-[0.98]"
+                >
+                  <span aria-hidden>💸</span>
+                  <span>{en ? "Transfer" : "Chuyển tiền"}</span>
+                </Link>
+                <Link
+                  href="/subscriptions"
+                  className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-3 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
+                >
+                  <span aria-hidden>🔄</span>
+                  <span>{en ? "Subscriptions" : "Đăng ký định kỳ"}</span>
+                </Link>
+                <Link
+                  href="/goal"
+                  className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-2.5 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
+                >
+                  <span aria-hidden>🐷</span>
+                  <span>{en ? "Piggy Bank" : "Heo đất"}</span>
+                </Link>
+                <Link
+                  href="/plan?tab=scam"
+                  className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-2.5 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
+                >
+                  <span aria-hidden>🛡️</span>
+                  <span>{en ? "Scam Guard" : "Quét lừa đảo"}</span>
+                </Link>
             </div>
 
-            {widgets.dailySpend && wallet.data.safe_to_spend ? (
-              <DailySpendCard
-                key={persona.user_id}
-                userId={persona.user_id}
-                safe={wallet.data.safe_to_spend}
-                piggybanks={wallet.data.piggybanks}
-                hidden={hideBalance}
-              />
-            ) : null}
-
-            {widgets.summaryCards ? (
-              <>
-                <SummaryCards
-                  income={stats.income}
-                  expense={stats.expense}
-                  txs={txs.status === "ready" ? txs.data : []}
+              {widgets.dailySpend && wallet.data.safe_to_spend ? (
+                <DailySpendCard
+                  key={persona.user_id}
+                  userId={persona.user_id}
+                  safe={wallet.data.safe_to_spend}
+                  piggybanks={wallet.data.piggybanks}
                   hidden={hideBalance}
-                  en={en}
                 />
-                <SpendingProgress
-                  spent={stats.expense}
-                  budget={
-                    appSettings.budget.monthlyDefault > 0
-                      ? appSettings.budget.monthlyDefault
-                      : stats.budget
-                  }
-                  thresholds={appSettings.budget.alertThresholds}
-                  en={en}
-                />
-              </>
-            ) : null}
+              ) : null}
+            </div>
 
-            {/* Hóa đơn sắp đến hạn */}
-            {widgets.upcomingBills && wallet.data.upcoming_bills.length > 0 ? (
-              <section className="rounded-[16px] border border-hairline bg-white px-4 py-4 shadow-sm">
-                <p className="mb-2.5 text-[14px] font-bold text-ink">
-                  🧾 {en ? "Upcoming bills" : "Hóa đơn sắp đến hạn"} ({wallet.data.upcoming_bills.length})
-                </p>
-                <ul className="flex flex-col gap-2">
-                  {wallet.data.upcoming_bills.map((bill) => {
-                    const daysLeft = dayDiff(SIM_TODAY, bill.due_date);
-                    return (
-                      <li
-                        key={bill.bill_id}
-                        className="flex items-center justify-between gap-2 rounded-[12px] bg-canvas px-3 py-2.5 text-[12px]"
-                      >
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold text-ink">
-                            {serverText(bill.biller)}
-                          </p>
-                          <p className="text-[11px] text-muted">
-                            {en ? "Due" : "Hạn"} {formatDayMonth(bill.due_date)}
-                            {daysLeft >= 0
-                              ? en
-                                ? ` (${daysLeft}d left)`
-                                : ` (còn ${daysLeft} ngày)`
-                              : en
-                                ? " (overdue)"
-                                : " (quá hạn)"}
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <span className="font-bold text-ink tabular-nums">
-                            {formatVND(bill.amount)}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setPendingBill(bill)}
-                            className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
-                          >
-                            {en ? "Pay now" : "Trả ngay"}
-                          </button>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ) : null}
+            <div className="contents lg:flex lg:flex-col lg:gap-3">
+              {widgets.summaryCards ? (
+                <>
+                  <SummaryCards
+                    income={stats.income}
+                    expense={stats.expense}
+                    txs={txs.status === "ready" ? txs.data : []}
+                    hidden={hideBalance}
+                    en={en}
+                  />
+                  <SpendingProgress
+                    spent={stats.expense}
+                    budget={
+                      appSettings.budget.monthlyDefault > 0
+                        ? appSettings.budget.monthlyDefault
+                        : stats.budget
+                    }
+                    thresholds={appSettings.budget.alertThresholds}
+                    en={en}
+                  />
+                </>
+              ) : null}
 
-            <AIBubble
-              name={persona.display_name}
-              ai={appSettings.ai}
-              income={stats.income}
-              spent={stats.expense}
-              budget={
-                appSettings.budget.monthlyDefault > 0
-                  ? appSettings.budget.monthlyDefault
-                  : stats.budget
-              }
-              en={en}
-            />
-          </>
+              {/* Hóa đơn sắp đến hạn */}
+              {widgets.upcomingBills && wallet.data.upcoming_bills.length > 0 ? (
+                <section className="rounded-[16px] border border-hairline bg-white px-4 py-4 shadow-sm">
+                  <p className="mb-2.5 text-[14px] font-bold text-ink">
+                    🧾 {en ? "Upcoming bills" : "Hóa đơn sắp đến hạn"} ({wallet.data.upcoming_bills.length})
+                  </p>
+                  <ul className="flex flex-col gap-2">
+                    {wallet.data.upcoming_bills.map((bill) => {
+                      const daysLeft = dayDiff(SIM_TODAY, bill.due_date);
+                      return (
+                        <li
+                          key={bill.bill_id}
+                          className="flex items-center justify-between gap-2 rounded-[12px] bg-canvas px-3 py-2.5 text-[12px]"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-ink">
+                              {serverText(bill.biller)}
+                            </p>
+                            <p className="text-[11px] text-muted">
+                              {en ? "Due" : "Hạn"} {formatDayMonth(bill.due_date)}
+                              {daysLeft >= 0
+                                ? en
+                                  ? ` (${daysLeft}d left)`
+                                  : ` (còn ${daysLeft} ngày)`
+                                : en
+                                  ? " (overdue)"
+                                  : " (quá hạn)"}
+                            </p>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span className="font-bold text-ink tabular-nums">
+                              {formatVND(bill.amount)}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setPendingBill(bill)}
+                              className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
+                            >
+                              {en ? "Pay now" : "Trả ngay"}
+                            </button>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ) : null}
+
+              <AIBubble
+                name={persona.display_name}
+                ai={appSettings.ai}
+                income={stats.income}
+                spent={stats.expense}
+                budget={
+                  appSettings.budget.monthlyDefault > 0
+                    ? appSettings.budget.monthlyDefault
+                    : stats.budget
+                }
+                en={en}
+              />
+            </div>
+          </div>
         )}
 
         {/* Recent transactions */}
