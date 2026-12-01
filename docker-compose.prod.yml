@@ -1,0 +1,77 @@
+# Production stack cho Oracle Cloud VM (hoặc bất kỳ VPS Ubuntu/Debian nào có Docker)
+# Chạy 1 lệnh:
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Chuẩn bị trước:
+#   1. Copy backend/.env.example -> backend/.env và điền GEMINI_API_KEY_1 / ADMIN_KEY
+#   2. Đặt APP_DOMAIN trong file .env ở thư mục gốc (mặc định :80 nếu chưa có tên miền)
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-alune}
+      POSTGRES_USER: ${POSTGRES_USER:-alune}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-alune_change_me_strong}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-alune} -d ${POSTGRES_DB:-alune}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      APP_ENV: prod
+      ML_IMPL: real
+      DB_AUTO_MIGRATE: "1"
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-alune}:${POSTGRES_PASSWORD:-alune_change_me_strong}@postgres:5432/${POSTGRES_DB:-alune}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost}
+      FORWARDED_ALLOW_IPS: "*"
+      TTS_ENGINE: browser
+      WORKERS: ${WORKERS:-2}
+      MAX_CONCURRENT_CHATS: ${MAX_CONCURRENT_CHATS:-5}
+      KEEPALIVE_ENABLED: "0"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+      args:
+        # Dùng chung domain qua Caddy (/api/* -> api:8000), để rỗng hoặc điền https://your-domain
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
+    restart: unless-stopped
+    depends_on:
+      - api
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+      - web
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:
