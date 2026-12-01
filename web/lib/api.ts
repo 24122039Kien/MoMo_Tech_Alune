@@ -1,3 +1,5 @@
+import { currentLanguage, t } from "./i18n";
+import { errorText } from "./serverText";
 import type { components } from "./types.gen";
 
 // Type lấy từ types.gen.ts (sinh tự động từ OpenAPI của backend: `npm run gen:types`).
@@ -45,12 +47,14 @@ async function errorFrom(res: Response, fallback: string): Promise<ApiError> {
       message?: string;
       error?: { code?: string; message_vi?: string; request_id?: string };
     };
-    const msg = data.error?.message_vi ?? data.message ?? data.detail ?? fallback;
+    const code = data.error?.code;
+    const msg = errorText(code, data.error?.message_vi ?? data.message ?? data.detail ?? fallback);
     const reqId = data.error?.request_id ?? headerReqId;
-    return new ApiError(reqId ? `${msg} (mã #${reqId})` : msg, res.status, data.error?.code);
+    const ref = t("mã", "ref");
+    return new ApiError(reqId ? `${msg} (${ref} #${reqId})` : msg, res.status, code);
   } catch {
     return new ApiError(
-      headerReqId ? `${fallback} (mã #${headerReqId})` : fallback,
+      headerReqId ? `${fallback} (${t("mã", "ref")} #${headerReqId})` : fallback,
       res.status,
     );
   }
@@ -130,7 +134,7 @@ async function sessionToken(userId: string): Promise<string> {
         body: JSON.stringify({ persona_id: await personaIdFor(userId) }),
       });
       if (!res.ok) {
-        throw new Error(await extractErrorMessage(res, `Không mở được phiên (${res.status})`));
+        throw new Error(await extractErrorMessage(res, t(`Không mở được phiên (${res.status})`, `Could not start a session (${res.status})`)));
       }
       const data = (await res.json()) as { token: string; expires_at: string };
       storeToken(userId, data.token, data.expires_at);
@@ -166,7 +170,7 @@ async function authorizedFetch(path: string, init: RequestInit, userId?: string)
 export async function apiGet<T>(path: string, init?: RequestInit, userId?: string): Promise<T> {
   const res = await authorizedFetch(path, init ?? {}, userId);
   if (!res.ok) {
-    throw await errorFrom(res, `GET ${path} thất bại (${res.status})`);
+    throw await errorFrom(res, t(`GET ${path} thất bại (${res.status})`, `GET ${path} failed (${res.status})`));
   }
   return (await res.json()) as T;
 }
@@ -188,7 +192,7 @@ export async function apiPost<T>(
     userId,
   );
   if (!res.ok) {
-    throw await errorFrom(res, `POST ${path} thất bại (${res.status})`);
+    throw await errorFrom(res, t(`POST ${path} thất bại (${res.status})`, `POST ${path} failed (${res.status})`));
   }
   return (await res.json()) as T;
 }
@@ -200,7 +204,7 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
     signal,
   });
   if (!res.ok) {
-    throw new Error(await extractErrorMessage(res, `GET /api/health thất bại (${res.status})`));
+    throw new Error(await extractErrorMessage(res, t(`GET /api/health thất bại (${res.status})`, `GET /api/health failed (${res.status})`)));
   }
   return (await res.json()) as HealthResponse;
 }
@@ -255,6 +259,13 @@ export interface PlanOption {
   evidence_ids?: string[];
 }
 
+export interface ChatStep {
+  name: string;
+  status: string;
+  start_ms: number;
+  end_ms: number;
+}
+
 export interface ChatMeta {
   claims_total: number;
   claims_grounded: number;
@@ -262,6 +273,9 @@ export interface ChatMeta {
   fallback: boolean;
   tools_called: string[];
   latency_ms: number;
+  exit?: "answered" | "revised" | "partial" | "clarify" | "template" | "handoff";
+  revisions?: number;
+  steps?: ChatStep[];
 }
 
 export interface ChatResponse {
@@ -366,7 +380,11 @@ export function sendChat(
 ): Promise<ChatResponse> {
   return apiPost<ChatResponse>(
     "/api/chat",
-    { message, conversation_id: conversationId ?? null },
+    {
+      message,
+      conversation_id: conversationId ?? null,
+      language: currentLanguage(),
+    },
     userId,
   );
 }
@@ -553,7 +571,7 @@ async function apiSend(method: "PUT" | "DELETE", path: string, userId: string, b
     userId,
   );
   if (!res.ok) {
-    throw await errorFrom(res, `${method} ${path} thất bại (${res.status})`);
+    throw await errorFrom(res, t(`${method} ${path} thất bại (${res.status})`, `${method} ${path} failed (${res.status})`));
   }
 }
 
@@ -595,7 +613,7 @@ export async function fetchSpeech(userId: string, text: string, signal?: AbortSi
     userId,
   );
   if (!res.ok) {
-    throw await errorFrom(res, `POST /api/voice/speech thất bại (${res.status})`);
+    throw await errorFrom(res, t(`POST /api/voice/speech thất bại (${res.status})`, `POST /api/voice/speech failed (${res.status})`));
   }
   return res.blob();
 }

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { PinPad } from "@/components/PinPad";
+import { SettingsAccordion } from "@/components/profile/SettingsAccordion";
 import { resetOverlay } from "@/lib/actions";
 import { getPinStatus, resetSession, setPin } from "@/lib/api";
 import {
@@ -20,9 +21,16 @@ import {
   type UserProfile,
 } from "@/lib/profile";
 import { setPersonaId, usePersona } from "@/lib/session";
+import {
+  loadAppSettings,
+  saveAppSettings,
+  type AppSettings,
+} from "@/lib/settings";
 import type { Persona } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 
+import { t } from "@/lib/i18n";
+import { serverText } from "@/lib/serverText";
 export default function ProfilePage() {
   const session = usePersona();
   const router = useRouter();
@@ -36,7 +44,7 @@ export default function ProfilePage() {
   if (session.status !== "ready") {
     return (
       <div className="flex flex-1 items-center justify-center bg-canvas text-sm text-muted">
-        Đang tải...
+        {t("Đang tải...", "Loading...")}
       </div>
     );
   }
@@ -47,11 +55,24 @@ export default function ProfilePage() {
 function ProfileContent({ persona }: { persona: Persona }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
+  const [showProfileDetails, setShowProfileDetails] = useState(false);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [confirmKind, setConfirmKind] = useState<"save" | "reset" | null>(null);
   const [profile, setProfile] = useState<UserProfile>(() =>
     getUserProfile(persona.persona_id),
   );
+  const [settings, setSettings] = useState<AppSettings>(() =>
+    loadAppSettings(persona.user_id),
+  );
+
+  function handleSettingsChange(next: AppSettings, toast?: string) {
+    setSettings(next);
+    saveAppSettings(persona.user_id, next);
+    if (toast) {
+      setSavedNotice(toast);
+      setTimeout(() => setSavedNotice(null), 2500);
+    }
+  }
   // Mã PIN giao dịch trên server (/api/session/pin)
   const [pinTick, setPinTick] = useState(0);
   const pinStatus = useResource(`${persona.user_id}:pin:${pinTick}`, () =>
@@ -79,7 +100,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
       await setPin(persona.user_id, pin);
       setPinTick((t) => t + 1);
       setShowPinPad(false);
-      setSavedNotice("Đã đặt mã PIN giao dịch thành công trên máy chủ.");
+      setSavedNotice(t("Đã đặt mã PIN giao dịch thành công trên máy chủ.", "Your transaction PIN was set on the server."));
       setTimeout(() => setSavedNotice(null), 3500);
     } catch (err) {
       setPinErr(err instanceof Error ? err.message : "Không đặt được mã PIN.");
@@ -91,7 +112,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
   async function handleChangePin() {
     setPinErr(null);
     if (newPin !== confirmNewPin) {
-      setPinErr("Mã PIN mới nhập lại không khớp.");
+      setPinErr(t("Mã PIN mới nhập lại không khớp.", "The new PINs do not match."));
       return;
     }
     setPinBusy(true);
@@ -102,7 +123,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
       setConfirmNewPin("");
       setShowChangePinForm(false);
       setPinTick((t) => t + 1);
-      setSavedNotice("Đã đổi mã PIN giao dịch thành công trên máy chủ.");
+      setSavedNotice(t("Đã đổi mã PIN giao dịch thành công trên máy chủ.", "Your transaction PIN was changed on the server."));
       setTimeout(() => setSavedNotice(null), 3500);
     } catch (err) {
       setPinErr(err instanceof Error ? err.message : "Không đổi được mã PIN.");
@@ -135,13 +156,13 @@ function ProfileContent({ persona }: { persona: Persona }) {
         onboarded: true,
       });
       setEditing(false);
-      setSavedNotice("Đã lưu thay đổi thông tin cá nhân.");
+      setSavedNotice(t("Đã lưu thay đổi thông tin cá nhân.", "Your profile changes were saved."));
     } else if (confirmKind === "reset") {
       resetOverlay(persona.user_id);
       resetSession(persona.user_id)
         .then(() => setPinTick((t) => t + 1))
         .catch(() => undefined);
-      setSavedNotice("Đã đặt lại toàn bộ dữ liệu mô phỏng về trạng thái ban đầu.");
+      setSavedNotice(t("Đã đặt lại toàn bộ dữ liệu mô phỏng về trạng thái ban đầu.", "All simulated data was reset to the original state."));
     }
     setConfirmKind(null);
     setTimeout(() => setSavedNotice(null), 3000);
@@ -155,7 +176,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
   const displayOcc =
     profile.occupation === "Khác" && profile.occupationCustom.trim()
       ? profile.occupationCustom.trim()
-      : profile.occupation || "Chưa cập nhật";
+      : serverText(profile.occupation) || t("Chưa cập nhật", "Not set");
 
   return (
     <div className="flex-1 overflow-y-auto bg-canvas px-4 pb-8 pt-6">
@@ -166,25 +187,16 @@ function ProfileContent({ persona }: { persona: Persona }) {
             href="/wallet"
             className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3 text-[13px] font-medium text-ink"
           >
-            ← Ví
+            {settings.general.language === "en" ? "← Wallet" : "← Ví"}
           </Link>
           <h1 className="font-display text-[20px] font-bold text-ink">
-            Tài khoản cá nhân
+            {settings.general.language === "en"
+              ? "Account & Settings"
+              : "Tài khoản & Cài đặt"}
           </h1>
         </div>
 
-        {!editing ? (
-          <button
-            type="button"
-            onClick={() => {
-              setSavedNotice(null);
-              setEditing(true);
-            }}
-            className="inline-flex h-9 items-center rounded-full bg-rose px-4 text-[13px] font-semibold text-white"
-          >
-            Chỉnh sửa
-          </button>
-        ) : (
+        {editing ? (
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -194,17 +206,17 @@ function ProfileContent({ persona }: { persona: Persona }) {
               }}
               className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3 text-[13px] font-medium text-muted"
             >
-              Hủy
+              {t("Hủy", "Cancel")}
             </button>
             <button
               type="button"
               onClick={handleSave}
               className="inline-flex h-9 items-center rounded-full bg-rose px-4 text-[13px] font-semibold text-white"
             >
-              Lưu
+              {t("Lưu", "Save")}
             </button>
           </div>
-        )}
+        ) : null}
       </div>
 
       {savedNotice ? (
@@ -214,25 +226,74 @@ function ProfileContent({ persona }: { persona: Persona }) {
       ) : null}
 
       <div className="flex flex-col gap-3">
+        {/* Thẻ hồ sơ tóm tắt */}
+        <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blush-100 font-display text-[20px] font-bold text-rose-deep">
+                {persona.avatar}
+              </span>
+              <div className="min-w-0">
+                <p className="truncate font-display text-[17px] font-bold text-ink">
+                  {profile.nickname || persona.display_name}
+                </p>
+                <p className="truncate text-[12px] text-muted">
+                  {displayOcc} · {settings.general.currency}
+                </p>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setShowProfileDetails((v) => !v)}
+                className="rounded-full border border-hairline bg-canvas px-3 py-1.5 text-[11.5px] font-semibold text-ink"
+              >
+                {settings.general.language === "en"
+                  ? showProfileDetails
+                    ? "Hide"
+                    : "Profile"
+                  : showProfileDetails
+                    ? "Ẩn hồ sơ"
+                    : "Hồ sơ"}
+              </button>
+              {!editing ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSavedNotice(null);
+                    setShowProfileDetails(true);
+                    setEditing(true);
+                  }}
+                  className="rounded-full bg-rose px-3 py-1.5 text-[11.5px] font-semibold text-white"
+                >
+                  {settings.general.language === "en" ? "Edit" : "Sửa"}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </section>
+
+        {showProfileDetails || editing ? (
+          <>
         {/* 1. Thông tin cơ bản */}
         <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
           <h2 className="mb-3 text-[15px] font-bold text-ink">
-            1. Thông tin cơ bản
+            {t("1. Thông tin cơ bản", "1. Basic info")}
           </h2>
 
           {!editing ? (
             <dl className="grid grid-cols-2 gap-y-2.5 text-[13px]">
-              <dt className="text-muted">Biệt danh</dt>
+              <dt className="text-muted">{t("Biệt danh", "Nickname")}</dt>
               <dd className="text-right font-semibold text-ink">
                 {profile.nickname || persona.display_name}
               </dd>
-              <dt className="text-muted">Độ tuổi</dt>
+              <dt className="text-muted">{t("Độ tuổi", "Age")}</dt>
               <dd className="text-right font-medium text-ink">
-                {profile.age || "Chưa nhập"}
+                {profile.age || t("Chưa nhập", "Not set")}
               </dd>
-              <dt className="text-muted">Nghề nghiệp</dt>
+              <dt className="text-muted">{t("Nghề nghiệp", "Occupation")}</dt>
               <dd className="text-right font-medium text-ink">{displayOcc}</dd>
-              <dt className="text-muted">Đơn vị tiền tệ</dt>
+              <dt className="text-muted">{t("Đơn vị tiền tệ", "Currency")}</dt>
               <dd className="text-right font-semibold text-rose-deep">
                 {profile.currency || "VND"}
               </dd>
@@ -241,7 +302,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
             <div className="flex flex-col gap-3">
               <div>
                 <label className="mb-1 block text-[12px] font-medium text-muted">
-                  Biệt danh
+                  {t("Biệt danh", "Nickname")}
                 </label>
                 <input
                   type="text"
@@ -255,7 +316,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
 
               <div>
                 <label className="mb-1 block text-[12px] font-medium text-muted">
-                  Độ tuổi (có thể để trống)
+                  {t("Độ tuổi (có thể để trống)", "Age (optional)")}
                 </label>
                 <input
                   type="number"
@@ -267,7 +328,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
 
               <div>
                 <label className="mb-1.5 block text-[12px] font-medium text-muted">
-                  Nghề nghiệp (tích chọn)
+                  {t("Nghề nghiệp (tích chọn)", "Occupation (pick one)")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {OCCUPATION_OPTIONS.map((occ) => (
@@ -281,7 +342,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
                           : "border-hairline bg-blush-50 text-ink"
                       }`}
                     >
-                      {occ}
+                      {serverText(occ)}
                     </button>
                   ))}
                 </div>
@@ -292,7 +353,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
                     onChange={(e) =>
                       setProfile({ ...profile, occupationCustom: e.target.value })
                     }
-                    placeholder="Nhập nghề nghiệp"
+                    placeholder={t("Nhập nghề nghiệp", "Your occupation")}
                     className="mt-2 h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
                   />
                 ) : null}
@@ -300,7 +361,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
 
               <div>
                 <label className="mb-1.5 block text-[12px] font-medium text-muted">
-                  Đơn vị tiền tệ (tích chọn)
+                  {t("Đơn vị tiền tệ (tích chọn)", "Currency (pick one)")}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {CURRENCY_OPTIONS.map((cur) => (
@@ -325,26 +386,26 @@ function ProfileContent({ persona }: { persona: Persona }) {
 
         {/* 2. Thu nhập */}
         <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
-          <h2 className="mb-3 text-[15px] font-bold text-ink">2. Thu nhập</h2>
+          <h2 className="mb-3 text-[15px] font-bold text-ink">{t("2. Thu nhập", "2. Income")}</h2>
 
           {!editing ? (
             <div className="flex flex-col gap-2 text-[13px]">
               <div className="flex justify-between">
-                <span className="text-muted">Thu nhập TB/tháng</span>
+                <span className="text-muted">{t("Thu nhập TB/tháng", "Avg. monthly income")}</span>
                 <span className="font-semibold text-ink">
                   {profile.monthlyIncome
                     ? `${Number(profile.monthlyIncome).toLocaleString("vi-VN")} ${profile.currency}`
-                    : "Chưa nhập"}
+                    : t("Chưa nhập", "Not set")}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">Chu kỳ nhận tiền</span>
+                <span className="text-muted">{t("Chu kỳ nhận tiền", "Pay cycle")}</span>
                 <span className="font-medium text-ink">
-                  {profile.incomeCycle || "Chưa chọn"}
+                  {serverText(profile.incomeCycle) || t("Chưa chọn", "Not selected")}
                 </span>
               </div>
               <div>
-                <span className="mb-1.5 block text-muted">Nguồn thu nhập:</span>
+                <span className="mb-1.5 block text-muted">{t("Nguồn thu nhập:", "Income sources:")}</span>
                 <div className="flex flex-wrap gap-1.5">
                   {profile.incomeSources.length > 0 ? (
                     profile.incomeSources.map((s) => (
@@ -352,11 +413,11 @@ function ProfileContent({ persona }: { persona: Persona }) {
                         key={s}
                         className="rounded-full bg-blush-50 px-3 py-1 text-[12px] font-medium text-rose-deep"
                       >
-                        {s}
+                        {serverText(s)}
                       </span>
                     ))
                   ) : (
-                    <span className="text-muted">Chưa chọn</span>
+                    <span className="text-muted">{t("Chưa chọn", "Not selected")}</span>
                   )}
                 </div>
               </div>
@@ -365,7 +426,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
             <div className="flex flex-col gap-3">
               <div>
                 <label className="mb-1 block text-[12px] font-medium text-muted">
-                  Thu nhập trung bình mỗi tháng ({profile.currency})
+                  {t("Thu nhập trung bình mỗi tháng", "Average monthly income")} ({profile.currency})
                 </label>
                 <input
                   type="number"
@@ -379,7 +440,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
 
               <div>
                 <label className="mb-1.5 block text-[12px] font-medium text-muted">
-                  Nguồn thu nhập (tích chọn nhiều)
+                  {t("Nguồn thu nhập (tích chọn nhiều)", "Income sources (pick any)")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {INCOME_SOURCE_OPTIONS.map((src) => {
@@ -396,7 +457,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
                         }`}
                       >
                         {active ? "✓ " : ""}
-                        {src}
+                        {serverText(src)}
                       </button>
                     );
                   })}
@@ -405,7 +466,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
 
               <div>
                 <label className="mb-1.5 block text-[12px] font-medium text-muted">
-                  Chu kỳ nhận tiền (tích chọn)
+                  {t("Chu kỳ nhận tiền (tích chọn)", "Pay cycle (pick one)")}
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {INCOME_CYCLE_OPTIONS.map((cycle) => (
@@ -419,7 +480,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
                           : "border-hairline bg-blush-50 text-ink"
                       }`}
                     >
-                      {cycle}
+                      {serverText(cycle)}
                     </button>
                   ))}
                 </div>
@@ -430,7 +491,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
 
         {/* 3. Chi tiêu */}
         <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
-          <h2 className="mb-3 text-[15px] font-bold text-ink">3. Chi tiêu</h2>
+          <h2 className="mb-3 text-[15px] font-bold text-ink">{t("3. Chi tiêu", "3. Spending")}</h2>
 
           {!editing ? (
             profile.expenseCategories.length > 0 ? (
@@ -442,24 +503,24 @@ function ProfileContent({ persona }: { persona: Persona }) {
                       key={cat}
                       className="flex items-center justify-between border-b border-hairline pb-1.5 last:border-b-0 last:pb-0"
                     >
-                      <span className="font-medium text-ink">{cat}</span>
+                      <span className="font-medium text-ink">{serverText(cat)}</span>
                       <span className="text-muted">
                         {budget
                           ? `${Number(budget).toLocaleString("vi-VN")} ${profile.currency}`
-                          : "Chưa đặt ngân sách"}
+                          : t("Chưa đặt ngân sách", "No budget set")}
                       </span>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <p className="text-[13px] text-muted">Chưa chọn danh mục chi tiêu.</p>
+              <p className="text-[13px] text-muted">{t("Chưa chọn danh mục chi tiêu.", "No spending categories selected.")}</p>
             )
           ) : (
             <div className="flex flex-col gap-3">
               <div>
                 <label className="mb-1.5 block text-[12px] font-medium text-muted">
-                  Danh mục chi tiêu thường xuyên (tích chọn)
+                  {t("Danh mục chi tiêu thường xuyên (tích chọn)", "Regular spending categories (pick any)")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {EXPENSE_CATEGORY_OPTIONS.map((cat) => {
@@ -476,7 +537,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
                         }`}
                       >
                         {active ? "✓ " : ""}
-                        {cat}
+                        {serverText(cat)}
                       </button>
                     );
                   })}
@@ -486,7 +547,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
               {profile.expenseCategories.length > 0 ? (
                 <div className="flex flex-col gap-2 border-t border-hairline pt-2.5">
                   <p className="text-[12px] font-medium text-muted">
-                    Ngân sách dự kiến ({profile.currency}):
+                    {t("Ngân sách dự kiến", "Planned budget")} ({profile.currency}):
                   </p>
                   {profile.expenseCategories.map((cat) => (
                     <div key={cat} className="flex items-center justify-between gap-2">
@@ -503,7 +564,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
                             },
                           })
                         }
-                        placeholder="Nhập ngân sách"
+                        placeholder={t("Nhập ngân sách", "Budget")}
                         className="h-9 w-36 rounded-[10px] border border-hairline-strong bg-canvas px-2.5 text-right text-[12px] text-ink outline-none focus:border-rose"
                       />
                     </div>
@@ -517,7 +578,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
         {/* 4. Mục tiêu tài chính */}
         <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
           <h2 className="mb-3 text-[15px] font-bold text-ink">
-            4. Mục tiêu tài chính
+            {t("4. Mục tiêu tài chính", "4. Financial goals")}
           </h2>
 
           {!editing ? (
@@ -529,25 +590,25 @@ function ProfileContent({ persona }: { persona: Persona }) {
                       key={g}
                       className="rounded-full bg-blush-50 px-3 py-1 text-[12px] font-medium text-rose-deep"
                     >
-                      {g}
+                      {serverText(g)}
                     </span>
                   ))
                 ) : (
-                  <span className="text-muted">Chưa chọn mục tiêu</span>
+                  <span className="text-muted">{t("Chưa chọn mục tiêu", "No goals selected")}</span>
                 )}
               </div>
               <div className="mt-1 flex justify-between">
-                <span className="text-muted">Số tiền muốn tiết kiệm</span>
+                <span className="text-muted">{t("Số tiền muốn tiết kiệm", "Amount to save")}</span>
                 <span className="font-semibold text-ink">
                   {profile.goalAmount
                     ? `${Number(profile.goalAmount).toLocaleString("vi-VN")} ${profile.currency}`
-                    : "Chưa nhập"}
+                    : t("Chưa nhập", "Not set")}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted">Thời hạn đạt mục tiêu</span>
+                <span className="text-muted">{t("Thời hạn đạt mục tiêu", "Target date")}</span>
                 <span className="font-medium text-ink">
-                  {profile.goalDeadline || "Chưa đặt"}
+                  {profile.goalDeadline || t("Chưa đặt", "Not set")}
                 </span>
               </div>
             </div>
@@ -555,7 +616,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
             <div className="flex flex-col gap-3">
               <div>
                 <label className="mb-1.5 block text-[12px] font-medium text-muted">
-                  Mục tiêu (tích chọn nhiều)
+                  {t("Mục tiêu (tích chọn nhiều)", "Goals (pick any)")}
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {GOAL_OPTIONS.map((goal) => {
@@ -572,7 +633,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
                         }`}
                       >
                         {active ? "✓ " : ""}
-                        {goal}
+                        {serverText(goal)}
                       </button>
                     );
                   })}
@@ -581,7 +642,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
 
               <div>
                 <label className="mb-1 block text-[12px] font-medium text-muted">
-                  Số tiền muốn tiết kiệm ({profile.currency})
+                  {t("Số tiền muốn tiết kiệm", "Amount to save")} ({profile.currency})
                 </label>
                 <input
                   type="number"
@@ -595,7 +656,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
 
               <div>
                 <label className="mb-1 block text-[12px] font-medium text-muted">
-                  Thời hạn đạt mục tiêu
+                  {t("Thời hạn đạt mục tiêu", "Target date")}
                 </label>
                 <input
                   type="date"
@@ -609,45 +670,32 @@ function ProfileContent({ persona }: { persona: Persona }) {
             </div>
           )}
         </section>
+          </>
+        ) : null}
 
-        {/* 5. Bảo mật & Mã PIN giao dịch */}
-        <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-[15px] font-bold text-ink">
-                5. Mã PIN giao dịch
-              </h2>
-              <p className="mt-0.5 text-[12px] text-muted">
-                {pinStatus.status === "loading"
-                  ? "Đang kiểm tra trạng thái mã PIN..."
-                  : pinIsSet
-                    ? "Đã thiết lập PIN 6 số cho phiên này (dùng khi chuyển tiền, trả góp, nạp heo > 200k)."
-                    : "Chưa đặt mã PIN cho phiên này. Hãy đặt PIN 6 số để xác nhận giao dịch Mức B & C."}
-              </p>
-            </div>
-            {pinStatus.status === "ready" && !showChangePinForm ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setPinErr(null);
-                  if (pinIsSet) {
-                    setShowChangePinForm(true);
-                  } else {
-                    setShowPinPad(true);
-                  }
-                }}
-                className="shrink-0 rounded-full border border-rose bg-blush-50 px-3.5 py-1.5 text-[12px] font-semibold text-rose-deep"
-              >
-                {pinIsSet ? "Đổi mã PIN" : "Đặt mã PIN"}
-              </button>
-            ) : null}
-          </div>
-
-          {showChangePinForm ? (
+        {/* 7 nhóm cài đặt */}
+        <SettingsAccordion
+          persona={persona}
+          settings={settings}
+          onChange={handleSettingsChange}
+          pinStatusState={pinStatus.status}
+          pinIsSet={pinIsSet}
+          onOpenSetPin={() => {
+            setPinErr(null);
+            setShowPinPad(true);
+          }}
+          onOpenChangePin={() => {
+            setPinErr(null);
+            setShowChangePinForm(true);
+          }}
+          showChangePinForm={showChangePinForm}
+          onRequestResetSession={() => setConfirmKind("reset")}
+          onLogout={handleLogout}
+          pinFormSlot={
             <div className="mt-3 flex flex-col gap-2.5 border-t border-hairline pt-3">
               <div>
                 <label className="mb-1 block text-[12px] font-medium text-muted">
-                  Mã PIN hiện tại (6 chữ số)
+                  {t("Mã PIN hiện tại (6 chữ số)", "Current PIN (6 digits)")}
                 </label>
                 <input
                   type="password"
@@ -665,7 +713,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
 
               <div>
                 <label className="mb-1 block text-[12px] font-medium text-muted">
-                  Mã PIN mới (6 chữ số, tránh dãy dễ đoán như 123456)
+                  {t("Mã PIN mới (6 chữ số, tránh dãy dễ đoán như 123456)", "New PIN (6 digits, avoid easy ones like 123456)")}
                 </label>
                 <input
                   type="password"
@@ -683,7 +731,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
 
               <div>
                 <label className="mb-1 block text-[12px] font-medium text-muted">
-                  Nhập lại mã PIN mới
+                  {t("Nhập lại mã PIN mới", "Repeat the new PIN")}
                 </label>
                 <input
                   type="password"
@@ -718,7 +766,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
                   }}
                   className="h-10 rounded-full border border-hairline-strong bg-white text-[13px] font-semibold text-muted"
                 >
-                  Hủy
+                  {t("Hủy", "Cancel")}
                 </button>
                 <button
                   type="button"
@@ -735,24 +783,18 @@ function ProfileContent({ persona }: { persona: Persona }) {
                 </button>
               </div>
             </div>
-          ) : null}
-        </section>
+          }
+        />
 
-        {/* Reset & Logout */}
-        <button
-          type="button"
-          onClick={() => setConfirmKind("reset")}
-          className="mt-2 inline-flex h-11 w-full items-center justify-center rounded-full border border-hairline-strong bg-white text-[14px] font-semibold text-ink"
-        >
-          Đặt lại dữ liệu mô phỏng
-        </button>
-
+        {/* Logout */}
         <button
           type="button"
           onClick={handleLogout}
-          className="inline-flex h-11 w-full items-center justify-center rounded-full border border-hairline-strong bg-white text-[14px] font-semibold text-danger"
+          className="mt-1 inline-flex h-11 w-full items-center justify-center rounded-full border border-hairline-strong bg-white text-[14px] font-semibold text-danger"
         >
-          Đăng xuất / Đổi tài khoản
+          {settings.general.language === "en"
+            ? "Sign out / Switch account"
+            : "Đăng xuất / Đổi tài khoản"}
         </button>
       </div>
 
@@ -760,15 +802,18 @@ function ProfileContent({ persona }: { persona: Persona }) {
         open={confirmKind !== null}
         title={
           confirmKind === "reset"
-            ? "Xác nhận đặt lại dữ liệu?"
-            : "Xác nhận lưu thông tin cá nhân?"
+            ? t("Xác nhận đặt lại dữ liệu?", "Reset all data?")
+            : t("Xác nhận lưu thông tin cá nhân?", "Save your profile?")
         }
         description={
           confirmKind === "reset"
-            ? "Toàn bộ giao dịch tự ghi, chỉnh sửa/xóa, heo đất và chuyển khoản mô phỏng sẽ quay về trạng thái gốc."
-            : "Lưu các thay đổi hồ sơ tài chính cá nhân của bạn?"
+            ? t(
+                "Toàn bộ giao dịch tự ghi, chỉnh sửa/xóa, heo đất và chuyển khoản mô phỏng sẽ quay về trạng thái gốc.",
+                "All recorded, edited or deleted transactions, piggy banks and simulated transfers go back to the original state.",
+              )
+            : t("Lưu các thay đổi hồ sơ tài chính cá nhân của bạn?", "Save the changes to your financial profile?")
         }
-        confirmLabel={confirmKind === "reset" ? "Đặt lại" : "Lưu thay đổi"}
+        confirmLabel={confirmKind === "reset" ? t("Đặt lại", "Reset") : t("Lưu thay đổi", "Save changes")}
         tone={confirmKind === "reset" ? "danger" : "primary"}
         onConfirm={executeConfirm}
         onCancel={() => setConfirmKind(null)}
@@ -777,7 +822,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
       {showPinPad ? (
         <PinPad
           mode="set"
-          summary="Đặt mã PIN demo 6 số cho phiên hiện tại"
+          summary={t("Đặt mã PIN demo 6 số cho phiên hiện tại", "Set a 6-digit demo PIN for this session")}
           busy={pinBusy}
           error={pinErr}
           onSubmit={(pin) => void handleSetFirstPin(pin)}

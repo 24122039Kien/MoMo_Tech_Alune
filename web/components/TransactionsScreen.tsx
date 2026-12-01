@@ -12,11 +12,13 @@ import { scanReceipt, type ReceiptScanResponse } from "@/lib/api";
 import { CATEGORY_LABEL, TX_FILTERS, type FilterId } from "@/lib/categories";
 import { isServerUser, loadTransactions } from "@/lib/data";
 import { dayLabel, formatVND } from "@/lib/format";
+import { t, useLanguage } from "@/lib/i18n";
 import { changeRecord, removeRecord, saveRecord } from "@/lib/records";
 import { usePersona } from "@/lib/session";
 import type { Category, Transaction } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 
+import { serverText } from "@/lib/serverText";
 const EXPENSE_CATS: Category[] = [
   "food",
   "shopping",
@@ -42,7 +44,7 @@ async function compressImageFile(
   const rawUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error("Không đọc được ảnh."));
+    reader.onerror = () => reject(new Error(t("Không đọc được ảnh.", "Could not read the image.")));
     reader.readAsDataURL(file);
   });
 
@@ -85,6 +87,7 @@ type PendingConfirm =
     };
 
 export function TransactionsScreen() {
+  const en = useLanguage() === "en";
   const session = usePersona();
   const router = useRouter();
   const [active, setActive] = useState<FilterId>("all");
@@ -251,7 +254,7 @@ export function TransactionsScreen() {
       if (current.kind === "delete") {
         await removeRecord(userId, current.tx.tx_id);
         if (editingTx?.tx_id === current.tx.tx_id) setEditingTx(null);
-        showSuccess(`Đã xóa giao dịch "${current.tx.counterparty}".`);
+        showSuccess(t(`Đã xóa giao dịch "${current.tx.counterparty}".`, `Transaction "${serverText(current.tx.counterparty)}" deleted.`));
       } else {
         await changeRecord(userId, current.txId, {
           counterparty: current.counterparty,
@@ -260,7 +263,7 @@ export function TransactionsScreen() {
           note: current.note,
         });
         setEditingTx(null);
-        showSuccess(`Đã cập nhật giao dịch "${current.counterparty}".`);
+        showSuccess(t(`Đã cập nhật giao dịch "${current.counterparty}".`, `Transaction "${serverText(current.counterparty)}" updated.`));
       }
       setRefreshTick((t) => t + 1);
     } catch (err) {
@@ -272,9 +275,9 @@ export function TransactionsScreen() {
     <div className="pb-8 pt-6">
       <div className="flex items-start justify-between gap-2 px-5">
         <ScreenHeader
-          title="Lịch sử giao dịch"
+          title={en ? "Transaction History" : "Lịch sử giao dịch"}
           backHref="/wallet"
-          backLabel="Ví"
+          backLabel={en ? "Wallet" : "Ví"}
         />
         <div className="mt-1 flex shrink-0 items-center gap-1.5">
           <button
@@ -286,7 +289,7 @@ export function TransactionsScreen() {
             className="inline-flex h-9 items-center gap-1 rounded-full border border-rose bg-blush-50 px-3 text-[12px] font-semibold text-rose-deep"
           >
             <span>📷</span>
-            <span>Quét</span>
+            <span>{en ? "Scan" : "Quét"}</span>
           </button>
           <button
             type="button"
@@ -296,7 +299,7 @@ export function TransactionsScreen() {
             }}
             className="inline-flex h-9 items-center rounded-full bg-rose px-3 text-[12px] font-semibold text-white"
           >
-            {showAdd ? "Đóng" : "+ Ghi"}
+            {showAdd ? (en ? "Close" : "Đóng") : en ? "+ Add" : "+ Ghi"}
           </button>
         </div>
       </div>
@@ -324,10 +327,10 @@ export function TransactionsScreen() {
           <div className="mb-2 flex items-center justify-between gap-2">
             <div>
               <p className="text-[14px] font-bold text-ink">
-                📷 AI Quét hóa đơn & Ảnh giao dịch
+                {t("📷 AI Quét hóa đơn & Ảnh giao dịch", "📷 AI receipt & transfer screenshot scan")}
               </p>
               <p className="text-[11px] text-muted">
-                Chụp hóa đơn hoặc chọn ảnh chuyển khoản để tự động điền giao dịch
+                {t("Chụp hóa đơn hoặc chọn ảnh chuyển khoản để tự động điền giao dịch", "Take a photo of a receipt or pick a transfer screenshot to fill the form")}
               </p>
             </div>
             <button
@@ -338,7 +341,7 @@ export function TransactionsScreen() {
               }}
               className="text-[12px] font-semibold text-muted"
             >
-              Đóng
+              {t("Đóng", "Close")}
             </button>
           </div>
 
@@ -365,7 +368,7 @@ export function TransactionsScreen() {
               onClick={() => cameraInputRef.current?.click()}
               className="h-10 rounded-full bg-rose text-[12px] font-semibold text-white disabled:opacity-60"
             >
-              📸 Chụp bằng Camera
+              {t("📸 Chụp bằng Camera", "📸 Use camera")}
             </button>
             <button
               type="button"
@@ -373,13 +376,13 @@ export function TransactionsScreen() {
               onClick={() => galleryInputRef.current?.click()}
               className="h-10 rounded-full border border-hairline-strong bg-canvas text-[12px] font-semibold text-ink disabled:opacity-60"
             >
-              🖼️ Chọn ảnh có sẵn
+              {t("🖼️ Chọn ảnh có sẵn", "🖼️ Pick an image")}
             </button>
           </div>
 
           {scanning ? (
             <p className="mt-3 rounded-[12px] bg-blush-50 px-3 py-2 text-[12px] font-medium text-rose-deep">
-              ✨ AI đang đọc thông tin từ ảnh hóa đơn…
+              {t("✨ AI đang đọc thông tin từ ảnh hóa đơn…", "✨ AI is reading the receipt…")}
             </p>
           ) : null}
 
@@ -394,7 +397,7 @@ export function TransactionsScreen() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={scanPreview}
-                alt="Ảnh hóa đơn đã chọn"
+                alt={t("Ảnh hóa đơn đã chọn", "Selected receipt image")}
                 className="h-20 w-16 shrink-0 rounded-[10px] object-cover border border-hairline"
               />
               <div className="min-w-0 flex-1 text-[12px]">
@@ -410,9 +413,21 @@ export function TransactionsScreen() {
                       >
                         {scanResult.source === "gemini_vision"
                           ? `Gemini Vision · ${Math.round(scanResult.confidence * 100)}%`
-                          : "Mô phỏng OCR"}
+                          : t("Mô phỏng OCR (demo_ocr)", "Simulated OCR (demo_ocr)")}
                       </Badge>
                     </div>
+                    {scanResult.source !== "gemini_vision" ? (
+                      <p
+                        role="alert"
+                        className="mt-1.5 rounded-[10px] border border-warning/40 bg-warning-soft px-2.5 py-1.5 text-[11px] leading-snug text-warning"
+                      >
+                        ⚠️{" "}
+                        {t(
+                          "Không đọc được ảnh hóa đơn thật — số liệu tự điền bên dưới là dữ liệu mô phỏng (demo_ocr). Vui lòng kiểm tra và chỉnh lại trước khi lưu.",
+                          "Could not read text clearly from this image — the pre-filled figures below are simulated (demo_ocr). Please edit before saving.",
+                        )}
+                      </p>
+                    ) : null}
                     {scanResult.items.length > 0 ? (
                       <ul className="mt-1.5 flex flex-col gap-0.5 text-[11px] text-body">
                         {scanResult.items.map((it, idx) => (
@@ -423,11 +438,11 @@ export function TransactionsScreen() {
                       </ul>
                     ) : null}
                     <p className="mt-1 text-[11px] font-medium text-rose-deep">
-                      Đã điền sẵn vào form bên dưới — kiểm tra lại rồi bấm Lưu!
+                      {t("Đã điền sẵn vào form bên dưới — kiểm tra lại rồi bấm Lưu!", "Filled in the form below — check it, then tap Save!")}
                     </p>
                   </>
                 ) : (
-                  <p className="text-muted">Đang xử lý ảnh...</p>
+                  <p className="text-muted">{t("Đang xử lý ảnh...", "Processing image...")}</p>
                 )}
               </div>
             </div>
@@ -447,7 +462,7 @@ export function TransactionsScreen() {
           onSubmit={handleAddSubmit}
           className="mx-5 mb-4 flex flex-col gap-3 rounded-[20px] border border-hairline bg-white p-4 shadow-sm"
         >
-          <p className="text-[14px] font-bold text-ink">Tạo giao dịch mới</p>
+          <p className="text-[14px] font-bold text-ink">{t("Tạo giao dịch mới", "New transaction")}</p>
           <div className="grid grid-cols-2 gap-1.5 rounded-full border border-hairline bg-canvas p-1">
             <button
               type="button"
@@ -456,7 +471,7 @@ export function TransactionsScreen() {
                 kind === "expense" ? "bg-rose text-white" : "text-muted"
               }`}
             >
-              Chi tiêu
+              {t("Chi tiêu", "Expense")}
             </button>
             <button
               type="button"
@@ -465,7 +480,7 @@ export function TransactionsScreen() {
                 kind === "income" ? "bg-[#22a65a] text-white" : "text-muted"
               }`}
             >
-              Thu nhập
+              {t("Thu nhập", "Income")}
             </button>
           </div>
 
@@ -476,7 +491,7 @@ export function TransactionsScreen() {
               step={1}
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="Số tiền (VND)"
+              placeholder={t("Số tiền (VND)", "Amount (VND)")}
               className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
             />
             <select
@@ -486,7 +501,7 @@ export function TransactionsScreen() {
             >
               {(kind === "expense" ? EXPENSE_CATS : INCOME_CATS).map((c) => (
                 <option key={c} value={c}>
-                  {CATEGORY_LABEL[c]}
+                  {serverText(CATEGORY_LABEL[c])}
                 </option>
               ))}
             </select>
@@ -498,8 +513,8 @@ export function TransactionsScreen() {
             onChange={(e) => setCounterparty(e.target.value)}
             placeholder={
               kind === "expense"
-                ? "Tên quán / khoản chi (vd: Cà phê, Ăn trưa)"
-                : "Nguồn thu (vd: Lương part-time, Mẹ gửi)"
+                ? t("Tên quán / khoản chi (vd: Cà phê, Ăn trưa)", "Shop / expense (e.g. Coffee, Lunch)")
+                : t("Nguồn thu (vd: Lương part-time, Mẹ gửi)", "Income source (e.g. Part-time pay, From mom)")
             }
             className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
@@ -508,7 +523,7 @@ export function TransactionsScreen() {
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Ghi chú (không bắt buộc)"
+            placeholder={t("Ghi chú (không bắt buộc)", "Note (optional)")}
             className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
 
@@ -520,7 +535,7 @@ export function TransactionsScreen() {
                 onChange={(e) => setFromWallet(e.target.checked)}
                 className="accent-rose"
               />
-              Tính vào số dư ví (bỏ chọn nếu là tiền mặt)
+              {t("Tính vào số dư ví (bỏ chọn nếu là tiền mặt)", "Counts toward the wallet balance (untick for cash)")}
             </label>
           ) : null}
 
@@ -529,7 +544,7 @@ export function TransactionsScreen() {
             disabled={!counterparty.trim() || Number(amount) < 1000}
             className="h-10 w-full rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
           >
-            Lưu giao dịch
+            {t("Lưu giao dịch", "Save transaction")}
           </button>
         </form>
       ) : null}
@@ -542,14 +557,14 @@ export function TransactionsScreen() {
         >
           <div className="flex items-center justify-between">
             <p className="text-[14px] font-bold text-rose-deep">
-              Chỉnh sửa giao dịch
+              {t("Chỉnh sửa giao dịch", "Edit transaction")}
             </p>
             <button
               type="button"
               onClick={() => setEditingTx(null)}
               className="text-[12px] font-semibold text-muted"
             >
-              Hủy
+              {t("Hủy", "Cancel")}
             </button>
           </div>
 
@@ -564,7 +579,7 @@ export function TransactionsScreen() {
                 editKind === "expense" ? "bg-rose text-white" : "text-muted"
               }`}
             >
-              Chi tiêu
+              {t("Chi tiêu", "Expense")}
             </button>
             <button
               type="button"
@@ -577,7 +592,7 @@ export function TransactionsScreen() {
                 editKind === "income" ? "bg-[#22a65a] text-white" : "text-muted"
               }`}
             >
-              Thu nhập
+              {t("Thu nhập", "Income")}
             </button>
           </div>
 
@@ -597,7 +612,7 @@ export function TransactionsScreen() {
             >
               {(editKind === "expense" ? EXPENSE_CATS : INCOME_CATS).map((c) => (
                 <option key={c} value={c}>
-                  {CATEGORY_LABEL[c]}
+                  {serverText(CATEGORY_LABEL[c])}
                 </option>
               ))}
             </select>
@@ -614,7 +629,7 @@ export function TransactionsScreen() {
             type="text"
             value={editNote}
             onChange={(e) => setEditNote(e.target.value)}
-            placeholder="Ghi chú"
+            placeholder={t("Ghi chú", "Note")}
             className="h-10 rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
 
@@ -623,7 +638,7 @@ export function TransactionsScreen() {
             disabled={!editCounterparty.trim() || Number(editAmount) < 1000}
             className="h-10 w-full rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
           >
-            Lưu thay đổi
+            {t("Lưu thay đổi", "Save changes")}
           </button>
         </form>
       ) : null}
@@ -634,7 +649,11 @@ export function TransactionsScreen() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Tìm theo tên quán, danh mục hoặc ghi chú..."
+          placeholder={
+            en
+              ? "Search by merchant, category, or note..."
+              : "Tìm theo tên quán, danh mục hoặc ghi chú..."
+          }
           className="h-10 w-full rounded-full border border-hairline-strong bg-white px-4 text-[13px] text-ink outline-none focus:border-rose"
         />
       </div>
@@ -642,7 +661,7 @@ export function TransactionsScreen() {
       {/* Bộ lọc danh mục */}
       <div
         role="group"
-        aria-label="Lọc giao dịch"
+        aria-label={en ? "Filter transactions" : "Lọc giao dịch"}
         className="flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none]"
       >
         {TX_FILTERS.map((filter) => {
@@ -657,7 +676,7 @@ export function TransactionsScreen() {
                 selected ? "bg-rose text-white" : "bg-blush-50 text-ink"
               }`}
             >
-              {filter.label}
+              {en ? filter.labelEn : filter.label}
             </button>
           );
         })}
@@ -689,14 +708,14 @@ export function TransactionsScreen() {
         open={pending !== null}
         title={
           pending?.kind === "delete"
-            ? "Xác nhận xóa giao dịch?"
+            ? t("Xác nhận xóa giao dịch?", "Delete this transaction?")
             : "Xác nhận chỉnh sửa giao dịch?"
         }
         description={
           pending?.kind === "delete"
-            ? `Giao dịch "${pending.tx.counterparty}" (${formatVND(Math.abs(pending.tx.amount))}) sẽ bị xóa khỏi lịch sử và thống kê của bạn.`
+            ? t(`Giao dịch "${pending.tx.counterparty}" (${formatVND(Math.abs(pending.tx.amount))}) sẽ bị xóa khỏi lịch sử và thống kê của bạn.`, `"${serverText(pending.tx.counterparty)}" (${formatVND(Math.abs(pending.tx.amount))}) will be removed from your history and stats.`)
             : pending
-              ? `Lưu thay đổi cho "${pending.counterparty}" với số tiền ${formatVND(Math.abs(pending.amount))}?`
+              ? t(`Lưu thay đổi cho "${pending.counterparty}" với số tiền ${formatVND(Math.abs(pending.amount))}?`, `Save changes to "${serverText(pending.counterparty)}" for ${formatVND(Math.abs(pending.amount))}?`)
               : ""
         }
         confirmLabel={pending?.kind === "delete" ? "Xóa giao dịch" : "Lưu thay đổi"}
@@ -721,6 +740,7 @@ function TransactionList({
   onEdit: (tx: Transaction) => void;
   onRequestDelete: (tx: Transaction) => void;
 }) {
+  const en = useLanguage() === "en";
   const filter = TX_FILTERS.find((f) => f.id === active) ?? TX_FILTERS[0];
   const q = query.trim().toLowerCase();
 
@@ -756,13 +776,13 @@ function TransactionList({
     <>
       <dl className="grid grid-cols-2 rounded-[20px] bg-blush-50 py-4">
         <div className="px-5">
-          <dt className="text-[13px] text-muted">Tiền vào</dt>
+          <dt className="text-[13px] text-muted">{en ? "Money in" : "Tiền vào"}</dt>
           <dd className="mt-1 font-display text-[24px] tabular-nums text-success">
             {formatVND(moneyIn)}
           </dd>
         </div>
         <div className="border-l border-hairline-strong px-5">
-          <dt className="text-[13px] text-muted">Tiền ra</dt>
+          <dt className="text-[13px] text-muted">{en ? "Money out" : "Tiền ra"}</dt>
           <dd className="mt-1 font-display text-[24px] tabular-nums text-ink">
             {formatVND(moneyOut)}
           </dd>
@@ -772,10 +792,12 @@ function TransactionList({
       {groups.length === 0 ? (
         <div className="mt-6 rounded-[20px] border border-hairline-strong p-5">
           <p className="text-[15px] font-medium text-ink">
-            Không tìm thấy giao dịch phù hợp
+            {en ? "No matching transactions" : "Không tìm thấy giao dịch phù hợp"}
           </p>
           <p className="mt-1 text-[14px] text-body">
-            Thử đổi bộ lọc, từ khóa hoặc bấm &ldquo;+ Ghi thu/chi&rdquo; ở góc trên.
+            {en
+              ? 'Try another filter or keyword, or tap "+ Add" above.'
+              : 'Thử đổi bộ lọc, từ khóa hoặc bấm "+ Ghi thu/chi" ở góc trên.'}
           </p>
         </div>
       ) : (
@@ -796,14 +818,14 @@ function TransactionList({
                       onClick={() => onEdit(tx)}
                       className="font-semibold text-rose-deep"
                     >
-                      Sửa
+                      {en ? "Edit" : "Sửa"}
                     </button>
                     <button
                       type="button"
                       onClick={() => onRequestDelete(tx)}
                       className="font-semibold text-danger"
                     >
-                      Xóa
+                      {en ? "Delete" : "Xóa"}
                     </button>
                   </div>
                 </li>

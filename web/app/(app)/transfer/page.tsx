@@ -22,9 +22,11 @@ import {
 } from "@/lib/api";
 import { loadWallet } from "@/lib/data";
 import { formatVND } from "@/lib/format";
+import { t, useLanguage } from "@/lib/i18n";
 import { usePersona } from "@/lib/session";
 import { useResource } from "@/lib/useResource";
 
+import { serverText } from "@/lib/serverText";
 type ActionLevel = "B" | "C" | "D";
 
 interface ReviewState {
@@ -43,6 +45,7 @@ const PIN_ERRORS = new Set(["wrong_pin", "pin_locked", "pin_format", "pin_too_ea
 const ENDED = new Set(["expired", "blocked", "already_used", "needs_strong_confirm", "not_found"]);
 
 export default function TransferPage() {
+  const en = useLanguage() === "en";
   const session = usePersona();
   const router = useRouter();
 
@@ -100,12 +103,12 @@ export default function TransferPage() {
     e.preventDefault();
     const numeric = Number(amount);
     if (!recipientName.trim() || !recipientAccount.trim() || !Number.isFinite(numeric) || numeric <= 0) {
-      setError("Vui lòng nhập đầy đủ người nhận, số tài khoản và số tiền hợp lệ.");
+      setError(t("Vui lòng nhập đầy đủ người nhận, số tài khoản và số tiền hợp lệ.", "Please fill in the recipient, account number and a valid amount."));
       return;
     }
     if (wallet.status === "ready" && numeric > currentBalance) {
       setError(
-        `Số dư khả dụng của bạn không đủ. Bạn hiện có ${formatVND(currentBalance)}.`,
+        t(`Số dư khả dụng của bạn không đủ. Bạn hiện có ${formatVND(currentBalance)}.`, `Your available balance is not enough. You have ${formatVND(currentBalance)}.`),
       );
       return;
     }
@@ -165,7 +168,7 @@ export default function TransferPage() {
     if (!review || !formReady) return;
     if (wallet.status === "ready" && review.amount > currentBalance) {
       setError(
-        `Số dư khả dụng của bạn không đủ. Bạn hiện có ${formatVND(currentBalance)}.`,
+        t(`Số dư khả dụng của bạn không đủ. Bạn hiện có ${formatVND(currentBalance)}.`, `Your available balance is not enough. You have ${formatVND(currentBalance)}.`),
       );
       return;
     }
@@ -203,7 +206,7 @@ export default function TransferPage() {
         level: review.level === "C" ? "C" : "B",
       });
       setRefreshTick((t) => t + 1);
-      setDoneMsg(`${result.message_vi} Người nhận: ${review.recipientName}.`);
+      setDoneMsg(`${serverText(result.message_vi)} ${t("Người nhận", "Recipient")}: ${review.recipientName}.`);
       setReview(null);
       closePin();
     } catch (err) {
@@ -250,15 +253,15 @@ export default function TransferPage() {
           href="/wallet"
           className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3.5 text-[13px] font-medium text-ink"
         >
-          ← Tổng quan
+          {en ? "← Overview" : "← Tổng quan"}
         </Link>
         <h1 className="font-display text-[20px] font-bold text-ink">
-          Chuyển tiền an toàn
+          {en ? "Safe Money Transfer" : "Chuyển tiền an toàn"}
         </h1>
       </div>
 
       <p className="mb-3 text-[12px] text-muted">
-        Số dư ví khả dụng:{" "}
+        {en ? "Available wallet balance:" : "Số dư ví khả dụng:"}{" "}
         <strong className="text-ink">{formatVND(currentBalance)}</strong>
       </p>
 
@@ -276,33 +279,33 @@ export default function TransferPage() {
       >
         <div>
           <label className="mb-1 block text-[12px] font-medium text-ink">
-            Tên người nhận
+            {en ? "Recipient name" : "Tên người nhận"}
           </label>
           <input
             type="text"
             value={recipientName}
             onChange={(e) => setRecipientName(e.target.value)}
-            placeholder="Ví dụ: Nguyễn Văn A"
+            placeholder={en ? "e.g. John Doe" : "Ví dụ: Nguyễn Văn A"}
             className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
         </div>
 
         <div>
           <label className="mb-1 block text-[12px] font-medium text-ink">
-            Số tài khoản
+            {en ? "Account number" : "Số tài khoản"}
           </label>
           <input
             type="text"
             value={recipientAccount}
             onChange={(e) => setRecipientAccount(e.target.value)}
-            placeholder="Ví dụ: 0123456789"
+            placeholder={en ? "e.g. 0123456789" : "Ví dụ: 0123456789"}
             className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
         </div>
 
         <div>
           <label className="mb-1 block text-[12px] font-medium text-ink">
-            Số tiền (VND)
+            {en ? "Amount (VND)" : "Số tiền (VND)"}
           </label>
           <input
             type="number"
@@ -316,13 +319,17 @@ export default function TransferPage() {
 
         <div>
           <label className="mb-1 block text-[12px] font-medium text-ink">
-            Nội dung chuyển tiền
+            {en ? "Transfer note" : "Nội dung chuyển tiền"}
           </label>
           <input
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Ví dụ: Tiền ăn trưa, hoặc thử 'Chuyển phí hồ sơ vay 5 phút'"
+            placeholder={
+              en
+                ? "e.g. Lunch money, or test '5-minute loan processing fee'"
+                : "Ví dụ: Tiền ăn trưa, hoặc thử 'Chuyển phí hồ sơ vay 5 phút'"
+            }
             className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
         </div>
@@ -333,11 +340,13 @@ export default function TransferPage() {
             setRecipientName("Cty Vay Nhanh 247");
             setRecipientAccount("9988776655");
             setAmount("500000");
-            setNote("Chuyển phí hồ sơ giải ngân vay duyệt trong 5 phút");
+            setNote(t("Chuyển phí hồ sơ giải ngân vay duyệt trong 5 phút", "Processing fee to release a loan approved in 5 minutes"));
           }}
           className="self-start text-[12px] font-medium text-rose-deep underline"
         >
-          Điền mẫu kịch bản Chi (Mức D — chặn lừa đảo)
+          {en
+            ? "Fill Chi scam scenario (Level D — blocked)"
+            : "Điền mẫu kịch bản Chi (Mức D — chặn lừa đảo)"}
         </button>
 
         <button
@@ -345,7 +354,7 @@ export default function TransferPage() {
           disabled={checking}
           className="mt-1 inline-flex h-11 w-full items-center justify-center rounded-full bg-rose text-[14px] font-semibold text-white disabled:opacity-60"
         >
-          {checking ? "Đang quét Scam Guard..." : "Kiểm tra & Chuyển tiền"}
+          {checking ? t("Đang quét Scam Guard...", "Running Scam Guard...") : t("Kiểm tra & Chuyển tiền", "Check & Transfer")}
         </button>
       </form>
 
@@ -368,10 +377,10 @@ export default function TransferPage() {
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[15px] font-bold text-ink">
               {review.level === "D"
-                ? "⛔ Giao dịch bị chặn (Mức D)"
+                ? t("⛔ Giao dịch bị chặn (Mức D)", "⛔ Transfer blocked (Level D)")
                 : review.level === "C"
-                  ? "⚠️ Cần xác nhận kỹ (Mức C)"
-                  : "Xác nhận chuyển tiền (Mức B)"}
+                  ? t("⚠️ Cần xác nhận kỹ (Mức C)", "⚠️ Extra confirmation needed (Level C)")
+                  : t("Xác nhận chuyển tiền (Mức B)", "Confirm transfer (Level B)")}
             </h2>
             <Badge
               tone={
@@ -382,15 +391,15 @@ export default function TransferPage() {
                     : "success"
               }
             >
-              Mức {review.level}
+              {t("Mức", "Level")} {review.level}
             </Badge>
           </div>
 
           {!(review.level === "D" && review.scam.risk === "low") ? (
             <p className="mt-2 text-[13px] text-ink">
               {review.scam.check_id === "sc_empty"
-                ? "Chưa phát hiện dấu hiệu rủi ro. Vui lòng kiểm tra kỹ thông tin người nhận trước khi xác nhận bằng PIN."
-                : review.scam.advice_vi}
+                ? t("Chưa phát hiện dấu hiệu rủi ro. Vui lòng kiểm tra kỹ thông tin người nhận trước khi xác nhận bằng PIN.", "No risk signs found. Please double-check the recipient before confirming with your PIN.")
+                : serverText(review.scam.advice_vi)}
             </p>
           ) : null}
 
@@ -399,14 +408,14 @@ export default function TransferPage() {
             <div className="mt-2.5 rounded-[12px] border border-danger/25 bg-white p-3">
               <p className="text-[12px] font-bold text-ink">
                 {review.level === "D"
-                  ? "Lý do cụ thể giao dịch bị chặn:"
-                  : "Lý do cần xác nhận thêm:"}
+                  ? t("Lý do cụ thể giao dịch bị chặn:", "Why this transfer is blocked:")
+                  : t("Lý do cần xác nhận thêm:", "Why extra confirmation is needed:")}
               </p>
               <ul className="mt-1.5 flex flex-col gap-1 text-[12px] text-body">
                 {review.action.reasons_vi.map((reason, idx) => (
                   <li key={idx} className="flex items-start gap-1.5">
                     <span className="font-bold text-danger">•</span>
-                    <span>{reason}</span>
+                    <span>{serverText(reason)}</span>
                   </li>
                 ))}
               </ul>
@@ -416,7 +425,7 @@ export default function TransferPage() {
           {review.scam.signals.length > 0 ? (
             <div className="mt-2.5">
               <p className="mb-1.5 text-[12px] font-bold text-danger">
-                Dấu hiệu phát hiện trong nội dung:
+                {t("Dấu hiệu phát hiện trong nội dung:", "Signs found in the note:")}
               </p>
               <ul className="flex flex-col gap-1.5">
                 {review.scam.signals.map((sig, i) => (
@@ -430,7 +439,7 @@ export default function TransferPage() {
                         {sig.source === "llm" ? "AI phát hiện" : "Quy tắc"}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-body">{sig.reason_vi}</p>
+                    <p className="mt-0.5 text-body">{serverText(sig.reason_vi)}</p>
                   </li>
                 ))}
               </ul>
@@ -440,21 +449,21 @@ export default function TransferPage() {
           {review.level === "D" ? (
             <div className="mt-3 flex flex-col gap-2">
               <p className="rounded-[12px] bg-white px-3 py-2 text-[12px] font-semibold text-danger">
-                Alune đã chặn nút tiếp tục để bảo vệ tài khoản của bạn.
+                {t("Alune đã chặn nút tiếp tục để bảo vệ tài khoản của bạn.", "Alune removed the continue button to protect your account.")}
               </p>
               <div className="flex flex-wrap gap-2">
                 <Link
                   href="/credit"
                   className="rounded-full border border-hairline-strong bg-white px-3.5 py-2 text-[12px] font-semibold text-ink"
                 >
-                  Xem hạn mức hợp pháp
+                  {t("Xem hạn mức hợp pháp", "See your legal limit")}
                 </Link>
                 <button
                   type="button"
                   onClick={() => setReview(null)}
                   className="rounded-full bg-rose px-3.5 py-2 text-[12px] font-semibold text-white"
                 >
-                  Huỷ giao dịch
+                  {t("Huỷ giao dịch", "Cancel transfer")}
                 </button>
               </div>
             </div>
@@ -464,19 +473,19 @@ export default function TransferPage() {
                 <div className="flex flex-col gap-2.5">
                   <div>
                     <label className="mb-1 block text-[12px] font-medium text-ink">
-                      Bạn chuyển khoản này để làm gì? (bắt buộc với Mức C):
+                      {t("Bạn chuyển khoản này để làm gì? (bắt buộc với Mức C):", "What is this transfer for? (required for Level C):")}
                     </label>
                     <input
                       type="text"
                       value={reasonC}
                       onChange={(e) => setReasonC(e.target.value)}
-                      placeholder="Ví dụ: Đóng học phí / gửi người thân..."
+                      placeholder={t("Ví dụ: Đóng học phí / gửi người thân...", "e.g. Tuition / sending to family...")}
                       className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
                     />
                   </div>
                   <div>
                     <label className="mb-1 block text-[12px] font-medium text-ink">
-                      Nhập mã xác nhận giả lập{" "}
+                      {t("Nhập mã xác nhận giả lập", "Enter the simulated confirmation code")}{" "}
                       <span className="rounded bg-blush-50 px-1.5 py-0.5 font-mono font-bold text-rose-deep">
                         {expectedCodeC}
                       </span>
@@ -487,7 +496,7 @@ export default function TransferPage() {
                       maxLength={6}
                       value={inputCodeC}
                       onChange={(e) => setInputCodeC(e.target.value)}
-                      placeholder="Nhập 6 chữ số ở trên"
+                      placeholder={t("Nhập 6 chữ số ở trên", "Enter the 6 digits above")}
                       className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 font-mono text-[13px] tracking-widest text-ink outline-none focus:border-rose"
                     />
                   </div>
@@ -500,7 +509,7 @@ export default function TransferPage() {
                   onClick={handleCancel}
                   className="h-11 rounded-full border border-hairline-strong bg-white text-[13px] font-semibold text-ink"
                 >
-                  Huỷ
+                  {t("Huỷ", "Cancel")}
                 </button>
                 <button
                   type="button"
@@ -509,8 +518,8 @@ export default function TransferPage() {
                   className="h-11 rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
                 >
                   {review.level === "C" && countdown > 0
-                    ? `Chờ ${countdown}s để xác nhận`
-                    : "Xác nhận bằng PIN"}
+                    ? t(`Chờ ${countdown}s để xác nhận`, `Wait ${countdown}s to confirm`)
+                    : t("Xác nhận bằng PIN", "Confirm with PIN")}
                 </button>
               </div>
             </div>
@@ -522,7 +531,7 @@ export default function TransferPage() {
         <PinPad
           key={`${pinMode}:${pinError ?? ""}`}
           mode={pinMode}
-          summary={`Chuyển ${formatVND(review.amount)} tới ${review.recipientName}`}
+          summary={t(`Chuyển ${formatVND(review.amount)} tới ${review.recipientName}`, `Send ${formatVND(review.amount)} to ${review.recipientName}`)}
           busy={pinBusy}
           error={pinError}
           onSubmit={handlePin}

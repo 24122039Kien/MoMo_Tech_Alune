@@ -322,3 +322,25 @@ Kiểm tra: backend 496 test pass trên cả SQLite và Postgres, `ruff` sạch;
 <td>Trang "Cách Alune hoạt động"</td>
 <td></td>
 </tr></table>
+
+## 9. Đợt rà lỗi 01/12 chiều: chế độ tiếng Anh (nhánh `fix/kien/bug-hunt`)
+
+Nhánh này gộp nhánh `feat/tai/frontend-ui` của Tài (cài đặt, giao diện tối, tiếng Anh) với `main` mới nhất (các PR bảo mật và eval của Tu), rồi chạy cả app ở chế độ tiếng Anh. Script bật English qua đúng màn Cài đặt, mở mọi trang, chạy chat, heo đất, chuyển tiền, ghi giao dịch, kế hoạch mua, thông báo, rồi liệt kê mọi dòng còn chữ tiếng Việt.
+
+| # | Lỗi | Sửa thế nào |
+|---|---|---|
+| 13 | **Chat tiếng Anh không hiểu câu tiếng Anh nào** khi không có LLM (hoặc LLM lỗi): mua trả góp, hỏi bậc, kiểm tra lừa đảo đều nhận "I'm not quite sure". Luật định tuyến và hàm đọc số tiền chỉ biết tiếng Việt. | Router hiểu thêm tiếng Anh; đọc được "1.8 million", "500 thousand", "5M"; đọc tên món từ "buy headphones", "a 5M VND laptop". Có test. |
+| 14 | Câu hỏi chi tiêu ("How much can I still spend this week?") bị **tắt hẳn** ở chế độ tiếng Anh. | Phần chi tiêu hiểu câu tiếng Anh và trả lời theo ngôn ngữ app, số liệu vẫn có bằng chứng. Câu "nên tiêu mỗi ngày" ghi đúng là 80% số dư (công thức đã đổi nhưng câu chưa đổi). Có test. |
+| 15 | **Tin lừa đảo tiếng Anh không bị phát hiện** ("No clear scam signs"). | Thêm mẫu tiếng Anh cho 5 luật (phí giải ngân, chuyển vào số tài khoản, vay duyệt nhanh, trúng thưởng, việc nhẹ lương cao), mỗi mẫu kèm ví dụ phải bắt và không được bắt. Luật tiếng Việt giữ nguyên. Số đo trên tập SMS chưa chạy lại vì máy này không có dataset; mẫu mới chỉ là tiếng Anh nên ít ảnh hưởng tới tập tiếng Việt. |
+| 16 | Thẻ lừa đảo khi rủi ro thấp vẫn ghi "⚠️ Cảnh báo rủi ro · Cảnh giác (0%)" (cả bản tiếng Việt). | Rủi ro thấp hiện "✅ Chưa thấy dấu hiệu lừa đảo rõ ràng · Rủi ro thấp". |
+| 17 | Lộ trình lên T2 bằng tiếng Anh là câu chung chung, sai với điều kiện thật; hotline 113 luôn nối bằng tiếng Việt. | Dịch đúng từng bước; hotline theo ngôn ngữ. |
+| 18 | **Lỗi hydration** mỗi trang ở chế độ tiếng Anh (server vẽ tiếng Việt, trình duyệt vẽ tiếng Anh). | `LanguageProvider`: lần vẽ đầu luôn tiếng Việt như server, rồi mới đổi. |
+| 19 | Khoảng 900 dòng chữ chưa dịch trên khoảng 30 màn và component; chữ do server gửi (lý do quyết định, yếu tố tín dụng, tên phương án, lý do lừa đảo, lỗi API) luôn là tiếng Việt. | Dịch toàn bộ bằng `t(vi, en)`; chữ của server và dữ liệu demo đổi bằng `serverText()` (câu cố định hoặc mẫu có số), lỗi API theo mã lỗi. |
+| 20 | Hướng dẫn cải thiện ở trang Tín dụng: các yếu tố trả hóa đơn của model (tỷ lệ trả, số tháng trễ...) nhận lời khuyên về "thu nhập không đều". Vài câu nói nạp heo đất giúp lên bậc. | Phân loại đúng yếu tố hóa đơn; bỏ các câu sai về xét bậc. |
+| 21 | Trang Tín dụng mở bằng chứng trước khi chat thì lỗi 404. | `/credit/readiness` lưu bằng chứng cho phiên. Có test. |
+
+Sau khi sửa, chế độ tiếng Anh chỉ còn chữ tiếng Việt ở tên riêng (An, Bình, phở, bánh mì), ví dụ câu nói cho nhận giọng nói tiếng Việt, và câu người dùng tự gõ. Không còn lỗi JavaScript, lỗi hydration hay lỗi API. Chạy lại toàn bộ kịch bản tiếng Việt: tất cả qua.
+
+Kiểm tra: backend 598 test pass, `ruff` sạch; web `lint`, `typecheck`, `build` pass.
+
+Hợp đồng API: `ChatRequest` có thêm trường `language` (của Tài) và `ActionType` có `piggy_withdraw` (mục 8); `openapi.json` và `types.gen.ts` khớp.

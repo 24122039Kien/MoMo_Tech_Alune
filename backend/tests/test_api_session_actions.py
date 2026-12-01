@@ -379,3 +379,10 @@ def test_cancel_a_pending_action(client) -> None:
     action = transfer(client, headers, 600_000).json()
     cancelled = client.post(f"/api/actions/{action['action_id']}/cancel", headers=headers).json()
     assert cancelled["status"] == "cancelled"
+
+
+def test_credit_screen_evidence_opens_before_any_chat(client) -> None:
+    headers = login(client)
+    readiness = client.get("/api/credit/readiness", headers=headers).json()
+    some_id = next(iter(readiness["evidence"]))
+    assert client.get(f"/api/evidence/{some_id}", headers=headers).status_code == 200

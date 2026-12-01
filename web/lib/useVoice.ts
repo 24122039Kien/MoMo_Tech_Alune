@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { fetchSpeech, getVoiceEngine } from "@/lib/api";
 
+import { t } from "@/lib/i18n";
 // Web Speech API: Chrome và Edge có (tên webkitSpeechRecognition), Firefox chưa có.
 // Khai báo tối thiểu ở đây vì lib.dom của TypeScript chưa có SpeechRecognition.
 interface RecognitionResultList {
@@ -33,12 +34,14 @@ function recognitionCtor(): RecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-const MIC_ERRORS: Record<string, string> = {
-  "not-allowed": "Trình duyệt chưa được cấp quyền micro. Bạn bật quyền micro cho trang này rồi thử lại.",
-  "service-not-allowed": "Trình duyệt chưa được cấp quyền micro. Bạn bật quyền micro cho trang này rồi thử lại.",
-  "no-speech": "Mình chưa nghe thấy gì. Bạn thử nói lại nhé.",
-  "audio-capture": "Không tìm thấy micro trên thiết bị này.",
-  network: "Nhận giọng nói cần có mạng. Bạn kiểm tra kết nối rồi thử lại.",
+const MIC_ERRORS: Record<string, () => string> = {
+  "not-allowed": () =>
+    t("Trình duyệt chưa được cấp quyền micro. Bạn bật quyền micro cho trang này rồi thử lại.", "Microphone access is blocked. Allow the microphone for this page and try again."),
+  "service-not-allowed": () =>
+    t("Trình duyệt chưa được cấp quyền micro. Bạn bật quyền micro cho trang này rồi thử lại.", "Microphone access is blocked. Allow the microphone for this page and try again."),
+  "no-speech": () => t("Mình chưa nghe thấy gì. Bạn thử nói lại nhé.", "I didn't hear anything. Please try again."),
+  "audio-capture": () => t("Không tìm thấy micro trên thiết bị này.", "No microphone found on this device."),
+  network: () => t("Nhận giọng nói cần có mạng. Bạn kiểm tra kết nối rồi thử lại.", "Voice input needs the internet. Check your connection and try again."),
 };
 
 /** Nghe một câu tiếng Việt và đọc lại câu trả lời; dùng chung cho các ô giọng nói. */
@@ -145,7 +148,7 @@ export function useVoice(userId: string, onSentence: (text: string) => void) {
     };
     rec.onerror = (event) => {
       if (event.error !== "aborted") {
-        setMicError(MIC_ERRORS[event.error] ?? "Không nhận được giọng nói. Bạn thử lại hoặc gõ câu lệnh nhé.");
+        setMicError(MIC_ERRORS[event.error]?.() ?? t("Không nhận được giọng nói. Bạn thử lại hoặc gõ câu lệnh nhé.", "No voice input received. Try again or type instead."));
       }
     };
     rec.onend = () => {

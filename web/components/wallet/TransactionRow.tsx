@@ -1,8 +1,12 @@
+"use client";
+
 import { IconArrowDown, IconArrowUp } from "@/components/icons";
-import { CATEGORY_LABEL } from "@/lib/categories";
+import { getCategoryLabel } from "@/lib/categories";
 import { dayLabel, formatSignedVND } from "@/lib/format";
+import { useLanguage } from "@/lib/i18n";
 import type { Transaction } from "@/lib/types";
 
+import { serverText } from "@/lib/serverText";
 export function TransactionRow({
   tx,
   showDate = false,
@@ -10,8 +14,13 @@ export function TransactionRow({
   tx: Transaction;
   showDate?: boolean;
 }) {
+  const lang = useLanguage();
   const incoming = tx.amount > 0;
-  const detail = [CATEGORY_LABEL[tx.category], tx.cash ? "Tiền mặt" : null, tx.note]
+  const detail = [
+    getCategoryLabel(tx.category, lang),
+    tx.cash ? (lang === "en" ? "Cash" : "Tiền mặt") : null,
+    tx.note ? serverText(tx.note) : null,
+  ]
     .filter(Boolean)
     .join(", ");
 
@@ -31,7 +40,7 @@ export function TransactionRow({
       </span>
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-medium text-ink">{tx.counterparty}</p>
+        <p className="truncate text-[15px] font-medium text-ink">{serverText(tx.counterparty)}</p>
         <p className="truncate text-[13px] text-muted">{detail}</p>
       </div>
 

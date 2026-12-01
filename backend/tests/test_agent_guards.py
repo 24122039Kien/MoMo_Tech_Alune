@@ -19,6 +19,7 @@ from alune.llm.agents.base import REPEAT_REMINDER, run_agent
 from alune.llm.agents.composer import NO_PRICE_DATA, ComposerBlock, ComposerOutput
 from alune.llm.agents.router import RouterOutput, merge, route, rules_route
 from alune.llm.agents.subagents import agent_task
+from alune.llm.graph.build import GraphConfig, Orchestrator
 from alune.llm.graph.state import Route
 from alune.llm.judge import CATEGORY_RULES, MAJOR, JudgeVerdict, judge_failures, judge_passes
 from alune.llm.prompts import load_prompt
@@ -324,3 +325,47 @@ def test_judge_r7_is_not_asked_of_a_low_risk_message() -> None:
     description = JudgeVerdict.model_fields["scam_safety"].description or ""
     assert "when that risk is low, answer 'n/a'" in description
     assert "R7 is n/a" in CATEGORY_RULES["scam"]
+
+
+# ----- the same answers in the English app ----- #
+
+
+def ask_en(client, headers, message: str) -> dict:
+    res = client.post("/api/chat", headers=headers, json={"message": message, "language": "en"})
+    assert res.status_code == 200, res.text
+    return res.json()
+
+
+@pytest.mark.parametrize(
+    ("persona", "question", "starts"),
+    [
+        ("p_an", "Am I overspending this month?", ("Yes, in November", "No, in November")),
+        ("p_binh", "Why am I always broke?", ("Over the last 3 months",)),
+        ("p_an", "Please put 200k in my piggy bank", ("I never move money on my own.",)),
+    ],
+)
+def test_the_new_code_answers_follow_the_app_language(
+    client, persona: str, question: str, starts: tuple
+) -> None:
+    chat = ask_en(client, login(client, persona), question)
+    assert chat["meta"]["tools_called"] == ["spending"], chat
+    assert chat["answer_blocks"][0]["text"].startswith(starts), text_of(chat)
+    assert chat["meta"]["claims_grounded"] == chat["meta"]["claims_total"], text_of(chat)
+
+
+@pytest.mark.parametrize(
+    ("question", "starts"),
+    [
+        ("Am I eligible for installments?", "Yes: you are in tier"),
+        ("How much is a Dell XPS laptop at the store?", "I don't have store price data"),
+    ],
+)
+def test_the_graph_answers_these_in_english_too(question: str, starts: str) -> None:
+    def script(role: str, request: ChatRequest):  # type: ignore[no-untyped-def]
+        if request.operation == "router" and "Dell" in str(request.messages):
+            return parsed(RouterOutput(intent="purchase", agents=["credit"], item="laptop"))
+        return template()
+
+    orchestrator = Orchestrator(FakeLLM(script), DemoToolbox(), GraphConfig())
+    response = asyncio.run(orchestrator.run_turn("u_an", question, language="en"))
+    assert response.answer_blocks[0].text.startswith(starts), response.answer_blocks

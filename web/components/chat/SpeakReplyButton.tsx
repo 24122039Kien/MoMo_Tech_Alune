@@ -1,5 +1,6 @@
 "use client";
 
+import { t } from "@/lib/i18n";
 import { useEffect, useRef, useState } from "react";
 
 import { fetchSpeech } from "@/lib/api";
@@ -80,7 +81,7 @@ export function SpeakReplyButton({ userId, text }: Props) {
       className="inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-muted hover:text-rose-deep"
     >
       <span aria-hidden>{playing ? "⏹️" : "🔊"}</span>
-      <span>{playing ? "Dừng" : "Nghe"}</span>
+      <span>{playing ? t("Dừng", "Stop") : t("Nghe", "Listen")}</span>
     </button>
   );
 }

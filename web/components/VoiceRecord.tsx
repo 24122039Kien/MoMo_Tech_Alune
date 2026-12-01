@@ -10,6 +10,8 @@ import { saveRecord } from "@/lib/records";
 import type { Category } from "@/lib/types";
 import { useVoice } from "@/lib/useVoice";
 
+import { t } from "@/lib/i18n";
+import { serverText } from "@/lib/serverText";
 interface Props {
   userId: string;
   onSaved: (message: string) => void;
@@ -46,7 +48,7 @@ export function VoiceRecord({ userId, onSaved }: Props) {
     setBusy(true);
     setError(null);
     const income = draft.kind === "income";
-    const title = draft.counterparty || "Khoản mới";
+    const title = draft.counterparty || t("Khoản mới", "New item");
     try {
       await saveRecord(userId, {
         amount: income ? draft.amount : -draft.amount,
@@ -54,7 +56,7 @@ export function VoiceRecord({ userId, onSaved }: Props) {
         counterparty: title,
         note:
           draft.kind === "split" && draft.total
-            ? `Phần của bạn khi chia ${formatVND(draft.total)} cho ${draft.shares?.length ?? 0} người`
+            ? t(`Phần của bạn khi chia ${formatVND(draft.total)} cho ${draft.shares?.length ?? 0} người`, `Your share of ${formatVND(draft.total)} split ${draft.shares?.length ?? 0} ways`)
             : "Ghi bằng giọng nói",
         source: fromWallet ? "wallet" : "cash",
         date: draft.date,
@@ -76,11 +78,11 @@ export function VoiceRecord({ userId, onSaved }: Props) {
     <div className="mx-5">
       <VoiceBox
         voice={voice}
-        title="Nói để ghi thu chi"
-        example="Ví dụ: “Ăn trưa 35 nghìn”, “Mẹ gửi 2 triệu”, “Chia 300 nghìn cho 4 người”"
-        placeholder="Hoặc gõ khoản cần ghi"
-        submitLabel="Đọc"
-        footer="Chỉ ghi chép sau khi bạn bấm Lưu, không chuyển tiền cho ai."
+        title={t("Nói để ghi thu chi", "Say it to record")}
+        example={t("Ví dụ: “Ăn trưa 35 nghìn”, “Mẹ gửi 2 triệu”, “Chia 300 nghìn cho 4 người”", "Speak Vietnamese, e.g. “Ăn trưa 35 nghìn” (lunch 35k), “Mẹ gửi 2 triệu” (mom sent 2M)")}
+        placeholder={t("Hoặc gõ khoản cần ghi", "Or type what to record")}
+        submitLabel={t("Đọc", "Read")}
+        footer={t("Chỉ ghi chép sau khi bạn bấm Lưu, không chuyển tiền cho ai.", "Nothing is recorded until you tap Save, and no money is sent.")}
         busy={busy}
         error={error}
         onTyped={(text) => void understand(text)}
@@ -94,7 +96,7 @@ export function VoiceRecord({ userId, onSaved }: Props) {
           >
             <p className="font-medium">
               {ready ? "✓ " : "⚠️ "}
-              {draft.readback_vi}
+              {serverText(draft.readback_vi)}
             </p>
             {ready && shares.length > 0 ? (
               <ul className="mt-2 flex flex-col gap-0.5 text-[12px]">
@@ -110,7 +112,7 @@ export function VoiceRecord({ userId, onSaved }: Props) {
               <>
                 <p className="mt-2 text-[12px] text-muted">
                   {CATEGORY_LABEL[(draft.category ?? "other") as Category]}
-                  {draft.date ? ` · ngày ${draft.date.split("-").reverse().join("/")}` : ""}
+                  {draft.date ? ` · ${t("ngày", "on")} ${draft.date.split("-").reverse().join("/")}` : ""}
                 </p>
                 <label className="mt-1 flex items-center gap-1.5 text-[12px]">
                   <input
@@ -119,7 +121,7 @@ export function VoiceRecord({ userId, onSaved }: Props) {
                     onChange={(e) => setFromWallet(e.target.checked)}
                     className="accent-rose"
                   />
-                  Tính vào số dư ví (bỏ chọn nếu là tiền mặt)
+                  {t("Tính vào số dư ví (bỏ chọn nếu là tiền mặt)", "Counts toward the wallet balance (untick for cash)")}
                 </label>
                 <div className="mt-2 flex gap-2">
                   <button
@@ -128,14 +130,14 @@ export function VoiceRecord({ userId, onSaved }: Props) {
                     disabled={busy}
                     className="h-9 flex-1 rounded-full bg-rose text-[13px] font-semibold text-white disabled:opacity-50"
                   >
-                    Lưu {formatVND(draft.amount!)}
+                    {t("Lưu", "Save")} {formatVND(draft.amount!)}
                   </button>
                   <button
                     type="button"
                     onClick={() => setDraft(null)}
                     className="h-9 rounded-full border border-hairline-strong bg-white px-4 text-[13px] font-semibold text-ink"
                   >
-                    Bỏ
+                    {t("Bỏ", "Discard")}
                   </button>
                 </div>
               </>

@@ -2,25 +2,44 @@
 
 import { useEffect, useState } from "react";
 
-const STEPS_BY_TOPIC: { test: RegExp; steps: string[] }[] = [
+import { t } from "@/lib/i18n";
+// Hàm, không phải hằng: câu chờ phải theo ngôn ngữ lúc hiển thị, không phải lúc tải module
+const stepsByTopic = (): { test: RegExp; steps: string[] }[] => [
   {
-    test: /lừa|stk|otp|phí hồ sơ|giải ngân|https?:\/\//i,
-    steps: ["Alune đang đọc tin nhắn…", "Đang rà soát dấu hiệu lừa đảo…", "Đang soạn lời khuyên cho bạn…"],
+    test: /lừa|stk|otp|phí hồ sơ|giải ngân|https?:\/\/|scam|fee|account/i,
+    steps: [
+      t("Alune đang đọc tin nhắn…", "Alune is reading the message…"),
+      t("Đang rà soát dấu hiệu lừa đảo…", "Checking for scam signs…"),
+      t("Đang soạn lời khuyên cho bạn…", "Writing advice for you…"),
+    ],
   },
   {
-    test: /mua|trả góp|laptop|điện thoại|tai nghe/i,
-    steps: ["Alune đang đọc câu hỏi…", "Đang xem sổ giao dịch & hạn mức của bạn…", "Đang tính các phương án…", "Alune đang gõ…"],
+    test: /mua|trả góp|laptop|điện thoại|tai nghe|buy|install|afford/i,
+    steps: [
+      t("Alune đang đọc câu hỏi…", "Alune is reading your question…"),
+      t("Đang xem sổ giao dịch & hạn mức của bạn…", "Looking at your transactions & limit…"),
+      t("Đang tính các phương án…", "Working out the options…"),
+      t("Alune đang gõ…", "Alune is typing…"),
+    ],
   },
   {
-    test: /bậc|hạn mức|điểm|tiết kiệm|heo đất/i,
-    steps: ["Alune đang đọc câu hỏi…", "Đang xem thói quen chi tiêu của bạn…", "Alune đang gõ…"],
+    test: /bậc|hạn mức|điểm|tiết kiệm|heo đất|tier|limit|credit|sav/i,
+    steps: [
+      t("Alune đang đọc câu hỏi…", "Alune is reading your question…"),
+      t("Đang xem thói quen chi tiêu của bạn…", "Looking at your spending habits…"),
+      t("Alune đang gõ…", "Alune is typing…"),
+    ],
   },
 ];
-const DEFAULT_STEPS = ["Alune đang đọc câu hỏi…", "Đang xem dữ liệu của bạn…", "Alune đang gõ…"];
+const defaultSteps = () => [
+  t("Alune đang đọc câu hỏi…", "Alune is reading your question…"),
+  t("Đang xem dữ liệu của bạn…", "Looking at your data…"),
+  t("Alune đang gõ…", "Alune is typing…"),
+];
 
 /** Bong bóng "Alune đang gõ" với 3 chấm nhảy và dòng trạng thái đổi theo thời gian chờ. */
 export function TypingBubble({ question }: { question: string }) {
-  const steps = STEPS_BY_TOPIC.find((t) => t.test.test(question))?.steps ?? DEFAULT_STEPS;
+  const steps = stepsByTopic().find((topic) => topic.test.test(question))?.steps ?? defaultSteps();
   const [step, setStep] = useState(0);
 
   useEffect(() => {

@@ -3,6 +3,7 @@
 import { IconMic } from "@/components/icons";
 import { useVoice } from "@/lib/useVoice";
 
+import { t } from "@/lib/i18n";
 interface Props {
   userId: string;
   disabled?: boolean;
@@ -27,8 +28,8 @@ export function ChatMicButton({ userId, disabled, onSentence }: Props) {
             <span className="text-danger">{voice.micError}</span>
           ) : (
             <>
-              <span className="font-semibold text-rose-deep">🎙️ Mình đang nghe…</span>{" "}
-              {voice.heard ? <span>“{voice.heard}”</span> : <span className="text-muted">bạn cứ nói đi</span>}
+              <span className="font-semibold text-rose-deep">{t("🎙️ Mình đang nghe…", "🎙️ Listening…")}</span>{" "}
+              {voice.heard ? <span>“{voice.heard}”</span> : <span className="text-muted">{t("bạn cứ nói đi", "go ahead and speak")}</span>}
             </>
           )}
         </div>

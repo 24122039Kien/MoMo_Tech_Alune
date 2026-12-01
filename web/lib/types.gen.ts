@@ -549,6 +549,12 @@ export interface components {
             conversation_id?: string | null;
             /** Message */
             message: string;
+            /**
+             * Language
+             * @default vi
+             * @enum {string}
+             */
+            language: "vi" | "en";
         };
         /** ChatResponse */
         ChatResponse: {
