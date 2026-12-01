@@ -184,7 +184,7 @@ export function TabBar() {
   return (
     <nav
       aria-label={en ? "Main navigation" : "Điều hướng chính"}
-      className="shrink-0 border-t border-hairline-strong bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(43,23,34,0.06)] md:order-first md:flex md:w-[92px] md:flex-col md:overflow-y-auto md:border-r md:border-t-0 md:pb-4 md:shadow-none lg:w-[248px]"
+      className="shrink-0 select-none caret-transparent border-t border-hairline-strong bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(43,23,34,0.06)] md:order-first md:flex md:w-[92px] md:flex-col md:overflow-y-auto md:border-r md:border-t-0 md:pb-4 md:shadow-none lg:w-[248px]"
     >
       <Link
         href="/wallet"
