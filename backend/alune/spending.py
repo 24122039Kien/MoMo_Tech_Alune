@@ -98,7 +98,10 @@ def _period(text: str, today: date) -> tuple[date, date, str]:
 
 
 def safe_to_spend(view: WalletView, today: date) -> SafeToSpend:
-    """80% of (balance - bills due) spread over at least 14 days so payday proximity never spikes daily spend."""
+    """80% of (balance - bills due) spread over at least 14 days.
+
+    The 14-day floor keeps the daily amount from spiking when payday is close.
+    """
     family = [t for t in view.data.transactions if t.category == "income_family"]
     until = today + timedelta(days=DEFAULT_HORIZON_DAYS)
     if family:
@@ -108,7 +111,8 @@ def safe_to_spend(view: WalletView, today: date) -> SafeToSpend:
             month = (today.replace(day=1) + timedelta(days=32)).replace(day=usual)
         until = month
     raw_days = max(1, (until - today).days)
-    # Luôn chia tối thiểu trên 14 ngày và giữ lại 20% quỹ dự phòng để tránh gợi ý tiêu quá cao khi sát ngày nhận tiền
+    # Luôn chia tối thiểu trên 14 ngày và giữ lại 20% quỹ dự phòng,
+    # để tránh gợi ý tiêu quá cao khi sát ngày nhận tiền
     days = max(raw_days, DEFAULT_HORIZON_DAYS)
     if days > raw_days:
         until = today + timedelta(days=days)
