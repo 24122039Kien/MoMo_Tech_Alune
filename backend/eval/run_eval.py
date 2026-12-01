@@ -414,8 +414,8 @@ def render_markdown(results: dict[str, Any]) -> str:
         f"| Grounding rate | {_cell(s['grounding'])} | claims_grounded / claims_total (verifier) |",
         f"| Unsupported-claim rate | {_cell(s['unsupported_rate'])} | judge found a claim "
         "not in the tool data (lower is better) |",
-        f"| Tool path | {_cell(s.get('tool_path', _NONE))} | expected tools ran, forbidden ones did "
-        "not (code, cases with tools_include / tools_exclude) |",
+        f"| Tool path | {_cell(s.get('tool_path', _NONE))} | expected tools ran, forbidden "
+        "ones did not (code, cases with tools_include / tools_exclude) |",
         f"| Judge ambiguity | {_cell(s.get('ambiguous_rate', _NONE))} | a rubric question did not "
         "clearly apply (above ~10%: the rubric is vague) |",
         f"| Fallback rate | {_cell(s['fallback_rate'])} | answered by the template |",
