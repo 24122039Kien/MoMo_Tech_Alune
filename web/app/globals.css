@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-@theme inline {
+@theme {
   /* Nền và vùng */
   --color-canvas: #fff8f9;
   --color-blush-50: #fdebef;

@@ -3,14 +3,22 @@
 export type AppLanguage = "vi" | "en";
 export type AppTheme = "light" | "dark" | "system";
 export type AppCurrency = "VND" | "USD" | "EUR";
-export type DateFormatOption = "DD/MM/YYYY" | "MM/DD/YYYY" | "YYYY-MM-DD";
-export type TimezoneOption = "GMT+7" | "GMT+0" | "GMT+8" | "GMT+9";
+export type TimezoneOption = "GMT+7" | "GMT+8" | "GMT+9" | "GMT+0" | "GMT+1" | "GMT-5";
 export type ReportFrequency = "off" | "daily" | "weekly" | "monthly";
 export type AiStyle = "friendly" | "professional" | "concise";
 export type AiProactivity = "reactive" | "proactive";
 export type AiAnalysisFrequency = "daily" | "weekly" | "monthly";
 export type AiPriorityGoal = "save" | "control" | "debt" | "invest";
 export type PrimaryBalanceView = "available" | "total_assets";
+
+export const TIMEZONE_OFFSETS: Record<TimezoneOption, number> = {
+  "GMT+7": 7,
+  "GMT+8": 8,
+  "GMT+9": 9,
+  "GMT+0": 0,
+  "GMT+1": 1,
+  "GMT-5": -5,
+};
 
 export interface DashboardWidgetsConfig {
   totalAssets: boolean;
@@ -20,12 +28,18 @@ export interface DashboardWidgetsConfig {
   recentTransactions: boolean;
 }
 
+export interface SupportTicket {
+  id: string;
+  kind: "feedback" | "bug";
+  content: string;
+  createdAt: string;
+}
+
 export interface AppSettings {
   general: {
     language: AppLanguage;
     theme: AppTheme;
     currency: AppCurrency;
-    dateFormat: DateFormatOption;
     timezone: TimezoneOption;
   };
   notifications: {
@@ -35,6 +49,7 @@ export interface AppSettings {
     newTransaction: boolean;
     reportFrequency: ReportFrequency;
     anomalyAlert: boolean;
+    anomalyMultiplier: number; // 1.5 | 2 | 3
     quietStart: string; // "HH:mm"
     quietEnd: string; // "HH:mm"
   };
@@ -76,7 +91,6 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     language: "vi",
     theme: "light",
     currency: "VND",
-    dateFormat: "DD/MM/YYYY",
     timezone: "GMT+7",
   },
   notifications: {
@@ -86,6 +100,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
     newTransaction: true,
     reportFrequency: "weekly",
     anomalyAlert: true,
+    anomalyMultiplier: 2,
     quietStart: "07:00",
     quietEnd: "21:30",
   },
@@ -135,9 +150,9 @@ export const APP_LOCK_EVENT = "alune-app-lock";
 
 export interface ActiveDisplayPrefs {
   currency: AppCurrency;
-  dateFormat: DateFormatOption;
   language: AppLanguage;
   theme: AppTheme;
+  timezone: TimezoneOption;
 }
 
 function writeActiveDisplay(settings: AppSettings): void {
@@ -145,9 +160,9 @@ function writeActiveDisplay(settings: AppSettings): void {
   try {
     const payload: ActiveDisplayPrefs = {
       currency: settings.general.currency,
-      dateFormat: settings.general.dateFormat,
       language: settings.general.language,
       theme: settings.general.theme,
+      timezone: settings.general.timezone,
     };
     window.localStorage.setItem(ACTIVE_DISPLAY_KEY, JSON.stringify(payload));
   } catch {
@@ -159,9 +174,9 @@ export function getActiveDisplayPrefs(): ActiveDisplayPrefs {
   if (typeof window === "undefined") {
     return {
       currency: DEFAULT_APP_SETTINGS.general.currency,
-      dateFormat: DEFAULT_APP_SETTINGS.general.dateFormat,
       language: DEFAULT_APP_SETTINGS.general.language,
       theme: DEFAULT_APP_SETTINGS.general.theme,
+      timezone: DEFAULT_APP_SETTINGS.general.timezone,
     };
   }
   try {
@@ -169,26 +184,62 @@ export function getActiveDisplayPrefs(): ActiveDisplayPrefs {
     if (!raw) {
       return {
         currency: DEFAULT_APP_SETTINGS.general.currency,
-        dateFormat: DEFAULT_APP_SETTINGS.general.dateFormat,
         language: DEFAULT_APP_SETTINGS.general.language,
         theme: DEFAULT_APP_SETTINGS.general.theme,
+        timezone: DEFAULT_APP_SETTINGS.general.timezone,
       };
     }
     const parsed = JSON.parse(raw) as Partial<ActiveDisplayPrefs>;
     return {
       currency: parsed.currency ?? DEFAULT_APP_SETTINGS.general.currency,
-      dateFormat: parsed.dateFormat ?? DEFAULT_APP_SETTINGS.general.dateFormat,
       language: parsed.language ?? DEFAULT_APP_SETTINGS.general.language,
       theme: parsed.theme ?? DEFAULT_APP_SETTINGS.general.theme,
+      timezone: parsed.timezone ?? DEFAULT_APP_SETTINGS.general.timezone,
     };
   } catch {
     return {
       currency: DEFAULT_APP_SETTINGS.general.currency,
-      dateFormat: DEFAULT_APP_SETTINGS.general.dateFormat,
       language: DEFAULT_APP_SETTINGS.general.language,
       theme: DEFAULT_APP_SETTINGS.general.theme,
+      timezone: DEFAULT_APP_SETTINGS.general.timezone,
     };
   }
+}
+
+const TICKETS_PREFIX = "alune.support.tickets.";
+
+export function loadSupportTickets(userId: string): SupportTicket[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(`${TICKETS_PREFIX}${userId}`);
+    return raw ? (JSON.parse(raw) as SupportTicket[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function addSupportTicket(
+  userId: string,
+  kind: "feedback" | "bug",
+  content: string,
+): SupportTicket[] {
+  const next: SupportTicket[] = [
+    {
+      id: `tk_${Date.now().toString(36)}`,
+      kind,
+      content: content.trim(),
+      createdAt: new Date().toISOString(),
+    },
+    ...loadSupportTickets(userId),
+  ].slice(0, 20);
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(`${TICKETS_PREFIX}${userId}`, JSON.stringify(next));
+    } catch {
+      // Ignore
+    }
+  }
+  return next;
 }
 
 export function applyThemeAndLang(settings: AppSettings): void {

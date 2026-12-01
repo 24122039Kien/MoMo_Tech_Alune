@@ -1,4 +1,4 @@
-import { getActiveDisplayPrefs } from "@/lib/settings";
+import { getActiveDisplayPrefs, TIMEZONE_OFFSETS } from "@/lib/settings";
 
 /** "Hôm nay giả lập" của dữ liệu demo (xem implementation_plan 3.1). */
 export const SIM_TODAY = "2026-11-30";
@@ -49,13 +49,24 @@ export function dayDiff(fromIso: string, toIso: string): number {
   return Math.round((to - from) / 86_400_000);
 }
 
-/** "2026-11-29T09:00:00+07:00" -> định dạng theo Cài đặt chung (DD/MM, MM/DD, hoặc YYYY-MM-DD). */
+/** "2026-11-29T09:00:00+07:00" -> "29/11" */
 export function formatDayMonth(iso: string): string {
-  const [year, month, day] = iso.slice(0, 10).split("-");
-  const { dateFormat } = getActiveDisplayPrefs();
-  if (dateFormat === "MM/DD/YYYY") return `${month}/${day}`;
-  if (dateFormat === "YYYY-MM-DD") return `${year}-${month}-${day}`;
+  const [, month, day] = iso.slice(0, 10).split("-");
   return `${day}/${month}`;
+}
+
+/** Định dạng giờ HH:mm theo múi giờ người dùng chọn trong Cài đặt chung. */
+export function formatTimeInTimezone(iso: string): string {
+  try {
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) return "";
+    const { timezone } = getActiveDisplayPrefs();
+    const offsetHours = TIMEZONE_OFFSETS[timezone] ?? 7;
+    const shifted = new Date(ms + offsetHours * 3_600_000);
+    return `${String(shifted.getUTCHours()).padStart(2, "0")}:${String(shifted.getUTCMinutes()).padStart(2, "0")} (${timezone})`;
+  } catch {
+    return "";
+  }
 }
 
 /** "Hôm nay", "Hôm qua", hoặc ngày theo định dạng đã chọn so với SIM_TODAY. */

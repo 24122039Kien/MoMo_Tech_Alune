@@ -185,10 +185,12 @@ function ProfileContent({ persona }: { persona: Persona }) {
             href="/wallet"
             className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3 text-[13px] font-medium text-ink"
           >
-            ← Ví
+            {settings.general.language === "en" ? "← Wallet" : "← Ví"}
           </Link>
           <h1 className="font-display text-[20px] font-bold text-ink">
-            Tài khoản & Cài đặt
+            {settings.general.language === "en"
+              ? "Account & Settings"
+              : "Tài khoản & Cài đặt"}
           </h1>
         </div>
 

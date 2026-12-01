@@ -12,6 +12,7 @@ import {
   NOTIFY_EVENT,
   type AppNotification,
 } from "@/lib/actions";
+import { formatTimeInTimezone } from "@/lib/format";
 import { usePersona } from "@/lib/session";
 import {
   DEFAULT_APP_SETTINGS,
@@ -24,12 +25,7 @@ function maskAmounts(text: string): string {
 }
 
 function formatTime(iso: string): string {
-  try {
-    const d = new Date(iso);
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  } catch {
-    return "";
-  }
+  return formatTimeInTimezone(iso);
 }
 
 /**
@@ -59,8 +55,18 @@ export function NotificationBell() {
   void tick;
   const appSettings = userId ? loadAppSettings(userId) : DEFAULT_APP_SETTINGS;
   const hideAmt = appSettings.display.hideAmountInNotifications;
+  const isEn = appSettings.general.language === "en";
   const showText = (s: string) => (hideAmt ? maskAmounts(s) : s);
-  const notifications = userId ? loadOverlay(userId).notifications : [];
+  const rawNotifications = userId ? loadOverlay(userId).notifications : [];
+  const notifications = rawNotifications.filter((n) => {
+    const hay = `${n.title} ${n.detail}`.toLowerCase();
+    if (!appSettings.notifications.billDue && hay.includes("hóa đơn")) return false;
+    if (!appSettings.notifications.goalReminder && (hay.includes("heo đất") || hay.includes("mục tiêu") || hay.includes("nhắc"))) return false;
+    if (!appSettings.notifications.budgetExceeded && hay.includes("ngân sách")) return false;
+    if (!appSettings.notifications.anomalyAlert && hay.includes("bất thường")) return false;
+    if (!appSettings.notifications.newTransaction && (hay.includes("chuyển") || hay.includes("giao dịch") || hay.includes("chi tiêu"))) return false;
+    return true;
+  });
   const unreadCount = notifications.filter((n) => !n.read).length;
 
   function handleOpenItem(item: AppNotification) {
@@ -128,11 +134,11 @@ export function NotificationBell() {
             <div className="mb-3 flex items-center justify-between gap-2">
               <div>
                 <h2 className="font-display text-[18px] font-bold text-ink">
-                  🔔 Thông báo
+                  🔔 {isEn ? "Notifications" : "Thông báo"}
                 </h2>
                 <p className="text-[11px] text-muted">
-                  Khung giờ nhận: {appSettings.notifications.quietStart}–{appSettings.notifications.quietEnd}
-                  {hideAmt ? " · Đang ẩn số tiền" : ""}
+                  {isEn ? "Active hours" : "Khung giờ nhận"}: {appSettings.notifications.quietStart}–{appSettings.notifications.quietEnd}
+                  {hideAmt ? (isEn ? " · Amounts hidden" : " · Đang ẩn số tiền") : ""}
                 </p>
               </div>
               <button
@@ -143,7 +149,7 @@ export function NotificationBell() {
                 }}
                 className="rounded-full bg-canvas px-3 py-1.5 text-[12px] font-semibold text-muted"
               >
-                Đóng
+                {isEn ? "Close" : "Đóng"}
               </button>
             </div>
 
