@@ -28,7 +28,7 @@ def parse(body: VoiceParseRequest, ctx: CurrentSession, db: DbSession) -> VoiceD
 @router.post("/record", response_model=VoiceRecordDraft)
 def record(body: VoiceParseRequest, ctx: CurrentSession) -> VoiceRecordDraft:
     """A draft to confirm; saving it is POST /api/transactions."""
-    return voice_records.parse_record(body.text, clock.now().date())
+    return voice_records.parse_record(body.text, clock.today())
 
 
 @router.get("/contacts", response_model=list[VoiceContact])

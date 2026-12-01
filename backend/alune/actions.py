@@ -214,7 +214,7 @@ def _mark_done(db: Session, row: ActionRow, now, reason: str | None) -> None:  #
 def _execute(
     db: Session, ctx: SessionContext, row: ActionRow, view: WalletView
 ) -> Transaction | None:
-    now = clock.now()
+    now = clock.wallet_now()  # the transaction's time on the wallet, not the action's
     request = ActionRequest.model_validate(row.request)
     transaction = None
     if request.type == "transfer":
@@ -263,7 +263,11 @@ def _execute(
     if transaction is not None:
         payload["transaction"] = transaction.model_dump(mode="json")
     event = SessionEvent(
-        token_hash=ctx.token_hash, kind=request.type, payload=payload, created_at=now, undone=False
+        token_hash=ctx.token_hash,
+        kind=request.type,
+        payload=payload,
+        created_at=clock.now(),
+        undone=False,
     )
     db.add(event)
     db.flush()
