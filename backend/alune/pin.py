@@ -8,7 +8,8 @@ can pick a demo persona. The money is simulated too.
 - A 6-digit PIN has only a million values, so the hash does not stop someone who has the
   database from guessing it offline. What protects it here is the attempt limit: after
   `max_attempts` wrong PINs the session is locked for `lock_s` seconds.
-- A wrong PIN is committed before the error goes out, so retrying does not reset it.
+- A wrong PIN is committed before the error goes out, so retrying does not reset it, and it
+  is counted by the database itself, so parallel requests cannot share one attempt.
 """
 
 import hashlib
@@ -17,6 +18,7 @@ import re
 import secrets
 from datetime import timedelta
 
+from sqlalchemy import update
 from sqlalchemy.orm import Session
 
 from alune import clock
@@ -106,8 +108,17 @@ def verify(db: Session, ctx: SessionContext, pin: str | None) -> None:
             row.pin_failed, row.pin_locked_until = 0, None
             db.commit()
         return
-    row.pin_failed += 1
-    left = policy.max_attempts - row.pin_failed
+    # One UPDATE ... SET pin_failed = pin_failed + 1: parallel wrong PINs each count. Read,
+    # add 1, write would let a burst of requests that all read 0 guess many PINs at once.
+    failed = db.execute(
+        update(SessionRow)
+        .where(SessionRow.token_hash == row.token_hash)
+        .values(pin_failed=SessionRow.pin_failed + 1)
+        .returning(SessionRow.pin_failed)
+        .execution_options(synchronize_session=False)
+    ).scalar_one()
+    db.expire(row, ["pin_failed"])
+    left = policy.max_attempts - failed
     if left <= 0:
         row.pin_failed = 0
         row.pin_locked_until = clock.now() + timedelta(seconds=policy.lock_s)

@@ -9,6 +9,7 @@ Actions with money (decisions_2811.md 2.2, flows.md 9): propose, confirm, cancel
 - Every effect is a session event (the session's overlay); demo data is never written.
 """
 
+import hmac
 import secrets
 from datetime import timedelta
 
@@ -318,7 +319,9 @@ def confirm(
             raise AluneError(
                 "Bạn chờ hết đếm ngược rồi xác nhận nhé.", code="countdown", status_code=422
             )
-        if body.confirm_code != row.confirm_code:
+        # bytes: compare_digest rejects a str that is not ASCII with a TypeError (a 500)
+        sent = (body.confirm_code or "").encode()
+        if not hmac.compare_digest(sent, (row.confirm_code or "").encode()):
             raise AluneError("Mã xác nhận chưa đúng.", code="wrong_code", status_code=422)
     if result.level in policy.pin.levels:
         pin.verify(db, ctx, body.pin)  # last check: a wrong PIN counts only on a full form

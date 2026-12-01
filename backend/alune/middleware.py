@@ -1,8 +1,10 @@
 """
 Middleware tầng HTTP cho Alune:
-  1. RequestID  — gán ID duy nhất mỗi request để trace log xuyên suốt.
+  1. RequestID  — gán ID duy nhất mỗi request để trace log xuyên suốt. Lỗi bất ngờ cũng
+     được trả ở đây (500 cùng ID, đi qua CORS), để trình duyệt đọc được mã hỗ trợ.
   2. RateLimit  — giới hạn request theo IP, bảo vệ khỏi spam và lạm dụng LLM quota.
-  3. BudgetHeader — trả X-Budget-Remaining để FE/admin biết ngân sách LLM còn lại.
+  3. SecurityHeaders — header bảo mật OWASP cho một API JSON (không cache, không nhúng
+     khung, không đoán kiểu nội dung).
 
 Render Free: rate limit chạy in-process (không cần Redis).
 Render Standard/Scale: thay _IPStore bằng Redis store (interface giống nhau).
@@ -16,11 +18,13 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 
 from fastapi import Request, Response
+from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
-from starlette.types import ASGIApp
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from alune import observability
 from alune.config import get_settings
+from alune.errors import UNEXPECTED_MESSAGE, error_body
 
 logger = logging.getLogger("alune.middleware")
 
@@ -44,6 +48,14 @@ class RequestIDMiddleware(BaseHTTPMiddleware):
         )
         try:
             response = await call_next(request)
+        except Exception:
+            # Starlette would answer a crash outside every middleware: no CORS header (the
+            # browser only says "Failed to fetch") and no request id to report. Answered here
+            # it goes back through CORS with the same id as the log line below.
+            logger.exception("api_crash request_id=%s path=%s", req_id, request.url.path)
+            response = JSONResponse(
+                status_code=500, content=error_body("internal_error", UNEXPECTED_MESSAGE, req_id)
+            )
         finally:
             observability.request_id.reset(id_token)
             observability.show_debug.reset(debug_token)
@@ -72,11 +84,16 @@ class _IPStore:
         self._data: dict[str, _Window] = defaultdict(_Window)
 
     def count(self, ip: str, window_s: float) -> int:
-        """Số hit của IP trong cửa sổ `window_s` giây gần nhất."""
+        """Số hit của IP trong cửa sổ `window_s` giây gần nhất. Không tạo khóa mới."""
+        win = self._data.get(ip)
+        if win is None:
+            return 0
         cutoff = time.monotonic() - window_s
-        win = self._data[ip]
         win.hits = [t for t in win.hits if t > cutoff]
         return len(win.hits)
+
+    def __len__(self) -> int:
+        return len(self._data)
 
     def record(self, ip: str) -> None:
         self._data[ip].hits.append(time.monotonic())
@@ -96,6 +113,10 @@ _store = _IPStore()
 _GLOBAL_LIMIT = 60
 _CHAT_LIMIT = 10
 _WINDOW_S = 60.0
+# Mỗi chừng ấy request thì xóa IP đã im lặng hết một cửa sổ: không thì mỗi IP từng ghé
+# (một lần quét từ nhiều IP) nằm trong RAM tới khi server khởi động lại
+_CLEANUP_EVERY = 256
+_LLM_PATHS = ("/api/chat", "/api/receipt/scan")
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -123,6 +144,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         self.global_limit = global_limit
         self.chat_limit = chat_limit
         self.window_s = window_s
+        self._seen = 0
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         ip = request.client.host if request.client else "unknown"
@@ -132,9 +154,14 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if request.method == "OPTIONS":
             return await call_next(request)
 
-        # /api/chat đếm riêng: mở vài màn hình không được làm hết lượt hỏi chat
+        self._seen += 1
+        if self._seen % _CLEANUP_EVERY == 0:
+            _store.cleanup(self.window_s)
+
+        # Các đường gọi LLM (chat, quét hóa đơn bằng Gemini Vision) đếm riêng với giới hạn
+        # chat: mở vài màn hình không làm hết lượt hỏi, và quét ảnh không đốt quota không giới hạn
         buckets = [(ip, self.global_limit)]
-        if path.startswith("/api/chat"):
+        if path.startswith(_LLM_PATHS):
             buckets = [(f"{ip}|chat", self.chat_limit)]
 
         for key, limit in buckets:
@@ -150,3 +177,54 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             _store.record(key)
 
         return await call_next(request)
+
+
+# ---------------------------------------------------------------------------
+# 3. Security headers (pure ASGI: no buffering, works for every response)
+# ---------------------------------------------------------------------------
+
+# A JSON API loads nothing and is never framed. Swagger's pages (only outside prod) need
+# scripts, so they skip the content security policy.
+_DOCS = ("/docs", "/redoc", "/openapi.json")
+_HEADERS = (
+    (b"x-content-type-options", b"nosniff"),
+    (b"x-frame-options", b"DENY"),
+    (b"referrer-policy", b"no-referrer"),
+    (b"permissions-policy", b"camera=(), geolocation=(), microphone=(), payment=()"),
+    (b"cross-origin-opener-policy", b"same-origin"),
+)
+_CSP = (b"content-security-policy", b"default-src 'none'; frame-ancestors 'none'")
+# Wallet balances, transactions and tokens must not stay in a browser or proxy cache
+_NO_STORE = (b"cache-control", b"no-store")
+# Only over HTTPS (RFC 6797 7.2). Behind a proxy the scheme is the one uvicorn trusted
+# (--proxy-headers with FORWARDED_ALLOW_IPS), never a header any client can send.
+_HSTS = (b"strict-transport-security", b"max-age=31536000; includeSubDomains")
+
+
+class SecurityHeadersMiddleware:
+    """Adds the headers above unless the route already set one with the same name."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        path = scope.get("path", "")
+        extra = list(_HEADERS)
+        extra.append(_NO_STORE)
+        if not path.startswith(_DOCS):
+            extra.append(_CSP)
+        if scope.get("scheme") == "https":
+            extra.append(_HSTS)
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers", []))
+                present = {name.lower() for name, _ in headers}
+                headers.extend(h for h in extra if h[0] not in present)
+                message["headers"] = headers
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)

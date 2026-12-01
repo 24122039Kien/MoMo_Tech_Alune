@@ -1622,7 +1622,8 @@
           "piggy_id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 80
               },
               {
                 "type": "null"
@@ -1633,7 +1634,8 @@
           "option_id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 80
               },
               {
                 "type": "null"
@@ -1834,7 +1836,8 @@
           "conversation_id": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 40
               },
               {
                 "type": "null"
@@ -2708,6 +2711,7 @@
           },
           "item": {
             "type": "string",
+            "maxLength": 80,
             "title": "Item"
           }
         },
@@ -2978,7 +2982,8 @@
           "recipient_account": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 32
               },
               {
                 "type": "null"
@@ -2989,7 +2994,8 @@
           "recipient_name": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "maxLength": 80
               },
               {
                 "type": "null"

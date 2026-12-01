@@ -180,6 +180,9 @@ ALLOWED_CATEGORIES = {
 }
 
 
+_VISION_TYPES = frozenset({"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"})
+
+
 class ReceiptScanRequest(BaseModel):
     image_base64: str = Field(min_length=20, max_length=8_000_000)
     mime_type: str = Field(default="image/jpeg", max_length=64)
@@ -353,7 +356,9 @@ async def scan_receipt(req: ReceiptScanRequest, ctx: CurrentSession) -> ReceiptS
     # Cắt bỏ tiền tố data:image/...;base64, nếu client gửi kèm
     raw_b64 = req.image_base64.split(",", 1)[-1].strip()
     api_key = _first_gemini_key()
-    if api_key and not get_settings().llm_disabled:
+    # Only the image types Gemini reads: any other string is not sent on to the provider
+    readable = req.mime_type in _VISION_TYPES
+    if api_key and readable and not get_settings().llm_disabled:
         result = await _scan_with_gemini(api_key, raw_b64, req.mime_type)
         if result is not None and result.amount > 0:
             return result
