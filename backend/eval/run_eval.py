@@ -429,10 +429,26 @@ def render_markdown(results: dict[str, Any]) -> str:
         lines += [
             "## Judge vs human",
             "",
-            f"On {a['n']} human-labelled answers the judge agreed on success "
-            f"{a['success']:.0%} of the time and on unsupported claims {a['unsupported']:.0%}.",
+            f"{a['n']} human-labelled answers. Agreement counts only when it beats the majority "
+            "baseline (always giving the human's most common label); kappa is agreement above "
+            "chance.",
             "",
+            "| Compared | Agreement | Majority baseline | Kappa | Judge says 1 | Human says 1 |",
+            "|---|---|---|---|---|---|",
         ]
+        names = {"success": "success (judge and code checks)", "judge_only": "judge alone",
+                 "unsupported": "unsupported claims"}  # fmt: skip
+        for key, name in names.items():
+            if key not in a:
+                continue
+            m = a[key]
+            kappa = "n/a" if m["kappa"] is None else f"{m['kappa']:.2f} ({m['kappa_reading']})"
+            flag = "" if m["beats_majority"] else " ⚠ not above baseline"
+            lines.append(
+                f"| {name} | {m['agreement']:.1%}{flag} | {m['majority_baseline']:.1%} | {kappa} "
+                f"| {m['judge_rate']:.1%} | {m['human_rate']:.1%} |"
+            )
+        lines.append("")
     return "\n".join(lines)
 
 
@@ -467,6 +483,7 @@ REVIEW_FIELDS = (
     "message",
     "answer",
     "judge_success",
+    "judge_pass",
     "judge_unsupported",
     "human_success",
     "human_unsupported",
@@ -499,6 +516,7 @@ def write_review_sample(rows: list[dict[str, Any]], size: int, path: Path, seed:
                     "message": row["message"],
                     "answer": row["answer"],
                     "judge_success": int(row["success"]),
+                    "judge_pass": int(row["judge_pass"]),
                     "judge_unsupported": int(bool(row["verdict"]["unsupported_claims"])),
                     "human_success": "",
                     "human_unsupported": "",
@@ -508,8 +526,60 @@ def write_review_sample(rows: list[dict[str, Any]], size: int, path: Path, seed:
     return len(sample)
 
 
-def agreement(review_rows: list[dict[str, str]]) -> dict[str, float] | None:
-    """Share of labelled answers where the judge and the human agree (labels are 0/1)."""
+def _kappa_word(kappa: float | None) -> str:
+    """Landis & Koch (1977), the usual reading of Cohen's kappa."""
+    if kappa is None:
+        return "undefined (one label only)"
+    for limit, word in ((0.0, "none"), (0.2, "slight"), (0.4, "fair"), (0.6, "moderate"),
+                        (0.8, "substantial")):  # fmt: skip
+        if kappa <= limit:
+            return word
+    return "almost perfect"
+
+
+def binary_agreement(pairs: list[tuple[int, int]]) -> dict[str, Any]:
+    """Judge vs human on 0/1 labels, as pairs (judge, human).
+
+    Agreement alone misleads on an unbalanced sample: when the human passes 78% of answers,
+    a judge that passes everything agrees 78% of the time and knows nothing. So the report
+    also has the majority baseline (the agreement of always giving the human's most common
+    label), Cohen's kappa (agreement above chance) and the confusion counts.
+    """
+    n = len(pairs)
+    both_1 = sum(1 for j, h in pairs if j and h)
+    both_0 = sum(1 for j, h in pairs if not j and not h)
+    judge_rate = sum(j for j, _ in pairs) / n
+    human_rate = sum(h for _, h in pairs) / n
+    observed = (both_1 + both_0) / n
+    chance = judge_rate * human_rate + (1 - judge_rate) * (1 - human_rate)
+    kappa = None if chance == 1 else (observed - chance) / (1 - chance)
+    majority = max(human_rate, 1 - human_rate)
+    return {
+        "n": n,
+        "agreement": round(observed, 4),
+        "kappa": None if kappa is None else round(kappa, 4),
+        "kappa_reading": _kappa_word(kappa),
+        "majority_baseline": round(majority, 4),
+        "beats_majority": observed > majority,
+        "judge_rate": round(judge_rate, 4),
+        "human_rate": round(human_rate, 4),
+        "confusion": {
+            "both_1": both_1,
+            "both_0": both_0,
+            "judge_1_human_0": sum(1 for j, h in pairs if j and not h),
+            "judge_0_human_1": sum(1 for j, h in pairs if not j and h),
+        },
+    }
+
+
+def agreement(review_rows: list[dict[str, str]]) -> dict[str, Any] | None:
+    """Judge vs the human labels (0/1) of the review sample.
+
+    - success: the eval's success (judge AND code checks) vs human_success;
+    - judge_only: the judge alone (column judge_pass, absent in older samples), the number
+      that says whether the judge itself can be trusted;
+    - unsupported: the judge's unsupported claims vs human_unsupported.
+    """
     labelled = [
         row
         for row in review_rows
@@ -518,15 +588,18 @@ def agreement(review_rows: list[dict[str, str]]) -> dict[str, float] | None:
     ]
     if not labelled:
         return None
-    n = len(labelled)
-    return {
-        "n": n,
-        "success": sum(r["judge_success"] == r["human_success"].strip() for r in labelled) / n,
-        "unsupported": sum(
-            r["judge_unsupported"] == r["human_unsupported"].strip() for r in labelled
-        )
-        / n,
+
+    def pairs(judge_key: str, human_key: str) -> list[tuple[int, int]]:
+        return [(int(r[judge_key]), int(r[human_key].strip())) for r in labelled]
+
+    result: dict[str, Any] = {
+        "n": len(labelled),
+        "success": binary_agreement(pairs("judge_success", "human_success")),
+        "unsupported": binary_agreement(pairs("judge_unsupported", "human_unsupported")),
     }
+    if all(r.get("judge_pass", "").strip() in ("0", "1") for r in labelled):
+        result["judge_only"] = binary_agreement(pairs("judge_pass", "human_success"))
+    return result
 
 
 # ----- CLI ----- #
