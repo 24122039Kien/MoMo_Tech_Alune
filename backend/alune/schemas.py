@@ -13,6 +13,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, field_serializer
 
 from alune import observability
+from alune.sanitize import CleanNote, CleanText
 
 Money = int
 Tier = Literal["T0", "T1", "T2"]
@@ -140,7 +141,7 @@ class PlanOption(BaseModel):
 
 class PlanRequest(BaseModel):
     amount: Money = Field(gt=0)
-    item: str
+    item: CleanNote = Field(max_length=80)
 
 
 class PlanResponse(BaseModel):
@@ -215,8 +216,8 @@ class TransactionUpdate(BaseModel):
     kind: RecordKind
     amount: int = Field(ge=1_000, le=1_000_000_000)
     category: RecordCategory
-    counterparty: str = Field(min_length=1, max_length=80, pattern=r"\S")
-    note: str | None = Field(default=None, max_length=200)
+    counterparty: CleanText = Field(min_length=1, max_length=80, pattern=r"\S")
+    note: CleanNote | None = Field(default=None, max_length=200)
 
 
 class TransactionCreate(TransactionUpdate):
@@ -243,12 +244,13 @@ ActionStatus = Literal["pending", "done", "cancelled", "expired", "blocked", "un
 class ActionRequest(BaseModel):
     type: ActionType
     amount: Money = Field(gt=0)
-    recipient_account: str | None = Field(default=None, max_length=32)
-    recipient_name: str | None = Field(default=None, max_length=80)
-    note: str | None = Field(default=None, max_length=500)
-    piggy_id: str | None = None
-    option_id: str | None = None  # trả góp: phương án do /plan hoặc /chat đưa ra
-    item: str | None = Field(default=None, max_length=80)
+    recipient_account: CleanNote | None = Field(default=None, max_length=32)
+    recipient_name: CleanNote | None = Field(default=None, max_length=80)
+    note: CleanNote | None = Field(default=None, max_length=500)
+    piggy_id: str | None = Field(default=None, max_length=80)
+    # trả góp: phương án do /plan hoặc /chat đưa ra
+    option_id: str | None = Field(default=None, max_length=80)
+    item: CleanNote | None = Field(default=None, max_length=80)
 
 
 class PendingAction(BaseModel):
@@ -269,7 +271,7 @@ class PendingAction(BaseModel):
 
 
 class ActionConfirm(BaseModel):
-    reason_vi: str | None = Field(default=None, max_length=300)
+    reason_vi: CleanNote | None = Field(default=None, max_length=300)
     confirm_code: str | None = Field(default=None, max_length=12)
     pin: str | None = Field(default=None, max_length=6)  # PIN demo, mức B và C
 
@@ -293,8 +295,8 @@ class ActionResult(BaseModel):
 
 # ---------- Chat (mục 3.7) ----------
 class ChatRequest(BaseModel):
-    conversation_id: str | None = None
-    message: str = Field(min_length=1, max_length=2000)
+    conversation_id: str | None = Field(default=None, max_length=40)
+    message: CleanText = Field(min_length=1, max_length=2000)
 
 
 class AnswerBlock(BaseModel):
@@ -377,9 +379,9 @@ ScamType = Literal[
 
 
 class ScamCheckRequest(BaseModel):
-    text: str | None = Field(default=None, max_length=5000)
-    recipient_account: str | None = None
-    recipient_name: str | None = None
+    text: CleanNote | None = Field(default=None, max_length=5000)
+    recipient_account: CleanNote | None = Field(default=None, max_length=32)
+    recipient_name: CleanNote | None = Field(default=None, max_length=80)
     amount: Money | None = None
 
 
@@ -418,12 +420,12 @@ class TransferRequest(BaseModel):
 # ---------- Chuyển tiền bằng giọng nói (alune/voice.py) ----------
 class VoiceParseRequest(BaseModel):
     # Câu trình duyệt nghe được (Web Speech API), không phải file âm thanh
-    text: str = Field(min_length=1, max_length=300)
+    text: CleanText = Field(min_length=1, max_length=300)
 
 
 class VoiceSpeakRequest(BaseModel):
     # Câu đọc lại (spoken_vi), không quá dài để một lần đọc không giữ CPU quá lâu
-    text: str = Field(min_length=1, max_length=300)
+    text: CleanText = Field(min_length=1, max_length=300)
 
 
 class VoiceEngine(BaseModel):

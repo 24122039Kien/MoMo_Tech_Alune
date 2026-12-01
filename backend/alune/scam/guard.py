@@ -17,6 +17,7 @@ import time
 import unicodedata
 
 from alune.llm.tools import ToolOutput
+from alune.sanitize import clean_text
 from alune.scam import classifier
 from alune.scam.llm import Verdict, request
 from alune.scam.rules import Hit, check
@@ -133,6 +134,8 @@ def llm_level(v: Verdict) -> str:
 
 
 def mask_private(text: str) -> str:
+    # "0123<ZWSP>456789" must still be masked before the text reaches an LLM provider
+    text = clean_text(text)
     for pattern, token in _PRIVATE:
         text = pattern.sub(token, text)
     return text
