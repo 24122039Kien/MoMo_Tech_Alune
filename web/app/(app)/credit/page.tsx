@@ -18,6 +18,13 @@ import { usePersona } from "@/lib/session";
 import type { Category, Transaction } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 
+// Khớp với quy tắc xét bậc ở backend (alune/ml/scoring/credit.py và alune/ml/toolbox.py).
+const TIER_STEPS = ["T0", "T1", "T2"] as const;
+const T1_RULES =
+  "có thu nhập ít nhất 5/6 tháng, tối đa 1 tháng chi nhiều hơn thu, tối đa 1 hóa đơn trễ hạn " +
+  "và khả năng trả đúng hạn ước tính từ khoảng 78% trở lên";
+const T2_RULE = "trả đúng hạn 3 kỳ trả góp đầu tiên trên Alune";
+
 interface FactorGuidance {
   where: string;
   action: string;
@@ -178,12 +185,14 @@ export default function CreditPage() {
           {(() => {
             const { credit } = readiness.data;
             const onTimePct = Math.round((1 - credit.pd) * 100);
-            const scorePct = Math.min(100, Math.max(5, Math.round((credit.scorecard_points / 850) * 100)));
+            // Bậc do backend quyết định bằng các điều kiện (ml/scoring/credit.py), không theo ngưỡng điểm,
+            // nên thước đo hiển thị bậc chứ không hiển thị điểm.
+            const tierIdx = TIER_STEPS.indexOf(credit.tier);
             const nextTierMsg =
               credit.tier === "T0"
-                ? "Cần đạt mốc T1 (khả năng trả đúng hạn ≥ 85% · ~600+ điểm) để mở hạn mức trả góp đến 3 triệu."
+                ? `Để lên T1 (trả góp đến 3 triệu): ${T1_RULES}.`
                 : credit.tier === "T1"
-                  ? "Cần đạt mốc T2 (khả năng trả đúng hạn ≥ 92% · ~700+ điểm) để mở hạn mức trả góp đến 8 triệu."
+                  ? `Để lên T2 (trả góp đến 8 triệu, 3 hoặc 6 kỳ): ${T2_RULE}.`
                   : "Bạn đang ở bậc cao nhất (T2). Duy trì thói quen tốt để không bị hạ bậc.";
             return (
               <section className="rounded-[20px] border border-hairline bg-white p-5 shadow-sm">
@@ -201,19 +210,28 @@ export default function CreditPage() {
                   Khả năng trả đúng hạn:{" "}
                   <span className="font-semibold text-success">{onTimePct}%</span>
                 </p>
+                <p className="mt-0.5 text-[11px] text-muted">
+                  Điểm chỉ để tham khảo. Bậc được xét theo các điều kiện bên dưới.
+                </p>
 
-                {/* Thước đo tiến độ bậc T0 -> T1 -> T2 */}
+                {/* Thước đo bậc T0 -> T1 -> T2 */}
                 <div className="mt-3">
-                  <div className="mb-1 flex justify-between text-[10px] font-semibold text-muted">
-                    <span className={credit.tier === "T0" ? "text-rose-deep" : ""}>T0 (&lt;600)</span>
-                    <span className={credit.tier === "T1" ? "text-rose-deep" : ""}>T1 (600–699)</span>
-                    <span className={credit.tier === "T2" ? "text-success" : ""}>T2 (≥700)</span>
+                  <div className="mb-1 grid grid-cols-3 text-[10px] font-semibold text-muted">
+                    <span className={credit.tier === "T0" ? "text-rose-deep" : ""}>T0 · chưa mở</span>
+                    <span className={`text-center ${credit.tier === "T1" ? "text-rose-deep" : ""}`}>
+                      T1 · đến 3 triệu
+                    </span>
+                    <span className={`text-right ${credit.tier === "T2" ? "text-success" : ""}`}>
+                      T2 · đến 8 triệu
+                    </span>
                   </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-blush-100">
-                    <div
-                      className="h-full rounded-full bg-rose transition-all"
-                      style={{ width: `${scorePct}%` }}
-                    />
+                  <div className="grid h-2.5 w-full grid-cols-3 gap-1">
+                    {TIER_STEPS.map((t, i) => (
+                      <div
+                        key={t}
+                        className={`h-full rounded-full ${i <= tierIdx ? "bg-rose" : "bg-blush-100"}`}
+                      />
+                    ))}
                   </div>
                   <p className="mt-2 text-[11px] leading-relaxed text-body">
                     {nextTierMsg}
@@ -232,20 +250,26 @@ export default function CreditPage() {
               <div className="rounded-[14px] border border-success/30 bg-success-soft/35 p-3">
                 <p className="font-bold text-success">📈 Điều kiện giúp LÊN bậc</p>
                 <ul className="mt-1.5 flex flex-col gap-1 text-body">
-                  <li>• Thu nhập đều đặn tối thiểu 5–6 tháng gần nhất.</li>
-                  <li>• Thanh toán hóa đơn điện/nước/điện thoại đúng hạn 100%.</li>
-                  <li>• Nạp heo đất đều đặn mỗi tuần (6–12 tuần liên tiếp).</li>
-                  <li>• Giữ chi tiêu bốc đồng dưới 20% tổng chi tiêu.</li>
+                  <li>• <strong className="text-ink">Lên T1</strong>, cần đủ cả 4 điều kiện:</li>
+                  <li className="pl-3">– Có thu nhập ít nhất 5 trong 6 tháng gần nhất.</li>
+                  <li className="pl-3">– Tối đa 1 tháng chi nhiều hơn thu.</li>
+                  <li className="pl-3">– Tối đa 1 hóa đơn trễ hạn trong 6 tháng.</li>
+                  <li className="pl-3">– Mô hình ước tính khả năng trả đúng hạn từ khoảng 78% trở lên.</li>
+                  <li>• <strong className="text-ink">Lên T2</strong>: {T2_RULE}.</li>
                 </ul>
               </div>
               <div className="rounded-[14px] border border-danger/25 bg-blush-50/70 p-3">
                 <p className="font-bold text-danger">📉 Nguyên nhân khiến bị XUỐNG bậc</p>
                 <ul className="mt-1.5 flex flex-col gap-1 text-body">
-                  <li>• Trễ hạn từ 1 hóa đơn định kỳ trở lên trong 6 tháng.</li>
-                  <li>• Chi tiêu vượt quá thu nhập (tháng bị âm dòng tiền).</li>
-                  <li>• Chi mua sắm / giải trí bốc đồng tăng cao (&gt; 30%).</li>
-                  <li>• Ngừng tích lũy heo đất trong thời gian dài hoặc thu nhập gián đoạn.</li>
+                  <li>• Từ 2 hóa đơn trễ hạn trở lên trong 6 tháng.</li>
+                  <li>• Từ 2 tháng chi nhiều hơn thu trở lên.</li>
+                  <li>• Thu nhập gián đoạn: dưới 5 trong 6 tháng có thu nhập.</li>
+                  <li>• Khả năng trả đúng hạn ước tính giảm xuống dưới khoảng 78%.</li>
                 </ul>
+                <p className="mt-1.5 text-[11px] text-muted">
+                  Heo đất và chi tiêu hợp lý không phải điều kiện xét bậc, nhưng giúp bạn có quỹ dự phòng và
+                  tránh tháng chi nhiều hơn thu.
+                </p>
               </div>
             </div>
             <details className="mt-2.5">

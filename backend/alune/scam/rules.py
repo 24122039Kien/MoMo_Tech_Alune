@@ -19,6 +19,8 @@ from typing import Literal
 
 import yaml
 
+from alune.sanitize import is_invisible
+
 RULES_FILE = Path(__file__).resolve().parent / "rules.yaml"
 
 # Below a critical hit, the capped weights decide (SpamAssassin-style threshold)
@@ -41,7 +43,11 @@ def fold(text: str) -> tuple[str, list[int]]:
     chars: list[str] = []
     origin: list[int] = []
     for i, ch in enumerate(text):
-        low = ch.lower().replace("đ", "d")
+        # "O<ZWSP>TP", "ＯＴＰ": invisible characters are skipped and fullwidth forms read as
+        # plain letters (alune/sanitize.py), so a scam cannot hide from the rules that way
+        if is_invisible(ch):
+            continue
+        low = unicodedata.normalize("NFKC", ch).lower().replace("đ", "d")
         for c in unicodedata.normalize("NFD", low):
             if unicodedata.category(c) != "Mn":
                 chars.append(c)

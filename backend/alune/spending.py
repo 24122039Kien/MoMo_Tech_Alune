@@ -53,10 +53,15 @@ _INCOME = re.compile(
     rf"(?<!\w)(?:thu nhap|thu duoc|thu dc|nhan duoc|nhan dc|kiem duoc|kiem dc|thu)(?!\w).*(?<!\w){_HOW_MUCH}(?!\w)"  # noqa: E501
 )
 _SPENT = re.compile(
-    rf"{_SPEND_VERB}(?! phi ho so).*(?<!\w)(?:{_HOW_MUCH}|(?:viec |cai )?gi|nhieu nhat|dau)(?!\w)|"
+    rf"{_SPEND_VERB}(?! phi ho so).*(?<!\w)(?:{_HOW_MUCH}|(?:viec |cai )?gi|nhieu nhat|dau|"
+    r"nhieu qua|qua nhieu|qua tay|boc dong|hoang)(?!\w)|"
     rf"(?<!\w)(?:{_HOW_MUCH}|nhieu nhat)(?!\w).*{_SPEND_VERB}|(?<!\w)tien(?!\w).*di dau|"
     rf"(?<!\w)(?:het|ton|mat) {_HOW_MUCH}(?!\w)|"
     r"(?<!\w)(?:xem|tong|thong ke) chi tieu|(?<!\w)chi tieu (?:thang|tuan|hom)"
+)
+NEXT_AFTER_SPENT = (
+    'Muốn kiểm soát tốt hơn, bạn hỏi mình "Tuần này mình còn được tiêu bao nhiêu?" để biết '
+    "mức chi an toàn mỗi ngày nhé."
 )
 _BALANCE = re.compile(rf"so du|con {_HOW_MUCH} tien|trong vi con")
 _CATEGORY = [
@@ -98,7 +103,10 @@ def _period(text: str, today: date) -> tuple[date, date, str]:
 
 
 def safe_to_spend(view: WalletView, today: date) -> SafeToSpend:
-    """80% of (balance - bills due) spread over at least 14 days so payday proximity never spikes daily spend."""
+    """80% of (balance - bills due) spread over at least 14 days.
+
+    The 14-day floor keeps the daily amount from spiking when payday is close.
+    """
     family = [t for t in view.data.transactions if t.category == "income_family"]
     until = today + timedelta(days=DEFAULT_HORIZON_DAYS)
     if family:
@@ -108,12 +116,13 @@ def safe_to_spend(view: WalletView, today: date) -> SafeToSpend:
             month = (today.replace(day=1) + timedelta(days=32)).replace(day=usual)
         until = month
     raw_days = max(1, (until - today).days)
-    # Luôn chia tối thiểu trên 14 ngày và giữ lại 20% quỹ dự phòng để tránh gợi ý tiêu quá cao khi sát ngày nhận tiền
+    # Luôn chia tối thiểu trên 14 ngày và giữ lại 20% quỹ dự phòng,
+    # để tránh gợi ý tiêu quá cao khi sát ngày nhận tiền
     days = max(raw_days, DEFAULT_HORIZON_DAYS)
     if days > raw_days:
         until = today + timedelta(days=days)
     bills = sum(b.amount for b in view.upcoming_bills(today) if b.due_date <= until)
-    spendable = max(0, int((view.balance - bills) * 0.8))
+    spendable = max(0, (view.balance - bills) * 4 // 5)  # 80%, in whole VND
     per_day = spendable // days // 1_000 * 1_000
     return SafeToSpend(
         per_day=per_day, days=days, until=until, balance=view.balance, bills_total=bills
@@ -333,7 +342,10 @@ def answer(view: WalletView, message: str, today: date) -> SpendingAnswer | None
     if _INCOME.search(text):
         return _income(view, text, today)
     if _SPENT.search(text):
-        return _spent(view, text, today)
+        found = _spent(view, text, today)
+        if found.evidence:  # what to do with these numbers, not only the numbers
+            found.blocks.append(AnswerBlock(text=NEXT_AFTER_SPENT))
+        return found
     if _BALANCE.search(text):
         return _balance(view)
     return None

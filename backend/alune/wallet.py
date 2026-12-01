@@ -4,6 +4,7 @@ The wallet a session sees: the persona's original data plus the session's own ov
 the same time do not see each other's actions (implementation_plan.md 3.6, flows.md 11).
 """
 
+import re
 import statistics
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -76,6 +77,8 @@ class WalletView:
         piggy = self.data.piggy
         added = sum(
             e.payload["amount"] for e in self.events if e.kind == "piggy_deposit" and not e.undone
+        ) - sum(
+            e.payload["amount"] for e in self.events if e.kind == "piggy_withdraw" and not e.undone
         )
         return Piggybank(
             piggy_id=piggy["piggy_id"],
@@ -175,6 +178,15 @@ def wallet(db: Session, ctx: SessionContext) -> WalletResponse:
     )
 
 
+# The cursor is an offset this server wrote. str.isdigit() is True for "²" or "١", which
+# int() rejects or reads; ASCII digits only, short enough for any real list.
+_CURSOR = re.compile(r"[0-9]{1,6}")
+
+
+def _offset(cursor: str | None) -> int:
+    return int(cursor) if cursor and _CURSOR.fullmatch(cursor) else 0
+
+
 def transactions(
     db: Session,
     ctx: SessionContext,
@@ -191,7 +203,7 @@ def transactions(
         items = [t for t in items if clock.aware(t.ts) >= clock.aware(start)]
     if end:
         items = [t for t in items if clock.aware(t.ts) <= clock.aware(end)]
-    offset = int(cursor) if cursor and cursor.isdigit() else 0
+    offset = _offset(cursor)
     page = items[offset : offset + limit]
     more = offset + limit < len(items)
     return TransactionPage(items=page, next_cursor=str(offset + limit) if more else None)

@@ -226,7 +226,8 @@ Chọn hạ tầng: Railway (dễ, trả phí, có Postgres đi kèm) hoặc AWS
 
 **Quyết định đề xuất:**
 - Dùng **SQLAlchemy 2 + Alembic** (migration).
-- `DATABASE_URL` là `sqlite:///...` khi dev, test và chạy CI; là `postgresql+psycopg://...` khi deploy.
+- `DATABASE_URL` là `postgresql+psycopg://...` khi deploy. **Cập nhật 01/12:** `APP_ENV=prod` bắt buộc Postgres và `ML_IMPL=real`, nếu thiếu thì app không khởi động (`Settings.production_problems`).
+- CI chạy toàn bộ test trên Postgres 16 (`TEST_DATABASE_URL`), kể cả job khởi động Docker image. SQLite chỉ còn để dev nhanh trên máy không cài Postgres.
 - Code không đổi giữa hai môi trường. Baseline đã cấu hình sẵn biến `DATABASE_URL`.
 
 **Ưu tiên:** MUST. **Phụ trách:** Kiên (DB, PII masking), Tài (màn đồng ý, "vì sao tôi thấy điều này").

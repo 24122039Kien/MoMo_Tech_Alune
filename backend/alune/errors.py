@@ -55,8 +55,21 @@ class ServiceBusy(AluneError):
     code = "busy"
 
 
-def _body(code: str, message_vi: str, request_id: str) -> dict:
+UNEXPECTED_MESSAGE = "Có lỗi bất ngờ ở máy chủ. Bạn thử lại sau ít phút nhé."
+
+
+def error_body(code: str, message_vi: str, request_id: str) -> dict:
     return {"error": {"code": code, "message_vi": message_vi, "request_id": request_id}}
+
+
+def _request_id(request: Request) -> str:
+    """The id of this request (RequestIDMiddleware): the support code the user reads is the
+    one in the X-Request-ID header and in every log line. A new one only without it."""
+    return getattr(request.state, "request_id", None) or uuid.uuid4().hex[:12]
+
+
+# RFC 6750 3: a 401 says which scheme to authenticate with
+_BEARER = {"WWW-Authenticate": "Bearer"}
 
 
 _HTTP_ERRORS = {
@@ -69,47 +82,45 @@ def install_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, exc: RequestValidationError) -> JSONResponse:
         """Bad input, in the same shape. Only the field names, never the input itself."""
-        request_id = uuid.uuid4().hex[:12]
+        request_id = _request_id(request)
         fields = sorted({".".join(str(p) for p in e.get("loc", ())[1:]) for e in exc.errors()})
         logger.info("api_invalid request_id=%s path=%s fields=%s", request_id,
                     request.url.path, fields)  # fmt: skip
-        body = _body("invalid_request", "Dữ liệu gửi lên chưa hợp lệ.", request_id)
+        body = error_body("invalid_request", "Dữ liệu gửi lên chưa hợp lệ.", request_id)
         body["error"]["fields"] = fields
         return JSONResponse(status_code=422, content=body)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
         """404, 405... from the framework, in the same shape as every other error."""
-        request_id = uuid.uuid4().hex[:12]
+        request_id = _request_id(request)
         code, message = _HTTP_ERRORS.get(
             exc.status_code, ("http_error", "Yêu cầu không thực hiện được.")
         )
         return JSONResponse(
             status_code=exc.status_code,
-            content=_body(code, message, request_id),
+            content=error_body(code, message, request_id),
             headers=getattr(exc, "headers", None),
         )
 
     @app.exception_handler(AluneError)
     async def expected(request: Request, exc: AluneError) -> JSONResponse:
-        request_id = uuid.uuid4().hex[:12]
+        request_id = _request_id(request)
         logger.info(
             "api_error request_id=%s path=%s code=%s", request_id, request.url.path, exc.code
         )
         return JSONResponse(
-            status_code=exc.status_code, content=_body(exc.code, exc.message_vi, request_id)
+            status_code=exc.status_code,
+            content=error_body(exc.code, exc.message_vi, request_id),
+            headers=_BEARER if exc.status_code == 401 else None,
         )
 
     @app.exception_handler(Exception)
     async def unexpected(request: Request, exc: Exception) -> JSONResponse:
-        request_id = uuid.uuid4().hex[:12]
+        request_id = _request_id(request)
         # The traceback stays on the server; never in the response
         logger.exception("api_crash request_id=%s path=%s", request_id, request.url.path)
         return JSONResponse(
             status_code=500,
-            content=_body(
-                "internal_error",
-                "Có lỗi bất ngờ ở máy chủ. Bạn thử lại sau ít phút nhé.",
-                request_id,
-            ),
+            content=error_body("internal_error", UNEXPECTED_MESSAGE, request_id),
         )

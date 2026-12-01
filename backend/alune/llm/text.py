@@ -9,10 +9,16 @@ comparison goes through `normalise` first.
 import re
 import unicodedata
 
+from alune.sanitize import clean_text
+
 
 def normalise(text: str) -> str:
-    """Lowercase, NFC, single spaces."""
-    return " ".join(unicodedata.normalize("NFC", text).lower().split())
+    """Lowercase, single spaces, without invisible characters, fullwidth forms as plain ones.
+
+    NFKC also composes like NFC. The rules of the router read this, so "O<ZWSP>TP" or "ＯＴＰ"
+    cannot slip past them (alune/sanitize.py).
+    """
+    return " ".join(clean_text(text).lower().split())
 
 
 def fold_vi(text: str) -> str:

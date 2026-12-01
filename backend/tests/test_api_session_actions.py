@@ -1,6 +1,7 @@
 """
-Session, wallet overlay, chat over HTTP and actions A–D, against a fresh SQLite file per
-test (migrated by the app at startup). IDs refer to flows.md 14.6 (AC) and 14.9 (AP).
+Session, wallet overlay, chat over HTTP and actions A–D, against a fresh database per
+test (SQLite, or Postgres with TEST_DATABASE_URL; migrated by the app at startup).
+IDs refer to flows.md 14.6 (AC) and 14.9 (AP).
 No model is called: LLM_DISABLED=1, so the graph answers from code (template).
 """
 
@@ -17,8 +18,8 @@ SCAM = "Vay online duyệt 5 phút, chuyển phí hồ sơ 500k vào STK 5556667
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch) -> Iterator[TestClient]:
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{tmp_path / 'test.db'}")
+def client(database_url, monkeypatch) -> Iterator[TestClient]:
+    monkeypatch.setenv("DATABASE_URL", database_url)
     monkeypatch.setenv("ML_IMPL", "stub")
     monkeypatch.setenv("LLM_DISABLED", "1")
     monkeypatch.setenv("RATE_LIMIT_CHAT", "1000")
@@ -208,6 +209,21 @@ def test_credit_plan_and_scam_endpoints(client) -> None:
     assert normal["risk"] == "low"
 
 
+@pytest.mark.parametrize(("persona", "amount"), [("p_an", 1_800_000), ("p_binh", 15_000_000)])
+def test_plan_marks_the_option_the_chat_recommends(client, persona: str, amount: int) -> None:
+    """The plan screen and the chat must recommend the same option for the same purchase."""
+    from alune.llm.agents.composer import recommended_option
+    from alune.schemas import PlanResponse
+
+    headers = login(client, persona)
+    body = client.post("/api/plan", headers=headers, json={"amount": amount, "item": "tai nghe"})
+    plan = PlanResponse.model_validate(body.json())
+    best = recommended_option(plan.decision, plan.options)
+    assert plan.recommended_option_id == (best.option_id if best else None)
+    if plan.decision.status == "approve":
+        assert best is not None and best.type == "installment"
+
+
 # ----- actions A–D (AC) ----- #
 
 
@@ -325,6 +341,30 @@ def test_not_enough_money_and_other_piggy_are_refused(client) -> None:
         json={"type": "piggy_deposit", "amount": 10_000, "piggy_id": "piggy_an"},
     )
     assert other.status_code == 403
+
+
+def test_piggy_withdraw_needs_a_pin_and_moves_savings_back_not_income(client) -> None:
+    headers = login(client)  # An: 2.400.000đ in the wallet, 4.500.000đ in the piggy bank
+    body = {"type": "piggy_withdraw", "amount": 500_000}
+    action = client.post("/api/actions", headers=headers, json=body).json()
+    assert action["level"] == "B" and action["status"] == "pending" and action["requires_pin"]
+    url = f"/api/actions/{action['action_id']}/confirm"
+    assert client.post(url, headers=headers, json={"pin": "000000"}).status_code == 422
+    assert balance(client, headers) == 2_400_000
+    done = client.post(url, headers=headers, json={"pin": PIN})
+    assert done.status_code == 200
+    assert done.json()["transaction"]["category"] == "piggy_out"
+    wallet = client.get("/api/wallet", headers=headers).json()
+    assert wallet["balance"] == 2_900_000
+    assert wallet["piggybanks"][0]["saved_amount"] == 4_000_000
+
+
+def test_piggy_withdraw_cannot_take_more_than_is_saved(client) -> None:
+    headers = login(client)
+    body = {"type": "piggy_withdraw", "amount": 4_500_001}
+    response = client.post("/api/actions", headers=headers, json=body)
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "insufficient_piggy"
 
 
 def test_installment_outside_the_plan_is_level_d(client) -> None:

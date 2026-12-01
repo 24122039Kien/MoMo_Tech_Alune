@@ -15,6 +15,8 @@ import {
   computeCategoryBreakdown,
   computeHealthScore,
   detectAnomalies,
+  isExpense,
+  isIncome,
   predictMonthEndSpending,
   type Granularity,
   type SeriesPoint,
@@ -237,9 +239,7 @@ function AnalyticsContent() {
 
   const filteredTxs = useMemo(() => {
     return periodTxs.filter((tx) =>
-      tab === "income"
-        ? tx.amount > 0
-        : tx.amount < 0 && tx.category !== "piggy_in",
+      tab === "income" ? isIncome(tx) : isExpense(tx),
     );
   }, [periodTxs, tab]);
 
@@ -273,8 +273,8 @@ function AnalyticsContent() {
     if (txs.status !== "ready") return;
     const rows: string[][] = [
       ["Báo cáo tài chính Alune", session.status === "ready" ? session.persona.display_name : ""],
-      ["Tổng thu nhập", String(txs.data.filter((t) => t.amount > 0).reduce((s, t) => s + t.amount, 0))],
-      ["Tổng chi tiêu", String(txs.data.filter((t) => t.amount < 0 && t.category !== "piggy_in").reduce((s, t) => s + Math.abs(t.amount), 0))],
+      ["Tổng thu nhập", String(txs.data.filter(isIncome).reduce((s, t) => s + t.amount, 0))],
+      ["Tổng chi tiêu", String(txs.data.filter(isExpense).reduce((s, t) => s + Math.abs(t.amount), 0))],
       [],
       ["Ngày", "Đối tác", "Danh mục", "Số tiền (VND)", "Ghi chú"],
       ...txs.data.map((t) => [

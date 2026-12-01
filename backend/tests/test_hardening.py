@@ -32,3 +32,30 @@ def test_unknown_route_and_wrong_method_use_the_standard_error(monkeypatch, tmp_
     assert missing.json()["error"]["request_id"]
     wrong = client.delete("/api/personas")
     assert wrong.status_code == 405 and wrong.json()["error"]["code"] == "method_not_allowed"
+
+
+@pytest.mark.parametrize(
+    "given",
+    ["postgres://u:p@db:5432/alune", "postgresql://u:p@db:5432/alune"],
+)
+def test_hosted_postgres_urls_get_the_psycopg_driver(given: str, monkeypatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", given)
+    get_settings.cache_clear()
+    assert get_settings().database_url == "postgresql+psycopg://u:p@db:5432/alune"
+
+
+def test_prod_refuses_sqlite_and_the_stub_model(monkeypatch, tmp_path) -> None:
+    monkeypatch.setenv("ML_IMPL", "stub")
+    client = app_for("prod", monkeypatch, tmp_path)  # SQLite, stub model
+    problems = get_settings().production_problems()
+    assert any("Postgres" in p for p in problems) and any("ML_IMPL" in p for p in problems)
+    with pytest.raises(RuntimeError, match="Postgres"), client:
+        pass  # the app does not start
+
+
+def test_prod_with_postgres_and_the_real_model_has_no_problem(monkeypatch) -> None:
+    monkeypatch.setenv("APP_ENV", "prod")
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@db:5432/alune")
+    monkeypatch.setenv("ML_IMPL", "real")
+    get_settings.cache_clear()
+    assert get_settings().production_problems() == []

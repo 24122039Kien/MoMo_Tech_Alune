@@ -227,19 +227,98 @@ AI không tự thực hiện hành động liên quan đến tiền. Mọi nút 
 
 ## 5. Lỗi và điểm cần sửa
 
+> Cập nhật 30/11: lỗi 1, 2, 3 đã sửa (xem mục 7). Lỗi 4, 5, 6 còn mở.
+
 | # | Mức | Ở đâu | Vấn đề | Đề xuất | Người phụ trách |
 |---|---|---|---|---|---|
-| 1 | **Cao** | `web/lib/insights.ts` (`computeCategoryBreakdown`), tab Tối ưu ngân sách | Số "Tiết kiệm ~…/tháng" và "Đề xuất điều chỉnh" cộng dồn **toàn bộ lịch sử (~6 tháng)** nhưng ghi là "/tháng". Ví dụ "Ăn uống tiết kiệm ~2.760.000đ/tháng", trong khi An chi cả tháng chỉ 3,3 triệu. Giám khảo dễ thấy số vô lý. | Lọc giao dịch của tháng hiện tại, hoặc chia trung bình theo số tháng, trước khi tính. | Tài |
-| 2 | **Cao** | `web/app/(app)/plan/page.tsx:354-369` | Trang Kế hoạch mua **tự xếp hạng lại ở frontend** ("Trả thẳng" luôn đứng đầu nếu đủ số dư). Chat thì đề xuất "Trả góp 3 kỳ" cho cùng món, theo `recommend()` ở backend. Hai màn hình mâu thuẫn, và sai nguyên tắc "kết luận do code backend quyết định". | Dùng phương án được đề xuất mà `/api/plan` trả về (hoặc dùng chung `recommend()`), frontend chỉ hiển thị. | Tài (Kiên hỗ trợ API) |
-| 3 | Trung bình | `web/app/(app)/credit/page.tsx:173-199` | Chú thích "T0 (<600) · T1 (600–699) · T2 (≥700)" không đúng với cách tính bậc. Bậc được quyết định bằng cổng điều kiện và khả năng trễ hạn, không bằng điểm. An 554 điểm vẫn ở T1, nên giao diện tự mâu thuẫn. | Bỏ ngưỡng điểm, hoặc hiện các cổng điều kiện mà backend trả về. | Tài |
-| 4 | Thấp | `web/app/(app)/chat/page.tsx` | Khi cuộc trò chuyện ngắn, ô nhập nằm giữa màn hình, bên dưới bỏ trống (ảnh 10 và 14). | Cho khung chat chiếm hết chiều cao (`flex-1` hoặc `min-h`) để ô nhập bám đáy. | Tài |
-| 5 | Thấp | `backend/alune/ml/toolbox.py:127` | Chữ bị lặp: "Có thu nhập làm thêm **thêm** 1 tháng liên tiếp" (ảnh 22). | Sửa câu. | Tu |
-| 6 | Thấp | `/piggy`, `/about` | Vẫn là trang "Đang phát triển". Hiện không có nút nào dẫn tới nên không ảnh hưởng demo. | Xóa trang, hoặc viết nội dung cho `/about` (model card, nguồn dữ liệu) vì giám khảo có thể hỏi. | Tài |
+| 1 | **Cao** ✅ | `web/lib/insights.ts` (`computeCategoryBreakdown`), tab Tối ưu ngân sách | Số "Tiết kiệm ~…/tháng" và "Đề xuất điều chỉnh" cộng dồn **toàn bộ lịch sử (~6 tháng)** nhưng ghi là "/tháng". Ví dụ "Ăn uống tiết kiệm ~2.760.000đ/tháng", trong khi An chi cả tháng chỉ 3,3 triệu. Giám khảo dễ thấy số vô lý. | Lọc giao dịch của tháng hiện tại, hoặc chia trung bình theo số tháng, trước khi tính. | Tài |
+| 2 | **Cao** ✅ | `web/app/(app)/plan/page.tsx:354-369` | Trang Kế hoạch mua **tự xếp hạng lại ở frontend** ("Trả thẳng" luôn đứng đầu nếu đủ số dư). Chat thì đề xuất "Trả góp 3 kỳ" cho cùng món, theo `recommend()` ở backend. Hai màn hình mâu thuẫn, và sai nguyên tắc "kết luận do code backend quyết định". | Dùng phương án được đề xuất mà `/api/plan` trả về (hoặc dùng chung `recommend()`), frontend chỉ hiển thị. | Tài (Kiên hỗ trợ API) |
+| 3 | Trung bình ✅ | `web/app/(app)/credit/page.tsx:173-199` | Chú thích "T0 (<600) · T1 (600–699) · T2 (≥700)" không đúng với cách tính bậc. Bậc được quyết định bằng cổng điều kiện và khả năng trễ hạn, không bằng điểm. An 554 điểm vẫn ở T1, nên giao diện tự mâu thuẫn. | Bỏ ngưỡng điểm, hoặc hiện các cổng điều kiện mà backend trả về. | Tài |
+| 4 | Thấp ✅ | `web/app/(app)/chat/page.tsx` | Khi cuộc trò chuyện ngắn, ô nhập nằm giữa màn hình, bên dưới bỏ trống (ảnh 10 và 14). | Cho khung chat chiếm hết chiều cao (`flex-1` hoặc `min-h`) để ô nhập bám đáy. | Tài |
+| 5 | Thấp ✅ | `backend/alune/ml/toolbox.py:127` | Chữ bị lặp: "Có thu nhập làm thêm **thêm** 1 tháng liên tiếp" (ảnh 22). | Sửa câu. | Tu |
+| 6 | Thấp ✅ | `/piggy`, `/about` | Vẫn là trang "Đang phát triển". Hiện không có nút nào dẫn tới nên không ảnh hưởng demo. | Xóa trang, hoặc viết nội dung cho `/about` (model card, nguồn dữ liệu) vì giám khảo có thể hỏi. | Tài |
 
 Không tìm thấy lỗi ở luồng tiền: mức A–D, PIN, hạn 5 phút, chặn lừa đảo, số dư và thông báo đều đúng. Cũng không có lỗi JavaScript trên trang nào.
 
 ## 6. Việc tiếp theo
 
-1. Sửa lỗi 1–3 trước feature freeze (22:00 30/11), vì giám khảo sẽ thấy các lỗi này ngay khi demo.
-2. Deploy với các biến: `APP_ENV=prod`, `ALLOWED_ORIGINS=https://<domain Vercel>`, `FORWARDED_ALLOW_IPS`, `LANGSMITH_TRACING=false`, và key LLM.
+1. ~~Sửa lỗi 1–6~~ (đã xong, mục 7 và 8).
+2. Deploy với các biến: `APP_ENV=prod`, `DATABASE_URL=postgresql+psycopg://...` (bắt buộc, mục 8), `ML_IMPL=real`, `ALLOWED_ORIGINS=https://<domain Vercel>`, `FORWARDED_ALLOW_IPS`, `LANGSMITH_TRACING=false`, và key LLM.
 3. Chạy lại bộ ảnh này trên URL thật khi có key LLM, để có ảnh câu trả lời tự nhiên đưa vào slide.
+
+## 7. Đã sửa lỗi 1–3 (nhánh `fix/kien/plan-budget-credit`)
+
+| Lỗi | Sửa thế nào | File |
+|---|---|---|
+| 1. Số "/tháng" là tổng 6 tháng | Đề xuất điều chỉnh, gợi ý cắt giảm và phần "chi không thiết yếu" giờ chỉ tính giao dịch **của tháng hiện tại**, cùng kỳ với thu nhập tháng mà chúng được so sánh. | `web/lib/insights.ts` |
+| 2. Kế hoạch mua và chat mâu thuẫn | Tách quy tắc chọn phương án của chat thành hàm `recommended_option()`. `/api/plan` trả thêm trường **tùy chọn** `recommended_option_id` tính bằng chính hàm đó. Trang Kế hoạch mua đưa phương án này lên đầu và gắn nhãn "Đề xuất tốt nhất", frontend không tự xếp hạng nữa. Thêm test: với cùng món hàng, `/api/plan` và chat phải chọn cùng một phương án. | `composer.py`, `routers/assistant.py`, `schemas.py`, `openapi.json`, `types.gen.ts`, `lib/api.ts`, `plan/page.tsx`, `test_api_session_actions.py` |
+| 3. Ngưỡng điểm sai | Bỏ "600–699 / ≥700". Thước đo giờ hiện 3 bậc kèm hạn mức. Điều kiện lên và xuống bậc viết lại đúng quy tắc backend: T1 cần thu nhập ≥ 5/6 tháng, ≤ 1 tháng chi quá thu, ≤ 1 hóa đơn trễ, khả năng trả đúng hạn ≥ ~78%; T2 cần trả đúng hạn 3 kỳ trả góp đầu tiên. Ghi rõ điểm chỉ để tham khảo. | `web/app/(app)/credit/page.tsx` |
+
+`schemas.py` có thêm 1 trường tùy chọn, nên client cũ vẫn chạy bình thường. `openapi.json` và `types.gen.ts` đã sinh lại.
+
+Kiểm tra sau khi sửa: backend 490 test pass (thêm 2), `ruff` sạch; web `lint`, `typecheck`, `build` pass. Chụp lại trên app thật:
+
+<table><tr>
+<td><img src="report05/30b_plan_purchase_fixed.png" width="200"></td>
+<td><img src="report05/31b_plan_budget_fixed.png" width="200"></td>
+<td><img src="report05/33_plan_budget_chi_fixed.png" width="200"></td>
+<td><img src="report05/20b_credit_fixed.png" width="200"></td>
+<td><img src="report05/22b_credit_binh_fixed.png" width="200"></td>
+</tr><tr>
+<td>An, tai nghe 1,8 triệu: "Trả góp 3 kỳ" là đề xuất tốt nhất, khớp với chat</td>
+<td>An tiết kiệm 22%: ngân sách "Đã tối ưu", không còn số ảo</td>
+<td>Chi: Ăn uống 1.136.000đ → 950.000đ, tiết kiệm ~170.000đ/tháng</td>
+<td>An: thước đo theo bậc, điều kiện đúng với backend</td>
+<td>Bình: T0, điều kiện lên T1</td>
+</tr></table>
+
+## 8. Đợt rà lỗi 01/12 (nhánh `fix/kien/piggy-withdraw`)
+
+Sau khi merge nhánh của Tài, mình rà lại cả app: chạy lại toàn bộ kịch bản cũ, mở 14 trang cho cả 3 nhân vật, và theo dõi lỗi JavaScript, lỗi API, lỗi 500 ở server. Không có lỗi kỹ thuật nào. Các lỗi dưới đây là lỗi logic và nội dung, tìm được khi đọc code và xem ảnh.
+
+| # | Mức | Lỗi | Sửa thế nào |
+|---|---|---|---|
+| 7 | **Cao** | Heo đất **chưa đủ mục tiêu vẫn rút tiền về ví được** (nút "Rút tiền" hiện ở mọi heo có tiền). Việc rút chỉ chạy ở trình duyệt, không qua server và mức A–D. Server ghi khoản rút thành **thu nhập "Khác"**, làm tăng thu nhập ảo trong thống kê. Số tiền trong heo ở server cũng không giảm. | Bỏ rút giữa chừng: chỉ heo **đủ 100% mục tiêu** mới có nút "Đập heo". Thêm hành động server `piggy_withdraw`, xếp **mức B (cần PIN)**, không cho rút quá số đang có (`insufficient_piggy`). Server trừ heo, cộng ví và ghi giao dịch loại `piggy_out` ("Rút heo đất"), không tính là thu nhập. Thống kê thu nhập ở web cũng bỏ qua `piggy_out`. Các lời nhắc "hãy rút heo đất" chỉ hiện khi có heo đã đủ mục tiêu. |
+| 8 | Trung bình | Sau khi đập heo, thanh "Hoàn tác" của lần nạp trước vẫn còn. Bấm vào sẽ trừ heo lần nữa. | Đập heo xong thì xóa thanh Hoàn tác. |
+| 9 | Trung bình | Khung "Alune nhắn bạn" ở Tổng quan là **câu cố định** "đã tiết kiệm tốt hơn 12%" cho mọi người, kể cả Bình và Chi đang dùng hơn 92% ngân sách. | Tính câu nhắn từ thu và chi thật của tháng: tỷ lệ để dành, hoặc số tiền chi vượt thu. |
+| 10 | Trung bình | `.env.example` để `ML_IMPL=stub`. Chạy theo file mẫu sẽ ra **số giả**, và lộ trình lên bậc của Bình khuyên nạp heo đất, không giải quyết 2 cổng Bình đang trượt. | Mặc định `ML_IMPL=real` (file mẫu và Docker image). Prod không khởi động với bản stub. |
+| 11 | Thấp | "Nên tiêu mỗi ngày" tính 80% bằng số thực (`* 0.8`), trái quy tắc tiền là số nguyên. | Tính bằng số nguyên (`* 4 // 5`). |
+| 12 | Thấp | Heo đất đã xóa nhưng sau đó được nạp tiền (ví dụ từ AI Chat) thì bị ẩn cùng số tiền trong đó. Heo đã đập cũng vậy. | Heo đã xóa hoặc đã đập mà có tiền lại thì hiện lại. |
+| 5, 6 | Thấp | Chữ "làm thêm thêm"; trang `/about` là trang chờ. | Sửa câu. Viết trang "Cách Alune hoạt động" (dữ liệu, ai tính số, bậc tín dụng, giới hạn mô hình, mức A–D, riêng tư) và thêm link ở màn "Thêm". |
+
+Lỗi 4 (ô chat không bám đáy) Tài đã sửa trong commit "sticky chat bars", và mình đã kiểm lại trên ảnh.
+
+**Sửa hợp đồng:** `ActionType` trong `schemas.py` có thêm giá trị `piggy_withdraw`. Client cũ không gửi giá trị này nên không bị ảnh hưởng. `openapi.json` và `types.gen.ts` đã sinh lại.
+
+### Postgres
+
+- Toàn bộ test (496) chạy được trên Postgres 16 qua `TEST_DATABASE_URL`: fixture `database_url` dựng schema trống cho mỗi test. Kết quả: **496/496 pass**, kể cả test so khớp migration với model. Code DB không có lỗi riêng của Postgres.
+- `APP_ENV=prod` **không khởi động** nếu `DATABASE_URL` không phải Postgres hoặc `ML_IMPL` không phải `real` (`Settings.production_problems`).
+- URL dạng `postgres://` hoặc `postgresql://` của Render/Railway tự đổi sang driver `postgresql+psycopg://`.
+- CI: job `backend` chạy test trên service Postgres 16. Job `docker` khởi động image ở chế độ prod với Postgres. Máy này không có Docker nên hai job này chỉ có kết quả khi CI chạy trên GitHub.
+- `.env.example` mặc định dùng Postgres. SQLite chỉ còn để dev nhanh trên máy không cài Postgres.
+- Đã chạy app thật ở chế độ prod (Postgres 16, model thật): migration tạo đủ 6 bảng, mọi kịch bản qua, không có lỗi 500.
+
+Kiểm tra: backend 496 test pass trên cả SQLite và Postgres, `ruff` sạch; web `lint`, `typecheck`, `build` pass.
+
+<table><tr>
+<td><img src="report05/50_goal_half_no_withdraw.png" width="200"></td>
+<td><img src="report05/51_goal_reached.png" width="200"></td>
+<td><img src="report05/52_smash_pin.png" width="200"></td>
+<td><img src="report05/53_smash_done.png" width="200"></td>
+</tr><tr>
+<td>Heo 50% và 90%: không còn nút rút tiền</td>
+<td>Đủ 100%: hiện nút "Đập heo"</td>
+<td>Đập heo là mức B: cần PIN</td>
+<td>Xong: 100.000đ về ví, không còn thanh Hoàn tác</td>
+</tr><tr>
+<td><img src="report05/54_wallet_nudge_binh.png" width="200"></td>
+<td><img src="report05/55_credit_binh_real_model.png" width="200"></td>
+<td><img src="report05/56_about.png" width="200"></td>
+<td></td>
+</tr><tr>
+<td>Bình: "mới để dành được 7% thu nhập", khớp với thu 3,5 triệu, chi 3,3 triệu</td>
+<td>Bình với model thật: lộ trình nhắm đúng 2 cổng đang trượt</td>
+<td>Trang "Cách Alune hoạt động"</td>
+<td></td>
+</tr></table>

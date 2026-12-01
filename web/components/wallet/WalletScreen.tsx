@@ -13,6 +13,7 @@ import { createRecord } from "@/lib/api";
 import { payBill, type BillItem } from "@/lib/actions";
 import { isServerUser, loadTransactions, loadWallet } from "@/lib/data";
 import { dayDiff, formatDayMonth, formatVND, SIM_TODAY } from "@/lib/format";
+import { isExpense, isIncome } from "@/lib/insights";
 import { usePersona } from "@/lib/session";
 import {
   DEFAULT_APP_SETTINGS,
@@ -55,11 +56,11 @@ function computeStats(txs: Transaction[]) {
   for (const tx of txs) {
     const mo = getMonth(tx.ts);
     if (mo === thisMonth) {
-      if (tx.amount > 0) income += tx.amount;
-      else if (tx.category !== "piggy_in") expense += Math.abs(tx.amount);
+      if (isIncome(tx)) income += tx.amount;
+      else if (isExpense(tx)) expense += Math.abs(tx.amount);
     } else if (mo === lastMonth) {
-      if (tx.amount > 0) lastIncome += tx.amount;
-      else if (tx.category !== "piggy_in") lastExpense += Math.abs(tx.amount);
+      if (isIncome(tx)) lastIncome += tx.amount;
+      else if (isExpense(tx)) lastExpense += Math.abs(tx.amount);
     }
   }
 
@@ -107,7 +108,7 @@ function weeklyBars(txs: Transaction[], positive: boolean): number[] {
   const bars: number[] = Array(6).fill(0);
   const today = new Date(`${SIM_TODAY}T00:00:00Z`);
   for (const tx of txs) {
-    const isMatch = positive ? tx.amount > 0 : tx.amount < 0 && tx.category !== "piggy_in";
+    const isMatch = positive ? isIncome(tx) : isExpense(tx);
     if (!isMatch) continue;
     const d = new Date(`${tx.ts.slice(0, 10)}T00:00:00Z`);
     const daysAgo = Math.floor((today.getTime() - d.getTime()) / 86_400_000);
@@ -360,14 +361,45 @@ function SpendingProgress({
   );
 }
 
+/** Lời nhắn tính từ thu và chi thật của tháng này, có hỗ trợ AI chủ động & song ngữ. */
+function nudgeText(name: string, income: number, expense: number, en: boolean): string {
+  if (income <= 0) {
+    if (en) {
+      return expense > 0
+        ? `No income recorded this month yet, while spending is ${formatVND(expense)}. Remember to log your income.`
+        : `No income or expenses recorded for ${name} this month yet.`;
+    }
+    return expense > 0
+      ? `Tháng này ${name} chưa có khoản thu nào nhưng đã chi ${formatVND(expense)}. Nhớ ghi lại các khoản thu nhé.`
+      : `Tháng này ${name} chưa có khoản thu chi nào được ghi nhận.`;
+  }
+  const net = income - expense;
+  const ratePct = Math.round((net / income) * 100);
+  if (net < 0) {
+    return en
+      ? `This month ${name} spent ${formatVND(-net)} more than income. Check budget optimization tips to rebalance.`
+      : `Tháng này ${name} đã chi nhiều hơn thu ${formatVND(-net)}. Xem gợi ý tối ưu ngân sách để cân lại nhé.`;
+  }
+  if (ratePct >= 20) {
+    return en
+      ? `This month ${name} is saving ${ratePct}% of income. Keep up the great work 🎀`
+      : `Tháng này ${name} đang để dành được ${ratePct}% thu nhập. Cố gắng duy trì nhé 🎀`;
+  }
+  return en
+    ? `This month ${name} has saved ${ratePct}% of income. Try keeping at least 20% aside.`
+    : `Tháng này ${name} mới để dành được ${ratePct}% thu nhập. Thử giữ lại ít nhất 20% nhé.`;
+}
+
 function AIBubble({
   name,
+  income,
   ai,
   spent,
   budget,
   en,
 }: {
   name: string;
+  income: number;
   ai: AppSettings["ai"];
   spent: number;
   budget: number;
@@ -377,29 +409,15 @@ function AIBubble({
   const triggerProactive =
     ai.proactivity === "proactive" && spentPct >= ai.proactiveThresholdPct;
 
-  const message = en
-    ? triggerProactive
+  const message = triggerProactive
+    ? en
       ? `⚠️ Proactive alert: Monthly spending reached ${spentPct}% of budget (above your ${ai.proactiveThresholdPct}% threshold). Tap Ask Alune to optimize!`
-      : ai.style === "concise"
+      : `⚠️ Cảnh báo chủ động: Chi tiêu tháng này đã đạt ${spentPct}% ngân sách (vượt ngưỡng ${ai.proactiveThresholdPct}% bạn đặt theo dõi cho mục ${ai.proactiveCategory}). Bấm hỏi Alune để tối ưu ngay nhé!`
+    : ai.style === "concise"
+      ? en
         ? `Monthly progress: ${spentPct}% of budget used.`
-        : ai.style === "professional"
-          ? `Quick summary for ${name}: budget utilization is at ${spentPct}%. Ask Alune for cashflow optimization.`
-          : `Hi ${name}, you've used ${spentPct}% of your monthly budget so far. Keep up the steady pace! 🎀`
-    : triggerProactive
-      ? `⚠️ Cảnh báo chủ động: Chi tiêu tháng này đã đạt ${spentPct}% ngân sách (vượt ngưỡng ${ai.proactiveThresholdPct}% bạn đặt theo dõi cho mục ${ai.proactiveCategory}). Bấm hỏi Alune để tối ưu ngay nhé!`
-      : ai.style === "concise"
-        ? `Tiến độ tháng: đã dùng ${spentPct}% ngân sách. Mục tiêu ưu tiên: ${
-            ai.priorityGoal === "save"
-              ? "Tiết kiệm"
-              : ai.priorityGoal === "control"
-                ? "Kiểm soát chi tiêu"
-                : ai.priorityGoal === "debt"
-                  ? "Trả nợ"
-                  : "Đầu tư"
-          }.`
-        : ai.style === "professional"
-          ? `Báo cáo nhanh cho ${name}: tỷ lệ sử dụng ngân sách hiện tại là ${spentPct}%. Bạn có thể trao đổi với trợ lý Alune để tối ưu dòng tiền theo mục tiêu đã chọn.`
-          : `Tháng này ${name} đã sử dụng ${spentPct}% ngân sách rồi đó! Giữ nhịp chi tiêu đều để sớm đạt mục tiêu nhé 🎀`;
+        : `Tiến độ tháng: đã dùng ${spentPct}% ngân sách.`
+      : nudgeText(name, income, spent, en);
 
   return (
     <div
@@ -498,6 +516,16 @@ export function WalletScreen() {
         : 0,
     [wallet],
   );
+  // Heo đất chỉ rút được khi đã đủ mục tiêu ("Đập heo" ở trang Mục tiêu)
+  const readyPiggyTotal = useMemo(
+    () =>
+      wallet.status === "ready"
+        ? wallet.data.piggybanks
+            .filter((p) => p.saved_amount > 0 && p.saved_amount >= p.goal_amount)
+            .reduce((s, p) => s + p.saved_amount, 0)
+        : 0,
+    [wallet],
+  );
 
   if (session.status !== "ready") {
     return (
@@ -592,17 +620,17 @@ export function WalletScreen() {
                   🚨 Số dư ví khả dụng đã hết (0đ)
                 </p>
                 <p className="mt-0.5 text-ink">
-                  {piggyTotal > 0
-                    ? `Bạn vẫn còn ${formatVND(piggyTotal)} trong heo đất. Hãy rút một phần từ heo đất hoặc ghi khoản thu mới để tiếp tục thanh toán.`
+                  {readyPiggyTotal > 0
+                    ? `Bạn có heo đất đã đủ mục tiêu (${formatVND(readyPiggyTotal)}). Có thể đập heo để chuyển tiền về ví, hoặc ghi khoản thu mới.`
                     : "Hãy ghi nhận khoản thu mới hoặc tạm hoãn các khoản chi chưa cấp thiết."}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {piggyTotal > 0 ? (
+                  {readyPiggyTotal > 0 ? (
                     <Link
                       href="/goal"
                       className="rounded-full bg-rose px-3 py-1 text-[11px] font-semibold text-white"
                     >
-                      🐷 Rút từ heo đất
+                      🐷 Đập heo đã đủ mục tiêu
                     </Link>
                   ) : null}
                   <Link
@@ -622,14 +650,14 @@ export function WalletScreen() {
                   ⚠️ Số dư ví khả dụng đang thấp ({formatVND(wallet.data.balance)})
                 </p>
                 <p className="mt-0.5 text-ink">
-                  Cân nhắc rút thêm từ heo đất nếu sắp có hóa đơn đến hạn hoặc cần chuyển tiền.
+                  Ưu tiên các hóa đơn sắp đến hạn và tạm hoãn khoản chi chưa cấp thiết.
                 </p>
-                {piggyTotal > 0 ? (
+                {readyPiggyTotal > 0 ? (
                   <Link
                     href="/goal"
                     className="mt-1.5 inline-block text-[11px] font-bold text-rose-deep underline"
                   >
-                    Mở Heo đất để rút tiền ›
+                    Có heo đất đã đủ mục tiêu, mở để đập heo ›
                   </Link>
                 ) : null}
               </div>
@@ -749,6 +777,7 @@ export function WalletScreen() {
 
             <AIBubble
               name={persona.display_name}
+              income={stats.income}
               ai={appSettings.ai}
               spent={stats.expense}
               budget={

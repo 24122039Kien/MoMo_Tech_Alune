@@ -5,7 +5,7 @@ alune/policy.yaml; the assistant only proposes, this decides.
 | Level | When |
 |---|---|
 | A | deposit ≤ 200.000đ into one's own piggy bank: done at once, undo for 10 s |
-| B | transfer ≤ 2.000.000đ to someone already paid; installment within the limit |
+| B | transfer ≤ 2.000.000đ to someone already paid; installment in the limit; piggy withdrawal |
 | C | first-time recipient; amount > 3 × the usual transfer; scam risk medium |
 | D | scam risk high; reported account; account quoted in a high-risk message; invalid plan |
 """
@@ -88,6 +88,9 @@ def classify(request: ActionRequest, ctx: PolicyContext, policy: Policy) -> Clas
         return Classification(
             "B", [f"Số tiền trên {format_vnd(policy.level_a.piggy_deposit_max)}."]
         )
+
+    if request.type == "piggy_withdraw":
+        return Classification("B", ["Rút tiền tiết kiệm từ heo đất về ví cần xác nhận bằng PIN."])
 
     if request.type == "installment":
         if not ctx.installment_valid:

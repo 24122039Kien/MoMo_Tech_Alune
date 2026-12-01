@@ -16,6 +16,7 @@ from eval.run_eval import (
     AluneClient,
     Case,
     agreement,
+    binary_agreement,
     build_results,
     check_cases,
     load_cases,
@@ -198,7 +199,38 @@ def test_reports_and_human_review(tmp_path) -> None:
         labelled = [
             {**r, "human_success": "0", "human_unsupported": "1"} for r in csv.DictReader(f)
         ]
-    assert agreement(labelled) == {"n": 1, "success": 1.0, "unsupported": 1.0}
+    result = agreement(labelled)
+    assert result is not None and result["n"] == 1
+    assert result["success"]["agreement"] == 1.0
+    assert result["unsupported"]["agreement"] == 1.0
+    # the judge alone is exported too: the number that says whether the judge can be trusted
+    assert "judge_only" in result
+    assert "Majority baseline" in render_markdown({**results, "agreement": result})
+
+
+def test_a_judge_that_always_passes_does_not_look_good() -> None:
+    # The human passes 31 of 40 (78%). A judge that passes everything "agrees" 78% of the
+    # time: exactly the majority baseline, kappa 0. This is what the report must show.
+    pairs = [(1, 1)] * 31 + [(1, 0)] * 9
+    m = binary_agreement(pairs)
+    assert m["agreement"] == m["majority_baseline"] == 0.775
+    assert not m["beats_majority"]
+    assert m["kappa"] == 0.0 and m["kappa_reading"] == "none"
+    assert m["confusion"] == {"both_1": 31, "both_0": 0, "judge_1_human_0": 9, "judge_0_human_1": 0}
+
+
+def test_kappa_of_the_judge_of_30_11() -> None:
+    # Rubric v2, judge alone vs Tu's labels (plan_and_report/judge_rules.md): 29/40 agree
+    pairs = [(1, 1)] * 25 + [(0, 0)] * 4 + [(1, 0)] * 5 + [(0, 1)] * 6
+    m = binary_agreement(pairs)
+    assert m["agreement"] == 0.725 and m["majority_baseline"] == 0.775
+    assert not m["beats_majority"]
+    assert m["kappa"] == pytest.approx(0.2406, abs=1e-3) and m["kappa_reading"] == "fair"
+
+
+def test_kappa_is_undefined_when_both_give_one_label_only() -> None:
+    m = binary_agreement([(1, 1)] * 5)
+    assert m["kappa"] is None and m["agreement"] == 1.0
 
 
 def test_percentile() -> None:

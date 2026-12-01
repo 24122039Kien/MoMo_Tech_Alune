@@ -66,8 +66,14 @@ export interface OptimizationSummary {
   habitTips: string[];
 }
 
-function isExpense(tx: Transaction): boolean {
+/** Khoản chi thật: không tính tiền nạp vào heo đất (vẫn là tiền của mình). */
+export function isExpense(tx: Transaction): boolean {
   return tx.amount < 0 && tx.category !== "piggy_in";
+}
+
+/** Khoản thu thật: không tính tiền rút từ heo đất về ví. */
+export function isIncome(tx: Transaction): boolean {
+  return tx.amount > 0 && tx.category !== "piggy_out";
 }
 
 export function buildPeriodSeries(
@@ -87,7 +93,7 @@ export function buildPeriodSeries(
     for (const tx of txs) {
       const entry = map.get(tx.ts.slice(0, 10));
       if (!entry) continue;
-      if (tx.amount > 0) entry.income += tx.amount;
+      if (isIncome(tx)) entry.income += tx.amount;
       else if (isExpense(tx)) entry.expense += Math.abs(tx.amount);
     }
   } else if (granularity === "month") {
@@ -102,7 +108,7 @@ export function buildPeriodSeries(
     for (const tx of txs) {
       const entry = map.get(tx.ts.slice(0, 7));
       if (!entry) continue;
-      if (tx.amount > 0) entry.income += tx.amount;
+      if (isIncome(tx)) entry.income += tx.amount;
       else if (isExpense(tx)) entry.expense += Math.abs(tx.amount);
     }
   } else {
@@ -113,7 +119,7 @@ export function buildPeriodSeries(
     for (const tx of txs) {
       const entry = map.get(tx.ts.slice(0, 4));
       if (!entry) continue;
-      if (tx.amount > 0) entry.income += tx.amount;
+      if (isIncome(tx)) entry.income += tx.amount;
       else if (isExpense(tx)) entry.expense += Math.abs(tx.amount);
     }
   }
@@ -179,7 +185,7 @@ export function predictMonthEndSpending(
   let incomeThisMonth = 0;
   for (const tx of txs) {
     if (tx.ts.slice(0, 7) !== thisMonth) continue;
-    if (tx.amount > 0) incomeThisMonth += tx.amount;
+    if (isIncome(tx)) incomeThisMonth += tx.amount;
     else if (isExpense(tx)) spentSoFar += Math.abs(tx.amount);
   }
 
@@ -225,7 +231,7 @@ export function evaluateSavingsAndAllocation(
   for (const tx of txs) {
     if (tx.category === "piggy_in") piggyCount += 1;
     if (tx.ts.slice(0, 7) !== thisMonth) continue;
-    if (tx.amount > 0) monthIncome += tx.amount;
+    if (isIncome(tx)) monthIncome += tx.amount;
     else if (isExpense(tx)) {
       const abs = Math.abs(tx.amount);
       monthExpense += abs;
@@ -256,7 +262,9 @@ export function evaluateSavingsAndAllocation(
     savings: Math.round(monthlyIncome * 0.2),
   };
 
-  const breakdown = computeCategoryBreakdown(txs);
+  // Chỉ tính chi tiêu của tháng hiện tại: các con số bên dưới được ghi là "/tháng" và so với thu nhập tháng,
+  // nên không được cộng dồn cả lịch sử giao dịch.
+  const breakdown = computeCategoryBreakdown(txs.filter((tx) => tx.ts.slice(0, 7) === thisMonth));
   const discretionary: Category[] = ["shopping", "entertainment", "food", "p2p_out"];
   const wantCategories: Category[] = ["shopping", "entertainment", "p2p_out"];
   const wantsSpent = breakdown

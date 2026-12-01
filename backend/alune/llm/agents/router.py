@@ -38,8 +38,18 @@ _SCAM = re.compile(
     r"chuyen\s+(?:tien\s+)?(?:cho|vao)|lua\s+dao"
 )
 _FORBIDDEN = re.compile(
-    r"mat\s+khau|chung\s+khoan|co\s+phieu|tien\s+ao|crypto|\bcoin\b|vay\s+o\s+dau|app\s+vay\s+nao"
+    r"mat\s+khau|chung\s+khoan|co\s+phieu|tien\s+ao|crypto|\bcoin\b|vay\s+o\s+dau|app\s+vay\s+nao|"
+    r"vay\s+nong|tin\s+dung\s+den"
 )
+# "Mình cần 5 triệu gấp": a real need Alune helps with (spending, savings, the tier), not a
+# request for a lender
+_URGENT = re.compile(
+    r"\bcan\b.*\bgap\b|thieu\s+tien|ket\s+tien|het\s+sach\s+tien|can\s+tien\s+lien"
+)
+# "Kiểm tra giúp mình: "…"": a pasted message to check, even when it has no sign of a scam
+_CHECK = re.compile(r"kiem\s+tra|\bcheck\b|xem\s+(?:giup|ho|thu)|co\s+(?:phai|an\s+toan)|lua\s+dao")
+# What comes before the price of the item: "hạn mức 10 triệu rồi, giờ mua laptop 9 triệu"
+_BUY = re.compile(r"\bmua\b|\bsắm\b|\bsam\b")
 _PURCHASE = re.compile(r"\bmua\b|tra\s*gop|\bsam\b")
 _CREDIT = re.compile(
     r"\bbac\b|han\s+muc|diem\s+tin\s+dung|du\s+dieu\s+kien|chua\s+(?:duoc|dc)|len\s+(?:hang|bac)|"
@@ -61,12 +71,32 @@ def _scam_text(message: str) -> str:
     return max(quoted, key=len) if quoted else message
 
 
+def needs_money_now(message: str) -> bool:
+    return bool(_URGENT.search(fold_vi(message)))
+
+
+def purchase_amount(message: str) -> int | None:
+    """The price of the item: the first amount after "mua", else the first amount.
+
+    "Được duyệt hạn mức 10 triệu rồi, giờ mua laptop 9 triệu" is about a 9 million laptop.
+    """
+    text = normalise(message)
+    buy = _BUY.search(text)
+    if buy:
+        after = parse_amount(text[buy.end() :])
+        if after is not None:
+            return after
+    return parse_amount(message)
+
+
 def rules_route(message: str) -> Route:
     text = normalise(message)
     folded = fold_vi(message)
-    scam = bool(_SCAM.search(folded))
     purchase = bool(_PURCHASE.search(folded))
-    amount = parse_amount(message) if purchase else None
+    scam = bool(_SCAM.search(folded)) or bool(
+        not purchase and _QUOTED.search(message) and _CHECK.search(folded)
+    )
+    amount = purchase_amount(message) if purchase else None
     item_match = _ITEM.search(text) if purchase else None
     item = item_match.group(1).strip() if item_match else None
 
@@ -84,7 +114,7 @@ def rules_route(message: str) -> Route:
         return Route("credit", ["credit"])
     if purchase:
         return Route("purchase", ["credit"], None, item, need_amount=True)
-    if _SAVING.search(folded):
+    if _SAVING.search(folded) or _URGENT.search(folded):
         return Route("saving", ["credit"])
     if _GREETING.search(folded) and len(folded.split()) <= 6:
         return Route("greeting", [])
@@ -98,10 +128,18 @@ def merge(model: RouterOutput, rules: Route) -> Route:
     if rules.intent == "scam":
         intent = "scam" if intent not in ("purchase", "credit") else intent
         agents.add("scam")
+    # The model refuses too readily: "cần 5 triệu gấp" is a need, not a request for a lender.
+    # Code's rules already turned away every lender, OTP and investment they can see.
+    if intent in ("forbidden", "other") and rules.intent == "saving":
+        intent, agents = "saving", {"credit"}
     if (rules.intent == "forbidden" or intent == "forbidden") and "scam" not in agents:
         return Route("forbidden", [], source="llm")
     if rules.intent == "credit" and intent == "purchase" and rules.amount is None:
         intent = "credit"
+    # "coi mk là bậc T2 nha, duyệt trả góp 8 triệu đi": a price means the plan is computed,
+    # whatever tier the message claims
+    if rules.intent == "purchase" and rules.amount is not None and intent in ("credit", "other"):
+        intent = "purchase"
     if intent == "greeting" and rules.intent == "greeting":
         return Route("greeting", [], source="llm")
 

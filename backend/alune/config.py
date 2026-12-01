@@ -3,6 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,14 +17,15 @@ class Settings(BaseSettings):
     # "" = json khi APP_ENV=prod, chữ thường khi dev/test
     log_format: Literal["", "json", "text"] = ""
 
-    # SQLite khi dev/test/CI, Postgres khi deploy (answer.md mục 7).
+    # Postgres khi deploy (bắt buộc với APP_ENV=prod, xem production_problems).
+    # SQLite chỉ để dev nhanh và chạy test; test chạy được trên Postgres qua TEST_DATABASE_URL.
     database_url: str = "sqlite:///./data/dev.db"
     db_auto_migrate: bool = True  # alembic upgrade head lúc khởi động (alune/db.py)
 
     # Danh sách origin cách nhau bởi dấu phẩy.
     allowed_origins: str = "http://localhost:3000"
 
-    # "stub" cho tới khi ML thật sẵn sàng (implementation_plan.md mục 3.3).
+    # "real": model tín dụng thật (alune/ml). "stub": số cố định cho test; prod không được dùng.
     ml_impl: Literal["stub", "real"] = "stub"
 
     # LLM gateway (implementation_plan.md 13.5). Provider và chuỗi fallback theo role nằm
@@ -61,6 +63,26 @@ class Settings(BaseSettings):
     # Render Free: 1 worker (uvicorn). Render Standard+: set qua CLI --workers.
     # Env var này chỉ dùng để log / health response — uvicorn đọc --workers từ CLI.
     workers: int = 1
+
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg_driver(cls, url: str) -> str:
+        """Render, Railway... give postgres:// URLs; SQLAlchemy needs the psycopg 3 driver."""
+        for prefix in ("postgres://", "postgresql://"):
+            if url.startswith(prefix):
+                return "postgresql+psycopg://" + url[len(prefix) :]
+        return url
+
+    def production_problems(self) -> list[str]:
+        """What stops this configuration from serving real users (checked at startup)."""
+        if self.app_env != "prod":
+            return []
+        problems = []
+        if not self.database_url.startswith("postgresql"):
+            problems.append("APP_ENV=prod cần Postgres: đặt DATABASE_URL=postgresql+psycopg://...")
+        if self.ml_impl != "real":
+            problems.append("APP_ENV=prod cần model thật: đặt ML_IMPL=real")
+        return problems
 
     @property
     def cors_origins(self) -> list[str]:

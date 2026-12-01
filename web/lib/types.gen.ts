@@ -445,7 +445,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "transfer" | "installment" | "piggy_deposit";
+            type: "transfer" | "installment" | "piggy_deposit" | "piggy_withdraw";
             /** Amount */
             amount: number;
             /** Recipient Account */
@@ -752,7 +752,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "transfer" | "installment" | "piggy_deposit";
+            type: "transfer" | "installment" | "piggy_deposit" | "piggy_withdraw";
             /** Amount */
             amount: number;
             /** Recipient */
@@ -886,6 +886,8 @@ export interface components {
             decision: components["schemas"]["Decision"];
             /** Options */
             options: components["schemas"]["PlanOption"][];
+            /** Recommended Option Id */
+            recommended_option_id?: string | null;
         };
         /** Reason */
         Reason: {

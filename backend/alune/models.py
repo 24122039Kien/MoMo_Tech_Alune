@@ -41,7 +41,7 @@ class SessionEvent(Base):
     token_hash: Mapped[str] = mapped_column(String(64), _session_fk(), index=True)
     kind: Mapped[str] = mapped_column(
         String(32)
-    )  # transfer | piggy_deposit | installment | scam_check
+    )  # transfer | piggy_deposit | piggy_withdraw | installment | scam_check
     payload: Mapped[dict[str, Any]] = mapped_column(JSON)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime())
     undone: Mapped[bool] = mapped_column(Boolean, default=False)

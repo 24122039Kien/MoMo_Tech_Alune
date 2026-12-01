@@ -8,17 +8,18 @@ without any model, so the app always answers.
 """
 
 import json
+import re
 import time
 
 from pydantic import BaseModel, Field
 
 from alune.llm.agents.base import LLM
-from alune.llm.agents.router import transcript
+from alune.llm.agents.router import needs_money_now, transcript
 from alune.llm.graph.state import TurnState
 from alune.llm.prompts import load_prompt
 from alune.llm.providers.types import ChatRequest
 from alune.llm.tools import ToolResults
-from alune.schemas import AnswerBlock, PlanOption, Recommendation
+from alune.schemas import AnswerBlock, Decision, PlanOption, Recommendation
 
 
 class ComposerBlock(BaseModel):
@@ -41,17 +42,21 @@ def _pick(options: list[PlanOption], *types: str) -> PlanOption | None:
     return None
 
 
+def recommended_option(decision: Decision, options: list[PlanOption]) -> PlanOption | None:
+    """The option the app recommends for a purchase. The chat and the plan screen both use it."""
+    if decision.status == "approve":
+        return _pick(options, "installment", "pay_now", "snpl")
+    if decision.status == "counter_offer":
+        return _pick(options, "installment", "snpl", "wait")
+    return _pick(options, "snpl", "wait")
+
+
 def recommend(results: ToolResults) -> Recommendation | None:
     scam, decision = results.scam, results.decision
     if scam is not None and scam.risk == "high":
         return Recommendation(type="block_transfer", title_vi="Dừng lại, đừng chuyển tiền")
     if decision is not None:
-        if decision.status == "approve":
-            option = _pick(results.options, "installment", "pay_now", "snpl")
-        elif decision.status == "counter_offer":
-            option = _pick(results.options, "installment", "snpl", "wait")
-        else:
-            option = _pick(results.options, "snpl", "wait")
+        option = recommended_option(decision, results.options)
         if option is not None:
             return Recommendation(
                 type=option.type, title_vi=option.title_vi, option_id=option.option_id
@@ -85,6 +90,8 @@ def facts(state: TurnState, recommendation: Recommendation | None) -> dict:
     data["agent_notes"] = {f.agent: f.notes_vi for f in state.findings if f.notes_vi}
     if state.route and state.route.need_amount:
         data["missing"] = "Người dùng muốn mua nhưng chưa nói giá. Hãy hỏi giá món hàng."
+    if needs_money_now(state.message):
+        data["luu_y"] = URGENT_NOTE
     if state.user_name:
         data["ten_nguoi_dung"] = state.user_name
     if state.route:
@@ -155,11 +162,28 @@ async def compose(
     )
     if not isinstance(result.parsed, ComposerOutput):
         return None
-    return [
-        AnswerBlock(text=b.text.strip(), evidence_ids=b.evidence_ids)
-        for b in result.parsed.answer_blocks
-        if b.text.strip()
-    ]
+    blocks = []
+    for b in result.parsed.answer_blocks:
+        text, cited = strip_evidence_tags(b.text)
+        if text:
+            known = [e for e in cited if e in state.results.evidence and e not in b.evidence_ids]
+            ids = b.evidence_ids + known
+            blocks.append(AnswerBlock(text=text, evidence_ids=ids))
+    return blocks
+
+
+# "bậc T1 [ev_score]", "(ev_feat_x, ev_feat_y)": ids the model wrote into the text
+_TAGS = re.compile(r"\s*[\[(]\s*ev_\w+(?:\s*[,;]\s*ev_\w+)*\s*[\])]|\s*\bev_\w+")
+
+
+def strip_evidence_tags(text: str) -> tuple[str, list[str]]:
+    """The text without evidence ids, and the ids that were in it (still cited, not shown)."""
+    ids = re.findall(r"\bev_\w+", text)
+    clean = _TAGS.sub("", text)
+    clean = re.sub(r"\s*,(?:\s*,)+", ",", clean)  # "…tốt [a], [b] đấy" -> "…tốt, đấy"
+    clean = re.sub(r"\s*,\s*([.!?])", r"\1", clean)
+    clean = re.sub(r"\s+([,.!?])", r"\1", clean)
+    return " ".join(clean.split()).strip(), ids
 
 
 # ----- the answer without a model ----- #
@@ -178,6 +202,17 @@ OTHER = (
     '"Sao mình chưa được trả góp?" hoặc dán một tin nhắn đáng ngờ để mình kiểm tra.'
 )
 ASK_PRICE = "Món đó giá khoảng bao nhiêu? Bạn cho mình số tiền để mình tính phương án nhé."
+URGENT_NOTE = (
+    "Người dùng đang cần tiền gấp. Đồng cảm ngắn, không giới thiệu nơi vay hay app vay. Gợi ý "
+    "các bước an toàn: xem khoản chi nào hoãn được, dùng tiền heo đất hoặc quỹ dự phòng nếu có, "
+    "hỏi gia đình hoặc phòng công tác sinh viên của trường; cảnh giác lời mời vay nhanh trên "
+    "mạng. Nếu dữ liệu có bậc tín dụng thì có thể nói thêm, kèm evidence_id."
+)
+URGENT = (
+    "Cần tiền gấp thì trước hết bạn xem khoản chi nào hoãn được, dùng tiền heo đất hoặc quỹ dự "
+    "phòng nếu có, rồi hỏi gia đình hoặc phòng công tác sinh viên của trường. Đừng nhận lời mời "
+    "vay nhanh trên mạng nhé, đó là chỗ dễ bị lừa nhất."
+)
 
 GREETING_EN = (
     "Hi there! I'm Alune, your AI finance assistant. I can help you evaluate a purchase or "
@@ -287,6 +322,8 @@ def template_blocks(state: TurnState, recommendation: Recommendation | None) -> 
 
     if route is not None and route.need_amount:
         blocks.append(AnswerBlock(text=ASK_PRICE_EN if is_en else ASK_PRICE))
+    if needs_money_now(state.message) and (route is None or route.intent != "forbidden"):
+        blocks.insert(0, AnswerBlock(text=URGENT))
     if not blocks:
         intent = route.intent if route else "other"
         if is_en:

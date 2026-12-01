@@ -103,6 +103,7 @@ export interface SessionOverlay {
   completedPiggies: string[];
   deletedPiggyIds: string[];
   topupEvents: SimulatedTopupEvent[];
+  withdrawEvents: SimulatedTopupEvent[];
   installments: SimulatedInstallment[];
   transfers: SimulatedTransfer[];
   manualTransactions: Transaction[];
@@ -174,6 +175,7 @@ const EMPTY_OVERLAY: SessionOverlay = {
   completedPiggies: [],
   deletedPiggyIds: [],
   topupEvents: [],
+  withdrawEvents: [],
   installments: [],
   transfers: [],
   manualTransactions: [],
@@ -205,6 +207,7 @@ export function loadOverlay(userId: string): SessionOverlay {
       completedPiggies: parsed.completedPiggies ?? [],
       deletedPiggyIds: parsed.deletedPiggyIds ?? [],
       topupEvents: parsed.topupEvents ?? [],
+      withdrawEvents: parsed.withdrawEvents ?? [],
       installments: parsed.installments ?? [],
       transfers: parsed.transfers ?? [],
       manualTransactions: parsed.manualTransactions ?? [],
@@ -694,7 +697,6 @@ export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
 
   const deletedPiggies = new Set(overlay.deletedPiggyIds);
   const mergedPiggies = [...overlay.extraPiggies, ...base.piggybanks]
-    .filter((p) => !deletedPiggies.has(p.piggy_id))
     .map((p) => {
       const edited = overlay.piggyEdits[p.piggy_id];
       const withdrawn = overlay.piggyWithdrawals[p.piggy_id] ?? 0;
@@ -707,7 +709,8 @@ export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
           p.saved_amount + (overlay.piggyTopups[p.piggy_id] ?? 0) - withdrawn,
         ),
       };
-    });
+    })
+    .filter((p) => !deletedPiggies.has(p.piggy_id) || p.saved_amount > 0);
 
   const paidBills = new Set(overlay.paidBillIds);
 
@@ -723,51 +726,30 @@ export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
 }
 
 /**
- * Ví của server đã gồm mọi khoản chuyển, ghi chép và nạp heo. Chỉ còn các heo đất tạo
- * thêm trên trình duyệt, khoản rút heo và mục tiêu đã xóa.
+ * Ví của server đã gồm mọi khoản chuyển, ghi chép, nạp và rút heo. Tiền thật của mọi heo đất
+ * nằm trong heo của server; heo tạo thêm trên trình duyệt chỉ chia phần tiền đó ra theo mục tiêu.
  */
 export function applyLocalPiggies(userId: string, server: Wallet): Wallet {
   const overlay = loadOverlay(userId);
-  const topups = (id: string) => overlay.piggyTopups[id] ?? 0;
-  const withdrawn = (id: string) => overlay.piggyWithdrawals[id] ?? 0;
-  const movedOut = overlay.extraPiggies.reduce((s, p) => s + topups(p.piggy_id), 0);
+  const extraSaved = (id: string) =>
+    Math.max(0, (overlay.piggyTopups[id] ?? 0) - (overlay.piggyWithdrawals[id] ?? 0));
+  const movedOut = overlay.extraPiggies.reduce((s, p) => s + extraSaved(p.piggy_id), 0);
   const deletedPiggies = new Set(overlay.deletedPiggyIds);
   const piggybanks = [
     ...overlay.extraPiggies.map((p) => ({
       ...p,
-      saved_amount: Math.max(0, p.saved_amount + topups(p.piggy_id) - withdrawn(p.piggy_id)),
+      saved_amount: p.saved_amount + extraSaved(p.piggy_id),
     })),
     ...server.piggybanks.map((p) => ({
       ...p,
-      saved_amount: Math.max(0, p.saved_amount - movedOut - withdrawn(p.piggy_id)),
+      saved_amount: Math.max(0, p.saved_amount - movedOut),
     })),
   ]
-    .filter((p) => !deletedPiggies.has(p.piggy_id))
+    // Heo đã xóa nhưng lại có tiền (ví dụ nạp từ AI Chat) thì hiện lại, để tiền không bị ẩn
+    .filter((p) => !deletedPiggies.has(p.piggy_id) || p.saved_amount > 0)
     .map((p) => ({ ...p, ...overlay.piggyEdits[p.piggy_id] }));
 
-  // Số dư ví của server đã bao gồm khoản rút heo đất (qua POST /api/transactions)
-  const updatedBalance = Math.max(0, server.balance);
-  const updatedSafe = server.safe_to_spend
-    ? (() => {
-        const days = Math.max(server.safe_to_spend.days, 14);
-        const bills = server.safe_to_spend.bills_total;
-        const spendable = Math.max(0, Math.floor((updatedBalance - bills) * 0.8));
-        const per_day = Math.floor(spendable / days / 1000) * 1000;
-        return {
-          ...server.safe_to_spend,
-          days,
-          balance: updatedBalance,
-          per_day,
-        };
-      })()
-    : server.safe_to_spend;
-
-  return {
-    ...server,
-    balance: updatedBalance,
-    piggybanks,
-    safe_to_spend: updatedSafe,
-  };
+  return { ...server, balance: Math.max(0, server.balance), piggybanks };
 }
 
 export function withdrawPiggy(
@@ -784,6 +766,16 @@ export function withdrawPiggy(
     ...overlay.piggyWithdrawals,
     [piggyId]: prev + clean,
   };
+  overlay.withdrawEvents = [
+    {
+      id: `wd_${Date.now().toString(36)}`,
+      piggyId,
+      piggyName,
+      amount: clean,
+      createdAt: new Date().toISOString(),
+    },
+    ...overlay.withdrawEvents,
+  ];
   saveOverlay(userId, overlay);
   pushNotification(userId, {
     title: `🐷 Đã rút +${clean.toLocaleString("vi-VN")}đ từ heo đất`,
@@ -844,6 +836,18 @@ export function applyOverlayToTransactions(
       counterparty: `Heo đất ${ev.piggyName}`,
       counterparty_type: "piggy",
       note: "Nạp tiết kiệm (Mức A · mô phỏng)",
+    });
+  }
+
+  for (const ev of overlay.withdrawEvents) {
+    extra.push({
+      tx_id: ev.id,
+      ts: `${todayIso}T09:45:00+07:00`,
+      amount: ev.amount,
+      category: "piggy_out",
+      counterparty: `Heo đất ${ev.piggyName}`,
+      counterparty_type: "piggy",
+      note: "Rút tiền heo đất về ví (mô phỏng)",
     });
   }
 

@@ -325,6 +325,8 @@ export interface Decision {
 export interface PlanResponse {
   decision: Decision;
   options: PlanOption[];
+  /** Phương án backend đề xuất (cùng quy tắc với AI Chat); null khi không có phương án phù hợp. */
+  recommended_option_id?: string | null;
 }
 
 export interface CreditFactor {
@@ -440,6 +442,11 @@ export function createPiggyDeposit(
     { type: "piggy_deposit", amount: body.amount, piggy_id: body.piggy_id ?? null },
     userId,
   );
+}
+
+/** Rút tiền heo đất về ví: mức B, cần PIN. Server ghi khoản "Rút heo đất", không tính là thu nhập. */
+export function createPiggyWithdraw(userId: string, amount: number): Promise<PendingAction> {
+  return apiPost<PendingAction>("/api/actions", { type: "piggy_withdraw", amount }, userId);
 }
 
 export function createInstallmentAction(

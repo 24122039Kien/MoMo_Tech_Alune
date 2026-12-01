@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from alune import chat as chat_service
 from alune.config import get_settings
 from alune.db import DbSession
+from alune.llm.agents.composer import recommended_option
 from alune.llm.agents.subagents import NEXT_TIER
 from alune.llm.graph.build import get_orchestrator
 from alune.personas import by_persona_id
@@ -138,7 +139,12 @@ async def plan(body: PlanRequest, ctx: CurrentSession) -> PlanResponse:
     options = (
         await run_in_threadpool(toolbox.plan_purchase, ctx.user_id, body.amount, body.item)
     ).data
-    return PlanResponse(decision=decision, options=options)
+    best = recommended_option(decision, options)
+    return PlanResponse(
+        decision=decision,
+        options=options,
+        recommended_option_id=best.option_id if best else None,
+    )
 
 
 @router.post("/scam/check", response_model=ScamResult)
@@ -177,6 +183,9 @@ ALLOWED_CATEGORIES = {
     "p2p_out",
     "other",
 }
+
+
+_VISION_TYPES = frozenset({"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"})
 
 
 class ReceiptScanRequest(BaseModel):
@@ -352,7 +361,9 @@ async def scan_receipt(req: ReceiptScanRequest, ctx: CurrentSession) -> ReceiptS
     # Cắt bỏ tiền tố data:image/...;base64, nếu client gửi kèm
     raw_b64 = req.image_base64.split(",", 1)[-1].strip()
     api_key = _first_gemini_key()
-    if api_key and not get_settings().llm_disabled:
+    # Only the image types Gemini reads: any other string is not sent on to the provider
+    readable = req.mime_type in _VISION_TYPES
+    if api_key and readable and not get_settings().llm_disabled:
         result = await _scan_with_gemini(api_key, raw_b64, req.mime_type)
         if result is not None and result.amount > 0:
             return result
