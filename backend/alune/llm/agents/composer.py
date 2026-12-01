@@ -114,8 +114,16 @@ async def compose(
     previous: list[AnswerBlock] | None = None,
 ) -> list[AnswerBlock] | None:
     """The model's answer blocks, or None when the composer chain ended with the template."""
+    system_prompt = load_prompt("composer")
+    if state.language == "en":
+        system_prompt += (
+            "\n\nCRITICAL LANGUAGE REQUIREMENT: The user has switched the app to ENGLISH. "
+            "You MUST write EVERY sentence in answer_blocks strictly in clear, friendly, natural English. "
+            "Do NOT reply in Vietnamese. Still keep all numbers strictly grounded in the provided data "
+            "and attach the exact evidence_ids."
+        )
     messages: list[dict] = [
-        {"role": "system", "content": load_prompt("composer")},
+        {"role": "system", "content": system_prompt},
         {"role": "user", "content": _user_content(state, recommendation)},
     ]
     if problems and previous is not None:
@@ -171,32 +179,74 @@ OTHER = (
 )
 ASK_PRICE = "Món đó giá khoảng bao nhiêu? Bạn cho mình số tiền để mình tính phương án nhé."
 
+GREETING_EN = (
+    "Hi there! I'm Alune, your AI finance assistant. I can help you evaluate a purchase or "
+    "installment plan, explain your credit readiness tier, or check a suspicious message for scams."
+)
+FORBIDDEN_EN = (
+    "I can't help with that: I don't give investment advice, recommend external lenders, or ask "
+    "for passwords or OTPs. I can help you plan a purchase or save safely instead."
+)
+OTHER_EN = (
+    'I\'m not quite sure what you need yet. Try asking: "Can I afford a 5M VND laptop on '
+    'installments?", "Why am I at my current credit tier?", or paste a suspicious message to scan.'
+)
+ASK_PRICE_EN = "How much does that item cost? Share the price and I'll calculate the best options for you."
+
 
 def template_blocks(state: TurnState, recommendation: Recommendation | None) -> list[AnswerBlock]:
     r = state.results
     route = state.route
+    is_en = state.language == "en"
     blocks: list[AnswerBlock] = []
 
     if r.scam is not None and r.scam.signals:
-        risk = {"high": "cao", "medium": "trung bình", "low": "thấp"}[r.scam.risk]
-        blocks.append(AnswerBlock(
-            text=f"Tin nhắn này có dấu hiệu lừa đảo, mức rủi ro {risk}.",
-            evidence_ids=r.scam.evidence_ids[:3],
-        ))  # fmt: skip
-        quotes = "; ".join(f"“{s.quote}”" for s in r.scam.signals[:3])
-        blocks.append(AnswerBlock(text=f"Các dấu hiệu: {quotes}. {r.scam.advice_vi}",
-                                  evidence_ids=r.scam.evidence_ids[:3]))  # fmt: skip
+        if is_en:
+            blocks.append(AnswerBlock(
+                text=f"This message shows scam indicators with {r.scam.risk} risk.",
+                evidence_ids=r.scam.evidence_ids[:3],
+            ))  # fmt: skip
+            quotes = "; ".join(f'"{s.quote}"' for s in r.scam.signals[:3])
+            blocks.append(AnswerBlock(
+                text=f"Detected signals: {quotes}. Do not transfer money or share OTP/PIN.",
+                evidence_ids=r.scam.evidence_ids[:3],
+            ))  # fmt: skip
+        else:
+            risk = {"high": "cao", "medium": "trung bình", "low": "thấp"}[r.scam.risk]
+            blocks.append(AnswerBlock(
+                text=f"Tin nhắn này có dấu hiệu lừa đảo, mức rủi ro {risk}.",
+                evidence_ids=r.scam.evidence_ids[:3],
+            ))  # fmt: skip
+            quotes = "; ".join(f"“{s.quote}”" for s in r.scam.signals[:3])
+            blocks.append(AnswerBlock(text=f"Các dấu hiệu: {quotes}. {r.scam.advice_vi}",
+                                      evidence_ids=r.scam.evidence_ids[:3]))  # fmt: skip
     elif r.scam is not None:
-        blocks.append(AnswerBlock(text=r.scam.advice_vi))
+        blocks.append(
+            AnswerBlock(
+                text=(
+                    "No strong scam indicators found, but always double-check the recipient before transferring."
+                    if is_en
+                    else r.scam.advice_vi
+                )
+            )
+        )
 
     if r.decision is not None:
-        verdict = {
-            "approve": "Bạn đủ điều kiện cho khoản này.",
-            "counter_offer": "Khoản này vượt hạn mức hiện tại của bạn, nhưng vẫn có cách.",
-            "save_first": "Lúc này chưa nên mua trả góp.",
-        }[r.decision.status]
+        verdict = (
+            {
+                "approve": "You are eligible for this purchase plan.",
+                "counter_offer": "This exceeds your current limit, but there are safer alternatives.",
+                "save_first": "It is safer to save first before buying on installments right now.",
+            }
+            if is_en
+            else {
+                "approve": "Bạn đủ điều kiện cho khoản này.",
+                "counter_offer": "Khoản này vượt hạn mức hiện tại của bạn, nhưng vẫn có cách.",
+                "save_first": "Lúc này chưa nên mua trả góp.",
+            }
+        )[r.decision.status]
         reasons = [x for x in r.decision.reasons if x.evidence_id]
-        text = " ".join([verdict, *(x.text_vi for x in reasons[:2])])
+        text = verdict if is_en else " ".join([verdict, *(x.text_vi for x in reasons[:2])])
         blocks.append(AnswerBlock(text=text, evidence_ids=[x.evidence_id for x in reasons[:2]]))
 
     option = next(
@@ -205,11 +255,19 @@ def template_blocks(state: TurnState, recommendation: Recommendation | None) -> 
     )
     if option is not None:
         label = r.evidence[option.evidence_ids[0]].label_vi
-        blocks.append(AnswerBlock(text=f"Phương án mình đề xuất: {label}.",
-                                  evidence_ids=option.evidence_ids[:1]))  # fmt: skip
+        blocks.append(AnswerBlock(
+            text=f"Recommended option: {option.type} ({option.months} months)."
+            if is_en
+            else f"Phương án mình đề xuất: {label}.",
+            evidence_ids=option.evidence_ids[:1],
+        ))  # fmt: skip
     elif r.credit is not None:
         factors = r.credit.factors[:2]
-        text = f"Bạn đang ở bậc {r.credit.tier}. " + " ".join(f.sentence_vi for f in factors)
+        text = (
+            f"Your current credit readiness tier is {r.credit.tier}."
+            if is_en
+            else f"Bạn đang ở bậc {r.credit.tier}. " + " ".join(f.sentence_vi for f in factors)
+        )
         blocks.append(AnswerBlock(text=text.strip(),
                                   evidence_ids=[f.evidence_id for f in factors]))  # fmt: skip
 
@@ -218,17 +276,26 @@ def template_blocks(state: TurnState, recommendation: Recommendation | None) -> 
         evidence_id = f"ev_whatif_{path.resulting_tier}"
         steps = "; ".join(c.action_vi for c in path.changes[:2])
         blocks.append(AnswerBlock(
-            text=f"Để lên bậc {path.resulting_tier} trong khoảng {path.weeks_needed} tuần: "
-            f"{steps}.",
+            text=(
+                f"To reach tier {path.resulting_tier} in about {path.weeks_needed} weeks, "
+                "maintain steady income, pay bills on time, and keep saving regularly."
+                if is_en
+                else f"Để lên bậc {path.resulting_tier} trong khoảng {path.weeks_needed} tuần: {steps}."
+            ),
             evidence_ids=[evidence_id] if evidence_id in r.evidence else [],
         ))  # fmt: skip
 
     if route is not None and route.need_amount:
-        blocks.append(AnswerBlock(text=ASK_PRICE))
+        blocks.append(AnswerBlock(text=ASK_PRICE_EN if is_en else ASK_PRICE))
     if not blocks:
         intent = route.intent if route else "other"
-        text = {"greeting": GREETING, "forbidden": FORBIDDEN}.get(intent, OTHER)
-        if intent == "greeting" and state.user_name:
-            text = text.replace("Chào bạn!", f"Chào {state.user_name}!", 1)
+        if is_en:
+            text = {"greeting": GREETING_EN, "forbidden": FORBIDDEN_EN}.get(intent, OTHER_EN)
+            if intent == "greeting" and state.user_name:
+                text = text.replace("Hi there!", f"Hi {state.user_name}!", 1)
+        else:
+            text = {"greeting": GREETING, "forbidden": FORBIDDEN}.get(intent, OTHER)
+            if intent == "greeting" and state.user_name:
+                text = text.replace("Chào bạn!", f"Chào {state.user_name}!", 1)
         blocks.append(AnswerBlock(text=text))
     return blocks

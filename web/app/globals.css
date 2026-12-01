@@ -65,36 +65,57 @@ html {
 
 html.dark {
   color-scheme: dark;
-  --color-canvas: #191117;
-  --color-blush-50: #2a1a24;
-  --color-blush-100: #120b10;
-  --color-blush-200: #3d2433;
-  --color-rose: #e35383;
-  --color-rose-deep: #f489ab;
-  --color-ink: #f7ecf0;
-  --color-body: #dfd0d6;
-  --color-muted: #a9939d;
-  --color-hairline: #36232e;
-  --color-hairline-strong: #4c3341;
+  /* Dark Rose Color Palette */
+  --color-canvas: #171319;
+  --color-blush-50: #2b222d;
+  --color-blush-100: #171319;
+  --color-blush-200: #71334f;
+  --color-rose: #d94b83;
+  --color-rose-deep: #f08cb4;
+  --color-ink: #f5edf2;
+  --color-body: #e8dce3;
+  --color-muted: #b8aab5;
+  --color-hairline: #403440;
+  --color-hairline-strong: #524252;
+  --color-plum: #211b23;
+  --color-plum-elevated: #2b222d;
   --color-success: #5cd491;
-  --color-success-soft: #173324;
+  --color-success-soft: #1a3327;
   --color-warning: #f5c451;
-  --color-warning-soft: #362811;
+  --color-warning-soft: #362815;
   --color-danger: #ff7a8f;
-  --color-brand: #e35383;
-  --color-brand-strong: #f489ab;
-  --color-brand-pale: #2a1a24;
-  --color-canvas-soft: #191117;
-  --color-line: #36232e;
-  --color-mute: #a9939d;
+  --color-brand: #d94b83;
+  --color-brand-strong: #f08cb4;
+  --color-brand-pale: #71334f;
+  --color-canvas-soft: #171319;
+  --color-line: #403440;
+  --color-mute: #b8aab5;
+}
+
+html.dark body {
+  background: #171319;
+  color: #f5edf2;
 }
 
 html.dark .bg-white {
-  background-color: #231720 !important;
+  background-color: #211b23 !important;
 }
 
 html.dark .bg-rose-tint {
-  background-color: #361e2b !important;
+  background-color: #71334f !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #2b222d;
+  border-color: #403440;
+  color: #f5edf2;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #b8aab5;
 }
 
 body {

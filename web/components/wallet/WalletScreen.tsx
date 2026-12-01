@@ -129,6 +129,7 @@ function TotalAssetsCard({
   momPct,
   hidden,
   primaryView,
+  en,
   onToggleHidden,
 }: {
   balance: number;
@@ -136,6 +137,7 @@ function TotalAssetsCard({
   momPct: number;
   hidden: boolean;
   primaryView: PrimaryBalanceView;
+  en: boolean;
   onToggleHidden: () => void;
 }) {
   const total = balance + piggyTotal;
@@ -145,16 +147,22 @@ function TotalAssetsCard({
     <div className="rounded-[20px] border border-hairline bg-white px-5 py-5 shadow-sm">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[13px] text-muted">
-          {showAvailableFirst ? "Số dư ví khả dụng 💗" : "Tổng tài sản của bạn 💗"}
+          {showAvailableFirst
+            ? en
+              ? "Available Wallet Balance 💗"
+              : "Số dư ví khả dụng 💗"
+            : en
+              ? "Your Total Assets 💗"
+              : "Tổng tài sản của bạn 💗"}
         </p>
         <button
           type="button"
           onClick={onToggleHidden}
-          aria-label={hidden ? "Hiện số dư" : "Ẩn số dư"}
+          aria-label={hidden ? (en ? "Show balance" : "Hiện số dư") : en ? "Hide balance" : "Ẩn số dư"}
           className="inline-flex h-8 items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 text-[11px] font-semibold text-muted"
         >
           <span>{hidden ? "🙈" : "👁️"}</span>
-          <span>{hidden ? "Hiện" : "Ẩn"}</span>
+          <span>{hidden ? (en ? "Show" : "Hiện") : en ? "Hide" : "Ẩn"}</span>
         </button>
       </div>
       <p className="mt-1 font-display text-[32px] font-bold leading-tight tabular-nums text-ink">
@@ -163,14 +171,22 @@ function TotalAssetsCard({
       <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-[14px] bg-canvas px-3 py-2 text-[12px]">
         <div>
           <p className="text-[11px] text-muted">
-            {showAvailableFirst ? "Tổng tài sản" : "Số dư ví khả dụng"}
+            {showAvailableFirst
+              ? en
+                ? "Total Assets"
+                : "Tổng tài sản"
+              : en
+                ? "Available Balance"
+                : "Số dư ví khả dụng"}
           </p>
           <p className="font-bold tabular-nums text-rose-deep">
             {hidden ? "••••••" : formatVND(showAvailableFirst ? total : balance)}
           </p>
         </div>
         <div className="border-l border-hairline pl-2.5">
-          <p className="text-[11px] text-muted">Đang trong heo đất</p>
+          <p className="text-[11px] text-muted">
+            {en ? "In Piggy Bank" : "Đang trong heo đất"}
+          </p>
           <p className="font-bold tabular-nums text-ink">
             {hidden ? "••••••" : formatVND(piggyTotal)}
           </p>
@@ -178,7 +194,9 @@ function TotalAssetsCard({
       </div>
       <span className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-success-soft px-3 py-0.5 text-[12px] font-medium text-success">
         {sign}{parseFloat(momPct.toFixed(1))}%
-        <span className="font-normal text-muted">So với tháng trước</span>
+        <span className="font-normal text-muted">
+          {en ? "vs last month" : "So với tháng trước"}
+        </span>
       </span>
     </div>
   );
@@ -189,11 +207,13 @@ function SummaryCards({
   expense,
   txs,
   hidden,
+  en,
 }: {
   income: number;
   expense: number;
   txs: Transaction[];
   hidden: boolean;
+  en: boolean;
 }) {
   const incBars = useMemo(() => weeklyBars(txs, true), [txs]);
   const expBars = useMemo(() => weeklyBars(txs, false), [txs]);
@@ -210,12 +230,14 @@ function SummaryCards({
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
               <path d="M3 11L8 5l5 6" stroke="#22a65a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            <span className="text-[12px] text-muted">Thu nhập</span>
+            <span className="text-[12px] text-muted">{en ? "Income" : "Thu nhập"}</span>
           </span>
-          <span className="text-[11px] font-medium text-rose-deep">Chi tiết ›</span>
+          <span className="text-[11px] font-medium text-rose-deep">
+            {en ? "Details ›" : "Chi tiết ›"}
+          </span>
         </div>
         <p className="text-[16px] font-bold text-ink">
-          {hidden ? "••••••" : trieuStr(income)}
+          {hidden ? "••••••" : en ? formatVND(income) : trieuStr(income)}
         </p>
         <div className="mt-2 flex justify-end">
           <MiniBarChart amounts={incBars} color="#22a65a" />
@@ -232,12 +254,14 @@ function SummaryCards({
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
               <path d="M3 5l5 6 5-6" stroke="#c93b6b" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
-            <span className="text-[12px] text-muted">Chi tiêu</span>
+            <span className="text-[12px] text-muted">{en ? "Expenses" : "Chi tiêu"}</span>
           </span>
-          <span className="text-[11px] font-medium text-rose-deep">Chi tiết ›</span>
+          <span className="text-[11px] font-medium text-rose-deep">
+            {en ? "Details ›" : "Chi tiết ›"}
+          </span>
         </div>
         <p className="text-[16px] font-bold text-ink">
-          {hidden ? "••••••" : trieuStr(expense)}
+          {hidden ? "••••••" : en ? formatVND(expense) : trieuStr(expense)}
         </p>
         <div className="mt-2 flex justify-end">
           <MiniBarChart amounts={expBars} color="#c93b6b" />
@@ -251,10 +275,12 @@ function SpendingProgress({
   spent,
   budget,
   thresholds,
+  en,
 }: {
   spent: number;
   budget: number;
   thresholds: number[];
+  en: boolean;
 }) {
   const rawPct = budget > 0 ? (spent / budget) * 100 : 0;
   const pct = Math.min(rawPct, 100);
@@ -267,16 +293,20 @@ function SpendingProgress({
   return (
     <div className="rounded-[16px] border border-hairline bg-white px-5 py-5 shadow-sm">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[15px] font-semibold text-ink">Chi tiêu tháng này</p>
+        <p className="text-[15px] font-semibold text-ink">
+          {en ? "This month's spending" : "Chi tiêu tháng này"}
+        </p>
         <Link
           href="/plan?tab=optimize"
           className="text-[12px] font-semibold text-rose-deep"
         >
-          Tối ưu ›
+          {en ? "Optimize ›" : "Tối ưu ›"}
         </Link>
       </div>
       <div className="mt-3 flex items-center justify-between text-[12px]">
-        <span className="text-muted">Đã sử dụng {trieuStr(spent)}</span>
+        <span className="text-muted">
+          {en ? `Used ${formatVND(spent)}` : `Đã sử dụng ${trieuStr(spent)}`}
+        </span>
         <span
           className={`font-semibold ${
             isOver ? "text-danger" : isNear ? "text-warning" : "text-rose-deep"
@@ -294,7 +324,7 @@ function SpendingProgress({
         />
       </div>
       <p className="mt-1.5 text-[11px] text-muted">
-        Ngân sách {trieuStr(budget)} ({formatVND(budget)})
+        {en ? `Budget ${formatVND(budget)}` : `Ngân sách ${trieuStr(budget)} (${formatVND(budget)})`}
       </p>
 
       {isOver ? (
@@ -302,9 +332,13 @@ function SpendingProgress({
           role="alert"
           className="mt-3 flex items-center justify-between gap-2 rounded-[12px] border border-danger/30 bg-[#fff0f2] px-3 py-2 text-[12px] text-danger"
         >
-          <span>🚨 Đã vượt ngân sách tháng! Hãy cắt giảm chi không thiết yếu.</span>
+          <span>
+            {en
+              ? "🚨 Monthly budget exceeded! Cut non-essential spending."
+              : "🚨 Đã vượt ngân sách tháng! Hãy cắt giảm chi không thiết yếu."}
+          </span>
           <Link href="/plan?tab=optimize" className="shrink-0 font-bold underline">
-            Xem gợi ý
+            {en ? "Tips" : "Xem gợi ý"}
           </Link>
         </div>
       ) : isNear ? (
@@ -313,10 +347,12 @@ function SpendingProgress({
           className="mt-3 flex items-center justify-between gap-2 rounded-[12px] border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-warning"
         >
           <span>
-            ⚠️ Đã chạm ngưỡng cảnh báo {crossedWarn}% ({Math.round(rawPct)}%). Cân nhắc chi tiêu cuối tháng.
+            {en
+              ? `⚠️ Reached ${crossedWarn}% alert threshold (${Math.round(rawPct)}%).`
+              : `⚠️ Đã chạm ngưỡng cảnh báo ${crossedWarn}% (${Math.round(rawPct)}%). Cân nhắc chi tiêu cuối tháng.`}
           </span>
           <Link href="/plan?tab=optimize" className="shrink-0 font-bold underline">
-            Điều chỉnh
+            {en ? "Adjust" : "Điều chỉnh"}
           </Link>
         </div>
       ) : null}
@@ -329,31 +365,41 @@ function AIBubble({
   ai,
   spent,
   budget,
+  en,
 }: {
   name: string;
   ai: AppSettings["ai"];
   spent: number;
   budget: number;
+  en: boolean;
 }) {
   const spentPct = budget > 0 ? Math.round((spent / budget) * 100) : 0;
   const triggerProactive =
     ai.proactivity === "proactive" && spentPct >= ai.proactiveThresholdPct;
 
-  const message = triggerProactive
-    ? `⚠️ Cảnh báo chủ động: Chi tiêu tháng này đã đạt ${spentPct}% ngân sách (vượt ngưỡng ${ai.proactiveThresholdPct}% bạn đặt theo dõi cho mục ${ai.proactiveCategory}). Bấm hỏi Alune để tối ưu ngay nhé!`
-    : ai.style === "concise"
-      ? `Tiến độ tháng: đã dùng ${spentPct}% ngân sách. Mục tiêu ưu tiên: ${
-          ai.priorityGoal === "save"
-            ? "Tiết kiệm"
-            : ai.priorityGoal === "control"
-              ? "Kiểm soát chi tiêu"
-              : ai.priorityGoal === "debt"
-                ? "Trả nợ"
-                : "Đầu tư"
-        }.`
-      : ai.style === "professional"
-        ? `Báo cáo nhanh cho ${name}: tỷ lệ sử dụng ngân sách hiện tại là ${spentPct}%. Bạn có thể trao đổi với trợ lý Alune để tối ưu dòng tiền theo mục tiêu đã chọn.`
-        : `Tháng này ${name} đã sử dụng ${spentPct}% ngân sách rồi đó! Giữ nhịp chi tiêu đều để sớm đạt mục tiêu nhé 🎀`;
+  const message = en
+    ? triggerProactive
+      ? `⚠️ Proactive alert: Monthly spending reached ${spentPct}% of budget (above your ${ai.proactiveThresholdPct}% threshold). Tap Ask Alune to optimize!`
+      : ai.style === "concise"
+        ? `Monthly progress: ${spentPct}% of budget used.`
+        : ai.style === "professional"
+          ? `Quick summary for ${name}: budget utilization is at ${spentPct}%. Ask Alune for cashflow optimization.`
+          : `Hi ${name}, you've used ${spentPct}% of your monthly budget so far. Keep up the steady pace! 🎀`
+    : triggerProactive
+      ? `⚠️ Cảnh báo chủ động: Chi tiêu tháng này đã đạt ${spentPct}% ngân sách (vượt ngưỡng ${ai.proactiveThresholdPct}% bạn đặt theo dõi cho mục ${ai.proactiveCategory}). Bấm hỏi Alune để tối ưu ngay nhé!`
+      : ai.style === "concise"
+        ? `Tiến độ tháng: đã dùng ${spentPct}% ngân sách. Mục tiêu ưu tiên: ${
+            ai.priorityGoal === "save"
+              ? "Tiết kiệm"
+              : ai.priorityGoal === "control"
+                ? "Kiểm soát chi tiêu"
+                : ai.priorityGoal === "debt"
+                  ? "Trả nợ"
+                  : "Đầu tư"
+          }.`
+        : ai.style === "professional"
+          ? `Báo cáo nhanh cho ${name}: tỷ lệ sử dụng ngân sách hiện tại là ${spentPct}%. Bạn có thể trao đổi với trợ lý Alune để tối ưu dòng tiền theo mục tiêu đã chọn.`
+          : `Tháng này ${name} đã sử dụng ${spentPct}% ngân sách rồi đó! Giữ nhịp chi tiêu đều để sớm đạt mục tiêu nhé 🎀`;
 
   return (
     <div
@@ -366,20 +412,26 @@ function AIBubble({
       <div className="mb-1 flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-[13px] font-semibold text-rose-deep">
           <span>{triggerProactive ? "🔔" : "✨"}</span>{" "}
-          {triggerProactive ? "Alune cảnh báo chủ động" : "Alune nhắn bạn"}
+          {triggerProactive
+            ? en
+              ? "Alune Proactive Alert"
+              : "Alune cảnh báo chủ động"
+            : en
+              ? "Alune says"
+              : "Alune nhắn bạn"}
         </p>
         <div className="flex items-center gap-3">
           <Link
             href="/chat"
             className="text-[12px] font-semibold text-rose-deep"
           >
-            Hỏi Alune ›
+            {en ? "Ask Alune ›" : "Hỏi Alune ›"}
           </Link>
           <Link
             href="/credit"
             className="text-[12px] font-semibold text-rose-deep"
           >
-            Tín dụng ›
+            {en ? "Credit ›" : "Tín dụng ›"}
           </Link>
         </div>
       </div>
@@ -424,6 +476,7 @@ export function WalletScreen() {
   const hideBalance =
     hideBalanceOverride ?? appSettings.display.hideBalanceByDefault;
   const widgets = appSettings.display.dashboardWidgets;
+  const en = appSettings.general.language === "en";
   const wallet = useResource(
     userId ? `${userId}:${refreshTick}` : null,
     () => loadWallet(userId!),
@@ -470,24 +523,26 @@ export function WalletScreen() {
                 : persona.university}
             </p>
             <span className="shrink-0 rounded-full bg-blush-50 px-2 py-0.5 text-[10px] font-semibold text-rose-deep border border-hairline">
-              Mô phỏng
+              {en ? "Simulated" : "Mô phỏng"}
             </span>
           </div>
           <h1 className="font-display text-[24px] font-bold leading-tight text-ink">
-            Chào {persona.display_name} 👋
+            {en ? `Hi ${persona.display_name} 👋` : `Chào ${persona.display_name} 👋`}
           </h1>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <NotificationBell />
           <Link
             href="/profile"
-            aria-label="Tài khoản cá nhân"
+            aria-label={en ? "Account & Settings" : "Tài khoản cá nhân"}
             className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-hairline bg-white py-1 pl-1.5 pr-3 shadow-sm"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blush-100 font-bold text-[18px] text-rose-deep">
               {persona.avatar}
             </span>
-            <span className="text-[12px] font-semibold text-ink">Cá nhân</span>
+            <span className="text-[12px] font-semibold text-ink">
+              {en ? "Account" : "Cá nhân"}
+            </span>
           </Link>
         </div>
       </header>
@@ -522,6 +577,7 @@ export function WalletScreen() {
                 momPct={stats.momPct}
                 hidden={hideBalance}
                 primaryView={appSettings.display.primaryBalanceView}
+                en={en}
                 onToggleHidden={() => setHideBalanceOverride(!hideBalance)}
               />
             ) : null}
@@ -586,28 +642,28 @@ export function WalletScreen() {
                 className="flex items-center justify-center gap-1.5 rounded-[16px] bg-rose px-3 py-3 text-[13px] font-bold text-white shadow-sm transition-transform active:scale-[0.98]"
               >
                 <span aria-hidden>💸</span>
-                <span>Chuyển tiền</span>
+                <span>{en ? "Transfer" : "Chuyển tiền"}</span>
               </Link>
               <Link
                 href="/subscriptions"
                 className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-3 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
               >
                 <span aria-hidden>🔄</span>
-                <span>Đăng ký định kỳ</span>
+                <span>{en ? "Subscriptions" : "Đăng ký định kỳ"}</span>
               </Link>
               <Link
                 href="/goal"
                 className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-2.5 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
               >
                 <span aria-hidden>🐷</span>
-                <span>Heo đất</span>
+                <span>{en ? "Piggy Bank" : "Heo đất"}</span>
               </Link>
               <Link
                 href="/plan?tab=scam"
                 className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-2.5 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
               >
                 <span aria-hidden>🛡️</span>
-                <span>Quét lừa đảo</span>
+                <span>{en ? "Scam Guard" : "Quét lừa đảo"}</span>
               </Link>
             </div>
 
@@ -628,6 +684,7 @@ export function WalletScreen() {
                   expense={stats.expense}
                   txs={txs.status === "ready" ? txs.data : []}
                   hidden={hideBalance}
+                  en={en}
                 />
                 <SpendingProgress
                   spent={stats.expense}
@@ -637,6 +694,7 @@ export function WalletScreen() {
                       : stats.budget
                   }
                   thresholds={appSettings.budget.alertThresholds}
+                  en={en}
                 />
               </>
             ) : null}
@@ -645,7 +703,7 @@ export function WalletScreen() {
             {widgets.upcomingBills && wallet.data.upcoming_bills.length > 0 ? (
               <section className="rounded-[16px] border border-hairline bg-white px-4 py-4 shadow-sm">
                 <p className="mb-2.5 text-[14px] font-bold text-ink">
-                  🧾 Hóa đơn sắp đến hạn ({wallet.data.upcoming_bills.length})
+                  🧾 {en ? "Upcoming bills" : "Hóa đơn sắp đến hạn"} ({wallet.data.upcoming_bills.length})
                 </p>
                 <ul className="flex flex-col gap-2">
                   {wallet.data.upcoming_bills.map((bill) => {
@@ -692,6 +750,7 @@ export function WalletScreen() {
                   ? appSettings.budget.monthlyDefault
                   : stats.budget
               }
+              en={en}
             />
           </>
         )}

@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { pushNotification } from "@/lib/actions";
 import { deleteChatSession, loadChatSessions } from "@/lib/chatSessions";
 import { formatTimeInTimezone, formatVND } from "@/lib/format";
+import { translateExpenseCategory } from "@/lib/i18n";
 import {
   EXPENSE_CATEGORY_OPTIONS,
   resetAccountPassword,
@@ -1060,7 +1061,7 @@ export function SettingsAccordion({
                 >
                   {EXPENSE_CATEGORY_OPTIONS.map((c) => (
                     <option key={c} value={c}>
-                      {c}
+                      {translateExpenseCategory(c, settings.general.language)}
                     </option>
                   ))}
                 </select>
@@ -1325,7 +1326,7 @@ export function SettingsAccordion({
                   }`}
                 >
                   {active ? "✓ " : ""}
-                  {cat}
+                  {translateExpenseCategory(cat, settings.general.language)}
                 </button>
               );
             })}

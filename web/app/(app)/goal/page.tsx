@@ -36,6 +36,7 @@ import {
 } from "@/lib/api";
 import { loadWallet } from "@/lib/data";
 import { formatVND } from "@/lib/format";
+import { useLanguage } from "@/lib/i18n";
 import { saveRecord } from "@/lib/records";
 import { usePersona } from "@/lib/session";
 import type { Persona } from "@/lib/types";
@@ -91,6 +92,7 @@ export default function GoalPage() {
 }
 
 function GoalContent({ persona }: { persona: Persona }) {
+  const en = useLanguage() === "en";
   const [refreshTick, setRefreshTick] = useState(0);
   const wallet = useResource(`${persona.user_id}:${refreshTick}`, () =>
     loadWallet(persona.user_id),
@@ -467,10 +469,12 @@ function GoalContent({ persona }: { persona: Persona }) {
       <div className="mb-4 flex items-center justify-between gap-2">
         <div>
           <h1 className="font-display text-[22px] font-bold text-ink">
-            Mục tiêu & Heo đất
+            {en ? "Goals & Piggy Banks" : "Mục tiêu & Heo đất"}
           </h1>
           <p className="text-[12px] text-muted">
-            Hành động Mức A: thực hiện ngay, cho phép Hoàn tác trong 10 giây
+            {en
+              ? "Level A actions: instant with 10-second Undo"
+              : "Hành động Mức A: thực hiện ngay, cho phép Hoàn tác trong 10 giây"}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">

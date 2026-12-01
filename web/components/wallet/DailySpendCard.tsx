@@ -11,6 +11,7 @@ import {
   type DailySpendMode,
 } from "@/lib/actions";
 import { formatVND } from "@/lib/format";
+import { useLanguage } from "@/lib/i18n";
 import type { Piggybank, Wallet } from "@/lib/types";
 
 interface DailySpendCardProps {
@@ -20,11 +21,11 @@ interface DailySpendCardProps {
   hidden: boolean;
 }
 
-const MODE_OPTIONS: { id: DailySpendMode; label: string; short: string }[] = [
-  { id: "default", label: "Mặc định", short: "Mặc định" },
-  { id: "save_pct", label: "% Tiết kiệm", short: "% Tiết kiệm" },
-  { id: "daily_cap", label: "Tự đặt/ngày", short: "Tự đặt" },
-  { id: "goal_based", label: "Theo mục tiêu", short: "Mục tiêu" },
+const MODE_OPTIONS: { id: DailySpendMode; label: string; labelEn: string }[] = [
+  { id: "default", label: "Mặc định", labelEn: "Default" },
+  { id: "save_pct", label: "% Tiết kiệm", labelEn: "Savings %" },
+  { id: "daily_cap", label: "Tự đặt/ngày", labelEn: "Daily Cap" },
+  { id: "goal_based", label: "Theo mục tiêu", labelEn: "By Goal" },
 ];
 
 const SAVE_PCT_PRESETS = [10, 20, 30, 40, 50];
@@ -164,6 +165,8 @@ export function DailySpendCard({
   piggybanks,
   hidden,
 }: DailySpendCardProps) {
+  const lang = useLanguage();
+  const en = lang === "en";
   const [savedConfig, setSavedConfig] = useState<DailySpendConfig>(
     () => loadOverlay(userId).dailySpendConfig ?? DEFAULT_DAILY_SPEND_CONFIG,
   );
@@ -216,7 +219,9 @@ export function DailySpendCard({
     <section className="rounded-[16px] border border-hairline bg-white px-4 py-4 shadow-sm">
       <div className="flex items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5">
-          <p className="text-[12px] text-muted">Nên tiêu tối đa mỗi ngày</p>
+          <p className="text-[12px] text-muted">
+            {en ? "Recommended daily spend limit" : "Nên tiêu tối đa mỗi ngày"}
+          </p>
           {computed.badge ? (
             <span className="rounded-full bg-rose-tint px-2 py-0.5 text-[10px] font-semibold text-rose-deep">
               {computed.badge}
@@ -228,7 +233,7 @@ export function DailySpendCard({
           onClick={handleToggle}
           className="shrink-0 rounded-full border border-hairline bg-canvas px-2.5 py-1 text-[11px] font-semibold text-ink transition-colors hover:border-rose/40 hover:text-rose-deep"
         >
-          {open ? "Đóng" : "⚙️ Tùy chỉnh"}
+          {open ? (en ? "Close" : "Đóng") : en ? "⚙️ Customize" : "⚙️ Tùy chỉnh"}
         </button>
       </div>
 
@@ -256,7 +261,7 @@ export function DailySpendCard({
       {open ? (
         <div className="mt-3 border-t border-hairline pt-3">
           <p className="mb-2 text-[11px] font-semibold text-ink">
-            Chọn cách tính hạn mức mỗi ngày
+            {en ? "Choose daily limit formula" : "Chọn cách tính hạn mức mỗi ngày"}
           </p>
           <div className="grid grid-cols-2 gap-1.5">
             {MODE_OPTIONS.map((opt) => {
@@ -281,7 +286,7 @@ export function DailySpendCard({
                       : "rounded-[10px] border border-hairline bg-canvas px-2.5 py-2 text-left text-[11px] font-medium text-ink hover:border-rose/40"
                   }
                 >
-                  {opt.label}
+                  {en ? opt.labelEn : opt.label}
                 </button>
               );
             })}
@@ -485,14 +490,14 @@ export function DailySpendCard({
               onClick={handleResetDefault}
               className="rounded-[10px] px-2.5 py-2 text-[11px] font-semibold text-muted hover:text-ink"
             >
-              Về mặc định
+              {en ? "Reset default" : "Về mặc định"}
             </button>
             <button
               type="button"
               onClick={handleSave}
               className="rounded-[12px] bg-rose px-4 py-2 text-[12px] font-bold text-white shadow-sm transition-transform active:scale-[0.98]"
             >
-              Lưu cài đặt
+              {en ? "Save" : "Lưu cài đặt"}
             </button>
           </div>
         </div>

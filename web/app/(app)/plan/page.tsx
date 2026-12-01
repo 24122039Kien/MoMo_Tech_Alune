@@ -14,6 +14,7 @@ import {
 } from "@/lib/api";
 import { loadTransactions } from "@/lib/data";
 import { formatVND } from "@/lib/format";
+import { useLanguage } from "@/lib/i18n";
 import { evaluateSavingsAndAllocation } from "@/lib/insights";
 import {
   EXPENSE_CATEGORY_OPTIONS,
@@ -41,6 +42,7 @@ function PlanContent() {
   const session = usePersona();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const en = useLanguage() === "en";
   const tabParam = searchParams.get("tab");
   const resolvedMode: Mode =
     tabParam === "optimize"
@@ -227,18 +229,20 @@ function PlanContent() {
   return (
     <div className="flex-1 overflow-y-auto bg-canvas px-4 pb-8 pt-6">
       <h1 className="font-display text-[22px] font-bold text-ink">
-        Ngân sách & An toàn
+        {en ? "Budget & Safety" : "Ngân sách & An toàn"}
       </h1>
       <p className="mt-1 text-[13px] text-muted">
-        Lập kế hoạch mua, tối ưu phân bổ thu nhập và kiểm tra tin nhắn lừa đảo.
+        {en
+          ? "Plan purchases, optimize income allocation, and scan suspicious messages."
+          : "Lập kế hoạch mua, tối ưu phân bổ thu nhập và kiểm tra tin nhắn lừa đảo."}
       </p>
 
       {/* 3 Mode Switch */}
       <div className="mt-4 grid grid-cols-3 gap-1 rounded-full border border-hairline bg-white p-1">
         {(
           [
-            ["plan", "Kế hoạch mua"],
-            ["optimize", "Tối ưu ngân sách"],
+            ["plan", en ? "Buy Plan" : "Kế hoạch mua"],
+            ["optimize", en ? "Optimize" : "Tối ưu ngân sách"],
             ["scam", "Scam Guard"],
           ] as const
         ).map(([m, label]) => (

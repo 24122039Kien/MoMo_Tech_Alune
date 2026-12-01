@@ -143,8 +143,11 @@ class Orchestrator:
         conversation_id: str | None = None,
         history: list[dict[str, str]] | None = None,
         user_name: str | None = None,
+        language: Literal["vi", "en"] = "vi",
     ) -> ChatResponse:
-        return (await self.run(user_id, message, conversation_id, history, user_name)).response
+        return (
+            await self.run(user_id, message, conversation_id, history, user_name, language)
+        ).response
 
     async def run(
         self,
@@ -153,6 +156,7 @@ class Orchestrator:
         conversation_id: str | None = None,
         history: list[dict[str, str]] | None = None,
         user_name: str | None = None,
+        language: Literal["vi", "en"] = "vi",
     ) -> TurnOutcome:
         if self._active >= self.config.max_concurrent_chats:
             raise AluneError(
@@ -160,7 +164,9 @@ class Orchestrator:
             )
         self._active += 1
         try:
-            return await self._turn(user_id, message, conversation_id, history or [], user_name)
+            return await self._turn(
+                user_id, message, conversation_id, history or [], user_name, language
+            )
         finally:
             self._active -= 1
 
@@ -184,6 +190,7 @@ class Orchestrator:
         conversation_id: str | None,
         history: list[dict[str, str]],
         user_name: str | None,
+        language: Literal["vi", "en"] = "vi",
     ) -> TurnOutcome:
         turn = TurnState(
             user_id,
@@ -191,6 +198,7 @@ class Orchestrator:
             time.monotonic() + self.config.turn_deadline_s,
             history=history,
             user_name=user_name,
+            language=language,
         )
         initial: GraphState = {
             "turn": turn,

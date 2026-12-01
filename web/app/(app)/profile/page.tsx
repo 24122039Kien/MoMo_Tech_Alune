@@ -246,7 +246,13 @@ function ProfileContent({ persona }: { persona: Persona }) {
                 onClick={() => setShowProfileDetails((v) => !v)}
                 className="rounded-full border border-hairline bg-canvas px-3 py-1.5 text-[11.5px] font-semibold text-ink"
               >
-                {showProfileDetails ? "Ẩn hồ sơ" : "Hồ sơ"}
+                {settings.general.language === "en"
+                  ? showProfileDetails
+                    ? "Hide"
+                    : "Profile"
+                  : showProfileDetails
+                    ? "Ẩn hồ sơ"
+                    : "Hồ sơ"}
               </button>
               {!editing ? (
                 <button
@@ -258,7 +264,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
                   }}
                   className="rounded-full bg-rose px-3 py-1.5 text-[11.5px] font-semibold text-white"
                 >
-                  Sửa
+                  {settings.general.language === "en" ? "Edit" : "Sửa"}
                 </button>
               ) : null}
             </div>
@@ -784,7 +790,9 @@ function ProfileContent({ persona }: { persona: Persona }) {
           onClick={handleLogout}
           className="mt-1 inline-flex h-11 w-full items-center justify-center rounded-full border border-hairline-strong bg-white text-[14px] font-semibold text-danger"
         >
-          Đăng xuất / Đổi tài khoản
+          {settings.general.language === "en"
+            ? "Sign out / Switch account"
+            : "Đăng xuất / Đổi tài khoản"}
         </button>
       </div>
 
