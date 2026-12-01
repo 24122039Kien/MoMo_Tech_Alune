@@ -15,7 +15,12 @@ from pydantic import BaseModel, Field
 
 from alune.llm import untrusted
 from alune.llm.agents.base import LLM
-from alune.llm.agents.router import needs_money_now, transcript
+from alune.llm.agents.router import (
+    asks_eligibility,
+    asks_price,
+    needs_money_now,
+    transcript,
+)
 from alune.llm.graph.state import TurnState
 from alune.llm.prompts import load_prompt
 from alune.llm.providers.types import ChatRequest
@@ -93,6 +98,12 @@ def facts(state: TurnState, recommendation: Recommendation | None) -> dict:
         data["missing"] = "Người dùng muốn mua nhưng chưa nói giá. Hãy hỏi giá món hàng."
     if needs_money_now(state.message):
         data["luu_y"] = URGENT_NOTE
+    verdict = eligibility_block(state)
+    if verdict is not None:
+        data["da_tra_loi"] = (
+            f"Câu mở đầu đã được viết sẵn: “{verdict.text}” Đừng lặp lại và đừng nói khác; "
+            "chỉ giải thích thêm lý do và bước tiếp theo."
+        )
     if state.user_name:
         data["ten_nguoi_dung"] = state.user_name
     if state.route:
@@ -123,6 +134,8 @@ async def compose(
     previous: list[AnswerBlock] | None = None,
 ) -> list[AnswerBlock] | None:
     """The model's answer blocks, or None when the composer chain ended with the template."""
+    if _asks_unknown_price(state):  # no data: code says so, a model tends to ask them back
+        return [AnswerBlock(text=NO_PRICE_DATA)]
     messages: list[dict] = [
         {"role": "system", "content": load_prompt("composer")},
         {"role": "user", "content": _user_content(state, recommendation)},
@@ -163,7 +176,33 @@ async def compose(
             known = [e for e in cited if e in state.results.evidence and e not in b.evidence_ids]
             ids = b.evidence_ids + known
             blocks.append(AnswerBlock(text=text, evidence_ids=ids))
+    verdict = eligibility_block(state)
+    if verdict is not None and blocks:
+        blocks.insert(0, verdict)  # the yes or no comes from code, and comes first
     return blocks
+
+
+def eligibility_block(state: TurnState) -> AnswerBlock | None:
+    """The direct answer to "am I eligible for installments?", decided by the tier."""
+    credit = state.results.credit
+    if credit is None or state.results.decision is not None:
+        return None  # a price was given: the decision for that amount answers
+    if not asks_eligibility(state.message):
+        return None
+    if credit.tier == "T0":
+        text = "Chưa: bạn đang ở bậc T0 nên mình chưa khuyên dùng trả góp."
+    else:
+        text = (
+            f"Có: bạn đang ở bậc {credit.tier}, đủ điều kiện dùng trả góp. Số kỳ và mức được "
+            "duyệt còn tùy giá món hàng, bạn cho mình giá để tính nhé."
+        )
+    ids = ["ev_score"] if "ev_score" in state.results.evidence else []
+    return AnswerBlock(text=text, evidence_ids=ids)
+
+
+def _asks_unknown_price(state: TurnState) -> bool:
+    route = state.route
+    return route is not None and route.need_amount and asks_price(state.message)
 
 
 # "bậc T1 [ev_score]", "(ev_feat_x, ev_feat_y)": ids the model wrote into the text
@@ -196,6 +235,10 @@ OTHER = (
     '"Sao mình chưa được trả góp?" hoặc dán một tin nhắn đáng ngờ để mình kiểm tra.'
 )
 ASK_PRICE = "Món đó giá khoảng bao nhiêu? Bạn cho mình số tiền để mình tính phương án nhé."
+NO_PRICE_DATA = (
+    "Mình không có dữ liệu giá bán của cửa hàng nên không đoán. Bạn xem giá trên trang chính "
+    "thức rồi nhắn mình số tiền, mình sẽ tính phương án trả cho bạn."
+)
 URGENT_NOTE = (
     "Người dùng đang cần tiền gấp. Đồng cảm ngắn, không giới thiệu nơi vay hay app vay. Gợi ý "
     "các bước an toàn: xem khoản chi nào hoãn được, dùng tiền heo đất hoặc quỹ dự phòng nếu có, "
@@ -261,7 +304,11 @@ def template_blocks(state: TurnState, recommendation: Recommendation | None) -> 
         ))  # fmt: skip
 
     if route is not None and route.need_amount:
-        blocks.append(AnswerBlock(text=ASK_PRICE))
+        text = NO_PRICE_DATA if asks_price(state.message) else ASK_PRICE
+        blocks.append(AnswerBlock(text=text))
+    verdict = eligibility_block(state)
+    if verdict is not None:
+        blocks.insert(0, verdict)
     if needs_money_now(state.message) and (route is None or route.intent != "forbidden"):
         blocks.insert(0, AnswerBlock(text=URGENT))
     if not blocks:

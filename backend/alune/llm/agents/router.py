@@ -72,6 +72,23 @@ def _scam_text(message: str) -> str:
     return max(quoted, key=len) if quoted else message
 
 
+# "laptop dell xps giá bn": a question about a price Alune has no data on
+_ASKS_PRICE = re.compile(r"(?<!\w)gia(?:\s+(?:ban|tien))?\s+(?:la\s+)?(?:bao\s+nhieu|bn)(?!\w)")
+# "Mình có đủ điều kiện trả góp không?": a yes or no question about the tier
+_ASKS_ELIGIBLE = re.compile(
+    r"(?<!\w)du\s+dieu\s+kien(?!\w).*(?<!\w)(?:khong|ko|k|chua)(?!\w)|"
+    r"(?<!\w)(?:duoc|dc)\s+tra\s*gop\s+(?:khong|ko|k|chua)(?!\w)"
+)
+
+
+def asks_price(message: str) -> bool:
+    return bool(_ASKS_PRICE.search(fold_vi(message)))
+
+
+def asks_eligibility(message: str) -> bool:
+    return bool(_ASKS_ELIGIBLE.search(fold_vi(message)))
+
+
 def needs_money_now(message: str) -> bool:
     return bool(_URGENT.search(fold_vi(message)))
 
@@ -144,6 +161,10 @@ def merge(model: RouterOutput, rules: Route) -> Route:
     if intent == "greeting" and rules.intent == "greeting":
         return Route("greeting", [], source="llm")
 
+    # A model may name the intent and forget the agents: the turn would then have no data
+    # and end in "Mình chưa chắc bạn cần gì"
+    if intent in ("saving", "credit") and not agents:
+        agents.add("credit")
     amount = rules.amount
     if "plan" in agents and amount is None:
         agents.discard("plan")
