@@ -128,9 +128,16 @@ def test_the_demo_day_is_the_day_the_data_and_the_web_use() -> None:
     format_ts = Path(__file__).resolve().parents[2] / "web" / "lib" / "format.ts"
     if not format_ts.exists():
         pytest.skip("web/ is not next to backend/ in this checkout")
-    web = format_ts.read_text("utf-8")
-    sim_today = re.search(r'SIM_TODAY = "(\d{4}-\d{2}-\d{2})"', web)
-    assert sim_today and date.fromisoformat(sim_today.group(1)) == DATA_ENDS
+    # The web reads NEXT_PUBLIC_DEMO_TODAY; its default, the example env and Render agree
+    root = format_ts.parents[2]
+    sources = {
+        "web/lib/format.ts": r'SIM_TODAY = process\.env\.NEXT_PUBLIC_DEMO_TODAY \|\| "([\d-]{10})"',
+        "web/.env.example": r"NEXT_PUBLIC_DEMO_TODAY=([\d-]{10})",
+        "render.yaml": r'NEXT_PUBLIC_DEMO_TODAY\s+value: "([\d-]{10})"',
+    }
+    for name, pattern in sources.items():
+        found = re.search(pattern, (root / name).read_text("utf-8"))
+        assert found and date.fromisoformat(found.group(1)) == DATA_ENDS, name
 
 
 def test_this_month_still_has_spending_after_the_data_ends(client, monkeypatch) -> None:
