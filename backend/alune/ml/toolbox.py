@@ -45,6 +45,25 @@ class MLToolbox(PlanningToolbox):
             bill_feats = credit.bill_features(bills, WINDOW)
             s = credit.score(core, bill_feats)
             v = {f.name: f.value for f in core}
+            piggy_total = sum(p.saved_amount for p in data.piggybanks)
+            upcoming_bills = sum(b.amount for b in data.upcoming_bills)
+            active_goals = tuple(
+                (p.goal_name, p.saved_amount, p.goal_amount)
+                for p in data.piggybanks
+                if p.goal_amount > 0
+            )
+            by_month_in: dict[str, int] = {}
+            by_month_out: dict[str, int] = {}
+            for tx in data.transactions:
+                if tx.category in {"piggy_in", "piggy_out"}:
+                    continue
+                m = tx.ts.strftime("%Y-%m")
+                if tx.amount > 0:
+                    by_month_in[m] = by_month_in.get(m, 0) + tx.amount
+                elif tx.amount < 0:
+                    by_month_out[m] = by_month_out.get(m, 0) + (-tx.amount)
+            avg_in = round(sum(by_month_in.values()) / len(by_month_in)) if by_month_in else 0
+            avg_out = round(sum(by_month_out.values()) / len(by_month_out)) if by_month_out else 0
             user = Borrower(
                 name=data.persona.display_name,
                 balance=data.balance,
@@ -57,6 +76,11 @@ class MLToolbox(PlanningToolbox):
                 tier=s.tier,
                 pd=s.pd,
                 points=s.points,
+                piggy_total=piggy_total,
+                upcoming_bills=upcoming_bills,
+                monthly_income_avg=avg_in,
+                monthly_expense_avg=avg_out,
+                active_goals=active_goals,
             )
             out[user_id] = _Profile(user, core, bill_feats, s)
         return out
