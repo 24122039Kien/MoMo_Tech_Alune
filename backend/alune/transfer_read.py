@@ -21,7 +21,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from alune.domain.money import parse_amount
+from alune.domain.money import find_mentions, parse_amount
 from alune.domain.text import fold_vi
 from alune.errors import AluneError
 from alune.llm.providers import ChatRequest
@@ -69,9 +69,17 @@ _LABEL_ACCOUNT = re.compile(
     r"\b(?:stk|so\s*tk|so\s*tai\s*khoan|tai\s*khoan|account(?:\s*number)?|acc)\s*[:.\-]?\s*"
     r"((?:\d[ .\-]?){5,18}\d)"
 )
-_BARE_ACCOUNT = re.compile(r"(?<![\d.,])\d{8,16}(?![\d.,]|\s*(?:k|d|vnd|tr|trieu|nghin)\b)")
+# A "." or "," after a number only continues it when a digit follows ("1.200"): at the end of a
+# sentence ("vào 0912345678, nhé.") it is punctuation
+_BARE_ACCOUNT = re.compile(r"(?<![\d.,])\d{8,16}(?!\d|[.,]\d|\s*(?:k|d|vnd|tr|trieu|nghin)\b)")
 # "chuyển 150000": too short for an account, no unit; read but marked for the user to check
 _BARE_AMOUNT = re.compile(r"(?<![\d.,])([1-9]\d{3,6})(?![\d.,])")
+# "1.200.000" with no unit: thousands separators make it an amount, not an account
+_DOTTED_AMOUNT = re.compile(r"(?<![\d.,])(\d{1,3}(?:[.,]\d{3})+)(?!\d|[.,]\d)")
+# Any run of 8-19 digits (spaces, dots and dashes allowed inside): a possible account or phone
+_DIGIT_RUN = re.compile(r"(?<![\d.,])(?:\d[ .\-]?){7,18}\d(?!\d|[.,]\d)")
+_AMOUNT_NOT_SURE = 0.4  # several different amounts in one message: the user picks
+_ACCOUNT_NOT_SURE = 0.3  # several different account numbers: the user picks
 _LABEL_AMOUNT = re.compile(r"\b(?:so\s*tien|amount)\s*[:.\-]?\s*(\d[\d.,]*)")
 _LABEL_NAME = re.compile(
     r"\b(?:ten\s*(?:tk|tai\s*khoan|nguoi\s*nhan)?|chu\s*(?:tk|tai\s*khoan)|ctk|nguoi\s*nhan"
@@ -81,7 +89,7 @@ _LABEL_NOTE = re.compile(
     r"\b(?:noi\s*dung(?:\s*ck)?|nd(?:\s*ck)?|ghi\s*chu|loi\s*nhan|memo)\s*[:.\-]\s*([^\n]+)"
 )
 # Capitals that are not a name: labels, units, bank names
-_NOT_A_NAME = {"stk", "ck", "nd", "otp", "vnd", "atm", "qr", "tk", "ctk", *_BANK_OF}
+_NOT_A_NAME = {"stk", "ck", "nd", "otp", "vnd", "atm", "qr", "tk", "ctk", "ten", *_BANK_OF}
 
 FieldName = Literal["bank", "recipient_account", "recipient_name", "amount", "note"]
 
@@ -96,6 +104,9 @@ class TransferReading:
     note: str | None = None
     confidence: dict[str, float] = field(default_factory=dict)
     message_text: str = ""  # what Scam Guard reads: the message, not the names
+    # Fields the message gives two different answers for ("500k hoặc 5tr", two accounts):
+    # the web shows them as unsure and no transfer is proposed until the user picks one
+    conflicts: list[str] = field(default_factory=list)
 
     def missing(self) -> list[FieldName]:
         names: tuple[FieldName, ...] = (
@@ -129,26 +140,37 @@ def read_rules(text: str) -> TransferReading:
     elif m := _BARE_ACCOUNT.search(folded):
         r.recipient_account, account_span = m.group(0), m.span(0)
         r.confidence["recipient_account"] = 0.7
+    if len(_account_candidates(folded)) > 1:
+        # two different numbers: reading one would be a guess, and a wrong account is money lost
+        r.recipient_account, r.confidence["recipient_account"] = None, _ACCOUNT_NOT_SURE
+        r.conflicts.append("recipient_account")
 
     rest = text if account_span is None else text[: account_span[0]] + text[account_span[1] :]
     if (amount := parse_amount(rest)) is not None and amount >= MIN_AMOUNT:
         r.amount, r.confidence["amount"] = amount, 0.9
+        if len({round(m.value) for m in find_mentions(rest) if m.kind == "money"}) > 1:
+            r.confidence["amount"] = _AMOUNT_NOT_SURE  # "500k hoặc 5tr", "phí 1tr5, thưởng 20tr"
+            r.conflicts.append("amount")
     elif m := _LABEL_AMOUNT.search(_fold_same_length(rest)):
         digits = re.sub(r"\D", "", m.group(1))
         if digits and int(digits) >= MIN_AMOUNT:
             r.amount, r.confidence["amount"] = int(digits), 0.8
+    elif m := _DOTTED_AMOUNT.search(rest):
+        r.amount, r.confidence["amount"] = int(re.sub(r"\D", "", m.group(1))), 0.7
     elif m := _BARE_AMOUNT.search(rest):
         r.amount, r.confidence["amount"] = int(m.group(1)), 0.5  # a bare number: ask
 
     if m := _BANK_RE.search(folded):
         r.bank, r.confidence["bank"] = _BANK_OF[m.group(1)], 0.9
 
-    if m := _LABEL_NAME.search(folded):
-        name = _clean_name(text[m.start(1) : m.end(1)])
-        if name:
+    for m in _LABEL_NAME.finditer(folded):  # "TK nguoi nhan: 0355..." has no name: try the next
+        if name := _clean_name(text[m.start(1) : m.end(1)]):
             r.recipient_name, r.confidence["recipient_name"] = name, 0.9
+            break
     if r.recipient_name is None and (caps := _capital_name(text)):
         r.recipient_name, r.confidence["recipient_name"] = caps, 0.7
+    if r.recipient_name is None and (titled := _title_name(text, folded)):
+        r.recipient_name, r.confidence["recipient_name"] = titled, 0.65
 
     if m := _LABEL_NOTE.search(folded):
         note = text[m.start(1) : m.end(1)].strip(" .")[:140]
@@ -160,6 +182,34 @@ def read_rules(text: str) -> TransferReading:
 def _fold_same_length(text: str) -> str:
     """fold_vi character by character, so a match in it points at the same place in `text`."""
     return "".join((fold_vi(ch) or " ")[:1] if ch.strip() else ch for ch in text)
+
+
+def _account_candidates(folded: str) -> set[str]:
+    """Distinct digit runs that could be an account or a phone number (not "1.200.000")."""
+    found = set()
+    for m in _DIGIT_RUN.finditer(folded):
+        run = m.group(0).strip()
+        if re.fullmatch(r"\d{1,3}(?:[.,]\d{3})+", run):
+            continue  # thousands separators: an amount
+        digits = re.sub(r"\D", "", run)
+        if 8 <= len(digits) <= 19:
+            found.add(digits)
+    return found
+
+
+def _title_name(text: str, folded: str) -> str | None:
+    """'cho Nguyễn Văn Hùng': two to five Capitalised words right after cho / đến / tới."""
+    m = re.search(r"\b(?:cho|den|toi)\s+", folded)
+    if m is None:
+        return None
+    words: list[str] = []
+    for word in re.findall(r"[^\W\d_]+", text[m.end() :]):
+        if not (word[0].isupper() and not word.isupper()) or fold_vi(word) in _NOT_A_NAME:
+            break
+        words.append(word)
+        if len(words) == 5:
+            break
+    return " ".join(words) if len(words) >= 2 else None
 
 
 def _clean_name(raw: str) -> str | None:

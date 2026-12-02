@@ -209,3 +209,57 @@ def test_the_model_never_sees_the_account_of_a_message(client, gateway) -> None:
     sent = str(fake.calls[0][1])
     assert "1031234567" not in sent and "[BANK_ACC]" in sent
     assert body["amount"] == 120_000 and body["reader"] == "model"
+
+
+# ----- a message that says two things: the user picks, nothing is proposed ----- #
+
+
+def test_two_amounts_are_left_for_the_user() -> None:
+    r = read_rules("ck 500k hoặc 5tr gì cũng được, STK 0944112233 Vietcombank")
+    assert r.conflicts == ["amount"] and r.confidence["amount"] < transfer_scan.SURE
+
+
+def test_the_same_amount_written_twice_is_not_a_conflict() -> None:
+    r = read_rules("ck 500k (500.000đ) STK 0944112233 Vietcombank")
+    assert r.amount == 500_000 and r.conflicts == []
+
+
+def test_two_accounts_are_never_guessed() -> None:
+    r = read_rules("Chuyển 300k vào 0912 111 222 hoặc 0912 333 444 nhé, NGUYEN VAN BINH")
+    assert r.recipient_account is None and r.conflicts == ["recipient_account"]
+
+
+def test_an_amount_with_thousand_separators_is_not_an_account() -> None:
+    r = read_rules("ck 1.200.000 cho PHAN VAN KHOI stk 0588990011 tpbank")
+    assert (r.amount, r.recipient_account, r.conflicts) == (1_200_000, "0588990011", [])
+
+
+def test_a_label_without_a_name_does_not_hide_the_name_label() -> None:
+    r = read_rules("MB BANK\nTK nguoi nhan: 0355667788\nTEN: VU THI NGA\nSo tien: 250,000 VND")
+    assert r.recipient_name == "VU THI NGA"
+
+
+def test_a_name_in_capitals_of_each_word_after_cho() -> None:
+    r = read_rules("chuyển 500k cho Nguyễn Văn Hùng, STK 0123 456 789")
+    assert r.recipient_name == "Nguyễn Văn Hùng" and r.recipient_account == "0123456789"
+
+
+@pytest.mark.parametrize(
+    ("text", "field"),
+    [
+        ("ck 500k hoặc 5tr gì cũng được, STK 0944112233 Vietcombank", "amount"),
+        ("Chuyển 300k vào 0912 111 222 hoặc 0912 333 444, NGUYEN VAN BINH", "recipient_account"),
+    ],
+)
+def test_a_conflicting_message_proposes_nothing(client, text, field) -> None:
+    headers = login(client)
+    before = balance(client, headers)
+    body = scan(client, headers, text=text).json()
+    assert body["action"] is None and field in body["unsure"]
+    assert "nhiều" in body["issue_vi"]
+    assert balance(client, headers) == before
+
+
+def test_an_account_at_the_end_of_a_sentence_is_still_read() -> None:
+    r = read_rules("Chuyển 200k vào 0912345678, nhé.")
+    assert r.recipient_account == "0912345678" and r.amount == 200_000
