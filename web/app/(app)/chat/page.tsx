@@ -58,75 +58,12 @@ import { loadAppSettings } from "@/lib/settings";
 import type { Category, Persona } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 
+import {
+  formatPlanMonthlySummary,
+  parseQuickTransaction,
+  splitPlanOptions,
+} from "@/features/chat/logic";
 import { serverText } from "@/lib/serverText";
-function foldVi(text: string): string {
-  return text
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/đ/g, "d");
-}
-
-function parseQuickTransaction(text: string): QuickExpenseDraft | null {
-  const lower = foldVi(text);
-  // Không kích hoạt khi đang hỏi mua trả góp hoặc kiểm tra lừa đảo
-  if (
-    /tra\s*gop|duoc khong|dc ko|duyet|phi ho so|stk|lua dao|vay|tin dung|han muc/.test(
-      lower,
-    )
-  ) {
-    return null;
-  }
-  const hasAction =
-    /(vua|moi|da|chi|an|uong|ca phe|cafe|tra sua|mua|do xang|grab|be|xem phim|nhan luong|luong|me gui|bo gui)/.test(
-      lower,
-    );
-  if (!hasAction) return null;
-
-  const match = lower.match(/(\d+(?:[.,]\d+)?)\s*(trieu|tr|cu|k|nghin|ngan|dong|d|vnd)?\b/);
-  if (!match) return null;
-  const rawNum = Number(match[1].replace(",", "."));
-  const unit = match[2] ?? "";
-  let amount = rawNum;
-  if (unit === "trieu" || unit === "tr" || unit === "cu") amount = rawNum * 1_000_000;
-  else if (unit === "k" || unit === "nghin" || unit === "ngan") amount = rawNum * 1_000;
-  amount = Math.round(amount);
-  if (!Number.isFinite(amount) || amount < 1000 || amount > 50_000_000) return null;
-
-  const isIncome = /(nhan luong|luong|me gui|bo gui|gia dinh gui|thuong|nhan tien)/.test(
-    lower,
-  );
-  let category: Category = isIncome ? "income_parttime" : "other";
-  let label = isIncome ? t("Khoản thu mới", "New income") : t("Khoản chi mới", "New expense");
-
-  if (isIncome) {
-    if (/me|bo|gia dinh/.test(lower)) {
-      category = "income_family";
-      label = t("Gia đình gửi", "From family");
-    } else {
-      category = "income_parttime";
-      label = t("Lương làm thêm", "Part-time pay");
-    }
-  } else if (/an|uong|ca phe|cafe|tra sua|bun|pho|com/.test(lower)) {
-    category = "food";
-    label = /ca phe|cafe/.test(lower)
-      ? t("Cà phê", "Coffee")
-      : /tra sua/.test(lower)
-        ? t("Trà sữa", "Milk tea")
-        : t("Ăn uống", "Food");
-  } else if (/grab|be|xang|xe buyt|di lai/.test(lower)) {
-    category = "transport";
-    label = t("Di chuyển", "Transport");
-  } else if (/phim|game|giai tri|du lich/.test(lower)) {
-    category = "entertainment";
-    label = t("Giải trí", "Entertainment");
-  } else if (/mua|sach|ao|quan|giay/.test(lower)) {
-    category = "shopping";
-    label = t("Mua sắm", "Shopping");
-  }
-
-  return { kind: isIncome ? "income" : "expense", amount, counterparty: label, category };
-}
 
 function nowTimeLabel(): string {
   const d = new Date();
@@ -217,6 +154,8 @@ function ChatContent({ persona }: { persona: Persona }) {
 
   // Evidence Drawer (UI-03)
   const [activeEvidence, setActiveEvidence] = useState<EvidenceItem | null>(null);
+  // Nút "Xem phương án khác" trên thẻ so sánh phương án (W1)
+  const [expandedPlans, setExpandedPlans] = useState<Record<string, boolean>>({});
 
   // Level B confirm modal (An: Chọn trả góp -> xác nhận qua /api/actions + PinPad)
   const [pendingB, setPendingB] = useState<PendingLevelB | null>(null);
@@ -410,7 +349,7 @@ function ChatContent({ persona }: { persona: Persona }) {
     setUndoBanner({
       kind: "piggy",
       targetId: created.piggy_id,
-      label: `Đã tạo heo đất "${created.goal_name}" (Mức A)`,
+      label: t(`Đã tạo heo đất "${created.goal_name}"`, `Created piggy bank "${created.goal_name}"`),
       secondsLeft: 10,
     });
   }
@@ -444,7 +383,7 @@ function ChatContent({ persona }: { persona: Persona }) {
     setUndoBanner({
       kind: "tx",
       targetId: txId,
-      label: `Đã ghi ${draft.counterparty} ${formatVND(draft.amount)} (Mức A)`,
+      label: t(`Đã ghi ${draft.counterparty} ${formatVND(draft.amount)}`, `Recorded ${draft.counterparty} ${formatVND(draft.amount)}`),
       secondsLeft: 10,
     });
   }
@@ -523,7 +462,7 @@ function ChatContent({ persona }: { persona: Persona }) {
       closePin();
       setConfirmedNote(
         serverText(res.message_vi) ||
-          t(`Đã xác thực PIN và ghi nhận "${pendingB.title}" (Mức B).`, `PIN verified, "${pendingB.title}" recorded (Level B).`),
+          t(`Đã xác thực PIN và ghi nhận "${pendingB.title}".`, `PIN verified, "${pendingB.title}" recorded.`),
       );
       setTimeout(() => setConfirmedNote(null), 4000);
     } catch (err) {
@@ -550,7 +489,7 @@ function ChatContent({ persona }: { persona: Persona }) {
     closePin();
   }
 
-  function renderCard(card: ChatCard, idx: number, userSourceText?: string) {
+  function renderCard(card: ChatCard, idx: number, turnId: string, userSourceText?: string) {
     if (card.type === "scam_alert") {
       const data = card.data as unknown as ScamResult;
       const isHigh = data.risk === "high";
@@ -572,7 +511,7 @@ function ChatContent({ persona }: { persona: Persona }) {
           <div className="flex items-center justify-between gap-2">
             <p className={`text-[13px] font-bold ${isLow ? "text-success" : "text-danger"}`}>
               {isHigh
-                ? t("⛔ Chặn giao dịch — Mức D", "⛔ Transaction blocked — Level D")
+                ? t("⛔ Đã chặn giao dịch nghi lừa đảo", "⛔ Suspected scam transfer blocked")
                 : isLow
                   ? t("✅ Chưa thấy dấu hiệu lừa đảo rõ ràng", "✅ No clear scam signs")
                   : t("⚠️ Cảnh báo rủi ro", "⚠️ Risk warning")}
@@ -658,7 +597,9 @@ function ChatContent({ persona }: { persona: Persona }) {
               {t("Mức sẵn sàng tín dụng", "Credit readiness")}
             </span>
             <Badge tone={credit.tier === "T0" ? "warning" : "success"}>
-              {t("Bậc", "Tier")} {credit.tier} · {credit.scorecard_points} {t("điểm", "pts")}
+              {credit.tier === "T0"
+                ? t("Đang tích lũy điều kiện", "Building readiness")
+                : t("Đã sẵn sàng mở hạn mức", "Ready for a limit")}
             </Badge>
           </div>
           {credit.factors && credit.factors.length > 0 ? (
@@ -692,62 +633,78 @@ function ChatContent({ persona }: { persona: Persona }) {
     if (card.type === "plan_compare") {
       const payload = card.data as { decision?: Decision; options?: PlanOption[] };
       const options = payload.options ?? [];
+      const { primary, others } = splitPlanOptions(options);
+      if (!primary) return null;
+      const planKey = `${turnId}_plan_${idx}`;
+      const showOthers = Boolean(expandedPlans[planKey]);
+
+      const renderOption = (opt: PlanOption, isPrimary: boolean) => (
+        <div
+          key={opt.option_id}
+          className={`rounded-[12px] border p-2.5 text-[12px] ${
+            isPrimary ? "border-rose/30 bg-white" : "border-hairline bg-white"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-semibold text-ink">{serverText(opt.title_vi)}</span>
+            <Badge tone={opt.affordable ? "success" : "warning"}>
+              {opt.affordable ? t("Phù hợp", "Affordable") : t("Áp lực cao", "High pressure")}
+            </Badge>
+          </div>
+          <p className="mt-1 text-[11px] text-muted">{formatPlanMonthlySummary(opt)}</p>
+
+          {opt.type === "installment" && opt.affordable ? (
+            <button
+              type="button"
+              onClick={() => void handleSelectInstallment(opt)}
+              className="mt-2 inline-flex h-8 items-center rounded-full bg-rose px-3.5 text-[11px] font-semibold text-white"
+            >
+              {t("Chọn", "Choose")} {serverText(opt.title_vi)}
+            </button>
+          ) : null}
+
+          {opt.type === "snpl" ? (
+            <button
+              type="button"
+              onClick={() =>
+                handleCreatePiggyLevelA(
+                  t(`Tích lũy mua (${formatVND(opt.total_cost)})`, `Save to buy (${formatVND(opt.total_cost)})`),
+                  Math.round(opt.total_cost * 0.3),
+                )
+              }
+              className="mt-2 inline-flex h-8 items-center rounded-full border border-rose bg-blush-50 px-3.5 text-[11px] font-semibold text-rose-deep"
+            >
+              {t("Tạo heo đất tích lũy", "Create a savings piggy bank")}
+            </button>
+          ) : null}
+        </div>
+      );
+
       return (
         <div
           key={`card_${idx}`}
           className="mt-3 rounded-[14px] border border-hairline bg-canvas p-3.5"
         >
           <p className="mb-2 text-[12px] font-bold text-ink">
-            {t("So sánh phương án", "Compare options")} ({options.length})
+            {t("Phương án đề xuất", "Recommended plan")}
           </p>
           <div className="flex flex-col gap-2">
-            {options.map((opt) => (
-              <div
-                key={opt.option_id}
-                className="rounded-[12px] border border-hairline bg-white p-2.5 text-[12px]"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold text-ink">{serverText(opt.title_vi)}</span>
-                  <Badge tone={opt.affordable ? "success" : "warning"}>
-                    {opt.affordable ? t("Phù hợp", "Affordable") : t("Áp lực cao", "High pressure")}
-                  </Badge>
-                </div>
-                <p className="mt-1 text-[11px] text-muted">
-                  {opt.monthly_payment > 0
-                    ? t(
-                        `${formatVND(opt.monthly_payment)}/tháng · ${Math.round(opt.payment_to_min_income * 100)}% thu nhập min`,
-                        `${formatVND(opt.monthly_payment)}/mo · ${Math.round(opt.payment_to_min_income * 100)}% of lowest income`,
-                      )
-                    : t("Không phát sinh khoản trả góp", "No installment payments")}
-                </p>
-
-                {opt.type === "installment" && opt.affordable ? (
-                  <button
-                    type="button"
-                    onClick={() => void handleSelectInstallment(opt)}
-                    className="mt-2 inline-flex h-8 items-center rounded-full bg-rose px-3.5 text-[11px] font-semibold text-white"
-                  >
-                    {t("Chọn", "Choose")} {serverText(opt.title_vi)} ({t("Mức B", "Level B")})
-                  </button>
-                ) : null}
-
-                {opt.type === "snpl" ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      handleCreatePiggyLevelA(
-                        t(`Tích lũy mua (${formatVND(opt.total_cost)})`, `Save to buy (${formatVND(opt.total_cost)})`),
-                        Math.round(opt.total_cost * 0.3),
-                      )
-                    }
-                    className="mt-2 inline-flex h-8 items-center rounded-full border border-rose bg-blush-50 px-3.5 text-[11px] font-semibold text-rose-deep"
-                  >
-                    {t("Tạo heo đất tích lũy (Mức A)", "Create a savings piggy bank (Level A)")}
-                  </button>
-                ) : null}
-              </div>
-            ))}
+            {renderOption(primary, true)}
+            {showOthers ? others.map((opt) => renderOption(opt, false)) : null}
           </div>
+          {others.length > 0 ? (
+            <button
+              type="button"
+              onClick={() =>
+                setExpandedPlans((prev) => ({ ...prev, [planKey]: !prev[planKey] }))
+              }
+              className="mt-2.5 inline-flex items-center gap-1 text-[11.5px] font-semibold text-rose-deep"
+            >
+              {showOthers
+                ? t("Thu gọn phương án khác ▲", "Hide other options ▲")
+                : t(`Xem phương án khác (${others.length}) ▼`, `See other options (${others.length}) ▼`)}
+            </button>
+          ) : null}
         </div>
       );
     }
@@ -763,7 +720,7 @@ function ChatContent({ persona }: { persona: Persona }) {
           className="mt-3 rounded-[14px] border border-hairline bg-blush-50/70 p-3.5"
         >
           <p className="text-[12px] font-bold text-rose-deep">
-            {t("Lộ trình lên bậc", "Path to tier")} {first.resulting_tier} ({first.weeks_needed} {t("tuần", "weeks")})
+            {t("Lộ trình cải thiện", "Improvement path")} ({first.weeks_needed} {t("tuần", "weeks")})
           </p>
           <ul className="mt-1.5 flex flex-col gap-1 text-[11px] text-ink">
             {first.changes.map((c) => (
@@ -774,13 +731,13 @@ function ChatContent({ persona }: { persona: Persona }) {
             type="button"
             onClick={() =>
               handleCreatePiggyLevelA(
-                t(`Lộ trình lên bậc ${first.resulting_tier}`, `Path to tier ${first.resulting_tier}`),
+                t(`Lộ trình tích lũy ${first.weeks_needed} tuần`, `${first.weeks_needed}-week savings path`),
                 first.weeks_needed * 100_000,
               )
             }
             className="mt-2 inline-flex h-8 items-center rounded-full bg-rose px-3.5 text-[11px] font-semibold text-white"
           >
-            {t("Tạo heo đất theo lộ trình (Mức A)", "Create a piggy bank for this path (Level A)")}
+            {t("Tạo heo đất theo lộ trình", "Create a piggy bank for this path")}
           </button>
         </div>
       );
@@ -1003,8 +960,14 @@ function ChatContent({ persona }: { persona: Persona }) {
                           ) : null}
                         </div>
 
-                        {/* Quick-add transaction card parsed from natural language */}
-                        {turn.quickDraft ? (
+                        {/* Quick-add transaction card — chỉ hiện khi thực sự là ghi chép thu/chi, không hiện khi đang hỏi mua / lừa đảo */}
+                        {turn.quickDraft &&
+                        !(turn.response?.cards ?? []).some(
+                          (c) =>
+                            c.type === "plan_compare" ||
+                            c.type === "credit_readiness" ||
+                            c.type === "scam_alert",
+                        ) ? (
                           <div className="mb-2.5 rounded-[14px] border border-rose/30 bg-blush-50/70 p-3 text-[12px]">
                             <div className="flex items-center justify-between gap-2">
                               <span className="font-bold text-rose-deep">
@@ -1031,7 +994,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                                 }
                                 className="mt-2 inline-flex h-8 items-center rounded-full bg-rose px-3.5 text-[11px] font-semibold text-white"
                               >
-                                {t("Ghi ngay (Mức A)", "Record now (Level A)")}
+                                {t("Ghi vào sổ giao dịch", "Save to transactions")}
                               </button>
                             )}
                           </div>
@@ -1052,7 +1015,7 @@ function ChatContent({ persona }: { persona: Persona }) {
 
                         {/* Interactive Cards (scam_alert, credit_readiness, plan_compare, what_if) */}
                         {turn.response?.cards.map((card, idx) =>
-                          renderCard(card, idx, prevUserText),
+                          renderCard(card, idx, turn.id, prevUserText),
                         )}
 
                         {/* Compact collapsible evidence chips so chat reads naturally */}
@@ -1080,59 +1043,98 @@ function ChatContent({ persona }: { persona: Persona }) {
                           </details>
                         ) : null}
 
-                        {/* Cách Alune hoạt động: các bước agent (meta.steps) & số khẳng định có bằng chứng */}
-                        {turn.response && (steps.length > 0 || claimsTotal > 0) ? (
-                          <details className="mt-2 rounded-[12px] border border-hairline bg-canvas px-2.5 py-1.5">
-                            <summary className="flex cursor-pointer select-none flex-wrap items-center justify-between gap-1.5 text-[10.5px] font-semibold text-muted">
-                              <span>
-                                ⚡{" "}
-                                {en
-                                  ? `How Alune worked (${steps.length} steps)`
-                                  : `Cách Alune hoạt động (${steps.length} bước)`}
-                              </span>
-                              {claimsTotal > 0 ? (
-                                <span className="rounded-full bg-success-soft px-2 py-0.5 text-[10px] font-bold text-success tabular-nums">
-                                  ✓ {claimsGrounded}/{claimsTotal}{" "}
-                                  {en ? "grounded" : "có bằng chứng"}
+                        {/* Chi tiết kỹ thuật: bậc tín dụng, điểm, mức kiểm soát A–D và các bước xử lý */}
+                        {(() => {
+                          const creditCard = turn.response?.cards.find(
+                            (c) => c.type === "credit_readiness",
+                          );
+                          const creditData = creditCard
+                            ? (creditCard.data as unknown as CreditResult)
+                            : null;
+                          const scamCard = turn.response?.cards.find(
+                            (c) => c.type === "scam_alert",
+                          );
+                          const scamData = scamCard
+                            ? (scamCard.data as unknown as ScamResult)
+                            : null;
+                          const hasTechDetails =
+                            steps.length > 0 ||
+                            claimsTotal > 0 ||
+                            creditData !== null ||
+                            scamData !== null;
+                          if (!turn.response || !hasTechDetails) return null;
+                          return (
+                            <details className="mt-2 rounded-[12px] border border-hairline bg-canvas px-2.5 py-1.5">
+                              <summary className="flex cursor-pointer select-none flex-wrap items-center justify-between gap-1.5 text-[10.5px] font-semibold text-muted">
+                                <span>
+                                  ⚙️{" "}
+                                  {en
+                                    ? "Technical details"
+                                    : "Chi tiết kỹ thuật"}
                                 </span>
-                              ) : null}
-                            </summary>
-                            {steps.length > 0 ? (
-                              <ol className="mt-2 flex flex-col gap-1 border-t border-hairline pt-2 text-[11px]">
-                                {steps.map((step, sIdx) => {
-                                  const dur = Math.max(0, step.end_ms - step.start_ms);
-                                  const dotColor =
-                                    step.status === "ok" || step.status === "pass"
-                                      ? "bg-success"
-                                      : step.status === "error" || step.status === "fail"
-                                        ? "bg-danger"
-                                        : "bg-warning";
-                                  return (
-                                    <li
-                                      key={`${step.name}_${sIdx}`}
-                                      className="flex items-center justify-between gap-2 text-body"
-                                    >
-                                      <span className="flex items-center gap-1.5">
-                                        <span
-                                          className={`inline-block h-1.5 w-1.5 rounded-full ${dotColor}`}
-                                        />
-                                        <span className="font-medium text-ink">
-                                          {step.name}
-                                        </span>
-                                        <span className="text-[10px] text-muted">
-                                          ({step.status})
-                                        </span>
-                                      </span>
-                                      <span className="text-[10px] text-muted tabular-nums">
-                                        {dur}ms
-                                      </span>
-                                    </li>
-                                  );
-                                })}
-                              </ol>
-                            ) : null}
-                          </details>
-                        ) : null}
+                                {claimsTotal > 0 ? (
+                                  <span className="rounded-full bg-success-soft px-2 py-0.5 text-[10px] font-bold text-success tabular-nums">
+                                    ✓ {claimsGrounded}/{claimsTotal}{" "}
+                                    {en ? "grounded" : "có bằng chứng"}
+                                  </span>
+                                ) : null}
+                              </summary>
+                              <div className="mt-2 flex flex-col gap-1.5 border-t border-hairline pt-2 text-[11px] text-body">
+                                {creditData ? (
+                                  <p>
+                                    <span className="font-semibold text-ink">
+                                      {t("Xếp hạng nội bộ:", "Internal rating:")}
+                                    </span>{" "}
+                                    {t("Bậc", "Tier")} {creditData.tier} ·{" "}
+                                    {creditData.scorecard_points}/850 {t("điểm", "pts")}
+                                  </p>
+                                ) : null}
+                                {scamData?.risk === "high" ? (
+                                  <p>
+                                    <span className="font-semibold text-ink">
+                                      {t("Mức kiểm soát:", "Control level:")}
+                                    </span>{" "}
+                                    {t("Mức D (chặn tự động)", "Level D (auto-blocked)")}
+                                  </p>
+                                ) : null}
+                                {steps.length > 0 ? (
+                                  <ol className="flex flex-col gap-1">
+                                    {steps.map((step, sIdx) => {
+                                      const dur = Math.max(0, step.end_ms - step.start_ms);
+                                      const dotColor =
+                                        step.status === "ok" || step.status === "pass"
+                                          ? "bg-success"
+                                          : step.status === "error" || step.status === "fail"
+                                            ? "bg-danger"
+                                            : "bg-warning";
+                                      return (
+                                        <li
+                                          key={`${step.name}_${sIdx}`}
+                                          className="flex items-center justify-between gap-2 text-body"
+                                        >
+                                          <span className="flex items-center gap-1.5">
+                                            <span
+                                              className={`inline-block h-1.5 w-1.5 rounded-full ${dotColor}`}
+                                            />
+                                            <span className="font-medium text-ink">
+                                              {step.name}
+                                            </span>
+                                            <span className="text-[10px] text-muted">
+                                              ({step.status})
+                                            </span>
+                                          </span>
+                                          <span className="text-[10px] text-muted tabular-nums">
+                                            {dur}ms
+                                          </span>
+                                        </li>
+                                      );
+                                    })}
+                                  </ol>
+                                ) : null}
+                              </div>
+                            </details>
+                          );
+                        })()}
 
                         {/* Actions footer: nghe đọc, sao chép, giờ gửi */}
                         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2">
@@ -1274,7 +1276,7 @@ function ChatContent({ persona }: { persona: Persona }) {
             className="w-full max-w-[430px] rounded-t-[24px] md:max-w-[520px] md:rounded-[24px] bg-white p-5 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <Badge tone="warning">{t("Xác nhận Mức B · Yêu cầu PIN", "Level B confirmation · PIN required")}</Badge>
+            <Badge tone="warning">{t("Xác nhận bằng mã PIN", "Confirm with PIN")}</Badge>
             <h2 className="mt-2 font-display text-[18px] font-bold text-ink">
               {pendingB.title}
             </h2>

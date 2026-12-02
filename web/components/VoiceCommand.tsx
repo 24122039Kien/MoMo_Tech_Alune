@@ -3,7 +3,12 @@
 import { useState } from "react";
 
 import { VoiceBox } from "@/components/VoiceBox";
-import { parseVoice, type VoiceContact, type VoiceDraft } from "@/lib/api";
+import {
+  parseVoiceMany,
+  type VoiceBatchDraft,
+  type VoiceContact,
+  type VoiceDraft,
+} from "@/lib/api";
 import { useVoice } from "@/lib/useVoice";
 
 import { t } from "@/lib/i18n";
@@ -12,12 +17,15 @@ interface Props {
   userId: string;
   // Bản nháp chỉ điền form; trang chuyển tiền vẫn bắt bấm Kiểm tra và nhập PIN
   onDraft: (draft: VoiceDraft) => void;
+  // Khi câu nói có 2–5 người nhận -> chuyển sang màn xác nhận từng người
+  onBatchDraft?: (batch: VoiceBatchDraft) => void;
 }
 
-export function VoiceCommand({ userId, onDraft }: Props) {
+export function VoiceCommand({ userId, onDraft, onBatchDraft }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState<VoiceDraft | null>(null);
+  const [batchNote, setBatchNote] = useState<string | null>(null);
   const voice = useVoice(userId, (text) => void understand(text));
 
   async function understand(text: string) {
@@ -26,11 +34,28 @@ export function VoiceCommand({ userId, onDraft }: Props) {
     setBusy(true);
     setError(null);
     setDraft(null);
+    setBatchNote(null);
     try {
-      const result = await parseVoice(userId, said);
-      setDraft(result);
-      onDraft(result);
-      void voice.speak(result.spoken_vi);
+      const batch = await parseVoiceMany(userId, said);
+      if (batch.issue_vi) {
+        setError(serverText(batch.issue_vi));
+        void voice.speak(batch.spoken_vi);
+        return;
+      }
+      if (batch.transfers.length >= 2 && onBatchDraft) {
+        setBatchNote(serverText(batch.readback_vi));
+        onBatchDraft(batch);
+        void voice.speak(batch.spoken_vi);
+        return;
+      }
+      if (batch.transfers.length === 1) {
+        const single = batch.transfers[0];
+        setDraft(single);
+        onDraft(single);
+        void voice.speak(batch.spoken_vi || single.spoken_vi);
+      } else {
+        setError(serverText(batch.readback_vi));
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không kết nối được máy chủ.");
     } finally {
@@ -59,8 +84,11 @@ export function VoiceCommand({ userId, onDraft }: Props) {
   return (
     <VoiceBox
       voice={voice}
-      title={t("Nói để chuyển tiền", "Say it to transfer")}
-      example={t("Ví dụ: “Chuyển cho Khoa 150 nghìn tiền sách”", "Speak Vietnamese, e.g. “Chuyển cho Khoa 150 nghìn tiền sách” (send Khoa 150k for books)")}
+      title={t("Nói để chuyển tiền (1 hoặc nhiều người)", "Say it to transfer (1 or more people)")}
+      example={t(
+        "Ví dụ: “Chuyển cho Khoa 150 nghìn tiền sách” hoặc “Chuyển cho Khoa 100 nghìn và Lan 200 nghìn”",
+        "Speak Vietnamese, e.g. “Chuyển cho Khoa 100 nghìn và Lan 200 nghìn” (send Khoa 100k and Lan 200k)",
+      )}
       placeholder={t("Hoặc gõ câu lệnh ở đây", "Or type the command here")}
       submitLabel={t("Điền form", "Fill form")}
       footer={t("Giọng nói chỉ điền form, không tự chuyển tiền.", "Voice only fills the form; it never sends money by itself.")}
@@ -68,6 +96,14 @@ export function VoiceCommand({ userId, onDraft }: Props) {
       error={error}
       onTyped={(text) => void understand(text)}
     >
+      {batchNote ? (
+        <div
+          aria-live="polite"
+          className="mt-3 rounded-[12px] bg-success-soft px-3 py-2 text-[13px] text-ink"
+        >
+          <p className="font-medium">✓ {batchNote}</p>
+        </div>
+      ) : null}
       {draft ? (
         <div
           aria-live="polite"

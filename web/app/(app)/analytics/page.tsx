@@ -4,9 +4,11 @@ import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { InsightsPanel } from "@/components/analytics/InsightsPanel";
 import { HomeBackButton } from "@/components/HomeBackButton";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
+import { getInsights } from "@/lib/api";
 import { loadTransactions } from "@/lib/data";
 import { dayLabel, formatVND } from "@/lib/format";
 import { t, useLanguage } from "@/lib/i18n";
@@ -208,6 +210,7 @@ function AnalyticsContent() {
 
   const userId = session.status === "ready" ? session.persona.user_id : null;
   const txs = useResource(userId, loadTransactions);
+  const insights = useResource(userId, getInsights);
 
   const series = useMemo(
     () => (txs.status === "ready" ? buildPeriodSeries(txs.data, granularity) : []),
@@ -476,8 +479,13 @@ function AnalyticsContent() {
             ) : null}
           </section>
 
-          {/* 2. Dự đoán chi tiêu cuối tháng */}
-          {prediction ? (
+          {/* 2. Phân tích & Dự báo từ backend (/api/insights): lũy kế vs dự báo 7/10, danh mục, bất thường */}
+          {tab === "expense" && insights.status === "ready" ? (
+            <InsightsPanel data={insights.data} />
+          ) : null}
+
+          {/* Fallback cục bộ khi backend /api/insights chưa tải được hoặc đang xem tab Thu nhập */}
+          {!(tab === "expense" && insights.status === "ready") && prediction ? (
             <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-[14px] font-bold text-ink">
@@ -552,8 +560,8 @@ function AnalyticsContent() {
             </section>
           ) : null}
 
-          {/* 4. Tỷ trọng chi theo danh mục */}
-          {categories.length > 0 ? (
+          {/* 4. Tỷ trọng chi theo danh mục (chỉ hiện fallback nếu /api/insights chưa có) */}
+          {!(tab === "expense" && insights.status === "ready") && categories.length > 0 ? (
             <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
               <h2 className="mb-3 text-[14px] font-bold text-ink">
                 {t("Phân tích chi tiêu theo danh mục", "Spending by category")}
@@ -582,7 +590,8 @@ function AnalyticsContent() {
             </section>
           ) : null}
 
-          {/* 5. Phát hiện khoản chi bất thường */}
+          {/* 5. Phát hiện khoản chi bất thường (chỉ hiện fallback nếu /api/insights chưa có) */}
+          {!(tab === "expense" && insights.status === "ready") ? (
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-[14px] font-bold text-ink">
@@ -619,6 +628,7 @@ function AnalyticsContent() {
               </ul>
             )}
           </section>
+          ) : null}
 
           {/* 6. Danh sách giao dịch thuộc tab đang chọn */}
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
