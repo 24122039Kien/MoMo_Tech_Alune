@@ -1,10 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { pushNotification } from "@/lib/actions";
 import { deleteChatSession, loadChatSessions } from "@/lib/chatSessions";
+import {
+  FESTIVE_EVENT,
+  FESTIVE_MODE_OPTIONS,
+  loadFestiveSettings,
+  saveFestiveSettings,
+  type FestiveMode,
+  type FestiveSettings,
+} from "@/lib/festive";
 import { formatTimeInTimezone, formatVND } from "@/lib/format";
 import { translateExpenseCategory } from "@/lib/i18n";
 import {
@@ -261,6 +269,23 @@ export function SettingsAccordion({
     display: false,
     support: false,
   });
+  const [festive, setFestive] = useState<FestiveSettings>(() => loadFestiveSettings());
+
+  useEffect(() => {
+    const sync = () => setFestive(loadFestiveSettings());
+    window.addEventListener(FESTIVE_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(FESTIVE_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+
+  function updateFestive(patch: Partial<FestiveSettings>) {
+    const next: FestiveSettings = { ...festive, ...patch };
+    setFestive(next);
+    saveFestiveSettings(next);
+  }
 
   // Group 3: inline change password, biometric test, device info, privacy modal
   const [showPwdForm, setShowPwdForm] = useState(false);
@@ -493,6 +518,56 @@ export function SettingsAccordion({
           ]}
           onSelect={(v) => updateGeneral("theme", v)}
         />
+
+        {/* Hiệu ứng lễ hội & Ngày đặc biệt */}
+        <div className="my-2 border-y border-hairline py-2.5">
+          <p className="text-[12px] font-semibold text-ink">
+            🎉 {en ? "Festive & Holiday Effects" : "Hiệu ứng lễ hội & Ngày đặc biệt"}
+          </p>
+          <p className="mt-0.5 text-[11px] text-muted">
+            {en
+              ? "Auto-detects Vietnamese holidays & your birthday from Profile, or pick any effect to preview."
+              : "Tự động theo ngày lễ Việt Nam & ngày sinh nhật trong Hồ sơ cá nhân, hoặc chọn trực tiếp để xem ngay."}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {FESTIVE_MODE_OPTIONS.map((opt) => {
+              const active = festive.mode === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => updateFestive({ mode: opt.value as FestiveMode })}
+                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11.5px] font-semibold transition-colors ${
+                    active
+                      ? "border-rose bg-rose text-white"
+                      : "border-hairline-strong bg-canvas text-ink hover:border-rose/60"
+                  }`}
+                >
+                  <span aria-hidden>{opt.icon}</span>
+                  <span>{en ? opt.labelEn : opt.labelVi}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="mt-2.5 rounded-[12px] bg-canvas px-3 py-1">
+            <ToggleRow
+              label={
+                en
+                  ? "Falling particles effect"
+                  : "Hiệu ứng rơi xuống (tuyết, hoa, pháo giấy...)"
+              }
+              hint={
+                en
+                  ? "Turn off to keep only the festive frame and corner ornaments"
+                  : "Tắt nếu chỉ muốn giữ khung viền và hoa văn trang trí"
+              }
+              checked={festive.fallingParticles}
+              onToggle={(v) => updateFestive({ fallingParticles: v })}
+            />
+          </div>
+        </div>
+
         <ChipRow<AppCurrency>
           label={en ? "Currency" : "Đơn vị tiền tệ"}
           value={settings.general.currency}

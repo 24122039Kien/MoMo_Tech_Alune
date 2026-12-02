@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 
 import { AppFrame } from "@/components/AppFrame";
+import { ChristmasOverlay } from "@/components/ChristmasOverlay";
 import { LanguageProvider } from "@/components/LanguageProvider";
 
 import "./globals.css";
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full bg-blush-100 text-ink">
         <LanguageProvider>
+          <ChristmasOverlay />
           <AppFrame>{children}</AppFrame>
         </LanguageProvider>
       </body>

@@ -1,55 +1,55 @@
 @import "tailwindcss";
 
 @theme {
-  /* Nền và vùng (Light Lavender Palette) */
-  --color-canvas: #faf9ff;
-  --color-surface: #ffffff;
-  --color-sidebar: #f3f0ff;
-  --color-blush-50: #f0edff;
-  --color-blush-100: #f3f0ff;
+  /* Nền và vùng (Soft Eye-Comfort Lavender Light Palette — dịu mắt, giảm chói) */
+  --color-canvas: #f3f1fa;
+  --color-surface: #faf8ff;
+  --color-sidebar: #eae6f7;
+  --color-blush-50: #e9e4f9;
+  --color-blush-100: #ebe7f7;
   --color-blush-200: #a99bef;
 
   /* Màu chủ đạo: nút chính (#8172D5), hover/active & tiết kiệm (#A99BEF) */
-  --color-rose: #8172d5;
-  --color-rose-deep: #6858bf;
+  --color-rose: #7c6dcf;
+  --color-rose-deep: #6253b5;
   --color-savings: #a99bef;
 
   /* Chữ */
-  --color-ink: #29263d;
+  --color-ink: #2d2942;
   --color-body: #474363;
-  --color-muted: #89849e;
+  --color-muted: #76708f;
 
   /* Đường kẻ */
-  --color-hairline: #e9e5f5;
-  --color-hairline-strong: #e9e5f5;
+  --color-hairline: #e1dcf2;
+  --color-hairline-strong: #d4cde9;
 
   /* Mặt tối cho toast / bề mặt tương phản */
   --color-plum: #29263d;
   --color-plum-elevated: #393456;
 
   /* Dữ liệu tài chính & Trạng thái */
-  --color-success: #65b995;
-  --color-success-soft: #ebf7f2;
-  --color-warning: #e6bd70;
-  --color-warning-soft: #fdf6e7;
+  --color-success: #53a985;
+  --color-success-soft: #e3f2ec;
+  --color-warning: #c8973a;
+  --color-warning-soft: #f8efd9;
   --color-danger: #bf5482;
 
   /* Bí danh cho tên token của web/DESIGN.md */
-  --color-brand: #8172d5;
+  --color-brand: #7c6dcf;
   --color-brand-strong: #a99bef;
-  --color-brand-pale: #f0edff;
+  --color-brand-pale: #e9e4f9;
   --color-on-brand: #ffffff;
-  --color-canvas-soft: #faf9ff;
-  --color-line: #e9e5f5;
-  --color-mute: #89849e;
-  --color-info: #8172d5;
-  --color-info-bg: #f0edff;
-  --color-warning-bg: #fdf6e7;
+  --color-canvas-soft: #f3f1fa;
+  --color-line: #e1dcf2;
+  --color-mute: #76708f;
+  --color-info: #7c6dcf;
+  --color-info-bg: #e9e4f9;
+  --color-warning-bg: #f8efd9;
   --color-warning-line: #e6bd70;
-  --color-danger-bg: #f8f2fa;
+  --color-danger-bg: #f4ebf4;
   --color-on-danger: #ffffff;
-  --color-positive: #65b995;
-  --color-positive-bg: #ebf7f2;
+  --color-positive: #53a985;
+  --color-positive-bg: #e3f2ec;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -113,6 +113,10 @@ html.dark body {
   color: #dce3f5;
 }
 
+html:not(.dark) .bg-white {
+  background-color: #faf8ff !important;
+}
+
 html.dark .bg-white {
   background-color: #202640 !important;
 }
@@ -134,10 +138,10 @@ html.dark textarea::placeholder {
   color: #929bb8;
 }
 
-/* Thẻ số dư nổi bật (Light Lavender #FFFFFF -> #F0EDFF & Dark Moonlit Surface -> Soft Lavender/Dusty Pink) */
+/* Thẻ số dư nổi bật (Soft Eye-Comfort Lavender & Dark Moonlit Surface) */
 .hero-card-rose {
-  background: linear-gradient(135deg, #ffffff 0%, #f7f5ff 55%, #f0edff 100%);
-  box-shadow: 0 6px 22px -10px rgba(129, 114, 213, 0.2);
+  background: linear-gradient(135deg, #faf8ff 0%, #f1edfd 55%, #e7e1fa 100%);
+  box-shadow: 0 6px 20px -10px rgba(124, 109, 207, 0.18);
 }
 
 html.dark .hero-card-rose {
@@ -253,6 +257,61 @@ body {
 
   nav,
   .no-print {
+    display: none !important;
+  }
+}
+
+/* Hiệu ứng Giáng sinh nhẹ nhàng, đồng bộ bảng màu Lavender & Moonlight */
+.christmas-flake {
+  color: #8172d5;
+  text-shadow: 0 0 6px rgba(169, 155, 239, 0.45);
+  will-change: transform;
+  animation-name: christmas-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+html.dark .christmas-flake {
+  color: #e6ecff;
+  text-shadow: 0 0 8px rgba(197, 184, 255, 0.7);
+}
+
+.christmas-bulb {
+  animation: christmas-twinkle 2.8s ease-in-out infinite;
+}
+
+@keyframes christmas-fall {
+  0% {
+    transform: translate3d(0, -5vh, 0) rotate(0deg);
+  }
+  25% {
+    transform: translate3d(14px, 24vh, 0) rotate(90deg);
+  }
+  50% {
+    transform: translate3d(-10px, 52vh, 0) rotate(180deg);
+  }
+  75% {
+    transform: translate3d(12px, 78vh, 0) rotate(270deg);
+  }
+  100% {
+    transform: translate3d(-6px, 106vh, 0) rotate(360deg);
+  }
+}
+
+@keyframes christmas-twinkle {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-layer {
     display: none !important;
   }
 }

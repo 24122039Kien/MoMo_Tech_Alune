@@ -9,6 +9,7 @@ import { PinPad } from "@/components/PinPad";
 import { SettingsAccordion } from "@/components/profile/SettingsAccordion";
 import { resetOverlay } from "@/lib/actions";
 import { getPinStatus, resetSession, setPin } from "@/lib/api";
+import { loadFestiveSettings, saveFestiveSettings } from "@/lib/festive";
 import {
   CURRENCY_OPTIONS,
   EXPENSE_CATEGORY_OPTIONS,
@@ -155,6 +156,11 @@ function ProfileContent({ persona }: { persona: Persona }) {
         ...profile,
         onboarded: true,
       });
+      const currentFestive = loadFestiveSettings();
+      saveFestiveSettings({
+        ...currentFestive,
+        birthday: profile.birthday ?? "",
+      });
       setEditing(false);
       setSavedNotice(t("Đã lưu thay đổi thông tin cá nhân.", "Your profile changes were saved."));
     } else if (confirmKind === "reset") {
@@ -286,6 +292,12 @@ function ProfileContent({ persona }: { persona: Persona }) {
               <dd className="text-right font-medium text-ink">
                 {profile.age || t("Chưa nhập", "Not set")}
               </dd>
+              <dt className="text-muted">{t("Ngày sinh nhật", "Birthday")}</dt>
+              <dd className="text-right font-medium text-ink">
+                {profile.birthday
+                  ? profile.birthday.split("-").reverse().join("/")
+                  : t("Chưa nhập", "Not set")}
+              </dd>
               <dt className="text-muted">{t("Nghề nghiệp", "Occupation")}</dt>
               <dd className="text-right font-medium text-ink">{displayOcc}</dd>
               <dt className="text-muted">{t("Đơn vị tiền tệ", "Currency")}</dt>
@@ -317,6 +329,18 @@ function ProfileContent({ persona }: { persona: Persona }) {
                   type="number"
                   value={profile.age}
                   onChange={(e) => setProfile({ ...profile, age: e.target.value })}
+                  className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[12px] font-medium text-muted">
+                  🎂 {t("Ngày sinh nhật (tự bật hiệu ứng sinh nhật)", "Birthday (auto birthday effect)")}
+                </label>
+                <input
+                  type="date"
+                  value={profile.birthday ?? ""}
+                  onChange={(e) => setProfile({ ...profile, birthday: e.target.value })}
                   className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
                 />
               </div>
