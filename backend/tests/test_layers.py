@@ -21,7 +21,7 @@ LAYERS = [
     (
         "business",
         "intent receipts credit_plan spending policy wallet records sessions pin personas "
-        "scam ml demo voice_amount tts",
+        "scam ml demo voice_amount tts insights",
     ),
     ("agents", "llm"),
     ("use case", "chat actions voice voice_records keepalive"),

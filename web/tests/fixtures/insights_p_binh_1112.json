@@ -1,0 +1,331 @@
+{
+  "forecast": {
+    "month": "2026-11",
+    "as_of": "2026-11-12",
+    "days_passed": 12,
+    "days_in_month": 30,
+    "spent_so_far": 1534000,
+    "bills_left": 250000,
+    "end_of_month": {
+      "low": 2710676,
+      "mid": 3308684,
+      "high": 4007459
+    },
+    "usual_month": 3423000,
+    "explain_vi": "Tới hết ngày 12/11 bạn đã chi 1,5 triệu. Theo cách bạn thường tiêu, cả tháng 11 sẽ khoảng 3,3 triệu; 7 trên 10 khả năng nằm trong 2,7 triệu đến 4 triệu. Thường một tháng bạn chi khoảng 3,4 triệu.",
+    "method_vi": "Số giữa: phần còn lại của tháng bạn thường tiêu (trung vị các tháng trước). Độ rộng: lấy ngẫu nhiên từng tuần chi tiêu thật của bạn trong 13 tuần qua, ghép cho những ngày còn lại, làm 2.000 lần; 7 trên 10 lần nằm trong khoảng đưa ra. Hóa đơn sắp đến hạn được cộng đúng số tiền."
+  },
+  "by_category": [
+    {
+      "category": "food",
+      "label_vi": "Ăn uống",
+      "spent": 729000,
+      "usual_by_now": 569500,
+      "share": 0.475
+    },
+    {
+      "category": "shopping",
+      "label_vi": "Mua sắm",
+      "spent": 317000,
+      "usual_by_now": 667500,
+      "share": 0.207
+    },
+    {
+      "category": "entertainment",
+      "label_vi": "Giải trí",
+      "spent": 226000,
+      "usual_by_now": 89000,
+      "share": 0.147
+    },
+    {
+      "category": "transport",
+      "label_vi": "Di chuyển",
+      "spent": 142000,
+      "usual_by_now": 72500,
+      "share": 0.093
+    },
+    {
+      "category": "bill_phone",
+      "label_vi": "Cước điện thoại",
+      "spent": 120000,
+      "usual_by_now": 120000,
+      "share": 0.078
+    }
+  ],
+  "daily": [
+    {
+      "day": 1,
+      "actual": 50000,
+      "band": null,
+      "usual": 51500
+    },
+    {
+      "day": 2,
+      "actual": 76000,
+      "band": null,
+      "usual": 148500
+    },
+    {
+      "day": 3,
+      "actual": 242000,
+      "band": null,
+      "usual": 148500
+    },
+    {
+      "day": 4,
+      "actual": 242000,
+      "band": null,
+      "usual": 236000
+    },
+    {
+      "day": 5,
+      "actual": 414000,
+      "band": null,
+      "usual": 253500
+    },
+    {
+      "day": 6,
+      "actual": 534000,
+      "band": null,
+      "usual": 391500
+    },
+    {
+      "day": 7,
+      "actual": 601000,
+      "band": null,
+      "usual": 539000
+    },
+    {
+      "day": 8,
+      "actual": 659000,
+      "band": null,
+      "usual": 717500
+    },
+    {
+      "day": 9,
+      "actual": 915000,
+      "band": null,
+      "usual": 830500
+    },
+    {
+      "day": 10,
+      "actual": 1232000,
+      "band": null,
+      "usual": 842000
+    },
+    {
+      "day": 11,
+      "actual": 1390000,
+      "band": null,
+      "usual": 1227000
+    },
+    {
+      "day": 12,
+      "actual": 1534000,
+      "band": {
+        "low": 1534000,
+        "mid": 1534000,
+        "high": 1534000
+      },
+      "usual": 1607500
+    },
+    {
+      "day": 13,
+      "actual": null,
+      "band": {
+        "low": 1784000,
+        "mid": 1835796,
+        "high": 1939388
+      },
+      "usual": 1874500
+    },
+    {
+      "day": 14,
+      "actual": null,
+      "band": {
+        "low": 1824495,
+        "mid": 1901718,
+        "high": 2047688
+      },
+      "usual": 2090000
+    },
+    {
+      "day": 15,
+      "actual": null,
+      "band": {
+        "low": 1843330,
+        "mid": 1964815,
+        "high": 2359406
+      },
+      "usual": 2246500
+    },
+    {
+      "day": 16,
+      "actual": null,
+      "band": {
+        "low": 1883825,
+        "mid": 2057105,
+        "high": 2473357
+      },
+      "usual": 2316500
+    },
+    {
+      "day": 17,
+      "actual": null,
+      "band": {
+        "low": 1918669,
+        "mid": 2126795,
+        "high": 2566590
+      },
+      "usual": 2390500
+    },
+    {
+      "day": 18,
+      "actual": null,
+      "band": {
+        "low": 1949747,
+        "mid": 2189892,
+        "high": 2671123
+      },
+      "usual": 2435500
+    },
+    {
+      "day": 19,
+      "actual": null,
+      "band": {
+        "low": 2031678,
+        "mid": 2275591,
+        "high": 2848171
+      },
+      "usual": 2566000
+    },
+    {
+      "day": 20,
+      "actual": null,
+      "band": {
+        "low": 2077824,
+        "mid": 2349988,
+        "high": 2915977
+      },
+      "usual": 2643000
+    },
+    {
+      "day": 21,
+      "actual": null,
+      "band": {
+        "low": 2134329,
+        "mid": 2455464,
+        "high": 3013918
+      },
+      "usual": 2658000
+    },
+    {
+      "day": 22,
+      "actual": null,
+      "band": {
+        "low": 2183299,
+        "mid": 2571299,
+        "high": 3141053
+      },
+      "usual": 2690000
+    },
+    {
+      "day": 23,
+      "actual": null,
+      "band": {
+        "low": 2247338,
+        "mid": 2669241,
+        "high": 3266306
+      },
+      "usual": 2877500
+    },
+    {
+      "day": 24,
+      "actual": null,
+      "band": {
+        "low": 2314202,
+        "mid": 2759647,
+        "high": 3409451
+      },
+      "usual": 2877500
+    },
+    {
+      "day": 25,
+      "actual": null,
+      "band": {
+        "low": 2377298,
+        "mid": 2867006,
+        "high": 3512101
+      },
+      "usual": 3048500
+    },
+    {
+      "day": 26,
+      "actual": null,
+      "band": {
+        "low": 2431920,
+        "mid": 2952704,
+        "high": 3629820
+      },
+      "usual": 3104500
+    },
+    {
+      "day": 27,
+      "actual": null,
+      "band": {
+        "low": 2519503,
+        "mid": 3044054,
+        "high": 3700450
+      },
+      "usual": 3160000
+    },
+    {
+      "day": 28,
+      "actual": null,
+      "band": {
+        "low": 2587307,
+        "mid": 3141995,
+        "high": 3812518
+      },
+      "usual": 3264000
+    },
+    {
+      "day": 29,
+      "actual": null,
+      "band": {
+        "low": 2641930,
+        "mid": 3220160,
+        "high": 3905750
+      },
+      "usual": 3264000
+    },
+    {
+      "day": 30,
+      "actual": null,
+      "band": {
+        "low": 2710676,
+        "mid": 3308684,
+        "high": 4007459
+      },
+      "usual": 3407500
+    }
+  ],
+  "anomalies": [
+    {
+      "anomaly_id": "month_entertainment",
+      "kind": "category_month",
+      "category": "entertainment",
+      "label_vi": "Giải trí",
+      "amount": 226000,
+      "usual": 89000,
+      "ratio": 2.54,
+      "day": "2026-11-12",
+      "tx_ids": [],
+      "explain_vi": "Giải trí tháng này đã 226 nghìn. Các tháng trước, tới cùng ngày, bạn thường chỉ tiêu khoảng 89 nghìn (gấp 2,5 lần)."
+    }
+  ],
+  "advice_vi": [
+    "Giải trí đang cao hơn thường lệ. Thử đặt hạn mức cho giải trí phần còn lại của tháng, hoặc để dành phần chênh 137 nghìn vào heo đất từ tháng sau."
+  ],
+  "simulated": true
+}

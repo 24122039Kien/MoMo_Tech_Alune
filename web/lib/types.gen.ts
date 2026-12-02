@@ -469,6 +469,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spending Insights
+         * @description `as_of` (YYYY-MM-DD, not after today) replays an earlier day with only the
+         *     transactions up to it.
+         */
+        get: operations["spending_insights_api_insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -519,12 +540,53 @@ export interface components {
             message_vi: string;
             transaction: components["schemas"]["Transaction"] | null;
         };
+        /** Anomaly */
+        Anomaly: {
+            /** Anomaly Id */
+            anomaly_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "transaction" | "category_month";
+            /** Category */
+            category: string;
+            /** Label Vi */
+            label_vi: string;
+            /** Amount */
+            amount: number;
+            /** Usual */
+            usual: number;
+            /** Ratio */
+            ratio: number;
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Tx Ids */
+            tx_ids: string[];
+            /** Explain Vi */
+            explain_vi: string;
+        };
         /** AnswerBlock */
         AnswerBlock: {
             /** Text */
             text: string;
             /** Evidence Ids */
             evidence_ids: string[];
+        };
+        /**
+         * Band
+         * @description Một con số dự báo: giữa là khả năng nhất, 7 trên 10 khả năng nằm trong [low, high].
+         */
+        Band: {
+            /** Low */
+            low: number;
+            /** Mid */
+            mid: number;
+            /** High */
+            high: number;
         };
         /** Card */
         Card: {
@@ -550,6 +612,19 @@ export interface components {
             payment: number;
             /** Leftover */
             leftover: number;
+        };
+        /** CategorySpend */
+        CategorySpend: {
+            /** Category */
+            category: string;
+            /** Label Vi */
+            label_vi: string;
+            /** Spent */
+            spent: number;
+            /** Usual By Now */
+            usual_by_now: number | null;
+            /** Share */
+            share: number;
         };
         /** ChatMeta */
         ChatMeta: {
@@ -688,6 +763,19 @@ export interface components {
             /** Factors */
             factors: components["schemas"]["Factor"][];
         };
+        /**
+         * DailyPoint
+         * @description Chi lũy kế tới hết ngày `day` của tháng. actual có tới as_of, band có từ as_of.
+         */
+        DailyPoint: {
+            /** Day */
+            day: number;
+            /** Actual */
+            actual: number | null;
+            band: components["schemas"]["Band"] | null;
+            /** Usual */
+            usual: number | null;
+        };
         /** Decision */
         Decision: {
             /**
@@ -797,6 +885,48 @@ export interface components {
              * Format: date
              */
             demo_today: string;
+        };
+        /** InsightsResponse */
+        InsightsResponse: {
+            forecast: components["schemas"]["MonthForecast"];
+            /** By Category */
+            by_category: components["schemas"]["CategorySpend"][];
+            /** Daily */
+            daily: components["schemas"]["DailyPoint"][];
+            /** Anomalies */
+            anomalies: components["schemas"]["Anomaly"][];
+            /** Advice Vi */
+            advice_vi: string[];
+            /**
+             * Simulated
+             * @default true
+             */
+            simulated: boolean;
+        };
+        /** MonthForecast */
+        MonthForecast: {
+            /** Month */
+            month: string;
+            /**
+             * As Of
+             * Format: date
+             */
+            as_of: string;
+            /** Days Passed */
+            days_passed: number;
+            /** Days In Month */
+            days_in_month: number;
+            /** Spent So Far */
+            spent_so_far: number;
+            /** Bills Left */
+            bills_left: number;
+            end_of_month: components["schemas"]["Band"] | null;
+            /** Usual Month */
+            usual_month: number | null;
+            /** Explain Vi */
+            explain_vi: string;
+            /** Method Vi */
+            method_vi: string;
         };
         /** OkResponse */
         OkResponse: {
@@ -2342,6 +2472,39 @@ export interface operations {
                 };
                 content: {
                     "audio/wav": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    spending_insights_api_insights_get: {
+        parameters: {
+            query?: {
+                as_of?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightsResponse"];
                 };
             };
             /** @description Validation Error */

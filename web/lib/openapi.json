@@ -1645,6 +1645,73 @@
           }
         }
       }
+    },
+    "/api/insights": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Spending Insights",
+        "description": "`as_of` (YYYY-MM-DD, not after today) replays an earlier day with only the\ntransactions up to it.",
+        "operationId": "spending_insights_api_insights_get",
+        "parameters": [
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1835,6 +1902,72 @@
         ],
         "title": "ActionResult"
       },
+      "Anomaly": {
+        "properties": {
+          "anomaly_id": {
+            "type": "string",
+            "title": "Anomaly Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "transaction",
+              "category_month"
+            ],
+            "title": "Kind"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "label_vi": {
+            "type": "string",
+            "title": "Label Vi"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "usual": {
+            "type": "integer",
+            "title": "Usual"
+          },
+          "ratio": {
+            "type": "number",
+            "title": "Ratio"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "tx_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tx Ids"
+          },
+          "explain_vi": {
+            "type": "string",
+            "title": "Explain Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "anomaly_id",
+          "kind",
+          "category",
+          "label_vi",
+          "amount",
+          "usual",
+          "ratio",
+          "day",
+          "tx_ids",
+          "explain_vi"
+        ],
+        "title": "Anomaly"
+      },
       "AnswerBlock": {
         "properties": {
           "text": {
@@ -1855,6 +1988,30 @@
           "evidence_ids"
         ],
         "title": "AnswerBlock"
+      },
+      "Band": {
+        "properties": {
+          "low": {
+            "type": "integer",
+            "title": "Low"
+          },
+          "mid": {
+            "type": "integer",
+            "title": "Mid"
+          },
+          "high": {
+            "type": "integer",
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "low",
+          "mid",
+          "high"
+        ],
+        "title": "Band",
+        "description": "Một con số dự báo: giữa là khả năng nhất, 7 trên 10 khả năng nằm trong [low, high]."
       },
       "Card": {
         "properties": {
@@ -1914,6 +2071,46 @@
           "leftover"
         ],
         "title": "CashflowMonth"
+      },
+      "CategorySpend": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "label_vi": {
+            "type": "string",
+            "title": "Label Vi"
+          },
+          "spent": {
+            "type": "integer",
+            "title": "Spent"
+          },
+          "usual_by_now": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual By Now"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "label_vi",
+          "spent",
+          "usual_by_now",
+          "share"
+        ],
+        "title": "CategorySpend"
       },
       "ChatMeta": {
         "properties": {
@@ -2253,6 +2450,55 @@
         ],
         "title": "CreditResult"
       },
+      "DailyPoint": {
+        "properties": {
+          "day": {
+            "type": "integer",
+            "title": "Day"
+          },
+          "actual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "band": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Band"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "actual",
+          "band",
+          "usual"
+        ],
+        "title": "DailyPoint",
+        "description": "Chi lũy kế tới hết ngày `day` của tháng. actual có tới as_of, band có từ as_of."
+      },
       "Decision": {
         "properties": {
           "status": {
@@ -2551,6 +2797,128 @@
           "demo_today"
         ],
         "title": "HealthResponse"
+      },
+      "InsightsResponse": {
+        "properties": {
+          "forecast": {
+            "$ref": "#/components/schemas/MonthForecast"
+          },
+          "by_category": {
+            "items": {
+              "$ref": "#/components/schemas/CategorySpend"
+            },
+            "type": "array",
+            "title": "By Category"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/DailyPoint"
+            },
+            "type": "array",
+            "title": "Daily"
+          },
+          "anomalies": {
+            "items": {
+              "$ref": "#/components/schemas/Anomaly"
+            },
+            "type": "array",
+            "title": "Anomalies"
+          },
+          "advice_vi": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Advice Vi"
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "forecast",
+          "by_category",
+          "daily",
+          "anomalies",
+          "advice_vi",
+          "simulated"
+        ],
+        "title": "InsightsResponse"
+      },
+      "MonthForecast": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "days_passed": {
+            "type": "integer",
+            "title": "Days Passed"
+          },
+          "days_in_month": {
+            "type": "integer",
+            "title": "Days In Month"
+          },
+          "spent_so_far": {
+            "type": "integer",
+            "title": "Spent So Far"
+          },
+          "bills_left": {
+            "type": "integer",
+            "title": "Bills Left"
+          },
+          "end_of_month": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Band"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usual_month": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual Month"
+          },
+          "explain_vi": {
+            "type": "string",
+            "title": "Explain Vi"
+          },
+          "method_vi": {
+            "type": "string",
+            "title": "Method Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "as_of",
+          "days_passed",
+          "days_in_month",
+          "spent_so_far",
+          "bills_left",
+          "end_of_month",
+          "usual_month",
+          "explain_vi",
+          "method_vi"
+        ],
+        "title": "MonthForecast"
       },
       "OkResponse": {
         "properties": {
