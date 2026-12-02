@@ -935,7 +935,7 @@ function ChatContent({ persona }: { persona: Persona }) {
               const claimsGrounded = turn.response?.meta.claims_grounded ?? 0;
               return turn.role === "user" ? (
                 <div key={turn.id} className="flex justify-end">
-                  <div className="max-w-[85%] rounded-[18px] rounded-br-sm bg-rose px-4 py-2.5 text-[13px] leading-relaxed text-white">
+                  <div className="max-w-[85%] rounded-[18px] rounded-br-sm bg-gradient-to-br from-[#6A58CC] to-[#8776E0] px-4 py-2.5 text-[14px] font-medium leading-relaxed text-white shadow-sm">
                     {turn.text}
                   </div>
                 </div>
