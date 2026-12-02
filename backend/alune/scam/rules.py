@@ -40,6 +40,14 @@ def fold(text: str) -> tuple[str, list[int]]:
     Folded text and, for each of its characters, the index of the original character
     it came from. Lower case, no diacritics, đ -> d, c0 -> co, p.h.i -> phi, one space.
     """
+    chars, origin = _plain_letters(text)
+    out = _unleet(chars)
+    keep = _letter_separators_dropped(out)
+    return _one_space(out, keep, origin)
+
+
+def _plain_letters(text: str) -> tuple[list[str], list[int]]:
+    """Lower case without diacritics, each character with the index it came from."""
     chars: list[str] = []
     origin: list[int] = []
     for i, ch in enumerate(text):
@@ -52,17 +60,24 @@ def fold(text: str) -> tuple[str, list[int]]:
             if unicodedata.category(c) != "Mn":
                 chars.append(c)
                 origin.append(i)
+    return chars, origin
 
+
+def _unleet(chars: list[str]) -> list[str]:
+    """Digits read as letters inside a word (g4i, c0 -> gai, co), but never in a number."""
     n = len(chars)
-    # digits read as letters inside a word (g4i, c0 -> gai, co), but never in a number
     out = chars[:]
     for k, c in enumerate(chars):
         if c in _LEET and k > 0 and chars[k - 1].isalpha():
             nxt = chars[k + 1] if k + 1 < n else " "
             if not nxt.isdigit():
                 out[k] = _LEET[c]
+    return out
 
-    # separators between single letters (p.h.i, v-a-y) are dropped
+
+def _letter_separators_dropped(out: list[str]) -> list[bool]:
+    """False for a separator between single letters (p.h.i, v-a-y): it is dropped."""
+    n = len(out)
     keep = [True] * n
     for k, c in enumerate(out):
         if c in _SEPARATORS and 0 < k < n - 1 and out[k - 1].isalpha() and out[k + 1].isalpha():
@@ -70,7 +85,11 @@ def fold(text: str) -> tuple[str, list[int]]:
             right_single = k + 2 >= n or not out[k + 2].isalpha()
             if left_single and right_single:
                 keep[k] = False
+    return keep
 
+
+def _one_space(out: list[str], keep: list[bool], origin: list[int]) -> tuple[str, list[int]]:
+    """The kept characters, with every run of white space read as one space."""
     folded: list[str] = []
     mapping: list[int] = []
     for k, c in enumerate(out):
