@@ -99,58 +99,60 @@ def verify(
     scam: ScamResult | None = None,
 ) -> VerifyReport:
     report = VerifyReport(blocks=blocks)
-
     for index, block in enumerate(blocks):
-        label = f"block {index + 1}"
-        mentions = find_mentions(block.text)
-        is_claim = bool(mentions or block.evidence_ids)
-        if is_claim:
-            report.claims_total += 1
-        failed = False
-
-        unknown = [eid for eid in block.evidence_ids if eid not in evidence]
-        if unknown:
-            report.problems.append(f"{label}: evidence_id không tồn tại: {', '.join(unknown)}")
-            failed = True
-        cited = [evidence[eid] for eid in block.evidence_ids if eid in evidence]
-        allowed: set[float] = set()
-        for item in cited:
-            allowed |= evidence_numbers(item)
-
-        for mention in mentions:
-            if not cited:
-                report.problems.append(
-                    f"{label}: có số '{mention.text}' nhưng không trỏ tới evidence nào"
-                )
-                failed = True
-                break
-            if not _matches(mention, allowed):
-                report.problems.append(
-                    f"{label}: số '{mention.text}' không khớp evidence "
-                    f"{', '.join(block.evidence_ids)}"
-                )
-                failed = True
-
-        if _ACTION_DONE.search(normalise(block.text)):
-            report.problems.append(
-                f"{label}: nói như thể đã thực hiện thao tác với tiền; chỉ được đề xuất và "
-                "chờ người dùng xác nhận"
-            )
-            failed = True
-
-        if failed:
+        is_claim = bool(find_mentions(block.text) or block.evidence_ids)
+        problems = _block_problems(f"block {index + 1}", block, evidence)
+        report.claims_total += is_claim
+        report.problems += problems
+        if problems:
             report.bad_blocks.add(index)
         elif is_claim:
             report.claims_grounded += 1
-
-    if recommendation is not None:
-        if scam is not None and scam.risk == "high" and recommendation.type != "block_transfer":
-            report.problems.append("recommendation phải là block_transfer khi rủi ro lừa đảo cao")
-        elif decision is not None and recommendation.type != "block_transfer":
-            allowed_types = ALLOWED_RECOMMENDATIONS[decision.status]
-            if recommendation.type not in allowed_types:
-                report.problems.append(
-                    f"recommendation '{recommendation.type}' trái với quyết định "
-                    f"'{decision.status}' của code"
-                )
+    report.problems += _recommendation_problems(recommendation, decision, scam)
     return report
+
+
+def _block_problems(label: str, block: AnswerBlock, evidence: dict[str, Evidence]) -> list[str]:
+    """Why one block is not grounded: unknown ids, numbers not in its evidence, a done action."""
+    problems = []
+    unknown = [eid for eid in block.evidence_ids if eid not in evidence]
+    if unknown:
+        problems.append(f"{label}: evidence_id không tồn tại: {', '.join(unknown)}")
+    cited = [evidence[eid] for eid in block.evidence_ids if eid in evidence]
+    problems += _number_problems(label, block, cited)
+    if _ACTION_DONE.search(normalise(block.text)):
+        problems.append(
+            f"{label}: nói như thể đã thực hiện thao tác với tiền; chỉ được đề xuất và "
+            "chờ người dùng xác nhận"
+        )
+    return problems
+
+
+def _number_problems(label: str, block: AnswerBlock, cited: list[Evidence]) -> list[str]:
+    mentions = find_mentions(block.text)
+    if mentions and not cited:
+        return [f"{label}: có số '{mentions[0].text}' nhưng không trỏ tới evidence nào"]
+    allowed: set[float] = set()
+    for item in cited:
+        allowed |= evidence_numbers(item)
+    return [
+        f"{label}: số '{m.text}' không khớp evidence {', '.join(block.evidence_ids)}"
+        for m in mentions
+        if not _matches(m, allowed)
+    ]
+
+
+def _recommendation_problems(
+    recommendation: Recommendation | None, decision: Decision | None, scam: ScamResult | None
+) -> list[str]:
+    """The recommendation must agree with Scam Guard and with the decision of code."""
+    if recommendation is None:
+        return []
+    if scam is not None and scam.risk == "high" and recommendation.type != "block_transfer":
+        return ["recommendation phải là block_transfer khi rủi ro lừa đảo cao"]
+    kind = recommendation.type
+    if decision is not None and kind != "block_transfer":
+        allowed = ALLOWED_RECOMMENDATIONS[decision.status]
+        if kind not in allowed:
+            return [f"recommendation '{kind}' trái với quyết định '{decision.status}' của code"]
+    return []
