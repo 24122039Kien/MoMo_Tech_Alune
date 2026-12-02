@@ -100,7 +100,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
 
               {/* Dải 7/10 khả năng */}
               {geo.forecastBandPath ? (
-                <path d={geo.forecastBandPath} fill="#c93b6b" fillOpacity="0.16" />
+                <path d={geo.forecastBandPath} fill="#E58BAF" fillOpacity="0.2" />
               ) : null}
 
               {/* Đường mức thường lệ */}
@@ -108,7 +108,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
                 <path
                   d={geo.usualPath}
                   fill="none"
-                  stroke="#9c8791"
+                  stroke="#89849E"
                   strokeWidth="1.6"
                   strokeDasharray="4 4"
                 />
@@ -119,7 +119,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
                 <path
                   d={geo.forecastMidPath}
                   fill="none"
-                  stroke="#c93b6b"
+                  stroke="#E58BAF"
                   strokeWidth="2"
                   strokeDasharray="2 4"
                 />
@@ -130,7 +130,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
                 <path
                   d={geo.actualPath}
                   fill="none"
-                  stroke="#c93b6b"
+                  stroke="#E58BAF"
                   strokeWidth="2.6"
                   strokeLinecap="round"
                   strokeLinejoin="round"
@@ -143,7 +143,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
                   cy={geo.lastActualPoint.y}
                   r="4"
                   fill="#ffffff"
-                  stroke="#c93b6b"
+                  stroke="#E58BAF"
                   strokeWidth="2.2"
                 />
               ) : null}

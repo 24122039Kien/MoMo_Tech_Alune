@@ -1,59 +1,61 @@
 @import "tailwindcss";
 
 @theme {
-  /* Nền và vùng */
-  --color-canvas: #fff8f9;
-  --color-blush-50: #fdebef;
-  --color-blush-100: #f9d9e1;
-  --color-blush-200: #f2bccb;
+  /* Nền và vùng (Light Lavender Palette) */
+  --color-canvas: #faf9ff;
+  --color-sidebar: #f3f0ff;
+  --color-blush-50: #f0edff;
+  --color-blush-100: #f3f0ff;
+  --color-blush-200: #a99bef;
 
-  /* Hồng chính: chỉ dùng cho hành động và tab đang chọn */
-  --color-rose: #c93b6b;
-  --color-rose-deep: #a82d57;
+  /* Màu chủ đạo: nút chính (#8172D5), hover/active & tiết kiệm (#A99BEF) */
+  --color-rose: #8172d5;
+  --color-rose-deep: #6858bf;
+  --color-savings: #a99bef;
 
-  /* Chữ */
-  --color-ink: #2b1722;
-  --color-body: #4a3640;
-  --color-muted: #7d6670;
+  /* Chữ — tăng tương phản để đọc rõ ràng trên nền sáng */
+  --color-ink: #211d38;
+  --color-body: #3c3759;
+  --color-muted: #6e6887;
 
   /* Đường kẻ */
-  --color-hairline: #f0d9df;
-  --color-hairline-strong: #e4c2cd;
+  --color-hairline: #e9e5f5;
+  --color-hairline-strong: #d7cef0;
 
-  /* Mặt tối duy nhất (thẻ số dư) */
-  --color-plum: #2b1722;
-  --color-plum-elevated: #3b2330;
+  /* Mặt tối cho toast / bề mặt tương phản */
+  --color-plum: #29263d;
+  --color-plum-elevated: #393456;
 
-  /* Trạng thái */
-  --color-success: #2e7d50;
-  --color-success-soft: #e2f3ea;
-  --color-warning: #8f5f0a;
-  --color-warning-soft: #fcf0d6;
-  --color-danger: #b8324a;
+  /* Dữ liệu tài chính & Trạng thái (tối ưu độ tương phản chữ) */
+  --color-success: #2e8f6b;
+  --color-success-soft: #e6f6ef;
+  --color-warning: #a67417;
+  --color-warning-soft: #fdf4e1;
+  --color-danger: #cf5689;
 
-  /* Bí danh cho tên token của web/DESIGN.md, trỏ về bảng màu hiện tại (merge 28/11) */
-  --color-brand: #c93b6b;
-  --color-brand-strong: #a82d57;
-  --color-brand-pale: #fdebef;
+  /* Bí danh cho tên token của web/DESIGN.md */
+  --color-brand: #8172d5;
+  --color-brand-strong: #a99bef;
+  --color-brand-pale: #f0edff;
   --color-on-brand: #ffffff;
-  --color-canvas-soft: #fff8f9;
-  --color-line: #f0d9df;
-  --color-mute: #7d6670;
-  --color-info: #1d4ed8;
-  --color-info-bg: #eaf1fe;
-  --color-warning-bg: #fcf0d6;
-  --color-warning-line: #f5c451;
-  --color-danger-bg: #fdecea;
+  --color-canvas-soft: #faf9ff;
+  --color-line: #e9e5f5;
+  --color-mute: #6e6887;
+  --color-info: #4b5fd6;
+  --color-info-bg: #eef0ff;
+  --color-warning-bg: #fdf4e1;
+  --color-warning-line: #e6bd70;
+  --color-danger-bg: #fdf0f5;
   --color-on-danger: #ffffff;
-  --color-positive: #2e7d50;
-  --color-positive-bg: #e2f3ea;
+  --color-positive: #2e8f6b;
+  --color-positive-bg: #e6f6ef;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 24px;
   --radius-pill: 9999px;
-  --shadow-card: 0 1px 2px rgba(43, 23, 34, 0.06);
-  --shadow-sheet: 0 -8px 24px rgba(43, 23, 34, 0.12);
+  --shadow-card: 0 1px 3px rgba(41, 38, 61, 0.06);
+  --shadow-sheet: 0 -8px 24px rgba(41, 38, 61, 0.12);
 
   --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
@@ -65,68 +67,81 @@ html {
 
 html.dark {
   color-scheme: dark;
-  /* Dark Rose Color Palette */
-  --color-canvas: #171319;
-  --color-blush-50: #2b222d;
-  --color-blush-100: #171319;
-  --color-blush-200: #71334f;
-  --color-rose: #d94b83;
-  --color-rose-deep: #f08cb4;
-  --color-ink: #f5edf2;
-  --color-body: #e8dce3;
-  --color-muted: #b8aab5;
-  --color-hairline: #403440;
-  --color-hairline-strong: #524252;
-  --color-plum: #211b23;
-  --color-plum-elevated: #2b222d;
-  --color-success: #5cd491;
-  --color-success-soft: #1a3327;
-  --color-warning: #f5c451;
-  --color-warning-soft: #362815;
-  --color-danger: #ff7a8f;
-  --color-brand: #d94b83;
-  --color-brand-strong: #f08cb4;
-  --color-brand-pale: #71334f;
-  --color-canvas-soft: #171319;
-  --color-line: #403440;
-  --color-mute: #b8aab5;
+  /* Moonlight Dark Palette:
+     Midnight Background (#101322) · Deep Night (#171B30) · Moonlit Surface (#202640) ·
+     Elevated Surface (#29314D) · Moonlight Silver (#DCE3F5) · Soft Lavender (#A99BEF) ·
+     Moon Glow (#C5B8FF) · Dusty Pink (#DF8FB7) · Muted Text (#929BB8) · Night Border (#343B59) */
+  --color-canvas: #101322;
+  --color-sidebar: #171b30;
+  --color-blush-50: #29314d;
+  --color-blush-100: #171b30;
+  --color-blush-200: #c5b8ff;
+  --color-rose: #8b7ae2;
+  --color-rose-deep: #d6cbff;
+  --color-savings: #a99bef;
+  --color-ink: #f4f6ff;
+  --color-body: #e2e7fa;
+  --color-muted: #b2bcd8;
+  --color-hairline: #343b59;
+  --color-hairline-strong: #4a557d;
+  --color-plum: #171b30;
+  --color-plum-elevated: #29314d;
+  --color-success: #72e0ad;
+  --color-success-soft: #15312c;
+  --color-positive: #72e0ad;
+  --color-positive-bg: #15312c;
+  --color-warning: #f5cd79;
+  --color-warning-soft: #332a1d;
+  --color-warning-bg: #332a1d;
+  --color-warning-line: #e6bd70;
+  --color-info: #a5c4ff;
+  --color-info-bg: #1c2645;
+  --color-danger: #f09bc4;
+  --color-danger-bg: #362034;
+  --color-brand: #8b7ae2;
+  --color-brand-strong: #d6cbff;
+  --color-brand-pale: #29314d;
+  --color-canvas-soft: #101322;
+  --color-line: #343b59;
+  --color-mute: #b2bcd8;
 }
 
 html.dark body {
-  background: #171319;
-  color: #f5edf2;
+  background: #101322;
+  color: #f4f6ff;
 }
 
 html.dark .bg-white {
-  background-color: #211b23 !important;
+  background-color: #202640 !important;
 }
 
 html.dark .bg-rose-tint {
-  background-color: #71334f !important;
+  background-color: #29314d !important;
 }
 
 html.dark input,
 html.dark select,
 html.dark textarea {
-  background-color: #2b222d;
-  border-color: #403440;
-  color: #f5edf2;
+  background-color: #29314d;
+  border-color: #3e476b;
+  color: #f4f6ff;
 }
 
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-  color: #b8aab5;
+  color: #b2bcd8;
 }
 
-/* Thẻ số dư nổi bật (Light Pink-White & Dark Rose gradient) */
+/* Thẻ số dư nổi bật (Light Lavender #FFFFFF -> #F0EDFF & Dark Moonlit Surface -> Soft Lavender/Dusty Pink) */
 .hero-card-rose {
-  background: linear-gradient(135deg, #ffffff 0%, #fff4f7 62%, #fdebef 100%);
-  box-shadow: 0 6px 22px -10px rgba(201, 59, 107, 0.22);
+  background: linear-gradient(135deg, #ffffff 0%, #f7f5ff 55%, #f0edff 100%);
+  box-shadow: 0 6px 22px -10px rgba(129, 114, 213, 0.2);
 }
 
 html.dark .hero-card-rose {
-  background: linear-gradient(135deg, #211b23 0%, #2b222d 62%, #3c2233 100%) !important;
-  box-shadow: 0 8px 26px -10px rgba(217, 75, 131, 0.28);
+  background: linear-gradient(135deg, #202640 0%, #29314d 58%, #3a2d50 100%) !important;
+  border-color: rgba(197, 184, 255, 0.28) !important;
+  box-shadow: 0 10px 28px -10px rgba(169, 155, 239, 0.24), 0 4px 16px -8px rgba(223, 143, 183, 0.2);
 }
 
 /* Chuyển giao diện Sáng / Tối mượt mà */
@@ -137,23 +152,23 @@ nav {
   transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 
-/* Thanh cuộn mảnh, đồng bộ tone hồng */
+/* Thanh cuộn mảnh, đồng bộ tone */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(201, 59, 107, 0.25);
+  background: rgba(129, 114, 213, 0.28);
   border-radius: 9999px;
 }
 
 html.dark ::-webkit-scrollbar-thumb {
-  background: rgba(217, 75, 131, 0.4);
+  background: rgba(197, 184, 255, 0.35);
 }
 
 body {
-  background: var(--color-blush-100);
+  background: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
 }

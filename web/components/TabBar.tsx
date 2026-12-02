@@ -179,7 +179,7 @@ export function TabBar() {
   return (
     <nav
       aria-label={en ? "Main navigation" : "Điều hướng chính"}
-      className="shrink-0 select-none caret-transparent border-t border-hairline-strong bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(43,23,34,0.06)] md:order-first md:flex md:w-[92px] md:flex-col md:overflow-y-auto md:border-r md:border-t-0 md:pb-4 md:shadow-none lg:w-[248px]"
+      className="shrink-0 select-none caret-transparent border-t border-hairline-strong bg-sidebar pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(41,38,61,0.06)] md:order-first md:flex md:w-[92px] md:flex-col md:overflow-y-auto md:border-r md:border-t-0 md:pb-4 md:shadow-none lg:w-[248px]"
     >
       <Link
         href="/wallet"
@@ -201,15 +201,17 @@ export function TabBar() {
               <Link
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
-                className={`group flex min-h-[58px] flex-col items-center justify-center gap-1 py-2 md:rounded-[18px] lg:min-h-0 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:py-2.5 ${
-                  active && !desktopOff ? "lg:bg-blush-50" : "lg:hover:bg-blush-50"
-                } ${desktopOff ? "lg:hover:bg-blush-50" : ""}`}
+                className={`group flex min-h-[58px] flex-col items-center justify-center gap-1 py-2 transition-all md:rounded-[16px] lg:min-h-0 lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:py-2.5 ${
+                  active && !desktopOff
+                    ? "lg:bg-blush-50 lg:shadow-xs"
+                    : "lg:hover:bg-blush-50/80"
+                } ${desktopOff ? "lg:hover:bg-blush-50/80" : ""}`}
               >
                 <span
                   className={`flex items-center justify-center rounded-full px-3.5 py-1 transition-all lg:px-2 ${
                     active
-                      ? `bg-rose text-white shadow-sm ${desktopOff ? "md:bg-transparent md:text-ink/75 md:shadow-none" : ""}`
-                      : "text-ink/75 hover:bg-blush-50 hover:text-rose-deep lg:hover:bg-transparent"
+                      ? `bg-gradient-to-r from-[#7B6BD4] to-[#A99BEF] text-white shadow-sm shadow-[#8172D5]/25 ${desktopOff ? "md:bg-none md:bg-transparent md:text-ink/85 md:shadow-none" : ""}`
+                      : "text-ink/85 hover:bg-blush-50 hover:text-rose-deep lg:hover:bg-transparent"
                   }`}
                 >
                   <RouteIcon route={tab} className="h-[21px] w-[21px]" />
@@ -217,8 +219,8 @@ export function TabBar() {
                 <span
                   className={`text-[11px] leading-none transition-colors lg:text-[14px] ${
                     active
-                      ? `font-bold text-rose-deep ${desktopOff ? "md:font-medium md:text-ink/70" : ""}`
-                      : "font-medium text-ink/70"
+                      ? `font-bold text-rose-deep ${desktopOff ? "md:font-medium md:text-ink/85" : ""}`
+                      : "font-medium text-ink/85"
                   }`}
                 >
                   {copy(tab.label, en)}
@@ -240,10 +242,10 @@ export function TabBar() {
                 <Link
                   href={link.href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex items-center gap-3 rounded-[14px] px-3 py-2 text-[13px] transition-colors ${
+                  className={`flex items-center gap-3 rounded-[14px] px-3 py-2 text-[13px] transition-all ${
                     active
-                      ? "bg-blush-50 font-bold text-rose-deep"
-                      : "font-medium text-ink/75 hover:bg-blush-50 hover:text-rose-deep"
+                      ? "bg-blush-50 font-bold text-rose-deep shadow-xs"
+                      : "font-medium text-ink/85 hover:bg-blush-50/80 hover:text-rose-deep"
                   }`}
                 >
                   <RouteIcon route={link} className="h-[18px] w-[18px] shrink-0" />

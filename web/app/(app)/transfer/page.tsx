@@ -392,7 +392,7 @@ export default function TransferPage() {
           role={review.level === "D" ? "alert" : "region"}
           className={`mt-4 rounded-[20px] border p-4 shadow-sm ${
             review.level === "D"
-              ? "border-danger/40 bg-[#fff0f2]"
+              ? "border-danger/40 bg-danger-bg"
               : "border-hairline bg-white"
           }`}
         >

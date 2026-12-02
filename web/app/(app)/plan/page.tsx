@@ -658,7 +658,7 @@ function PlanContent() {
                     {optSummary.isPlannedOverIncome ? (
                       <p
                         role="alert"
-                        className="mt-2 rounded-[10px] border border-danger/30 bg-[#fff0f2] px-2.5 py-1.5 text-[11.5px] font-medium leading-snug text-danger"
+                        className="mt-2 rounded-[10px] border border-danger/30 bg-danger-bg px-2.5 py-1.5 text-[11.5px] font-medium leading-snug text-danger"
                       >
                         🚨{" "}
                         {t(
