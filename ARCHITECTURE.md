@@ -509,7 +509,7 @@ Mức: **Cao** ảnh hưởng người dùng hoặc an toàn; **Vừa** gây l�
 | D12 | Artifact ML được copy tay, không có kiểm tra khớp với notebook | Thấp | Ghi hash artifact và commit notebook vào `KAGGLE_RUNS.md`, test kiểm hash |
 | D13 | Cấu hình deploy (Render, Docker web, Compose) chưa vào `main` | Cao | **Đã xử lý 02/12**: `render.yaml`, `docker-compose.prod.yml`, `Caddyfile`, `web/Dockerfile`, `DEPLOY.md` vào `main` |
 | D14 | Hướng dẫn cho công cụ AI (`CLAUDE.md`, `.claude/`) bị gitignore; mỗi người một bản | Thấp | Thống nhất một bản và commit, hoặc dựa vào tài liệu này |
-| D15 | Hàm quá phức tạp: `gateway.chat` (86 câu lệnh), `composer.template_blocks`, `verifier.verify`, `policy.classify`, `scam/rules.fold` | Thấp | **Một phần 02/12**: tách `gateway.chat`, `policy.classify`, `rules.fold`; còn `composer.template_blocks`, `verifier.verify` |
+| D15 | Hàm quá phức tạp: `gateway.chat` (86 câu lệnh), `composer.template_blocks`, `verifier.verify`, `policy.classify`, `scam/rules.fold` | Thấp | **Đã xử lý 02/12**: tách `gateway.chat`, `policy.classify`, `rules.fold`, `composer.template_blocks` (mỗi loại khối một hàm), `verifier.verify` (`_block_problems`, `_number_problems`, `_recommendation_problems`) |
 | D16 | Tài liệu lệch code: `ml/service.py` nhắc `service_stub.py` không tồn tại; `main.py` dẫn `docs/SCALING.md` trong khi file ở `Docs/`; luật trong `composer.md` đánh số lộn xộn | Thấp | **Một phần 02/12**: `ml/service.py` đã bỏ, đường dẫn `Docs/SCALING.md` đã sửa; còn số thứ tự luật trong `composer.md` |
 | D17 | Rate limit, ngân sách LLM, cache nằm trong bộ nhớ process | Thấp (với demo) | Chỉ cần xử lý khi chạy nhiều worker |
 | D18 | `README.md` vẫn ghi trạng thái "baseline" | Vừa | Viết lại trước khi nộp |

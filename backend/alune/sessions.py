@@ -74,7 +74,12 @@ def lock_session(db: Session, ctx: SessionContext) -> None:
 
 
 def reset_session(db: Session, ctx: SessionContext) -> None:
-    """Back to the persona's original data: the session's overlay is deleted."""
+    """Back to the persona's original data: the session's overlay is deleted.
+
+    Locked like a change of money: a reset in the middle of a confirm would otherwise delete
+    the action while the transfer it makes is being written.
+    """
+    lock_session(db, ctx)
     for table in (SessionEvent, ActionRow, Conversation, EvidenceRow):
         db.execute(delete(table).where(table.token_hash == ctx.token_hash))
     db.commit()
