@@ -27,6 +27,8 @@ MODEL_VERSION = "demo-0"
 # Kept here for older imports; the logic lives in alune/credit_plan.py
 DemoUser = Borrower
 
+# The money figures below are the persona histories' own (ml/datagen/personas.py), rounded,
+# so that a stub answer shows the same numbers as the wallet.
 USERS: dict[str, Borrower] = {
     "u_an": Borrower(
         "An",
@@ -42,9 +44,9 @@ USERS: dict[str, Borrower] = {
         642,
         piggy_total=4_500_000,
         upcoming_bills=380_000,
-        monthly_income_avg=4_300_000,
-        monthly_expense_avg=3_350_000,
-        active_goals=(("Laptop học tập", 4_500_000, 12_000_000),),
+        monthly_income_avg=3_770_000,
+        monthly_expense_avg=3_250_000,
+        active_goals=(("Laptop", 4_500_000, 15_000_000),),
     ),
     "u_binh": Borrower(
         "Bình",
@@ -58,11 +60,11 @@ USERS: dict[str, Borrower] = {
         "T0",
         0.22,
         488,
-        piggy_total=500_000,
-        upcoming_bills=420_000,
-        monthly_income_avg=2_400_000,
-        monthly_expense_avg=2_600_000,
-        active_goals=(("Quỹ dự phòng", 500_000, 3_000_000),),
+        piggy_total=400_000,
+        upcoming_bills=370_000,
+        monthly_income_avg=3_210_000,
+        monthly_expense_avg=3_560_000,
+        active_goals=(("Quỹ dự phòng", 400_000, 5_000_000),),
     ),
     "u_chi": Borrower(
         "Chi",
@@ -76,11 +78,11 @@ USERS: dict[str, Borrower] = {
         "T0",
         0.12,
         575,
-        piggy_total=1_200_000,
-        upcoming_bills=200_000,
-        monthly_income_avg=1_800_000,
-        monthly_expense_avg=1_500_000,
-        active_goals=(("Học phí kỳ tới", 1_200_000, 4_000_000),),
+        piggy_total=500_000,
+        upcoming_bills=230_000,
+        monthly_income_avg=1_760_000,
+        monthly_expense_avg=1_670_000,
+        active_goals=(("Học phí kỳ sau", 500_000, 3_000_000),),
     ),
 }
 
