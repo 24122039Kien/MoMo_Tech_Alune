@@ -39,7 +39,7 @@ Các file `.env*` (trừ `.env.example`) đã nằm trong `.gitignore`. Đừng 
 | `ADMIN_KEY` | Không | `openssl rand -hex 24` | Gửi trong header `X-Admin-Key` để xem thông tin kỹ thuật trên prod. Nếu đặt thì phải dài ≥ 24 ký tự |
 | `FORWARDED_ALLOW_IPS` | Nên có | Render: `*`; Compose: `*` | Để rate limit thấy IP thật của người dùng sau proxy |
 | `DAILY_BUDGET_USD` | Không | `5` | Vượt thì LLM dừng, app trả template |
-| `RATE_LIMIT_GLOBAL`, `RATE_LIMIT_CHAT` | Không | Render Free: `30`, `5` | Số request/phút mỗi IP |
+| `RATE_LIMIT_GLOBAL`, `RATE_LIMIT_CHAT` | Không | `120`, `20` | Số request/phút mỗi IP. Giám khảo dùng chung wifi hội trường là chung một IP: đừng đặt thấp hơn. `RATE_LIMIT_CHAT` tính chung chat, quét hóa đơn và quét chuyển khoản |
 | `MAX_CONCURRENT_CHATS` | Không | Render Free: `1` | Số lượt chat chạy cùng lúc |
 | `KEEPALIVE_ENABLED` | Không | Render Free: `1`; máy ảo: `0` | |
 | `KEEPALIVE_URLS` | Không | URL của web trên Render | API tự ping chính nó qua `RENDER_EXTERNAL_URL` (Render đặt sẵn) |
