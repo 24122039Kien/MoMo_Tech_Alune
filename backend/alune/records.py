@@ -18,7 +18,7 @@ from alune import clock
 from alune.errors import AluneError
 from alune.models import SessionEvent
 from alune.schemas import Transaction, TransactionCreate, TransactionUpdate
-from alune.sessions import SessionContext
+from alune.sessions import SessionContext, lock_session
 from alune.wallet import WalletView, load_view
 
 MAX_RECORDS = 300  # per session: enough for any demo, not enough to fill the database
@@ -96,6 +96,7 @@ def _add_event(db: Session, ctx: SessionContext, kind: str, payload: dict) -> No
 
 
 def create(db: Session, ctx: SessionContext, body: TransactionCreate) -> Transaction:
+    lock_session(db, ctx)
     view = load_view(db, ctx)
     if sum(e.kind == "record" for e in view.events) >= MAX_RECORDS:
         raise AluneError(
@@ -149,6 +150,7 @@ def _find(view: WalletView, tx_id: str) -> tuple[Transaction, SessionEvent | Non
 
 
 def update(db: Session, ctx: SessionContext, tx_id: str, body: TransactionUpdate) -> Transaction:
+    lock_session(db, ctx)
     view = load_view(db, ctx)
     current, event = _find(view, tx_id)
     amount = _signed(body.kind, body.amount, body.category)
@@ -173,6 +175,7 @@ def update(db: Session, ctx: SessionContext, tx_id: str, body: TransactionUpdate
 
 
 def delete(db: Session, ctx: SessionContext, tx_id: str) -> None:
+    lock_session(db, ctx)
     view = load_view(db, ctx)
     current, event = _find(view, tx_id)
     if event is None:

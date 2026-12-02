@@ -80,6 +80,7 @@ def set_pin(db: Session, ctx: SessionContext, pin: str, current_pin: str | None)
     row = _row(db, ctx)
     if row.pin_hash is not None:
         verify(db, ctx, current_pin)
+        db.commit()  # the right PIN clears earlier mistakes even if the new one is refused
     _check_new(pin)
     salt = secrets.token_bytes(16)
     row.pin_hash = f"scrypt${salt.hex()}${_hash(pin, salt).hex()}"
@@ -89,7 +90,11 @@ def set_pin(db: Session, ctx: SessionContext, pin: str, current_pin: str | None)
 
 
 def verify(db: Session, ctx: SessionContext, pin: str | None) -> None:
-    """Raises unless `pin` is the session's PIN; counts and locks wrong attempts."""
+    """
+    Raises unless `pin` is the session's PIN; counts and locks wrong attempts. A wrong PIN
+    is committed here. A right one is left for the caller to commit: committing here would
+    release the session lock in the middle of a confirm.
+    """
     row = _row(db, ctx)
     policy = load_policy().pin
     if row.pin_hash is None:
@@ -106,7 +111,6 @@ def verify(db: Session, ctx: SessionContext, pin: str | None) -> None:
     if pin is not None and _matches(pin, row.pin_hash):
         if row.pin_failed or row.pin_locked_until is not None:
             row.pin_failed, row.pin_locked_until = 0, None
-            db.commit()
         return
     # One UPDATE ... SET pin_failed = pin_failed + 1: parallel wrong PINs each count. Read,
     # add 1, write would let a burst of requests that all read 0 guess many PINs at once.

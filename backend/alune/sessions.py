@@ -12,7 +12,7 @@ from datetime import timedelta
 from typing import Annotated
 
 from fastapi import Depends, Header
-from sqlalchemy import delete
+from sqlalchemy import delete, update
 from sqlalchemy.orm import Session
 
 from alune import clock
@@ -53,6 +53,24 @@ def create_session(db: Session, persona_id: str) -> tuple[str, SessionRow]:
     db.add(row)
     db.commit()
     return token, row
+
+
+def lock_session(db: Session, ctx: SessionContext) -> None:
+    """
+    One change of a session's money at a time: call it before reading the balance, and the
+    next request of the same session waits here until this one commits or rolls back.
+    Without it, two requests both see enough money and both spend it.
+
+    An UPDATE that changes nothing locks the session's row on Postgres and takes the write
+    lock on SQLite (which ignores SELECT ... FOR UPDATE). A commit releases it.
+    """
+    db.execute(
+        update(SessionRow)
+        .where(SessionRow.token_hash == ctx.token_hash)
+        .values(pin_failed=SessionRow.pin_failed)
+        .execution_options(synchronize_session=False)
+    )
+    db.expire_all()  # whatever was read before the lock may be out of date
 
 
 def reset_session(db: Session, ctx: SessionContext) -> None:
