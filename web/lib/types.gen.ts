@@ -294,6 +294,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/actions/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Batch
+         * @description Two to five transfers said in one sentence: one action each, limits judged on the total.
+         */
+        post: operations["create_batch_api_actions_batch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/actions/{action_id}/confirm": {
         parameters: {
             query?: never;
@@ -359,6 +379,26 @@ export interface paths {
          * @description Fills the transfer form only. Scam Guard, levels A-D and the PIN still apply.
          */
         post: operations["parse_api_voice_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/voice/parse-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Many
+         * @description One sentence, one or more people: a draft each. Send them with POST /api/actions/batch.
+         */
+        post: operations["parse_many_api_voice_parse_many_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -433,6 +473,14 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ActionBatchRequest
+         * @description Vài khoản chuyển trong một câu nói: mỗi người một hành động, xét như chuyển riêng.
+         */
+        ActionBatchRequest: {
+            /** Transfers */
+            transfers: components["schemas"]["ActionRequest"][];
+        };
         /** ActionConfirm */
         ActionConfirm: {
             /** Reason Vi */
@@ -1186,6 +1234,24 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /**
+         * VoiceBatchDraft
+         * @description Một câu nói cho một hay nhiều người: mỗi người một bản nháp. Không bao giờ tự chuyển.
+         */
+        VoiceBatchDraft: {
+            /** Transcript */
+            transcript: string;
+            /** Transfers */
+            transfers: components["schemas"]["VoiceDraft"][];
+            /** Total */
+            total: number | null;
+            /** Issue Vi */
+            issue_vi: string | null;
+            /** Readback Vi */
+            readback_vi: string;
+            /** Spoken Vi */
+            spoken_vi: string;
         };
         /** VoiceContact */
         VoiceContact: {
@@ -1949,6 +2015,41 @@ export interface operations {
             };
         };
     };
+    create_batch_api_actions_batch_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActionBatchRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingAction"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     confirm_api_actions__action_id__confirm_post: {
         parameters: {
             query?: never;
@@ -2074,6 +2175,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VoiceDraft"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    parse_many_api_voice_parse_many_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceParseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceBatchDraft"];
                 };
             };
             /** @description Validation Error */

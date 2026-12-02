@@ -75,7 +75,10 @@ def _installment_option(
 
 
 def _context(
-    view: WalletView, request: ActionRequest, toolbox: Toolbox, ctx: SessionContext
+    view: WalletView,
+    request: ActionRequest,
+    toolbox: Toolbox,
+    ctx: SessionContext,
 ) -> tuple[PolicyContext, PlanOption | None]:
     scam_risk = None
     if request.type == "transfer":
@@ -143,6 +146,62 @@ def propose(
 ) -> PendingAction:
     lock_session(db, ctx)
     view = load_view(db, ctx)
+    row = _propose(db, ctx, view, request, toolbox, origin)
+    if row.level == "A" and origin == "user":
+        policy = load_policy()
+        now = clock.now()
+        _mark_done(db, row, now, None)
+        _execute(db, ctx, row, view)
+        row.undo_until = now + timedelta(seconds=policy.undo_window_s)
+    db.commit()
+    return to_schema(row)
+
+
+def propose_batch(
+    db: Session,
+    ctx: SessionContext,
+    requests: list[ActionRequest],
+    toolbox: Toolbox,
+    origin: str = "user",
+) -> list[PendingAction]:
+    """Several transfers said in one sentence: one action each, all or none.
+
+    Each is classified and confirmed exactly like the same transfer made alone (levels A-D,
+    PIN, its own transaction); the batch only saves the user from saying and starting them one
+    by one. The sum must fit the balance, so the user does not confirm the first person only to
+    learn that the second cannot be paid. `batch_id` marks the actions that were made together.
+    """
+    lock_session(db, ctx)
+    if any(r.type != "transfer" for r in requests):
+        raise AluneError(
+            "Chỉ chuyển tiền cho nhiều người cùng lúc được.",
+            code="not_a_transfer",
+            status_code=422,
+        )
+    view = load_view(db, ctx)
+    total = sum(r.amount for r in requests)
+    if total > view.balance:
+        raise AluneError(
+            f"Tổng {format_vnd(total)} lớn hơn số dư {format_vnd(view.balance)}.",
+            code="insufficient_balance",
+            status_code=422,
+        )
+    batch_id = f"bat_{secrets.token_urlsafe(6)}"
+    rows = [_propose(db, ctx, view, r, toolbox, origin, batch_id) for r in requests]
+    db.commit()
+    return [to_schema(row) for row in rows]
+
+
+def _propose(
+    db: Session,
+    ctx: SessionContext,
+    view: WalletView,
+    request: ActionRequest,
+    toolbox: Toolbox,
+    origin: str,
+    batch_id: str | None = None,
+) -> ActionRow:
+    """The action row for one request, added to the session but not committed."""
     _check_feasible(request, view)
     policy = load_policy()
     policy_ctx, option = _context(view, request, toolbox, ctx)
@@ -150,6 +209,8 @@ def propose(
     now = clock.now()
 
     params: dict = {"recipient": _recipient(request, view)}
+    if batch_id:
+        params["batch_id"] = batch_id
     if request.type in ("piggy_deposit", "piggy_withdraw"):
         params["piggy_id"] = view.data.piggy["piggy_id"]
     if option is not None:
@@ -178,12 +239,7 @@ def propose(
         row.confirm_code = f"{secrets.randbelow(10**6):06d}"
     db.add(row)
     db.flush()
-    if result.level == "A" and origin == "user":
-        _mark_done(db, row, now, None)
-        _execute(db, ctx, row, view)
-        row.undo_until = now + timedelta(seconds=policy.undo_window_s)
-    db.commit()
-    return to_schema(row)
+    return row
 
 
 # ----- confirm, cancel, undo ----- #
