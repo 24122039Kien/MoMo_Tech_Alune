@@ -365,6 +365,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transfer/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan
+         * @description The fields AI read, each with a confidence, and the transfer waiting for confirmation.
+         *
+         *     Never moves money: the action is pending (B, C) or blocked (D) until the user confirms it
+         *     with POST /api/actions/{id}/confirm.
+         */
+        post: operations["scan_api_transfer_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/voice/parse": {
         parameters: {
             query?: never;
@@ -1389,6 +1412,91 @@ export interface components {
             /** Note */
             note?: string | null;
         };
+        /**
+         * TransferConfidence
+         * @description Độ tin cậy 0–1 của từng trường; 0 khi không đọc được trường đó.
+         */
+        TransferConfidence: {
+            /**
+             * Bank
+             * @default 0
+             */
+            bank: number;
+            /**
+             * Recipient Account
+             * @default 0
+             */
+            recipient_account: number;
+            /**
+             * Recipient Name
+             * @default 0
+             */
+            recipient_name: number;
+            /**
+             * Amount
+             * @default 0
+             */
+            amount: number;
+            /**
+             * Note
+             * @default 0
+             */
+            note: number;
+        };
+        /**
+         * TransferScanRequest
+         * @description Ảnh chụp thông tin chuyển khoản hoặc tin nhắn dán vào: đúng một trong hai.
+         */
+        TransferScanRequest: {
+            /** Image Base64 */
+            image_base64?: string | null;
+            /**
+             * Mime Type
+             * @default image/jpeg
+             */
+            mime_type: string;
+            /** Text */
+            text?: string | null;
+        };
+        /**
+         * TransferScanResponse
+         * @description Các trường AI đọc được để người dùng kiểm tra và sửa. Không bao giờ tự chuyển.
+         *
+         *     `action` là lệnh chuyển đang chờ xác nhận (mức B, C) hoặc bị chặn (D), xét y như lệnh
+         *     chuyển người dùng tự tạo. Người dùng sửa một trường thì web hủy lệnh này và gọi
+         *     POST /api/actions với các trường đã sửa.
+         */
+        TransferScanResponse: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "image" | "text";
+            /**
+             * Reader
+             * @enum {string}
+             */
+            reader: "model" | "rules";
+            /** Bank */
+            bank: string | null;
+            /** Recipient Account */
+            recipient_account: string | null;
+            /** Recipient Name */
+            recipient_name: string | null;
+            /** Amount */
+            amount: number | null;
+            /** Note */
+            note: string | null;
+            confidence: components["schemas"]["TransferConfidence"];
+            /** Missing */
+            missing: ("amount" | "recipient")[];
+            /** Unsure */
+            unsure: ("bank" | "recipient_account" | "recipient_name" | "amount" | "note")[];
+            scam: components["schemas"]["ScamResult"];
+            action: components["schemas"]["PendingAction"] | null;
+            /** Issue Vi */
+            issue_vi: string | null;
+        };
         /** UpcomingBill */
         UpcomingBill: {
             /** Bill Id */
@@ -2323,6 +2431,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PendingAction"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_api_transfer_scan_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferScanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferScanResponse"];
                 };
             };
             /** @description Validation Error */

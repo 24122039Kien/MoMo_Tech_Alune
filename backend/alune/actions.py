@@ -79,12 +79,18 @@ def _context(
     request: ActionRequest,
     toolbox: Toolbox,
     ctx: SessionContext,
+    source_risk: str | None = None,
 ) -> tuple[PolicyContext, PlanOption | None]:
     scam_risk = None
     if request.type == "transfer":
         text = " ".join(x for x in (request.note, request.recipient_name) if x)
         if text.strip():
             scam_risk = guard.scam_check(text).data.risk
+        # The message or photo the transfer was read from (alune/transfer_scan.py)
+        if source_risk is not None and guard.LEVELS[source_risk] > guard.LEVELS.get(
+            scam_risk or "low", 0
+        ):
+            scam_risk = source_risk
     option, problem = (None, None)
     if request.type == "installment":
         option, problem = _installment_option(toolbox, ctx, request)
@@ -143,10 +149,12 @@ def propose(
     request: ActionRequest,
     toolbox: Toolbox,
     origin: str = "user",
+    source_risk: str | None = None,
 ) -> PendingAction:
+    """`source_risk`: Scam Guard's risk of the message the request was read from, if any."""
     lock_session(db, ctx)
     view = load_view(db, ctx)
-    row = _propose(db, ctx, view, request, toolbox, origin)
+    row = _propose(db, ctx, view, request, toolbox, origin, source_risk=source_risk)
     if row.level == "A" and origin == "user":
         policy = load_policy()
         now = clock.now()
@@ -200,17 +208,20 @@ def _propose(
     toolbox: Toolbox,
     origin: str,
     batch_id: str | None = None,
+    source_risk: str | None = None,
 ) -> ActionRow:
     """The action row for one request, added to the session but not committed."""
     _check_feasible(request, view)
     policy = load_policy()
-    policy_ctx, option = _context(view, request, toolbox, ctx)
+    policy_ctx, option = _context(view, request, toolbox, ctx, source_risk)
     result: Classification = classify(request, policy_ctx, policy)
     now = clock.now()
 
     params: dict = {"recipient": _recipient(request, view)}
     if batch_id:
         params["batch_id"] = batch_id
+    if source_risk is not None and source_risk != "low":
+        params["source_risk"] = source_risk  # kept for the classification at confirm
     if request.type in ("piggy_deposit", "piggy_withdraw"):
         params["piggy_id"] = view.data.piggy["piggy_id"]
     if option is not None:
@@ -354,7 +365,7 @@ def confirm(
     view = load_view(db, ctx)
     _check_feasible(request, view)
     policy = load_policy()
-    policy_ctx, _ = _context(view, request, toolbox, ctx)
+    policy_ctx, _ = _context(view, request, toolbox, ctx, row.params.get("source_risk"))
     result = classify(request, policy_ctx, policy)
     if result.level == "D":
         row.level, row.status = "D", "blocked"

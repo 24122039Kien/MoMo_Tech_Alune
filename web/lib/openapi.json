@@ -1308,6 +1308,66 @@
         }
       }
     },
+    "/api/transfer/scan": {
+      "post": {
+        "tags": [
+          "actions"
+        ],
+        "summary": "Scan",
+        "description": "The fields AI read, each with a confidence, and the transfer waiting for confirmation.\n\nNever moves money: the action is pending (B, C) or blocked (D) until the user confirms it\nwith POST /api/actions/{id}/confirm.",
+        "operationId": "scan_api_transfer_scan_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferScanRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferScanResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/voice/parse": {
       "post": {
         "tags": [
@@ -4137,6 +4197,238 @@
           "counterparty"
         ],
         "title": "TransactionUpdate"
+      },
+      "TransferConfidence": {
+        "properties": {
+          "bank": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Bank",
+            "default": 0
+          },
+          "recipient_account": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Recipient Account",
+            "default": 0
+          },
+          "recipient_name": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Recipient Name",
+            "default": 0
+          },
+          "amount": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Amount",
+            "default": 0
+          },
+          "note": {
+            "type": "number",
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Note",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "bank",
+          "recipient_account",
+          "recipient_name",
+          "amount",
+          "note"
+        ],
+        "title": "TransferConfidence",
+        "description": "Độ tin cậy 0–1 của từng trường; 0 khi không đọc được trường đó."
+      },
+      "TransferScanRequest": {
+        "properties": {
+          "image_base64": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 8000000,
+                "minLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Base64"
+          },
+          "mime_type": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Mime Type",
+            "default": "image/jpeg"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "title": "TransferScanRequest",
+        "description": "Ảnh chụp thông tin chuyển khoản hoặc tin nhắn dán vào: đúng một trong hai."
+      },
+      "TransferScanResponse": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "image",
+              "text"
+            ],
+            "title": "Source"
+          },
+          "reader": {
+            "type": "string",
+            "enum": [
+              "model",
+              "rules"
+            ],
+            "title": "Reader"
+          },
+          "bank": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank"
+          },
+          "recipient_account": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Account"
+          },
+          "recipient_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recipient Name"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "confidence": {
+            "$ref": "#/components/schemas/TransferConfidence"
+          },
+          "missing": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "amount",
+                "recipient"
+              ]
+            },
+            "type": "array",
+            "title": "Missing"
+          },
+          "unsure": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "bank",
+                "recipient_account",
+                "recipient_name",
+                "amount",
+                "note"
+              ]
+            },
+            "type": "array",
+            "title": "Unsure"
+          },
+          "scam": {
+            "$ref": "#/components/schemas/ScamResult"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PendingAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issue_vi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "reader",
+          "bank",
+          "recipient_account",
+          "recipient_name",
+          "amount",
+          "note",
+          "confidence",
+          "missing",
+          "unsure",
+          "scam",
+          "action",
+          "issue_vi"
+        ],
+        "title": "TransferScanResponse",
+        "description": "Các trường AI đọc được để người dùng kiểm tra và sửa. Không bao giờ tự chuyển.\n\n`action` là lệnh chuyển đang chờ xác nhận (mức B, C) hoặc bị chặn (D), xét y như lệnh\nchuyển người dùng tự tạo. Người dùng sửa một trường thì web hủy lệnh này và gọi\nPOST /api/actions với các trường đã sửa."
       },
       "UpcomingBill": {
         "properties": {
