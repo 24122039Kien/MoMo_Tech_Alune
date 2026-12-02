@@ -34,6 +34,13 @@ class Settings(BaseSettings):
     # "real": model tín dụng thật (alune/ml). "stub": số cố định cho test; prod không được dùng.
     ml_impl: Literal["stub", "real"] = "stub"
 
+    # Dự báo chi tiêu phần còn lại của tháng (alune/insights/forecast.py). "stats": bootstrap
+    # các tuần của chính người dùng. "lgbm": model LightGBM trong ml/artifacts/forecast/.
+    # "remote": POST tới FORECAST_URL. Model lỗi hoặc thiếu file thì tự quay về stats.
+    forecast_impl: Literal["stats", "lgbm", "remote"] = "stats"
+    forecast_url: str = ""
+    forecast_timeout_s: float = 2.0
+
     # LLM gateway (implementation_plan.md 13.5). Provider và chuỗi fallback theo role nằm
     # trong alune/llm/llm_providers.yaml; key nằm trong env (*_API_KEY_1, *_API_KEY_2...).
     llm_providers_file: str = ""  # trống = alune/llm/llm_providers.yaml

@@ -25,12 +25,18 @@ def block_real_network():
             "Pass transport=httpx.MockTransport(...) instead."
         )
 
+    def refuse_sync(self, request):  # the remote forecaster calls out synchronously
+        raise RuntimeError(f"A test tried to reach {request.url.host} for real.")
+
     original = httpx.AsyncHTTPTransport.handle_async_request
+    original_sync = httpx.HTTPTransport.handle_request
     httpx.AsyncHTTPTransport.handle_async_request = refuse
+    httpx.HTTPTransport.handle_request = refuse_sync
     try:
         yield
     finally:
         httpx.AsyncHTTPTransport.handle_async_request = original
+        httpx.HTTPTransport.handle_request = original_sync
 
 
 @pytest.fixture(autouse=True)

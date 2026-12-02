@@ -101,19 +101,21 @@ def simulate(
     spent_so_far: int,
     bills: list[tuple[date, int]],
     usual_rest: int | None = None,
+    horizon: int | None = None,
 ) -> Simulation | None:
     """None when there are fewer than four weeks of history before as_of.
 
     `usual_rest` (what the user usually spends in the rest of a month, bills left out) sets
     the middle: the drawn weeks are scaled so their median matches it, and only give the
-    spread. Without it the middle is the median of the drawn weeks."""
+    spread. Without it the middle is the median of the drawn weeks. `horizon` is the number
+    of days ahead (default: the rest of the month)."""
     if not txs:
         return None
     start = max(min(day_of(t) for t in txs), as_of - timedelta(days=HISTORY_DAYS - 1))
     if (as_of - start).days + 1 < MIN_HISTORY_DAYS:
         return None
     history = daily_totals(txs, start, as_of)
-    left = (month_end(as_of) - as_of).days
+    left = (month_end(as_of) - as_of).days if horizon is None else horizon
     bill_on = defaultdict(int)
     for due, amount in bills:
         if as_of < due <= month_end(as_of):
@@ -137,6 +139,23 @@ def simulate(
         paths.append(path)
     by_day = [band([p[i] for p in paths]) for i in range(left + 1)]
     return Simulation(end=by_day[-1], by_day=by_day)
+
+
+MIN_PAST_MONTHS = 3
+
+
+def usual_rest(txs: list[Transaction], as_of: date, days: int) -> int | None:
+    """What the user usually spends in the `days` after as_of, bills left out: the median,
+    over past months, of the spending per day after the same day of the month. None with
+    fewer than three past months."""
+    per_day = [
+        rest_of_month(txs, m, as_of.day) / (month_end(m).day - as_of.day)
+        for m in past_months(txs, as_of)
+        if month_end(m).day > as_of.day
+    ]
+    if len(per_day) < MIN_PAST_MONTHS:
+        return None
+    return round(statistics.median(per_day) * days)
 
 
 def past_months(txs: list[Transaction], as_of: date, count: int = 6) -> list[date]:

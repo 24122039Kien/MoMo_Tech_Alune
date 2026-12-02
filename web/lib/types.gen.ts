@@ -947,6 +947,11 @@ export interface components {
             end_of_month: components["schemas"]["Band"] | null;
             /** Usual Month */
             usual_month: number | null;
+            /**
+             * Model
+             * @default stats/1
+             */
+            model: string;
             /** Explain Vi */
             explain_vi: string;
             /** Method Vi */
