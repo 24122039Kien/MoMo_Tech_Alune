@@ -864,7 +864,7 @@ function ChatContent({ persona }: { persona: Persona }) {
 
       {/* Level A Undo Toast / Confirmed Notice */}
       {undoBanner ? (
-        <div className="mx-4 mt-3 flex items-center justify-between gap-2 rounded-[14px] bg-ink px-3.5 py-2.5 text-[12px] text-white shadow">
+        <div className="mx-4 mt-3 flex items-center justify-between gap-2 rounded-[14px] border border-hairline bg-plum px-3.5 py-2.5 text-[12px] text-white shadow">
           <span className="truncate">{undoBanner.label}</span>
           <button
             type="button"
