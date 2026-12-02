@@ -424,12 +424,13 @@ export type TransferScanResponse = Schemas["TransferScanResponse"];
  */
 export function scanTransfer(
   input: { text: string } | { imageBase64: string; mimeType: string },
+  userId?: string,
 ): Promise<TransferScanResponse> {
   const body =
     "text" in input
       ? { text: input.text }
       : { image_base64: input.imageBase64, mime_type: input.mimeType };
-  return apiPost<TransferScanResponse>("/api/transfer/scan", body);
+  return apiPost<TransferScanResponse>("/api/transfer/scan", body, userId);
 }
 
 // ---------- Ví và ghi chép thu chi (lưu theo phiên ở server) ----------
