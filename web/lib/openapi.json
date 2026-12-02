@@ -2967,6 +2967,11 @@
             ],
             "title": "Usual Month"
           },
+          "model": {
+            "type": "string",
+            "title": "Model",
+            "default": "stats/1"
+          },
           "explain_vi": {
             "type": "string",
             "title": "Explain Vi"
@@ -2986,6 +2991,7 @@
           "bills_left",
           "end_of_month",
           "usual_month",
+          "model",
           "explain_vi",
           "method_vi"
         ],

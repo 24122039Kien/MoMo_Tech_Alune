@@ -8,6 +8,8 @@ and the error of the middle value against two naive baselines (pace so far, usua
 
     python scripts/eval_forecast.py            # prints the table
     python scripts/eval_forecast.py --report   # also writes model_results/INSIGHTS_backtest.md
+    python scripts/eval_forecast.py --impl lgbm   # the trained model next to stats; needs
+                                                  # alune/ml/artifacts/forecast/ (notebook)
 """
 
 import argparse
@@ -20,6 +22,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from alune.insights import analyse, stats  # noqa: E402
+from alune.insights.forecast import (  # noqa: E402
+    LGBMForecaster,
+    RemoteForecaster,
+    SpendForecaster,
+    StatsForecaster,
+)
 from alune.personas import by_persona_id  # noqa: E402
 
 PERSONAS = ("p_an", "p_binh", "p_chi")
@@ -27,7 +35,7 @@ CUT_DAYS = (5, 10, 15, 20, 25)
 MONTHS = [date(2026, m, 1) for m in range(4, 12)]
 
 
-def cases():
+def cases(forecaster: SpendForecaster):
     for pid in PERSONAS:
         data = by_persona_id(pid)
         bills = [(date.fromisoformat(str(b["paid_date"])), b["amount"]) for b in data.bills]
@@ -38,14 +46,15 @@ def cases():
             for cut in CUT_DAYS:
                 as_of = month.replace(day=cut)
                 seen = [t for t in data.transactions if stats.day_of(t) <= as_of]
-                result = analyse(seen, as_of, [(d, a) for d, a in bills if d > as_of])
+                later = [(d, a) for d, a in bills if d > as_of]
+                result = analyse(seen, as_of, later, forecaster)
                 f = result.forecast
                 pace = f.spent_so_far * end.day // cut
                 yield pid, month, cut, actual, f, pace
 
 
-def run() -> dict:
-    rows = list(cases())
+def run(forecaster: SpendForecaster | None = None) -> dict:
+    rows = list(cases(forecaster or StatsForecaster()))
     inside = [f.end_of_month.low <= actual <= f.end_of_month.high for *_, actual, f, _ in rows]
 
     def mape(get, part=rows) -> float:
@@ -62,6 +71,7 @@ def run() -> dict:
         )
     return {
         "n": len(rows),
+        "models": sorted({r[4].model for r in rows}),
         "coverage": sum(inside) / len(rows),
         "mape_model": mape(lambda r: r[4].end_of_month.mid),
         "mape_pace": mape(lambda r: r[5]),
@@ -74,7 +84,8 @@ def run() -> dict:
 
 def table(result: dict) -> str:
     lines = [
-        f"Số lần dự báo: {result['n']} (3 persona x 8 tháng x 5 ngày cắt)",
+        f"Số lần dự báo: {result['n']} (3 persona x 8 tháng x 5 ngày cắt). "
+        f"Model: {', '.join(result['models'])}",
         "",
         "| | Kết quả |",
         "|---|---|",
@@ -96,10 +107,16 @@ def table(result: dict) -> str:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--report", action="store_true")
+    parser.add_argument("--impl", choices=["stats", "lgbm", "remote"], default="stats")
+    parser.add_argument("--url", default="", help="FORECAST_URL for --impl remote")
     args = parser.parse_args()
     text = table(run())
+    if args.impl != "stats":
+        other = LGBMForecaster() if args.impl == "lgbm" else RemoteForecaster(args.url, 10.0)
+        text += f"\n\n## {args.impl} (cùng 120 lần, cùng hóa đơn)\n\n" + table(run(other))
     print(text)
     if args.report:
-        out = ROOT.parent / "plan_and_report" / "model_results" / "INSIGHTS_backtest.md"
+        name = "INSIGHTS_backtest" + ("" if args.impl == "stats" else f"_{args.impl}")
+        out = ROOT.parent / "plan_and_report" / "model_results" / f"{name}.md"
         out.write_text(text + "\n", encoding="utf-8")
         print(f"\nwrote {out}")

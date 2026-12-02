@@ -8,12 +8,12 @@ replays an earlier day using only the transactions up to it, so a forecast can b
 against what really happened.
 """
 
-import statistics
 from datetime import date, timedelta
 
 from alune.domain.categories import CATEGORY_VI
 from alune.errors import AluneError
 from alune.insights import stats
+from alune.insights.forecast import SpendForecaster, StatsForecaster, get_forecaster, rebase
 from alune.insights.stats import day_of, spent
 from alune.schemas import (
     Anomaly,
@@ -41,6 +41,18 @@ MONTH_MIN_PAST = 3
 MONTH_TIMES = 1.5
 MONTH_MIN_EXTRA = 100_000
 MAX_ANOMALIES = 5
+
+STATS_METHOD = (
+    "Số giữa: phần còn lại của tháng bạn thường tiêu (trung vị các tháng trước). "
+    "Độ rộng: lấy ngẫu nhiên từng tuần chi tiêu thật của bạn trong 13 tuần qua, ghép "
+    "cho những ngày còn lại, làm 2.000 lần; 7 trên 10 lần nằm trong khoảng đưa ra. "
+    "Hóa đơn sắp đến hạn được cộng đúng số tiền."
+)
+MODEL_METHOD = (
+    "Số giữa và khoảng 7 trên 10: model học từ lịch sử chi tiêu của rất nhiều người, đọc "
+    "nhịp tiêu 13 tuần qua của bạn (tính theo mức tiêu trung bình của chính bạn). Hình dạng "
+    "từng ngày vẫn lấy từ các tuần thật của bạn. Hóa đơn sắp đến hạn được cộng đúng số tiền."
+)
 
 
 def money_vi(amount: int) -> str:
@@ -78,7 +90,14 @@ def build(view: WalletView, today: date, as_of: date | None = None) -> InsightsR
     return analyse(txs, as_of, bills)
 
 
-def analyse(txs: list[Transaction], as_of: date, bills: list[tuple[date, int]]) -> InsightsResponse:
+def analyse(
+    txs: list[Transaction],
+    as_of: date,
+    bills: list[tuple[date, int]],
+    forecaster: SpendForecaster | None = None,
+) -> InsightsResponse:
+    """`forecaster` gives the spending of the rest of the month (FORECAST_IMPL by default);
+    the bootstrap of weeks always draws the day-by-day shape of the range."""
     txs = stats.net_of_refunds(txs)
     month = as_of.replace(day=1)
     end = stats.month_end(as_of)
@@ -86,18 +105,17 @@ def analyse(txs: list[Transaction], as_of: date, bills: list[tuple[date, int]]) 
     so_far = sum(spent(t) for t in this_month)
     bills_left = sum(a for d, a in bills if as_of < d <= end)
     past = stats.past_months(txs, as_of)
-    # per day left, since months have different lengths
-    per_day = [
-        stats.rest_of_month(txs, m, as_of.day) / (stats.month_end(m).day - as_of.day)
-        for m in past
-        if stats.month_end(m).day > as_of.day
-    ]
-    usual_rest = (
-        round(statistics.median(per_day) * (end.day - as_of.day))
-        if len(per_day) >= MONTH_MIN_PAST
-        else None
-    )
+    left = (end - as_of).days
+    usual_rest = stats.usual_rest(txs, as_of, left)
     simulation = stats.simulate(txs, as_of, so_far, bills, usual_rest)
+    model = f"{StatsForecaster.name}/{StatsForecaster.version}"
+    forecaster = forecaster or get_forecaster()
+    if simulation and left and not isinstance(forecaster, StatsForecaster):
+        ahead = forecaster.forecast(txs, as_of, left)
+        if ahead is not None:
+            model = ahead.label
+            if ahead.model != StatsForecaster.name:
+                simulation = rebase(simulation, ahead, so_far, bills, as_of)
     usual_month = stats.usual([stats.by_day_of_month(txs, m, 31) for m in past])
 
     forecast = MonthForecast(
@@ -109,13 +127,9 @@ def analyse(txs: list[Transaction], as_of: date, bills: list[tuple[date, int]]) 
         bills_left=bills_left,
         end_of_month=simulation.end if simulation else None,
         usual_month=usual_month,
+        model=model,
         explain_vi=_explain(as_of, end, so_far, simulation, usual_month),
-        method_vi=(
-            "Số giữa: phần còn lại của tháng bạn thường tiêu (trung vị các tháng trước). "
-            "Độ rộng: lấy ngẫu nhiên từng tuần chi tiêu thật của bạn trong 13 tuần qua, ghép "
-            "cho những ngày còn lại, làm 2.000 lần; 7 trên 10 lần nằm trong khoảng đưa ra. "
-            "Hóa đơn sắp đến hạn được cộng đúng số tiền."
-        ),
+        method_vi=STATS_METHOD if model.startswith("stats/") else MODEL_METHOD,
     )
     daily = []
     for day in range(1, end.day + 1):

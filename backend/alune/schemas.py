@@ -267,6 +267,8 @@ class MonthForecast(Model):
     bills_left: Money  # hóa đơn còn đến hạn trong tháng, cộng đúng số tiền
     end_of_month: Band | None  # None khi chưa đủ 4 tuần lịch sử
     usual_month: Money | None  # trung vị tổng chi các tháng trọn trước đó
+    # Ai tính phần còn lại của tháng: "stats/1", "lgbm/<version>", "stats/1 (thay lgbm: ...)"
+    model: str = "stats/1"
     explain_vi: str
     method_vi: str
 
