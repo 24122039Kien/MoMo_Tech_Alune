@@ -414,6 +414,24 @@ export function scanReceipt(
   });
 }
 
+// ---------- Chuyển tiền từ ảnh hoặc tin nhắn (K2, backend alune/transfer_scan.py) ----------
+export type TransferScanResponse = Schemas["TransferScanResponse"];
+
+/**
+ * AI đọc ngân hàng, số tài khoản, tên, số tiền, nội dung (kèm độ tin cậy từng trường) và tạo
+ * lệnh chuyển ĐANG CHỜ xác nhận (mức B/C) hoặc bị chặn (D). Không bao giờ tự chuyển.
+ * Người dùng sửa một trường: hủy `action` rồi gọi POST /api/actions với các trường đã sửa.
+ */
+export function scanTransfer(
+  input: { text: string } | { imageBase64: string; mimeType: string },
+): Promise<TransferScanResponse> {
+  const body =
+    "text" in input
+      ? { text: input.text }
+      : { image_base64: input.imageBase64, mime_type: input.mimeType };
+  return apiPost<TransferScanResponse>("/api/transfer/scan", body);
+}
+
 // ---------- Ví và ghi chép thu chi (lưu theo phiên ở server) ----------
 export type WalletResponse = components["schemas"]["WalletResponse"];
 export type TransactionPage = components["schemas"]["TransactionPage"];

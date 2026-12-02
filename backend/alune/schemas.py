@@ -10,7 +10,7 @@ from datetime import date, datetime
 from datetime import date as Day
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_serializer
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, model_validator
 
 from alune import observability
 from alune.sanitize import CleanNote, CleanText
@@ -633,3 +633,55 @@ class VoiceBatchDraft(Model):
     issue_vi: str | None = None  # vì sao không điền gì
     readback_vi: str
     spoken_vi: str
+
+
+# ---------- Chuyển tiền từ ảnh hoặc tin nhắn (K2, alune/transfer_scan.py) ----------
+TransferField = Literal["bank", "recipient_account", "recipient_name", "amount", "note"]
+
+
+class TransferScanRequest(Model):
+    """Ảnh chụp thông tin chuyển khoản hoặc tin nhắn dán vào: đúng một trong hai."""
+
+    image_base64: str | None = Field(default=None, min_length=20, max_length=8_000_000)
+    mime_type: str = Field(default="image/jpeg", max_length=64)
+    text: CleanNote | None = Field(default=None, max_length=2000)
+
+    @model_validator(mode="after")
+    def _one_source(self) -> "TransferScanRequest":
+        has_text = bool(self.text and self.text.strip())
+        if has_text == (self.image_base64 is not None):
+            raise ValueError("gửi ảnh hoặc văn bản, không gửi cả hai hay bỏ trống")
+        return self
+
+
+class TransferConfidence(Model):
+    """Độ tin cậy 0–1 của từng trường; 0 khi không đọc được trường đó."""
+
+    bank: float = Field(default=0, ge=0, le=1)
+    recipient_account: float = Field(default=0, ge=0, le=1)
+    recipient_name: float = Field(default=0, ge=0, le=1)
+    amount: float = Field(default=0, ge=0, le=1)
+    note: float = Field(default=0, ge=0, le=1)
+
+
+class TransferScanResponse(Model):
+    """Các trường AI đọc được để người dùng kiểm tra và sửa. Không bao giờ tự chuyển.
+
+    `action` là lệnh chuyển đang chờ xác nhận (mức B, C) hoặc bị chặn (D), xét y như lệnh
+    chuyển người dùng tự tạo. Người dùng sửa một trường thì web hủy lệnh này và gọi
+    POST /api/actions với các trường đã sửa.
+    """
+
+    source: Literal["image", "text"]
+    reader: Literal["model", "rules"]  # model: AI đọc; rules: luật bằng code, không gọi AI
+    bank: str | None = None
+    recipient_account: str | None = None
+    recipient_name: str | None = None
+    amount: Money | None = None
+    note: str | None = None
+    confidence: TransferConfidence
+    missing: list[Literal["amount", "recipient"]] = Field(default_factory=list)
+    unsure: list[TransferField] = Field(default_factory=list)  # độ tin cậy dưới ngưỡng
+    scam: ScamResult
+    action: PendingAction | None = None
+    issue_vi: str | None = None  # vì sao chưa tạo lệnh chuyển
