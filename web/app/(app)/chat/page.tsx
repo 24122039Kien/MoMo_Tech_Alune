@@ -60,6 +60,7 @@ import { useResource } from "@/lib/useResource";
 
 import {
   formatPlanMonthlySummary,
+  humanizeChatText,
   parseQuickTransaction,
   splitPlanOptions,
 } from "@/features/chat/logic";
@@ -950,7 +951,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                           {turn.response?.recommendation ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-blush-50 px-3 py-1 text-[11px] font-semibold text-rose-deep">
                               <span>✨</span>
-                              <span>{serverText(turn.response.recommendation.title_vi)}</span>
+                              <span>{humanizeChatText(serverText(turn.response.recommendation.title_vi))}</span>
                             </span>
                           ) : null}
                           {turn.response?.meta.fallback ? (
@@ -1005,11 +1006,11 @@ function ChatContent({ persona }: { persona: Persona }) {
                           {turn.response && turn.response.answer_blocks.length > 0 ? (
                             turn.response.answer_blocks.map((block, bIdx) => (
                               <p key={bIdx} className="whitespace-pre-line">
-                                {block.text}
+                                {humanizeChatText(block.text)}
                               </p>
                             ))
                           ) : (
-                            <p className="whitespace-pre-line">{turn.text}</p>
+                            <p className="whitespace-pre-line">{humanizeChatText(turn.text)}</p>
                           )}
                         </div>
 
@@ -1139,10 +1140,10 @@ function ChatContent({ persona }: { persona: Persona }) {
                         {/* Actions footer: nghe đọc, sao chép, giờ gửi */}
                         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2">
                           <div className="flex items-center gap-1.5">
-                            <SpeakReplyButton userId={persona.user_id} text={turn.text} />
+                            <SpeakReplyButton userId={persona.user_id} text={humanizeChatText(turn.text)} />
                             <button
                               type="button"
-                              onClick={() => handleCopy(turn.id, turn.text)}
+                              onClick={() => handleCopy(turn.id, humanizeChatText(turn.text))}
                               className="inline-flex items-center gap-1 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-[11px] font-medium text-muted hover:text-ink"
                             >
                               {copiedId === turn.id ? t("✓ Đã chép", "✓ Copied") : t("Sao chép", "Copy")}

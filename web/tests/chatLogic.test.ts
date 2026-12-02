@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatPlanMonthlySummary,
+  humanizeChatText,
   parseQuickTransaction,
   splitPlanOptions,
 } from "@/features/chat/logic";
@@ -75,5 +76,22 @@ describe("splitPlanOptions & formatPlanMonthlySummary (W1)", () => {
     const summary = formatPlanMonthlySummary(sampleOptions[0]);
     expect(summary).not.toContain("1563%");
     expect(summary).toContain("Vượt quá thu nhập hàng tháng");
+  });
+});
+
+describe("humanizeChatText (W1)", () => {
+  it("thay thuật ngữ 'bậc T0/T1/T2', '(Mức A)' và '1563% thu nhập min' bằng câu nói tự nhiên", () => {
+    const t1 = humanizeChatText("Có: bạn đang ở bậc T1, đủ điều kiện dùng trả góp.");
+    expect(t1).not.toMatch(/\bT1\b/);
+    expect(t1).not.toMatch(/bậc/i);
+
+    const t0 = humanizeChatText("Chưa: bạn đang ở bậc T0. Để lên bậc T1 trong khoảng 4 tuần: trả hóa đơn đúng hạn.");
+    expect(t0).not.toMatch(/\bT[01]\b/);
+    expect(t0).toContain("mở được hạn mức trả góp");
+
+    const raw = humanizeChatText("Đã tạo heo đất (Mức A). Khoản này chiếm 1563% thu nhập min.");
+    expect(raw).not.toContain("Mức A");
+    expect(raw).not.toContain("1563%");
+    expect(raw).toContain("vượt quá thu nhập hàng tháng");
   });
 });

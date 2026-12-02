@@ -124,3 +124,64 @@ export function formatPlanMonthlySummary(opt: PlanOption): string {
     `${formatVND(opt.monthly_payment)}/mo · About ${Math.round(ratio * 100)}% of lowest monthly income`,
   );
 }
+
+/**
+ * Làm mềm các thuật ngữ nội bộ ("bậc T0/T1/T2", "(Mức A–D)", "1563% thu nhập min",
+ * "642 điểm scorecard") trong lời thoại Chat để AI nói chuyện tự nhiên với sinh viên.
+ * Thông số kỹ thuật gốc vẫn được giữ nguyên trong mục thu gọn "Chi tiết kỹ thuật".
+ */
+export function humanizeChatText(text: string): string {
+  if (!text) return text;
+  let out = text;
+
+  // 1. Cụm mục tiêu "lên bậc T1/T2" -> nói tự nhiên về hạn mức trả góp
+  out = out
+    .replace(/(?:để\s+)?lên\s+bậc\s+T1\b/gi, (m) =>
+      m.toLowerCase().startsWith("để")
+        ? "để mở được hạn mức trả góp"
+        : "mở được hạn mức trả góp",
+    )
+    .replace(/(?:để\s+)?lên\s+bậc\s+T2\b/gi, (m) =>
+      m.toLowerCase().startsWith("để")
+        ? "để nâng lên hạn mức trả góp cao hơn"
+        : "nâng lên hạn mức trả góp cao hơn",
+    );
+
+  // 2. Cụm trạng thái "ở bậc T0/T1/T2" hoặc "bậc T0/T1/T2"
+  out = out
+    .replace(/đang\s+ở\s+bậc\s+T0\b/gi, "chưa đủ điều kiện mở hạn mức trả góp")
+    .replace(/ở\s+bậc\s+T0\b/gi, "chưa đủ điều kiện mở hạn mức trả góp")
+    .replace(/bậc\s+T0\b/gi, "mức chưa mở hạn mức")
+    .replace(/đang\s+ở\s+bậc\s+T1\b/gi, "đã đủ điều kiện mở hạn mức trả góp cơ bản")
+    .replace(/ở\s+bậc\s+T1\b/gi, "đủ điều kiện mở hạn mức trả góp cơ bản")
+    .replace(/bậc\s+T1\b/gi, "mức trả góp cơ bản")
+    .replace(/đang\s+ở\s+bậc\s+T2\b/gi, "đang có hạn mức trả góp tốt")
+    .replace(/ở\s+bậc\s+T2\b/gi, "có hạn mức trả góp tốt")
+    .replace(/bậc\s+T2\b/gi, "mức hạn mức cao")
+    // Trường hợp đứng lẻ "T0", "T1", "T2" kèm dấu ngoặc hoặc điểm scorecard
+    .replace(/\(\s*bậc\s*T[012][^)]*\)/gi, "")
+    .replace(/\b(T0|T1|T2)\s*·\s*\d+\s*điểm\b/gi, "hồ sơ tín dụng hiện tại")
+    // Tiếng Anh
+    .replace(/\bin\s+tier\s+T0\b/gi, "not yet eligible for installments")
+    .replace(/\bin\s+tier\s+T1\b/gi, "eligible for a starter installment limit")
+    .replace(/\bin\s+tier\s+T2\b/gi, "eligible for a higher installment limit")
+    .replace(/\bto\s+tier\s+T1\b/gi, "to unlock installments")
+    .replace(/\bto\s+tier\s+T2\b/gi, "to unlock a higher installment limit")
+    .replace(/\btier\s+T[012]\b/gi, "your current installment limit");
+
+  // 3. Bỏ nhãn "(Mức A/B/C/D)" và chuỗi tỷ lệ vô nghĩa kiểu "1563% thu nhập min"
+  out = out
+    .replace(/\s*\(\s*Mức\s+[ABCD]\s*\)/gi, "")
+    .replace(/\s*\(\s*Level\s+[ABCD]\s*\)/gi, "")
+    .replace(/\s*—\s*Mức\s+[ABCD]\b/gi, "")
+    .replace(/\s*—\s*Level\s+[ABCD]\b/gi, "")
+    .replace(/\b([1-9]\d{2,})%\s*thu\s*nhập\s*min\b/gi, "vượt quá thu nhập hàng tháng")
+    .replace(/\bthu\s*nhập\s*min\b/gi, "thu nhập tháng thấp nhất");
+
+  // 4. Dọn khoảng trắng thừa
+  return out
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\s+([,.;:!?])/g, "$1")
+    .trim();
+}
+
