@@ -35,6 +35,11 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
                 `Ngày ${forecast.days_passed}/${forecast.days_in_month} · Tháng ${forecast.month}`,
                 `Day ${forecast.days_passed}/${forecast.days_in_month} · ${forecast.month}`,
               )}
+              {forecast.model ? (
+                <span className="ml-1.5 rounded-full bg-blush-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-rose-deep">
+                  {forecast.model}
+                </span>
+              ) : null}
             </p>
           </div>
           <Badge tone={overUsual ? "warning" : "success"}>
