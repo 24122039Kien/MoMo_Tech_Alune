@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from alune.domain.money import Mention, find_mentions
-from alune.llm.text import normalise
+from alune.domain.text import normalise
 from alune.schemas import AnswerBlock, Decision, Evidence, Recommendation, ScamResult
 
 # Which recommendation types each decision of code allows

@@ -16,7 +16,7 @@ import unicodedata
 from dataclasses import dataclass
 
 from alune.domain.money import format_vnd
-from alune.llm.text import normalise
+from alune.domain.text import normalise
 from alune.schemas import VoiceBatchDraft, VoiceContact, VoiceDraft
 from alune.voice_amount import read_amounts
 from alune.wallet import WalletView

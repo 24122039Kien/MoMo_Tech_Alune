@@ -317,6 +317,8 @@ const ERROR_EN: Record<string, string> = {
   bad_date: "This date is not valid.",
   blocked: "This action is blocked because the risk is high.",
   busy: "Alune is busy right now. Please try again in a moment.",
+  receipt_unreadable: "Alune could not read an amount in this photo. Please type it in.",
+  receipt_unsupported: "Only JPG, PNG, WEBP or HEIC photos can be read.",
   countdown: "Please wait for the countdown to finish, then confirm.",
   expired: "This request has expired. Please create it again.",
   insufficient_balance: "Your available balance is not enough.",

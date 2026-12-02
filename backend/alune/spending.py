@@ -14,11 +14,11 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from alune import clock
+from alune.domain.categories import CATEGORY_EN, CATEGORY_VI
 from alune.domain.money import format_vnd, parse_amount
-from alune.llm.agents.router import rules_route
-from alune.llm.text import fold_vi
+from alune.domain.text import fold_vi
+from alune.intent import rules_route
 from alune.schemas import AnswerBlock, Evidence, SafeToSpend, Transaction
-from alune.voice_records import CATEGORY_VI
 from alune.wallet import WalletView
 
 # Without a regular allowance to wait for, plan the balance over two weeks
@@ -109,11 +109,6 @@ _CATEGORY = [
     ("bill_phone", r"dien thoai|cuoc|\bphone\b"),
     ("tuition", r"hoc phi|tuition"),
 ]
-CATEGORY_EN = {
-    "food": "Food", "transport": "Transport", "shopping": "Shopping",
-    "entertainment": "Entertainment", "bill_utility": "Utilities", "bill_phone": "Phone",
-    "tuition": "Tuition", "p2p_out": "Transfers", "other": "Other",
-}  # fmt: skip
 MONTH_EN = [
     "", "January", "February", "March", "April", "May", "June", "July", "August",
     "September", "October", "November", "December",

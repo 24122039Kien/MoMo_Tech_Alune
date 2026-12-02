@@ -564,7 +564,7 @@ export function WalletScreen() {
               {en ? "Simulated" : "Mô phỏng"}
             </span>
           </div>
-          <h1 className="font-display text-[24px] font-bold leading-tight text-ink">
+          <h1 className="truncate font-display text-[24px] font-bold leading-tight text-ink">
             {en ? `Hi ${persona.display_name} 👋` : `Chào ${persona.display_name} 👋`}
           </h1>
         </div>
@@ -596,12 +596,13 @@ export function WalletScreen() {
           <Link
             href="/profile"
             aria-label={en ? "Account & Settings" : "Tài khoản cá nhân"}
-            className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-hairline bg-white py-1 pl-1.5 pr-3 shadow-sm"
+            className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-full border border-hairline bg-white p-1 shadow-sm sm:pr-3"
           >
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blush-100 font-bold text-[18px] text-rose-deep">
               {persona.avatar}
             </span>
-            <span className="text-[12px] font-semibold text-ink">
+            {/* Điện thoại hẹp: chỉ hiện avatar để dòng "Chào ..." không xuống hàng */}
+            <span className="hidden text-[12px] font-semibold text-ink sm:inline">
               {en ? "Account" : "Cá nhân"}
             </span>
           </Link>

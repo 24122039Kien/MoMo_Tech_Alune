@@ -9,26 +9,14 @@ a number that is not understood in full is asked again.
 import re
 from datetime import date, timedelta
 
+from alune.domain.categories import CATEGORY_VI
 from alune.domain.money import format_vnd
-from alune.llm.text import normalise
+from alune.domain.text import normalise
+from alune.ml.category.model import classify
 from alune.schemas import VoiceRecordDraft, VoiceShare
 from alune.voice import REFUSAL_RE, spoken_vnd
 from alune.voice_amount import scan_amounts
 
-CATEGORY_VI = {
-    "income_parttime": "Làm thêm",
-    "income_family": "Gia đình gửi",
-    "p2p_in": "Nhận tiền",
-    "food": "Ăn uống",
-    "shopping": "Mua sắm",
-    "transport": "Di chuyển",
-    "entertainment": "Giải trí",
-    "bill_utility": "Điện nước",
-    "bill_phone": "Cước điện thoại",
-    "tuition": "Học phí",
-    "p2p_out": "Chuyển tiền",
-    "other": "Khác",
-}
 MAX_PEOPLE = 20
 
 
@@ -52,6 +40,16 @@ _EXPENSE = [
     ),
     ("shopping", _words(r"mua|quần|áo|giày|dép|sách|vở|bút|shopee|mỹ phẩm|son|siêu thị")),
 ]
+
+
+def _expense_category(note: str) -> str:
+    """The category model; the keyword rules above only when the model is not available."""
+    guess = classify(note)
+    if guess:
+        return guess.category
+    return next((c for c, pattern in _EXPENSE if pattern.search(note)), "other")
+
+
 _FAMILY = r"bố mẹ|ba mẹ|ba má|mẹ|bố|ba|má|gia đình|ông bà|anh hai|chị hai"
 _FAMILY_GIVES = _words(rf"({_FAMILY}) (?:(?:vừa|mới|đã) )?(?:gửi|cho|chuyển)")
 _PAID_ME = _words(r"trả (?:lại )?(?:cho )?(?:mình|tôi|tui)")
@@ -156,7 +154,7 @@ def parse_record(said: str, today: date) -> VoiceRecordDraft:
             counterparty = _title(rest) or CATEGORY_VI[category]
         kind = "income"
     else:
-        category = next((c for c, pattern in _EXPENSE if pattern.search(rest)), "other")
+        category = _expense_category(rest)
         counterparty = _title(rest) or CATEGORY_VI[category]
         kind = "expense"
 
@@ -234,7 +232,7 @@ def _split(said: str, text: str, today: date) -> VoiceRecordDraft:
     shares = [VoiceShare(name="Bạn", amount=mine)]
     shares += [VoiceShare(name=name, amount=others) for name in labels]
     title = _title(_SPLIT.sub(" ", _without(rest, [(s, e) for _, s, e in found]))) or "Chia tiền"
-    category = next((c for c, pattern in _EXPENSE if pattern.search(title.lower())), "other")
+    category = _expense_category(title.lower())
     readback = (
         f"Chia {format_vnd(total)} cho {people} người (gồm bạn): phần bạn {format_vnd(mine)}, "
         f"mỗi người còn lại {format_vnd(others)}. Bấm Lưu để ghi phần của bạn."
