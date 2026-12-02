@@ -25,6 +25,10 @@ WEEKS_PER_MONTH = 4
 TIERS: list[Tier] = ["T0", "T1", "T2"]
 
 
+def _due(bill: dict) -> str:
+    return bill["due_date"]
+
+
 @dataclass(frozen=True)
 class _Profile:
     user: Borrower
@@ -45,12 +49,15 @@ class MLToolbox(PlanningToolbox):
             bill_feats = credit.bill_features(bills, WINDOW)
             s = credit.score(core, bill_feats)
             v = {f.name: f.value for f in core}
-            piggy_total = sum(p.saved_amount for p in data.piggybanks)
-            upcoming_bills = sum(b.amount for b in data.upcoming_bills)
-            active_goals = tuple(
-                (p.goal_name, p.saved_amount, p.goal_amount)
-                for p in data.piggybanks
-                if p.goal_amount > 0
+            piggy = data.piggy
+            piggy_total = piggy["saved_amount"]
+            # Next month's bills: each biller's latest amount (the history only has paid bills)
+            latest_bill = {b["biller"]: b["amount"] for b in sorted(data.bills, key=_due)}
+            upcoming_bills = sum(latest_bill.values())
+            active_goals = (
+                ((piggy["goal_name"], piggy["saved_amount"], piggy["goal_amount"]),)
+                if piggy["goal_amount"] > 0
+                else ()
             )
             by_month_in: dict[str, int] = {}
             by_month_out: dict[str, int] = {}
