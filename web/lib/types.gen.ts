@@ -517,7 +517,7 @@ export interface components {
              */
             day: string;
             /** Tx Ids */
-            tx_ids?: string[];
+            tx_ids: string[];
             /** Explain Vi */
             explain_vi: string;
         };
@@ -723,10 +723,10 @@ export interface components {
             /** Day */
             day: number;
             /** Actual */
-            actual?: number | null;
-            band?: components["schemas"]["Band"] | null;
+            actual: number | null;
+            band: components["schemas"]["Band"] | null;
             /** Usual */
-            usual?: number | null;
+            usual: number | null;
         };
         /** Decision */
         Decision: {

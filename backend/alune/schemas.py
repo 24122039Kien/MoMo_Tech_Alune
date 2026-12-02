@@ -218,7 +218,7 @@ class TransactionPage(Model):
 
 
 # ---------- Phân tích chi tiêu (alune/insights) ----------
-class Band(BaseModel):
+class Band(Model):
     """Một con số dự báo: giữa là khả năng nhất, 7 trên 10 khả năng nằm trong [low, high]."""
 
     low: Money
@@ -226,7 +226,7 @@ class Band(BaseModel):
     high: Money
 
 
-class MonthForecast(BaseModel):
+class MonthForecast(Model):
     month: str  # "2026-11"
     as_of: Day  # tính tới hết ngày này
     days_passed: int
@@ -239,7 +239,7 @@ class MonthForecast(BaseModel):
     method_vi: str
 
 
-class CategorySpend(BaseModel):
+class CategorySpend(Model):
     category: str
     label_vi: str
     spent: Money  # tháng này, tới as_of
@@ -247,7 +247,7 @@ class CategorySpend(BaseModel):
     share: float  # phần của tổng chi tháng này, 0..1
 
 
-class DailyPoint(BaseModel):
+class DailyPoint(Model):
     """Chi lũy kế tới hết ngày `day` của tháng. actual có tới as_of, band có từ as_of."""
 
     day: int
@@ -256,7 +256,7 @@ class DailyPoint(BaseModel):
     usual: Money | None = None
 
 
-class Anomaly(BaseModel):
+class Anomaly(Model):
     anomaly_id: str
     kind: Literal["transaction", "category_month"]
     category: str
@@ -269,7 +269,7 @@ class Anomaly(BaseModel):
     explain_vi: str
 
 
-class InsightsResponse(BaseModel):
+class InsightsResponse(Model):
     forecast: MonthForecast
     by_category: list[CategorySpend]
     daily: list[DailyPoint]
