@@ -501,12 +501,12 @@ function ChatContent({ persona }: { persona: Persona }) {
         <div
           key={`card_${idx}`}
           role={isLow ? "status" : "alert"}
-          className={`mt-3 rounded-[14px] border p-3.5 ${
+          className={`mt-3 rounded-[16px] border p-3.5 ${
             isHigh
-              ? "border-danger/40 bg-danger-bg"
+              ? "border-danger/30 bg-danger-bg"
               : isLow
-                ? "border-success/30 bg-success-soft/40"
-                : "border-warning/30 bg-warning-soft/50"
+                ? "border-success/30 bg-success-soft/45"
+                : "border-warning-line/45 bg-warning-soft/55"
           }`}
         >
           <div className="flex items-center justify-between gap-2">
@@ -531,8 +531,8 @@ function ChatContent({ persona }: { persona: Persona }) {
           </p>
 
           {userSourceText && quotes.length > 0 ? (
-            <div className="mt-2 rounded-[10px] border border-danger/20 bg-white px-2.5 py-2">
-              <p className="mb-1 text-[10px] font-semibold text-muted">
+            <div className="mt-2.5 rounded-[12px] border border-hairline bg-white px-3 py-2.5">
+              <p className="mb-1 text-[10.5px] font-semibold text-muted">
                 {en
                   ? "Highlighted in original message:"
                   : "Dấu hiệu tô đậm trong tin nhắn gốc:"}
@@ -540,17 +540,17 @@ function ChatContent({ persona }: { persona: Persona }) {
               <HighlightedScamText
                 text={userSourceText}
                 quotes={quotes}
-                className="text-[11.5px] text-ink"
+                className="text-[12px] text-ink"
               />
             </div>
           ) : null}
 
           {data.signals && data.signals.length > 0 ? (
-            <ul className="mt-2 flex flex-col gap-1.5">
+            <ul className="mt-2.5 flex flex-col gap-1.5">
               {data.signals.slice(0, 4).map((sig, i) => (
                 <li
                   key={`${sig.code}_${i}`}
-                  className="rounded-[10px] border border-danger/20 bg-white px-2.5 py-1.5 text-[11px]"
+                  className="rounded-[12px] border border-hairline bg-white px-3 py-2 text-[11.5px] leading-relaxed"
                 >
                   <span className="font-semibold text-danger">“{sig.quote}”</span>
                   <span className="text-body"> — {serverText(sig.reason_vi)}</span>
@@ -560,7 +560,7 @@ function ChatContent({ persona }: { persona: Persona }) {
           ) : null}
 
           {isHigh ? (
-            <div className="mt-2.5 rounded-[10px] bg-white px-2.5 py-2 text-[11px] font-medium text-danger">
+            <div className="mt-2.5 rounded-[12px] border border-danger/20 bg-white px-3 py-2 text-[11.5px] font-medium text-danger">
               {t(
                 "Không có nút tiếp tục chuyển tiền vì phát hiện dấu hiệu lừa đảo nghiêm trọng.",
                 "There is no button to continue the transfer: serious scam signs were found.",
@@ -568,16 +568,16 @@ function ChatContent({ persona }: { persona: Persona }) {
             </div>
           ) : null}
 
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
+          <div className="mt-3 flex flex-wrap gap-2">
             <Link
               href="/credit"
-              className="rounded-full border border-hairline-strong bg-white px-3 py-1 text-[11px] font-semibold text-ink"
+              className="rounded-full border border-hairline-strong bg-white px-3.5 py-1.5 text-[11.5px] font-semibold text-ink transition-colors hover:border-rose/50 hover:text-rose-deep"
             >
               {t("Xem hạn mức hợp pháp", "See your legal limit")}
             </Link>
             <Link
               href="/plan"
-              className="rounded-full border border-hairline-strong bg-white px-3 py-1 text-[11px] font-semibold text-ink"
+              className="rounded-full border border-hairline-strong bg-white px-3.5 py-1.5 text-[11.5px] font-semibold text-ink transition-colors hover:border-rose/50 hover:text-rose-deep"
             >
               {t("Lập kế hoạch an toàn", "Make a safe plan")}
             </Link>

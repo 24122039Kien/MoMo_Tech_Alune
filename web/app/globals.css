@@ -32,7 +32,7 @@
   --color-success-soft: #ebf7f2;
   --color-warning: #e6bd70;
   --color-warning-soft: #fdf6e7;
-  --color-danger: #e58baf;
+  --color-danger: #bf5482;
 
   /* Bí danh cho tên token của web/DESIGN.md */
   --color-brand: #8172d5;
@@ -46,7 +46,7 @@
   --color-info-bg: #f0edff;
   --color-warning-bg: #fdf6e7;
   --color-warning-line: #e6bd70;
-  --color-danger-bg: #fdf0f5;
+  --color-danger-bg: #f8f2fa;
   --color-on-danger: #ffffff;
   --color-positive: #65b995;
   --color-positive-bg: #ebf7f2;
@@ -98,8 +98,8 @@ html.dark {
   --color-warning-line: #e6bd70;
   --color-info: #c5b8ff;
   --color-info-bg: #29314d;
-  --color-danger: #df8fb7;
-  --color-danger-bg: #362034;
+  --color-danger: #eea0c4;
+  --color-danger-bg: #261f38;
   --color-brand: #a99bef;
   --color-brand-strong: #c5b8ff;
   --color-brand-pale: #29314d;
