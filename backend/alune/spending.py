@@ -693,6 +693,7 @@ def answer(
     route = rules_route(message)
     if (
         route.intent in ("scam", "forbidden", "credit")
+        or route.third_party
         or "tra gop" in text
         or "tragop" in text
         or "installment" in text

@@ -660,6 +660,7 @@ def test_contains_fact_matches_whole_numbers_only() -> None:
     assert contains_fact(f"Bạn nên {decomposed} trước", "tiết kiệm")
     assert fact_recall("a b", ["a", "c"]) == 0.5
     assert fact_recall("a", []) is None
+    assert fact_recall("tích lũy dần", ["tiết kiệm|tích lũy"]) == 1.0  # either way
 
 
 def test_each_model_has_its_own_circuit_breaker() -> None:

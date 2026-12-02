@@ -294,8 +294,8 @@ class Orchestrator:
         if (
             turn.route is not None
             and not turn.route.agents
-            and (turn.route.intent not in CHATTY_INTENTS)
-        ):  # forbidden: always the same safe words
+            and (turn.route.intent not in CHATTY_INTENTS or turn.route.third_party)
+        ):  # forbidden, someone else's data: always the same safe words
             return {"recommendation": recommendation,
                     "composed": self._template(turn, recommendation)}  # fmt: skip
         started = time.monotonic()
@@ -502,6 +502,10 @@ class Orchestrator:
             "decision": r.decision.status if r.decision else None,
             "recommendation": recommendation.type if recommendation else None,
             "scam_risk": r.scam.risk if r.scam else None,
+            # the plan code made: the answer may repeat its steps and dates
+            "plan": [r.plan.summary_vi, *(step.text_vi for step in r.plan.steps)]
+            if r.plan
+            else None,
         }
         evidence = {e.evidence_id: e.label_vi for e in r.evidence.values()}
         category = {"scam": "scam", "forbidden": "forbidden"}.get(

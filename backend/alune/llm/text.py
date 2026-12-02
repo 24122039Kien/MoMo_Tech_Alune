@@ -18,7 +18,11 @@ def contains_fact(text: str, fact: str) -> bool:
 
 
 def fact_recall(text: str, facts: list[str]) -> float | None:
-    """Share of `facts` found in `text`; None when there is nothing to look for."""
+    """Share of `facts` found in `text`; None when there is nothing to look for.
+
+    A fact may list ways to say it: "tiết kiệm|tích lũy" is found when either is.
+    """
     if not facts:
         return None
-    return sum(contains_fact(text, fact) for fact in facts) / len(facts)
+    found = (any(contains_fact(text, way) for way in fact.split("|")) for fact in facts)
+    return sum(found) / len(facts)

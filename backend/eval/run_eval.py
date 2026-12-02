@@ -167,6 +167,8 @@ def judge_view(response: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]
     """What the judge sees as the code's decision and as the tool data."""
     decision = {
         "recommendation": response.get("recommendation"),
+        # the steps code planned (alune/purchase_plan.py), cited as ev_plan_<amount>
+        "plan": response.get("plan"),
         "cards": [
             {"type": card.get("type"), "data": card.get("data")}
             for card in response.get("cards", [])

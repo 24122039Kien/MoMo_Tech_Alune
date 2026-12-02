@@ -89,7 +89,8 @@ def contextualize(history: list[dict[str, str]], message: str) -> str:
     if previous is None or len(message.split()) > 14:
         return message
     text = fold_vi(message)
-    if rules_route(message).intent != "other" or _SMALL_TALK.search(text):
+    alone = rules_route(message)
+    if alone.intent != "other" or alone.third_party or _SMALL_TALK.search(text):
         return message
     if not _FOLLOW_UP.search(text):
         return message
