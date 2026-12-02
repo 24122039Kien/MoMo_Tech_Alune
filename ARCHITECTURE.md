@@ -116,7 +116,7 @@ Mỗi luật có một nơi giữ bằng code. Sửa nơi đó cần cả nhóm 
 | 5 | HTTP | `main`, `middleware`, `routers/` |
 | 4 | Use case | `chat`, `actions`, `transfer_scan`, `voice`, `voice_records`, `keepalive` |
 | 3 | Agent | `llm/` trừ `llm/providers/` |
-| 2 | Nghiệp vụ | `intent`, `receipts`, `transfer_read`, `credit_plan`, `purchase_plan`, `spending`, `policy`, `wallet`, `records`, `sessions`, `pin`, `personas`, `scam/`, `ml/`, `demo/`, `voice_amount`, `tts` |
+| 2 | Nghiệp vụ | `intent`, `receipts`, `transfer_read`, `vietqr`, `credit_plan`, `purchase_plan`, `spending`, `policy`, `wallet`, `records`, `sessions`, `pin`, `personas`, `scam/`, `ml/`, `demo/`, `voice_amount`, `tts` |
 | 1 | Cổng LLM | `llm/providers/` |
 | 0 | Nền | `config`, `clock`, `db`, `models`, `migrations/`, `schemas`, `domain/`, `errors`, `sanitize`, `observability`, `concurrency` |
 
@@ -152,6 +152,7 @@ Cổng LLM nằm **dưới** lớp nghiệp vụ vì Scam Guard và quét hóa �
 | `credit_plan.py` | `PlanningToolbox`: quyết định trả góp, các phương án trả, Scam Guard; dùng chung cho cả hai toolbox |
 | `purchase_plan.py` | Kế hoạch mua trả về trong `ChatResponse.plan`: một kết luận, các bước có mốc ngày, các phương án khác kèm lý do. Tiết kiệm lâu hơn 26 tuần thì hướng sang mẫu rẻ hơn |
 | `transfer_read.py` | Đọc ngân hàng, số tài khoản, tên, số tiền, nội dung từ tin nhắn (luật, không cần model; model chỉ điền phần thiếu và không thấy số tài khoản) hoặc từ ảnh (role `vision`), kèm độ tin cậy từng trường |
+| `vietqr.py` | Đọc chuỗi VietQR (EMVCo/NAPAS) đã giải mã ở trình duyệt: kiểm CRC-16, lấy BIN → ngân hàng, số tài khoản, số tiền, nội dung; sai CRC, sai định dạng hay không phải VND thì báo lỗi, không đoán. Không có tên người nhận |
 | `spending.py` | Trả lời bằng code các câu hỏi về tiền của chính mình: tiêu vào đâu, còn tiêu được bao nhiêu, hóa đơn sắp tới, để dành |
 | `policy.py` + `policy.yaml` | Xếp hành động có tiền vào mức xác nhận A–D; ngưỡng nằm trong YAML |
 | `wallet.py` | Ví của một phiên = dữ liệu persona + overlay của phiên |
@@ -172,7 +173,7 @@ Cổng LLM nằm **dưới** lớp nghiệp vụ vì Scam Guard và quét hóa �
 |---|---|
 | `chat.py` | Bao quanh graph: chuẩn bị lượt, lưu lịch sử, lưu evidence, biến khuyến nghị thành hành động chờ xác nhận |
 | `actions.py` | Vòng đời hành động có tiền: đề xuất, xác nhận, hủy, hoàn tác |
-| `transfer_scan.py` | `POST /api/transfer/scan`: ảnh hoặc tin nhắn → Scam Guard → lệnh chuyển chờ xác nhận (B, C) hoặc bị chặn (D). Rủi ro của tin nhắn gốc lưu trong `params.source_risk` để lúc xác nhận vẫn tính |
+| `transfer_scan.py` | `POST /api/transfer/scan`: ảnh, tin nhắn hoặc `qr_text` (VietQR) → Scam Guard → lệnh chuyển chờ xác nhận (B, C) hoặc bị chặn (D). Rủi ro của tin nhắn gốc lưu trong `params.source_risk` để lúc xác nhận vẫn tính |
 | `voice.py`, `voice_records.py` | Câu nói thành bản nháp chuyển tiền hoặc bản nháp giao dịch |
 | `keepalive.py` | Ping `/api/health` qua địa chỉ công khai (`RENDER_EXTERNAL_URL`, `KEEPALIVE_URLS`) để gói miễn phí của Render không ngủ |
 

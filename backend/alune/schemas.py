@@ -640,17 +640,22 @@ TransferField = Literal["bank", "recipient_account", "recipient_name", "amount",
 
 
 class TransferScanRequest(Model):
-    """Ảnh chụp thông tin chuyển khoản hoặc tin nhắn dán vào: đúng một trong hai."""
+    """Ảnh chụp, tin nhắn dán vào, hoặc chuỗi đã giải mã từ mã VietQR: đúng một trong ba."""
 
     image_base64: str | None = Field(default=None, min_length=20, max_length=8_000_000)
     mime_type: str = Field(default="image/jpeg", max_length=64)
     text: CleanNote | None = Field(default=None, max_length=2000)
+    qr_text: str | None = Field(default=None, min_length=1, max_length=1000)  # VietQR đã giải mã
 
     @model_validator(mode="after")
     def _one_source(self) -> "TransferScanRequest":
-        has_text = bool(self.text and self.text.strip())
-        if has_text == (self.image_base64 is not None):
-            raise ValueError("gửi ảnh hoặc văn bản, không gửi cả hai hay bỏ trống")
+        given = [
+            bool(self.text and self.text.strip()),
+            self.image_base64 is not None,
+            bool(self.qr_text and self.qr_text.strip()),
+        ]
+        if sum(given) != 1:
+            raise ValueError("gửi đúng một trong ảnh, văn bản hoặc chuỗi QR")
         return self
 
 
@@ -672,8 +677,9 @@ class TransferScanResponse(Model):
     POST /api/actions với các trường đã sửa.
     """
 
-    source: Literal["image", "text"]
-    reader: Literal["model", "rules"]  # model: AI đọc; rules: luật bằng code, không gọi AI
+    source: Literal["image", "text", "qr"]
+    # model: AI đọc; rules: luật bằng code; qr: giải mã mã VietQR, không gọi AI
+    reader: Literal["model", "rules", "qr"]
     bank: str | None = None
     recipient_account: str | None = None
     recipient_name: str | None = None
@@ -684,4 +690,4 @@ class TransferScanResponse(Model):
     unsure: list[TransferField] = Field(default_factory=list)  # độ tin cậy dưới ngưỡng
     scam: ScamResult
     action: PendingAction | None = None
-    issue_vi: str | None = None  # vì sao chưa tạo lệnh chuyển
+    issue_vi: str | None = None  # vì sao chưa tạo lệnh chuyển; với QR: lời nhắc kiểm tra tên
