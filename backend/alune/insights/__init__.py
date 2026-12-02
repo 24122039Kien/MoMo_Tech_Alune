@@ -11,6 +11,7 @@ against what really happened.
 import statistics
 from datetime import date, timedelta
 
+from alune.domain.categories import CATEGORY_VI
 from alune.errors import AluneError
 from alune.insights import stats
 from alune.insights.stats import day_of, spent
@@ -24,17 +25,6 @@ from alune.schemas import (
 )
 from alune.wallet import WalletView
 
-LABEL_VI = {
-    "food": "Ăn uống",
-    "shopping": "Mua sắm",
-    "transport": "Di chuyển",
-    "entertainment": "Giải trí",
-    "bill_utility": "Điện nước",
-    "bill_phone": "Cước điện thoại",
-    "tuition": "Học phí",
-    "p2p_out": "Chuyển tiền",
-    "other": "Khác",
-}
 # A transfer to a friend or a bill is not a habit to compare: only these are checked
 HABITS = {"food", "shopping", "transport", "entertainment", "other"}
 
@@ -67,7 +57,7 @@ def times(ratio: float) -> str:
 
 
 def label(category: str) -> str:
-    return LABEL_VI.get(category, "Khác")
+    return CATEGORY_VI.get(category, "Khác")
 
 
 def build(view: WalletView, today: date, as_of: date | None = None) -> InsightsResponse:
