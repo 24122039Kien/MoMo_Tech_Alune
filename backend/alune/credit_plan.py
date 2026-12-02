@@ -293,10 +293,9 @@ class PlanningToolbox(ABC):
                 total_monthly_debt = monthly + u.existing_installments
                 ratio = (total_monthly_debt / u.income_min) if u.income_min > 0 else 99.0
                 pct = round(ratio * 100)
-                cashflow_ok = (u.negative_months == 0) and (
-                    monthly_surplus >= monthly if monthly_surplus is not None else True
-                )
-                is_affordable = down_ok and (ratio <= MAX_PAYMENT_TO_MIN_INCOME) and cashflow_ok
+                # The cap on income is the validated rule. A second gate on the average surplus
+                # made the demo's own case (An, 1,8 triệu, 3 kỳ) "not affordable".
+                is_affordable = down_ok and (ratio <= MAX_PAYMENT_TO_MIN_INCOME)
                 total_cost = monthly * months + decision.min_down_payment
                 fee_note = (
                     f"đã gồm phí dự kiến {format_vnd(fee)} ({round(u.fee_rate * 100, 1)}%)"

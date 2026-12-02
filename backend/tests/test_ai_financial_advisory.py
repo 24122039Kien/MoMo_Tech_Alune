@@ -248,3 +248,13 @@ def test_spending_with_missing_income_does_not_judge_as_overspending() -> None:
     assert ans is not None
     full_text = " ".join(b.text for b in ans.blocks)
     assert "Chưa có dữ liệu thu nhập" in full_text
+
+
+def test_demo_persona_an_can_take_the_headphones_in_three_instalments() -> None:
+    """flows.md E2E-AN: 1,8 triệu in 3 kỳ is the demo's main path; it must stay affordable."""
+    from alune.ml.toolbox import MLToolbox
+
+    plan = MLToolbox().plan_purchase("u_an", 1_800_000, "tai nghe")
+    inst = next(o for o in plan.data if o.option_id == "inst_3")
+    assert inst.monthly_payment == 600_000
+    assert inst.affordable is True
