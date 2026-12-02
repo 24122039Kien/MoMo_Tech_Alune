@@ -10,7 +10,7 @@ Chạy production (Render / Railway) — cấu hình trong render.yaml / Dockerf
   Render Starter:  WORKERS=1 (0.5 vCPU)
   Render Standard: WORKERS=2 (1 vCPU)
 
-Kiến trúc chịu tải — xem docs/SCALING.md:
+Kiến trúc chịu tải — xem Docs/SCALING.md:
   - Middleware: RequestID, RateLimit (in-process sliding window)
   - Concurrency: LLM Semaphore (giới hạn request LLM đồng thời)
   - Threadpool: CPU-bound ML (LightGBM, SHAP) không chặn event loop
