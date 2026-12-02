@@ -396,7 +396,7 @@ export function TransactionsScreen() {
               type="button"
               onClick={() => switchKind("income")}
               className={`rounded-full py-1.5 text-[12px] font-semibold ${
-                kind === "income" ? "bg-[#22a65a] text-white" : "text-muted"
+                kind === "income" ? "bg-[#65B995] text-white" : "text-muted"
               }`}
             >
               {t("Thu nhập", "Income")}

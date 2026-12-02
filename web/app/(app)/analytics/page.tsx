@@ -49,7 +49,7 @@ function LineChart({
 }) {
   const values = points.map((p) => (tab === "income" ? p.income : p.expense));
   const maxVal = Math.max(...values, 100_000);
-  const strokeColor = tab === "income" ? "#22a65a" : "#c93b6b";
+  const strokeColor = tab === "income" ? "#65B995" : "#E58BAF";
   const fillId = tab === "income" ? "gradIncome" : "gradExpense";
 
   const width = 360;
@@ -361,7 +361,7 @@ function AnalyticsContent() {
           onClick={() => setTab("income")}
           className={`rounded-full py-2 text-[13px] font-semibold transition-colors ${
             tab === "income"
-              ? "bg-[#22a65a] text-white"
+              ? "bg-[#65B995] text-white"
               : "text-muted hover:text-ink"
           }`}
         >

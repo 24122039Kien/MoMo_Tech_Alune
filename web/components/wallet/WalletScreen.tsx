@@ -237,7 +237,7 @@ function SummaryCards({
         <div className="mb-1 flex items-center justify-between gap-1">
           <span className="flex items-center gap-1">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-              <path d="M3 11L8 5l5 6" stroke="#22a65a" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M3 11L8 5l5 6" stroke="#65B995" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <span className="text-[12px] text-muted">{en ? "Income" : "Thu nhập"}</span>
           </span>
@@ -249,7 +249,7 @@ function SummaryCards({
           {hidden ? "••••••" : en ? formatVND(income) : trieuStr(income)}
         </p>
         <div className="mt-2 flex justify-end">
-          <MiniBarChart amounts={incBars} color="#22a65a" />
+          <MiniBarChart amounts={incBars} color="#65B995" />
         </div>
       </Link>
 
@@ -261,7 +261,7 @@ function SummaryCards({
         <div className="mb-1 flex items-center justify-between gap-1">
           <span className="flex items-center gap-1">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden>
-              <path d="M3 5l5 6 5-6" stroke="#c93b6b" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M3 5l5 6 5-6" stroke="#E58BAF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             <span className="text-[12px] text-muted">{en ? "Expenses" : "Chi tiêu"}</span>
           </span>
@@ -273,7 +273,7 @@ function SummaryCards({
           {hidden ? "••••••" : en ? formatVND(expense) : trieuStr(expense)}
         </p>
         <div className="mt-2 flex justify-end">
-          <MiniBarChart amounts={expBars} color="#c93b6b" />
+          <MiniBarChart amounts={expBars} color="#E58BAF" />
         </div>
       </Link>
     </div>
@@ -714,36 +714,56 @@ export function WalletScreen() {
               ) : null}
 
               {/* Thanh thao tác nhanh nổi bật bên ngoài */}
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <Link
                   href="/transfer"
-                  className="flex items-center justify-center gap-1.5 rounded-[16px] bg-rose px-3 py-3 text-[13px] font-bold text-white shadow-sm transition-transform active:scale-[0.98]"
+                  className="group flex items-center gap-2.5 rounded-[18px] bg-gradient-to-r from-[#7B6BD4] via-[#8F7EE8] to-[#A99BEF] px-3.5 py-3 text-[13px] font-bold text-white shadow-md shadow-[#8172D5]/25 transition-all hover:-translate-y-0.5 hover:brightness-105 active:scale-[0.98]"
                 >
-                  <span aria-hidden>💸</span>
-                  <span>{en ? "Transfer" : "Chuyển tiền"}</span>
+                  <span
+                    aria-hidden
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20 text-[16px]"
+                  >
+                    💸
+                  </span>
+                  <span className="truncate">{en ? "Transfer" : "Chuyển tiền"}</span>
                 </Link>
                 <Link
                   href="/subscriptions"
-                  className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-3 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
+                  className="group flex items-center gap-2.5 rounded-[18px] border border-hairline-strong bg-white px-3.5 py-3 text-[12.5px] font-semibold text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:border-rose/60 hover:shadow-md active:scale-[0.98]"
                 >
-                  <span aria-hidden>🔄</span>
-                  <span>{en ? "Subscriptions" : "Đăng ký định kỳ"}</span>
+                  <span
+                    aria-hidden
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#65B995]/18 text-[15px]"
+                  >
+                    🔄
+                  </span>
+                  <span className="truncate">{en ? "Subscriptions" : "Đăng ký định kỳ"}</span>
                 </Link>
                 <Link
                   href="/goal"
-                  className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-2.5 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
+                  className="group flex items-center gap-2.5 rounded-[18px] border border-hairline-strong bg-white px-3.5 py-3 text-[12.5px] font-semibold text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:border-rose/60 hover:shadow-md active:scale-[0.98]"
                 >
-                  <span aria-hidden>🐷</span>
-                  <span>{en ? "Piggy Bank" : "Heo đất"}</span>
+                  <span
+                    aria-hidden
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#A99BEF]/22 text-[15px]"
+                  >
+                    🐷
+                  </span>
+                  <span className="truncate">{en ? "Piggy Bank" : "Heo đất"}</span>
                 </Link>
                 <Link
                   href="/plan?tab=scam"
-                  className="flex items-center justify-center gap-1.5 rounded-[16px] border border-hairline bg-white px-3 py-2.5 text-[12px] font-semibold text-ink shadow-sm transition-transform active:scale-[0.98]"
+                  className="group flex items-center gap-2.5 rounded-[18px] border border-hairline-strong bg-white px-3.5 py-3 text-[12.5px] font-semibold text-ink shadow-sm transition-all hover:-translate-y-0.5 hover:border-rose/60 hover:shadow-md active:scale-[0.98]"
                 >
-                  <span aria-hidden>🛡️</span>
-                  <span>{en ? "Scam Guard" : "Quét lừa đảo"}</span>
+                  <span
+                    aria-hidden
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E58BAF]/20 text-[15px]"
+                  >
+                    🛡️
+                  </span>
+                  <span className="truncate">{en ? "Scam Guard" : "Quét lừa đảo"}</span>
                 </Link>
-            </div>
+              </div>
 
               {widgets.dailySpend && wallet.data.safe_to_spend ? (
                 <DailySpendCard
