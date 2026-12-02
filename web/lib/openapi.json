@@ -4279,11 +4279,24 @@
               }
             ],
             "title": "Text"
+          },
+          "qr_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qr Text"
           }
         },
         "type": "object",
         "title": "TransferScanRequest",
-        "description": "Ảnh chụp thông tin chuyển khoản hoặc tin nhắn dán vào: đúng một trong hai."
+        "description": "Ảnh chụp, tin nhắn dán vào, hoặc chuỗi đã giải mã từ mã VietQR: đúng một trong ba."
       },
       "TransferScanResponse": {
         "properties": {
@@ -4291,7 +4304,8 @@
             "type": "string",
             "enum": [
               "image",
-              "text"
+              "text",
+              "qr"
             ],
             "title": "Source"
           },
@@ -4299,7 +4313,8 @@
             "type": "string",
             "enum": [
               "model",
-              "rules"
+              "rules",
+              "qr"
             ],
             "title": "Reader"
           },

@@ -18,7 +18,7 @@ import time
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.orm import Session
 
-from alune import actions, transfer_read
+from alune import actions, transfer_read, vietqr
 from alune.chat import record_scam
 from alune.errors import AluneError
 from alune.llm.agents.base import LLM
@@ -34,6 +34,7 @@ from alune.schemas import (
 )
 from alune.sessions import SessionContext
 from alune.transfer_read import TransferReading
+from alune.wallet import load_view
 
 # Below this the web asks the user to check the field, and no transfer is proposed when the
 # amount or the account is that uncertain
@@ -55,7 +56,10 @@ async def scan(
     toolbox: Toolbox,
     llm: LLM,
 ) -> TransferScanResponse:
-    if body.image_base64 is not None:
+    if body.qr_text and body.qr_text.strip():
+        source = "qr"
+        reading = _read_qr(body.qr_text)
+    elif body.image_base64 is not None:
         source = "image"
         reading = await transfer_read.read_image(body.image_base64, body.mime_type)
     else:
@@ -83,6 +87,8 @@ async def scan(
             action = await run_in_threadpool(_propose, db, ctx, reading, toolbox, scam.risk)
         except AluneError as e:  # not enough money, ...: the draft is still useful
             issue = e.message_vi
+        if issue is None and source == "qr":
+            issue = await run_in_threadpool(_check_name, db, ctx, reading)
     return TransferScanResponse(
         source=source,
         reader=reading.reader,
@@ -97,6 +103,34 @@ async def scan(
         scam=scam,
         action=action,
         issue_vi=issue,
+    )
+
+
+def _read_qr(qr_text: str) -> TransferReading:
+    """A valid VietQR is exact: every field it carries is certain. It has no name."""
+    qr = vietqr.parse(qr_text)  # VietQRError (422) when the CRC or the format is wrong
+    reading = TransferReading(
+        reader="qr",
+        bank=qr.bank or f"BIN {qr.bank_bin}",
+        recipient_account=qr.account,
+        amount=qr.amount,
+        note=qr.note,
+        message_text=qr.note or "",
+    )
+    for name in ("bank", "recipient_account", "amount", "note"):
+        if getattr(reading, name) is not None:
+            reading.confidence[name] = 1.0
+    return reading
+
+
+def _check_name(db: Session, ctx: SessionContext, reading: TransferReading) -> str | None:
+    """A QR has no recipient name: unless the account is a known contact, ask for a check."""
+    known = load_view(db, ctx).known_recipients()
+    if reading.recipient_account in known:
+        return None
+    return (
+        "Mã QR không có tên người nhận. Hãy kiểm tra tên chủ tài khoản mà ngân hàng hiển thị "
+        "đúng người bạn muốn chuyển rồi mới xác nhận."
     )
 
 

@@ -88,7 +88,7 @@ FieldName = Literal["bank", "recipient_account", "recipient_name", "amount", "no
 
 @dataclass
 class TransferReading:
-    reader: Literal["model", "rules"]
+    reader: Literal["model", "rules", "qr"]
     bank: str | None = None
     recipient_account: str | None = None
     recipient_name: str | None = None

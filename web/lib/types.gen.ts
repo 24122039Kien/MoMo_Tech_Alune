@@ -1445,7 +1445,7 @@ export interface components {
         };
         /**
          * TransferScanRequest
-         * @description Ảnh chụp thông tin chuyển khoản hoặc tin nhắn dán vào: đúng một trong hai.
+         * @description Ảnh chụp, tin nhắn dán vào, hoặc chuỗi đã giải mã từ mã VietQR: đúng một trong ba.
          */
         TransferScanRequest: {
             /** Image Base64 */
@@ -1457,6 +1457,8 @@ export interface components {
             mime_type: string;
             /** Text */
             text?: string | null;
+            /** Qr Text */
+            qr_text?: string | null;
         };
         /**
          * TransferScanResponse
@@ -1471,12 +1473,12 @@ export interface components {
              * Source
              * @enum {string}
              */
-            source: "image" | "text";
+            source: "image" | "text" | "qr";
             /**
              * Reader
              * @enum {string}
              */
-            reader: "model" | "rules";
+            reader: "model" | "rules" | "qr";
             /** Bank */
             bank: string | null;
             /** Recipient Account */
