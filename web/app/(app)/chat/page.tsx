@@ -51,7 +51,7 @@ import {
 } from "@/lib/chatSessions";
 import { loadTransactions } from "@/lib/data";
 import { removeRecord, saveRecord } from "@/lib/records";
-import { formatVND } from "@/lib/format";
+import { formatDayMonth, formatVND } from "@/lib/format";
 import { currentLanguage, t, useLanguage } from "@/lib/i18n";
 import { usePersona } from "@/lib/session";
 import { loadAppSettings } from "@/lib/settings";
@@ -1014,10 +1014,135 @@ function ChatContent({ persona }: { persona: Persona }) {
                           )}
                         </div>
 
-                        {/* Interactive Cards (scam_alert, credit_readiness, plan_compare, what_if) */}
-                        {turn.response?.cards.map((card, idx) =>
-                          renderCard(card, idx, turn.id, prevUserText),
-                        )}
+                        {/* K1 PurchasePlan card: 1 kết luận + các bước có mốc ngày + nút Xem phương án khác */}
+                        {turn.response?.plan ? (
+                          (() => {
+                            const plan = turn.response.plan;
+                            const altKey = `${turn.id}_k1_alts`;
+                            const showAlts = Boolean(expandedPlans[altKey]);
+                            const planCard = turn.response.cards.find(
+                              (c) => c.type === "plan_compare",
+                            );
+                            const planOpts =
+                              ((planCard?.data as { options?: PlanOption[] } | undefined)
+                                ?.options) ?? [];
+                            const primaryOpt =
+                              planOpts.find((o) => o.option_id === plan.option_id) ?? null;
+
+                            return (
+                              <div className="mt-3 rounded-[16px] border border-hairline bg-canvas p-3.5">
+                                <p className="text-[12.5px] font-bold text-ink">
+                                  🗓️ {en ? "Your Purchase Plan" : "Kế hoạch đề xuất"}
+                                </p>
+                                <p className="mt-1 text-[12.5px] font-medium leading-relaxed text-ink">
+                                  {humanizeChatText(
+                                    en ? plan.summary_en : plan.summary_vi,
+                                  )}
+                                </p>
+
+                                {plan.steps.length > 0 ? (
+                                  <ol className="mt-2.5 flex flex-col gap-2">
+                                    {plan.steps.map((step, sIdx) => (
+                                      <li
+                                        key={`${step.when}_${sIdx}`}
+                                        className="flex items-start gap-2.5 rounded-[12px] border border-hairline bg-white px-3 py-2 text-[12px]"
+                                      >
+                                        <span className="mt-0.5 shrink-0 rounded-full bg-blush-50 px-2 py-0.5 text-[10.5px] font-bold text-rose-deep tabular-nums">
+                                          {formatDayMonth(step.when)}
+                                        </span>
+                                        <span className="leading-relaxed text-body">
+                                          {humanizeChatText(
+                                            en ? step.text_en : step.text_vi,
+                                          )}
+                                        </span>
+                                      </li>
+                                    ))}
+                                  </ol>
+                                ) : null}
+
+                                {/* Nút hành động đi kèm phương án được đề xuất */}
+                                {primaryOpt?.type === "installment" && primaryOpt.affordable ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleSelectInstallment(primaryOpt)}
+                                    className="mt-2.5 inline-flex h-8 items-center rounded-full bg-rose px-3.5 text-[11.5px] font-semibold text-white"
+                                  >
+                                    {t("Chọn", "Choose")} {serverText(primaryOpt.title_vi)}
+                                  </button>
+                                ) : primaryOpt?.type === "snpl" ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleCreatePiggyLevelA(
+                                        t(
+                                          `Tích lũy mua (${formatVND(primaryOpt.total_cost)})`,
+                                          `Save to buy (${formatVND(primaryOpt.total_cost)})`,
+                                        ),
+                                        Math.round(primaryOpt.total_cost * 0.3),
+                                      )
+                                    }
+                                    className="mt-2.5 inline-flex h-8 items-center rounded-full border border-rose bg-blush-50 px-3.5 text-[11.5px] font-semibold text-rose-deep"
+                                  >
+                                    {t("Tạo heo đất tích lũy", "Create a savings piggy bank")}
+                                  </button>
+                                ) : null}
+
+                                {plan.alternatives.length > 0 ? (
+                                  <div className="mt-2.5">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setExpandedPlans((prev) => ({
+                                          ...prev,
+                                          [altKey]: !prev[altKey],
+                                        }))
+                                      }
+                                      className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-rose-deep"
+                                    >
+                                      {showAlts
+                                        ? t("Thu gọn phương án khác ▲", "Hide other options ▲")
+                                        : t(
+                                            `Xem phương án khác (${plan.alternatives.length}) ▼`,
+                                            `See other options (${plan.alternatives.length}) ▼`,
+                                          )}
+                                    </button>
+                                    {showAlts ? (
+                                      <ul className="mt-2 flex flex-col gap-1.5">
+                                        {plan.alternatives.map((alt) => (
+                                          <li
+                                            key={alt.option_id}
+                                            className="rounded-[12px] border border-hairline bg-white px-3 py-2 text-[11.5px]"
+                                          >
+                                            <div className="flex items-center justify-between gap-2">
+                                              <span className="font-semibold text-ink">
+                                                {en ? alt.title_en : alt.title_vi}
+                                              </span>
+                                              <Badge tone={alt.affordable ? "success" : "warning"}>
+                                                {alt.affordable
+                                                  ? t("Khả thi", "Feasible")
+                                                  : t("Áp lực cao", "High pressure")}
+                                              </Badge>
+                                            </div>
+                                            <p className="mt-1 leading-relaxed text-muted">
+                                              {humanizeChatText(
+                                                en ? alt.description_en : alt.description_vi,
+                                              )}
+                                            </p>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+                              </div>
+                            );
+                          })()
+                        ) : null}
+
+                        {/* Interactive Cards (khi đã có K1 plan thì ẩn thẻ plan_compare cũ để không lặp) */}
+                        {turn.response?.cards
+                          .filter((card) => !(turn.response?.plan && card.type === "plan_compare"))
+                          .map((card, idx) => renderCard(card, idx, turn.id, prevUserText))}
 
                         {/* Compact collapsible evidence chips so chat reads naturally */}
                         {turn.response &&

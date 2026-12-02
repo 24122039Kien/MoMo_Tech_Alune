@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { HomeBackButton } from "@/components/HomeBackButton";
 import { PinPad } from "@/components/PinPad";
 import { BatchTransferFlow } from "@/components/transfer/BatchTransferFlow";
+import { TransferScanBox } from "@/components/transfer/TransferScanBox";
 import { VoiceCommand } from "@/components/VoiceCommand";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { recordTransfer } from "@/lib/actions";
@@ -20,6 +21,7 @@ import {
   setPin,
   type PendingAction,
   type ScamResult,
+  type TransferScanResponse,
   type VoiceBatchDraft,
   type VoiceDraft,
 } from "@/lib/api";
@@ -251,6 +253,51 @@ export default function TransferPage() {
     setBatchDraft(batch);
   }
 
+  // K2: Ảnh hoặc tin nhắn chuyển khoản -> điền form + nạp sẵn lệnh chờ xác nhận (nếu đủ độ tin cậy)
+  function handleScannedTransfer(scan: TransferScanResponse) {
+    if (review) handleCancel();
+    setBatchDraft(null);
+    setDoneMsg(null);
+    setError(null);
+
+    const name = scan.recipient_name ?? "";
+    const account = scan.recipient_account ?? "";
+    const amt = scan.amount ?? 0;
+    const bankPrefix =
+      scan.bank && !(scan.note ?? "").toLowerCase().includes(scan.bank.toLowerCase())
+        ? `${scan.bank}${scan.note ? ` · ${scan.note}` : ""}`
+        : (scan.note ?? "");
+
+    setRecipientName(name);
+    setRecipientAccount(account);
+    setAmount(amt > 0 ? String(amt) : "");
+    setNote(bankPrefix);
+
+    if (scan.action) {
+      const level: ActionLevel = scan.action.level === "A" ? "B" : scan.action.level;
+      setReview({
+        level,
+        action: scan.action,
+        scam: scan.scam,
+        recipientName: name || scan.action.recipient || "",
+        recipientAccount: account,
+        amount: scan.action.amount,
+        note: bankPrefix,
+      });
+      setReasonC("");
+      setInputCodeC("");
+      const waitMs = scan.action.confirm_after
+        ? Date.parse(scan.action.confirm_after) - Date.now()
+        : 0;
+      setCountdown(level === "C" ? Math.max(0, Math.ceil(waitMs / 1000)) : 0);
+    }
+  }
+
+  // Nếu người dùng sửa bất kỳ trường nào sau khi quét, hủy lệnh pending cũ để kiểm tra lại
+  function invalidateReviewOnEdit() {
+    if (review) handleCancel();
+  }
+
   function handleCancel() {
     if (review && review.action.status === "pending") {
       cancelAction(persona.user_id, review.action.action_id).catch(() => undefined);
@@ -284,6 +331,11 @@ export default function TransferPage() {
         onBatchDraft={handleVoiceBatchDraft}
       />
 
+      <TransferScanBox
+        userId={persona.user_id}
+        onScanned={handleScannedTransfer}
+      />
+
       {batchDraft ? (
         <BatchTransferFlow
           key={batchDraft.transcript}
@@ -306,7 +358,10 @@ export default function TransferPage() {
           <input
             type="text"
             value={recipientName}
-            onChange={(e) => setRecipientName(e.target.value)}
+            onChange={(e) => {
+              invalidateReviewOnEdit();
+              setRecipientName(e.target.value);
+            }}
             placeholder={en ? "e.g. John Doe" : "Ví dụ: Nguyễn Văn A"}
             className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
@@ -319,7 +374,10 @@ export default function TransferPage() {
           <input
             type="text"
             value={recipientAccount}
-            onChange={(e) => setRecipientAccount(e.target.value)}
+            onChange={(e) => {
+              invalidateReviewOnEdit();
+              setRecipientAccount(e.target.value);
+            }}
             placeholder={en ? "e.g. 0123456789" : "Ví dụ: 0123456789"}
             className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
@@ -334,7 +392,10 @@ export default function TransferPage() {
             min={1000}
             step={1}
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onChange={(e) => {
+              invalidateReviewOnEdit();
+              setAmount(e.target.value);
+            }}
             className="h-10 w-full rounded-[12px] border border-hairline-strong bg-canvas px-3 text-[13px] text-ink outline-none focus:border-rose"
           />
         </div>
@@ -346,7 +407,10 @@ export default function TransferPage() {
           <input
             type="text"
             value={note}
-            onChange={(e) => setNote(e.target.value)}
+            onChange={(e) => {
+              invalidateReviewOnEdit();
+              setNote(e.target.value);
+            }}
             placeholder={
               en
                 ? "e.g. Lunch money, or test '5-minute loan processing fee'"
