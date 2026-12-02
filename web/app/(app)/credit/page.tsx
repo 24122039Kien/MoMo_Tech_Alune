@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { HomeBackButton } from "@/components/HomeBackButton";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import { getCreditReadiness, getEvidenceDetail } from "@/lib/api";
@@ -14,14 +15,13 @@ import type { Category, Transaction } from "@/lib/types";
 import { useResource } from "@/lib/useResource";
 
 import { serverText } from "@/lib/serverText";
-
 import {
   guidanceForFactor,
   relatedTransactionsForFactor,
-  t1Rules,
   t2Rule,
   TIER_STEPS,
 } from "@/features/credit/logic";
+
 export default function CreditPage() {
   const en = useLanguage() === "en";
   const session = usePersona();
@@ -52,12 +52,7 @@ export default function CreditPage() {
   return (
     <div className="flex-1 overflow-y-auto bg-canvas px-4 pb-8 pt-6">
       <div className="mb-4 flex items-center gap-3">
-        <Link
-          href="/wallet"
-          className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3.5 text-[13px] font-medium text-ink"
-        >
-          {en ? "← Overview" : "← Tổng quan"}
-        </Link>
+        <HomeBackButton />
         <h1 className="font-display text-[20px] font-bold text-ink">
           {en ? "Credit Readiness" : "Sẵn sàng tín dụng"}
         </h1>
@@ -76,15 +71,59 @@ export default function CreditPage() {
           {(() => {
             const { credit } = readiness.data;
             const onTimePct = Math.round((1 - credit.pd) * 100);
-            // Bậc do backend quyết định bằng các điều kiện (ml/scoring/credit.py), không theo ngưỡng điểm,
-            // nên thước đo hiển thị bậc chứ không hiển thị điểm.
+            const scoreMax = 850;
+            const scoreMin = 300;
+            const scoreFillPct = Math.min(
+              100,
+              Math.max(4, Math.round(((credit.scorecard_points - scoreMin) / (scoreMax - scoreMin)) * 100)),
+            );
+            const scoreBandLabel =
+              credit.scorecard_points >= 740
+                ? t("Rất tốt", "Excellent")
+                : credit.scorecard_points >= 670
+                  ? t("Tốt", "Good")
+                  : credit.scorecard_points >= 580
+                    ? t("Trung bình", "Fair")
+                    : t("Cần cải thiện", "Needs work");
+
+            // Đếm số điều kiện T1 đã đạt từ dữ liệu thực tế backend trả về
+            const factorMap = new Map(credit.factors.map((f) => [f.feature, f]));
+            const t1Checks = [
+              {
+                label: t("Thu nhập đều ≥ 5/6 tháng", "Income in ≥ 5/6 months"),
+                ok: factorMap.get("income_months_active")?.direction !== "-",
+              },
+              {
+                label: t("Tối đa 1 tháng chi > thu", "At most 1 negative month"),
+                ok: factorMap.get("negative_cashflow_months")?.direction !== "-",
+              },
+              {
+                label: t("Tối đa 1 hóa đơn trễ hạn", "At most 1 late bill"),
+                ok: factorMap.get("late_bills_6m")?.direction !== "-",
+              },
+              {
+                label: t("Khả năng trả đúng hạn ≥ 78%", "On-time chance ≥ 78%"),
+                ok: onTimePct >= 78,
+              },
+            ];
+            const t1PassedCount = t1Checks.filter((c) => c.ok).length;
+
             const tierIdx = TIER_STEPS.indexOf(credit.tier);
             const nextTierMsg =
               credit.tier === "T0"
-                ? t(`Để lên T1 (trả góp đến 3 triệu): ${t1Rules()}.`, `To reach T1 (installments up to 3 million): ${t1Rules()}.`)
+                ? t(
+                    `Bạn đã đạt ${t1PassedCount}/4 điều kiện để tự động lên bậc T1 (trả góp đến 3 triệu).`,
+                    `You met ${t1PassedCount}/4 conditions to automatically move up to T1 (up to 3M).`,
+                  )
                 : credit.tier === "T1"
-                  ? t(`Để lên T2 (trả góp đến 8 triệu, 3 hoặc 6 kỳ): ${t2Rule()}.`, `To reach T2 (up to 8 million, 3 or 6 months): ${t2Rule()}.`)
-                  : "Bạn đang ở bậc cao nhất (T2). Duy trì thói quen tốt để không bị hạ bậc.";
+                  ? t(
+                      `Đã đủ điều kiện T1 (${t1PassedCount}/4). Để lên T2 (đến 8 triệu, 3–6 kỳ): ${t2Rule()}.`,
+                      `T1 conditions met (${t1PassedCount}/4). To reach T2 (up to 8M, 3–6 months): ${t2Rule()}.`,
+                    )
+                  : t(
+                      "Bạn đang ở bậc cao nhất (T2). Duy trì thói quen tốt để không bị hạ bậc.",
+                      "You are at the highest tier (T2). Keep up good habits to maintain it.",
+                    );
             return (
               <section className="rounded-[20px] border border-hairline bg-white p-5 shadow-sm">
                 <div className="flex items-center justify-between">
@@ -93,20 +132,43 @@ export default function CreditPage() {
                     {t("Bậc", "Tier")} {credit.tier}
                   </Badge>
                 </div>
-                <p className="mt-1 font-display text-[36px] font-bold text-ink">
-                  {credit.scorecard_points}{" "}
-                  <span className="text-[14px] font-normal text-muted">{t("điểm", "points")}</span>
-                </p>
-                <p className="mt-1 text-[12px] text-muted">
+                <div className="mt-1 flex items-baseline gap-2">
+                  <p className="font-display text-[36px] font-bold tabular-nums text-ink">
+                    {credit.scorecard_points}
+                    <span className="text-[16px] font-semibold text-muted"> / {scoreMax}</span>
+                  </p>
+                  <span className="rounded-full bg-blush-50 px-2.5 py-0.5 text-[11px] font-semibold text-rose-deep">
+                    {scoreBandLabel}
+                  </span>
+                </div>
+
+                {/* Thanh điểm scorecard 300 -> 850 */}
+                <div className="mt-2">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-blush-100">
+                    <div
+                      className="h-full rounded-full bg-rose transition-all"
+                      style={{ width: `${scoreFillPct}%` }}
+                    />
+                  </div>
+                  <div className="mt-1 flex justify-between text-[10px] text-muted tabular-nums">
+                    <span>300</span>
+                    <span>580</span>
+                    <span>670</span>
+                    <span>740</span>
+                    <span>850</span>
+                  </div>
+                </div>
+
+                <p className="mt-2 text-[12px] text-muted">
                   {t("Khả năng trả đúng hạn:", "Chance of paying on time:")}{" "}
                   <span className="font-semibold text-success">{onTimePct}%</span>
-                </p>
-                <p className="mt-0.5 text-[11px] text-muted">
-                  {t("Điểm chỉ để tham khảo. Bậc được xét theo các điều kiện bên dưới.", "The score is for reference only. Tiers follow the conditions below.")}
+                  <span className="ml-1 text-[11px]">
+                    ({t("mốc mở T1: ≥ 78%", "T1 threshold: ≥ 78%")})
+                  </span>
                 </p>
 
                 {/* Thước đo bậc T0 -> T1 -> T2 */}
-                <div className="mt-3">
+                <div className="mt-3 border-t border-hairline pt-3">
                   <div className="mb-1 grid grid-cols-3 text-[10px] font-semibold text-muted">
                     <span className={credit.tier === "T0" ? "text-rose-deep" : ""}>{t("T0 · chưa mở", "T0 · not open")}</span>
                     <span className={`text-center ${credit.tier === "T1" ? "text-rose-deep" : ""}`}>
@@ -117,16 +179,33 @@ export default function CreditPage() {
                     </span>
                   </div>
                   <div className="grid h-2.5 w-full grid-cols-3 gap-1">
-                    {TIER_STEPS.map((t, i) => (
+                    {TIER_STEPS.map((step, i) => (
                       <div
-                        key={t}
+                        key={step}
                         className={`h-full rounded-full ${i <= tierIdx ? "bg-rose" : "bg-blush-100"}`}
                       />
                     ))}
                   </div>
-                  <p className="mt-2 text-[11px] leading-relaxed text-body">
+                  <p className="mt-2 text-[11.5px] font-medium leading-relaxed text-ink">
                     {nextTierMsg}
                   </p>
+
+                  {/* Checklist 4 tiêu chí lên T1 trực quan */}
+                  <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+                    {t1Checks.map((chk) => (
+                      <div
+                        key={chk.label}
+                        className={`flex items-center gap-1.5 rounded-[10px] px-2.5 py-1.5 text-[11px] font-medium ${
+                          chk.ok
+                            ? "bg-success-soft/60 text-success"
+                            : "bg-blush-50 text-danger"
+                        }`}
+                      >
+                        <span aria-hidden>{chk.ok ? "✓" : "✕"}</span>
+                        <span className="truncate">{chk.label}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </section>
             );

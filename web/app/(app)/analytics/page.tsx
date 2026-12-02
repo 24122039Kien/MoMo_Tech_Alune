@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { HomeBackButton } from "@/components/HomeBackButton";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import { loadTransactions } from "@/lib/data";
@@ -193,6 +194,7 @@ function AnalyticsContent() {
   const resolvedTab: ChartTab = tabParam === "income" ? "income" : "expense";
 
   const [tab, setTab] = useState<ChartTab>(resolvedTab);
+  const [showAllTxs, setShowAllTxs] = useState(false);
   const [prevTabParam, setPrevTabParam] = useState(tabParam);
   if (tabParam !== prevTabParam) {
     setPrevTabParam(tabParam);
@@ -307,12 +309,7 @@ function AnalyticsContent() {
       {/* Header */}
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <Link
-            href="/wallet"
-            className="no-print inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3 text-[13px] font-medium text-ink"
-          >
-            {en ? "← Wallet" : "← Ví"}
-          </Link>
+          <HomeBackButton className="no-print" />
           <h1 className="font-display text-[20px] font-bold text-ink">
             {en ? "Analytics & Trends" : "Thống kê & Xu hướng"}
           </h1>
@@ -634,11 +631,27 @@ function AnalyticsContent() {
                 {t("Chưa có giao dịch nào.", "No transactions yet.")}
               </p>
             ) : (
-              <ul>
-                {filteredTxs.slice(0, 10).map((tx) => (
-                  <TransactionRow key={tx.tx_id} tx={tx} showDate />
-                ))}
-              </ul>
+              <>
+                <ul>
+                  {(showAllTxs ? filteredTxs : filteredTxs.slice(0, 20)).map((tx) => (
+                    <TransactionRow key={tx.tx_id} tx={tx} showDate />
+                  ))}
+                </ul>
+                {filteredTxs.length > 20 ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllTxs((v) => !v)}
+                    className="mt-3 h-9 w-full rounded-full border border-hairline-strong bg-canvas text-[12px] font-semibold text-rose-deep"
+                  >
+                    {showAllTxs
+                      ? t("Thu gọn danh sách", "Show less")
+                      : t(
+                          `Xem tất cả (${filteredTxs.length} giao dịch)`,
+                          `Show all (${filteredTxs.length} transactions)`,
+                        )}
+                  </button>
+                ) : null}
+              </>
             )}
           </section>
         </div>

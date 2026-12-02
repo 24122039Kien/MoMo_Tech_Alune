@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { HomeBackButton } from "@/components/HomeBackButton";
 import { NotificationBell } from "@/components/NotificationBell";
 import { Badge, SkeletonBlock } from "@/components/ui";
 import {
@@ -251,12 +251,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
       {/* Header */}
       <div className="mb-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <Link
-            href="/wallet"
-            className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3 text-[13px] font-medium text-ink"
-          >
-            {en ? "← Wallet" : "← Ví"}
-          </Link>
+          <HomeBackButton />
           <div>
             <h1 className="font-display text-[20px] font-bold text-ink">
               {en ? "Subscriptions" : "Đăng ký định kỳ"}
