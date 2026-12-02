@@ -87,7 +87,9 @@ jobs:
         image: postgres:16
         env:
           POSTGRES_USER: alune
-          POSTGRES_PASSWORD: alune
+          # Not the .env.example password: APP_ENV=prod refuses that one. A throwaway
+          # container, so this is not a secret
+          POSTGRES_PASSWORD: ci-throwaway
           POSTGRES_DB: alune
         ports: ["5432:5432"]
         options: >-
@@ -100,7 +102,7 @@ jobs:
       - name: Start the image and wait for /api/health
         run: |
           docker run -d --name api --network host -e LLM_DISABLED=1 \
-            -e DATABASE_URL=postgresql+psycopg://alune:alune@127.0.0.1:5432/alune alune-api:ci
+            -e DATABASE_URL=postgresql+psycopg://alune:ci-throwaway@127.0.0.1:5432/alune alune-api:ci
           for i in $(seq 1 30); do
             if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/health)" = "200" ]; then
               echo "healthy after ${i} attempt(s)"
