@@ -423,13 +423,15 @@ export type TransferScanResponse = Schemas["TransferScanResponse"];
  * Người dùng sửa một trường: hủy `action` rồi gọi POST /api/actions với các trường đã sửa.
  */
 export function scanTransfer(
-  input: { text: string } | { imageBase64: string; mimeType: string },
+  input: { text: string } | { qrText: string } | { imageBase64: string; mimeType: string },
   userId?: string,
 ): Promise<TransferScanResponse> {
   const body =
     "text" in input
       ? { text: input.text }
-      : { image_base64: input.imageBase64, mime_type: input.mimeType };
+      : "qrText" in input
+        ? { qr_text: input.qrText }
+        : { image_base64: input.imageBase64, mime_type: input.mimeType };
   return apiPost<TransferScanResponse>("/api/transfer/scan", body, userId);
 }
 
