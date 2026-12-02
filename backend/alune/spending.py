@@ -228,6 +228,10 @@ def _spent(view: WalletView, text: str, today: date, en: bool = False) -> Spendi
     days_elapsed = max(1, (min(end, today) - start).days + 1)
     avg_per_day = round(total / days_elapsed)
     avg_per_tx = round(total / len(spent))
+    # One day has no "per day" average, and a share of one category is always 100%
+    one_day = days_elapsed == 1
+    per_day_vi = "" if one_day else f"{format_vnd(avg_per_day)}/ngày, "
+    per_day_en = "" if one_day else f"{format_vnd(avg_per_day)}/day, "
     period_id = f"{start.isoformat()}_{end.isoformat()}"
     evidence = [
         _money_evidence(
@@ -249,15 +253,15 @@ def _spent(view: WalletView, text: str, today: date, en: bool = False) -> Spendi
         AnswerBlock(
             text=(
                 f"{label}, you spent {format_vnd(total)}{name} across {len(spent)} expense(s) "
-                f"(averaging {format_vnd(avg_per_day)}/day, {format_vnd(avg_per_tx)}/transaction)."
+                f"(averaging {per_day_en}{format_vnd(avg_per_tx)}/transaction)."
                 if en
                 else f"{label} bạn đã chi {format_vnd(total)}{name} qua {len(spent)} khoản "
-                f"(trung bình {format_vnd(avg_per_day)}/ngày, {format_vnd(avg_per_tx)}/giao dịch)."
+                f"(trung bình {per_day_vi}{format_vnd(avg_per_tx)}/giao dịch)."
             ),
             evidence_ids=[evidence[0].evidence_id],
         )
     ]
-    if not wanted:
+    if not wanted and len({t.category for t in spent}) > 1:
         groups: dict[str, list[Transaction]] = defaultdict(list)
         for t in spent:
             groups[t.category].append(t)
@@ -307,7 +311,11 @@ def _spent(view: WalletView, text: str, today: date, en: bool = False) -> Spendi
         )
         blocks.append(AnswerBlock(text=most, evidence_ids=ids))
 
-    # Nhận xét dựa trên thu nhập thực tế cùng kỳ (không kết luận thiếu căn cứ)
+    # Nhận xét dựa trên thu nhập thực tế cùng kỳ (không kết luận thiếu căn cứ). Chỉ so tổng
+    # chi với tổng thu: một danh mục không so được ("còn dư" bỏ qua các khoản chi khác), và
+    # một ngày thì thu nhập của ngày đó không nói gì.
+    if wanted or one_day:
+        return SpendingAnswer(blocks, evidence)
     got = [
         t
         for t in view.transactions()
