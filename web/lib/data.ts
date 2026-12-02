@@ -95,10 +95,22 @@ export async function loadWallet(userId: string): Promise<Wallet> {
   return applyOverlayToWallet(userId, { balance: initBalance, piggybanks: [], upcoming_bills: [] });
 }
 
+/** Sắp xếp giao dịch mới nhất trước theo thời gian (ISO timestamp). */
+export function sortTransactionsNewestFirst(items: Transaction[]): Transaction[] {
+  return [...items].sort((a, b) => {
+    const tb = Date.parse(b.ts);
+    const ta = Date.parse(a.ts);
+    if (Number.isFinite(tb) && Number.isFinite(ta) && tb !== ta) {
+      return tb - ta;
+    }
+    return b.ts.localeCompare(a.ts);
+  });
+}
+
 export async function loadTransactions(userId: string): Promise<Transaction[]> {
   if (!isServerUser(userId)) {
     await delay(250);
-    return applyOverlayToTransactions(userId, [], SIM_TODAY);
+    return sortTransactionsNewestFirst(applyOverlayToTransactions(userId, [], SIM_TODAY));
   }
   const all: Transaction[] = [];
   let cursor: string | undefined;
@@ -109,5 +121,5 @@ export async function loadTransactions(userId: string): Promise<Transaction[]> {
     }
     cursor = page.next_cursor ?? undefined;
   } while (cursor);
-  return all;
+  return sortTransactionsNewestFirst(all);
 }

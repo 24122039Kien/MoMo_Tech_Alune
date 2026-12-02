@@ -874,6 +874,14 @@ export function applyOverlayToTransactions(
     .map((tx) => {
       const patch = overlay.txEdits[tx.tx_id];
       return patch ? { ...tx, ...patch } : tx;
+    })
+    .sort((a, b) => {
+      const tb = Date.parse(b.ts);
+      const ta = Date.parse(a.ts);
+      if (Number.isFinite(tb) && Number.isFinite(ta) && tb !== ta) {
+        return tb - ta;
+      }
+      return b.ts.localeCompare(a.ts);
     });
 }
 
