@@ -3,6 +3,7 @@
 @theme {
   /* Nền và vùng (Light Lavender Palette) */
   --color-canvas: #faf9ff;
+  --color-surface: #ffffff;
   --color-sidebar: #f3f0ff;
   --color-blush-50: #f0edff;
   --color-blush-100: #f3f0ff;
@@ -72,6 +73,7 @@ html.dark {
      Elevated Surface (#29314D) · Moonlight Silver (#DCE3F5) · Soft Lavender (#A99BEF) ·
      Moon Glow (#C5B8FF) · Dusty Pink (#DF8FB7) · Muted Text (#929BB8) · Night Border (#343B59) */
   --color-canvas: #101322;
+  --color-surface: #202640;
   --color-sidebar: #171b30;
   --color-blush-50: #29314d;
   --color-blush-100: #171b30;
