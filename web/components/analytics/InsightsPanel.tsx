@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 
+import { SpendingStructureChart } from "@/components/analytics/SpendingStructureChart";
 import { Badge } from "@/components/ui";
 import {
   buildCumulativeChartGeometry,
@@ -210,50 +211,23 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
         ) : null}
       </section>
 
-      {/* 2. Chi theo danh mục tháng này (so với thường lệ) */}
+      {/* 2. Biểu đồ cơ cấu chi tiêu tháng này (Donut + so với thường lệ) */}
       {by_category.length > 0 ? (
-        <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
-          <h2 className="mb-3 text-[14px] font-bold text-ink">
-            {t("Chi theo danh mục tháng này", "This month by category")}
-          </h2>
-          <div className="flex flex-col gap-2.5">
-            {by_category.map((cat) => {
-              const pct = Math.round(cat.share * 100);
-              const delta = categoryDeltaLabel(cat);
-              return (
-                <div key={cat.category} className="text-[12px]">
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <span className="font-medium text-ink">
-                      {serverText(cat.label_vi)}
-                      {delta ? (
-                        <span
-                          className={`ml-1.5 text-[10.5px] font-semibold ${
-                            delta.tone === "rose"
-                              ? "text-danger"
-                              : delta.tone === "success"
-                                ? "text-success"
-                                : "text-muted"
-                          }`}
-                        >
-                          ({delta.text})
-                        </span>
-                      ) : null}
-                    </span>
-                    <span className="font-semibold text-ink tabular-nums">
-                      {formatVND(cat.spent)} ({pct}%)
-                    </span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-blush-100">
-                    <div
-                      className="h-full rounded-full bg-rose"
-                      style={{ width: `${Math.max(pct, 4)}%` }}
-                    />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        <SpendingStructureChart
+          title={t("Biểu đồ cơ cấu chi tiêu tháng này", "This month's spending structure")}
+          subtitle={t(`Tháng ${forecast.month}`, forecast.month)}
+          slices={by_category.map((cat) => {
+            const delta = categoryDeltaLabel(cat);
+            return {
+              key: cat.category,
+              label: cat.label_vi,
+              amount: cat.spent,
+              pct: Math.round(cat.share * 100),
+              sublabel: delta?.text,
+              sublabelTone: delta?.tone,
+            };
+          })}
+        />
       ) : null}
 
       {/* 3. Khoản chi bất thường (từ backend Insights) */}

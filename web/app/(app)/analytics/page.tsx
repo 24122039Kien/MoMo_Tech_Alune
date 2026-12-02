@@ -5,6 +5,7 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { InsightsPanel } from "@/components/analytics/InsightsPanel";
+import { SpendingStructureChart } from "@/components/analytics/SpendingStructureChart";
 import { HomeBackButton } from "@/components/HomeBackButton";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
@@ -479,13 +480,13 @@ function AnalyticsContent() {
             ) : null}
           </section>
 
-          {/* 2. Phân tích & Dự báo từ backend (/api/insights): lũy kế vs dự báo 7/10, danh mục, bất thường */}
+          {/* 2. Phân tích & Dự báo từ backend (/api/insights) — CHỈ hiện ở tab Chi tiêu */}
           {tab === "expense" && insights.status === "ready" ? (
             <InsightsPanel data={insights.data} />
           ) : null}
 
-          {/* Fallback cục bộ khi backend /api/insights chưa tải được hoặc đang xem tab Thu nhập */}
-          {!(tab === "expense" && insights.status === "ready") && prediction ? (
+          {/* Fallback cục bộ khi backend /api/insights chưa tải được (chỉ hiện ở tab Chi tiêu) */}
+          {tab === "expense" && insights.status !== "ready" && prediction ? (
             <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-[14px] font-bold text-ink">
@@ -560,38 +561,23 @@ function AnalyticsContent() {
             </section>
           ) : null}
 
-          {/* 4. Tỷ trọng chi theo danh mục (chỉ hiện fallback nếu /api/insights chưa có) */}
-          {!(tab === "expense" && insights.status === "ready") && categories.length > 0 ? (
-            <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
-              <h2 className="mb-3 text-[14px] font-bold text-ink">
-                {t("Phân tích chi tiêu theo danh mục", "Spending by category")}
-              </h2>
-              <div className="flex flex-col gap-2.5">
-                {categories.map((cat) => (
-                  <div key={cat.category} className="text-[12px]">
-                    <div className="mb-1 flex items-center justify-between">
-                      <span className="font-medium text-ink">
-                        {serverText(cat.label)}{" "}
-                        <span className="text-muted">({cat.count} {t("lần", "times")})</span>
-                      </span>
-                      <span className="font-semibold text-ink tabular-nums">
-                        {formatVND(cat.total)} ({cat.pct}%)
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-blush-100">
-                      <div
-                        className="h-full rounded-full bg-rose"
-                        style={{ width: `${Math.max(cat.pct, 4)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
+          {/* 4. Biểu đồ cơ cấu chi tiêu (chỉ hiện fallback ở tab Chi tiêu nếu /api/insights chưa có) */}
+          {tab === "expense" && insights.status !== "ready" && categories.length > 0 ? (
+            <SpendingStructureChart
+              title={t("Biểu đồ cơ cấu chi tiêu", "Spending structure")}
+              subtitle={GRANULARITY_LABEL[granularity]()}
+              slices={categories.map((cat) => ({
+                key: cat.category,
+                label: cat.label,
+                amount: cat.total,
+                pct: cat.pct,
+                sublabel: `${cat.count} ${t("lần", "times")}`,
+              }))}
+            />
           ) : null}
 
-          {/* 5. Phát hiện khoản chi bất thường (chỉ hiện fallback nếu /api/insights chưa có) */}
-          {!(tab === "expense" && insights.status === "ready") ? (
+          {/* 5. Phát hiện khoản chi bất thường — CHỈ hiện ở tab Chi tiêu (fallback khi /api/insights chưa có) */}
+          {tab === "expense" && insights.status !== "ready" ? (
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <div className="mb-2 flex items-center justify-between">
               <h2 className="text-[14px] font-bold text-ink">
