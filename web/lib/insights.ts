@@ -59,6 +59,10 @@ export interface OptimizationSummary {
   savingsRatePct: number;
   savingsGrade: "Tốt" | "Trung bình" | "Cần cải thiện";
   isBudgetOptimal: boolean;
+  plannedBudgetTotal: number;
+  plannedBudgetPct: number;
+  isPlannedOverIncome: boolean;
+  isPlannedOverOptimal: boolean;
   allocation: {
     needs: number; // 50%
     wants: number; // 30%
@@ -274,11 +278,22 @@ export function evaluateSavingsAndAllocation(
     .filter((b) => wantCategories.includes(b.category))
     .reduce((sum, b) => sum + b.total, 0);
 
-  // Ngân sách đã tối ưu nếu tiết kiệm >= 20%, tổng chi <= 80% thu nhập, và chi không thiết yếu <= 30%
+  const plannedBudgetTotal = Object.values(currentBudgets ?? {}).reduce(
+    (sum, v) => sum + (Number(v) > 0 ? Number(v) : 0),
+    0,
+  );
+  const plannedBudgetPct =
+    monthlyIncome > 0 ? Math.round((plannedBudgetTotal / monthlyIncome) * 100) : 0;
+  const isPlannedOverIncome = plannedBudgetTotal > monthlyIncome;
+  const isPlannedOverOptimal = plannedBudgetTotal > monthlyIncome * 0.8;
+
+  // Ngân sách đã tối ưu nếu tiết kiệm >= 20%, tổng chi thực tế <= 80% thu nhập,
+  // chi không thiết yếu <= 30%, VÀ tổng hạn mức danh mục đã đặt không vượt 80% thu nhập
   const isBudgetOptimal =
     savingsRatePct >= 20 &&
     monthExpense <= monthlyIncome * 0.8 &&
-    wantsSpent <= allocation.wants;
+    wantsSpent <= allocation.wants &&
+    !isPlannedOverOptimal;
 
   const cutSuggestions = isBudgetOptimal
     ? []
@@ -334,7 +349,8 @@ export function evaluateSavingsAndAllocation(
           return true;
         });
 
-  const effectiveOptimal = isBudgetOptimal || adjustments.length === 0;
+  const effectiveOptimal =
+    (isBudgetOptimal || adjustments.length === 0) && !isPlannedOverOptimal;
 
   const habitTips: string[] = [];
   if (smallExpenseCount >= 3) {
@@ -383,6 +399,10 @@ export function evaluateSavingsAndAllocation(
     savingsRatePct,
     savingsGrade,
     isBudgetOptimal: effectiveOptimal,
+    plannedBudgetTotal,
+    plannedBudgetPct,
+    isPlannedOverIncome,
+    isPlannedOverOptimal,
     allocation,
     cutSuggestions,
     adjustments,

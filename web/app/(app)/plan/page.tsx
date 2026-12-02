@@ -20,6 +20,8 @@ import { evaluateSavingsAndAllocation } from "@/lib/insights";
 import {
   EXPENSE_CATEGORY_OPTIONS,
   getUserProfile,
+  isDemoProfileId,
+  resetDemoCategoryBudgets,
   saveUserProfile,
 } from "@/lib/profile";
 import { usePersona } from "@/lib/session";
@@ -594,9 +596,98 @@ function PlanContent() {
 
               {/* 0. Tạo & Điều chỉnh ngân sách trực tiếp */}
               <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
-                <h2 className="mb-2.5 text-[15px] font-bold text-ink">
-                  {t("Ngân sách theo danh mục", "Category budgets")}
-                </h2>
+                <div className="mb-2.5 flex items-center justify-between gap-2">
+                  <h2 className="text-[15px] font-bold text-ink">
+                    {t("Ngân sách theo danh mục", "Category budgets")}
+                  </h2>
+                  {isDemoProfileId(persona.persona_id) ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetDemoCategoryBudgets(persona.persona_id);
+                        setBudgetTick((x) => x + 1);
+                        setAppliedNotice(
+                          t(
+                            "Đã đặt lại ngân sách danh mục về mức mặc định hợp lý.",
+                            "Category budgets reset to clean defaults.",
+                          ),
+                        );
+                        setTimeout(() => setAppliedNotice(null), 3500);
+                      }}
+                      className="rounded-full border border-hairline bg-canvas px-2.5 py-1 text-[11px] font-semibold text-muted hover:text-ink"
+                    >
+                      ↺ {t("Về mặc định", "Reset defaults")}
+                    </button>
+                  ) : null}
+                </div>
+
+                {/* Rào cảnh báo Tổng ngân sách danh mục vs Thu nhập tháng */}
+                {optSummary.plannedBudgetTotal > 0 ? (
+                  <div className="mb-3 rounded-[14px] border border-hairline bg-canvas p-3">
+                    <div className="flex items-center justify-between gap-2 text-[12px]">
+                      <span className="font-medium text-muted">
+                        {t("Tổng hạn mức / Thu nhập tháng", "Total budgets / Monthly income")}
+                      </span>
+                      <span
+                        className={`font-bold tabular-nums ${
+                          optSummary.isPlannedOverIncome
+                            ? "text-danger"
+                            : optSummary.isPlannedOverOptimal
+                              ? "text-warning"
+                              : "text-success"
+                        }`}
+                      >
+                        {formatVND(optSummary.plannedBudgetTotal)} /{" "}
+                        {formatVND(optSummary.monthlyIncome)} ({optSummary.plannedBudgetPct}%)
+                      </span>
+                    </div>
+                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-blush-100">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          optSummary.isPlannedOverIncome
+                            ? "bg-danger"
+                            : optSummary.isPlannedOverOptimal
+                              ? "bg-warning"
+                              : "bg-success"
+                        }`}
+                        style={{
+                          width: `${Math.min(100, optSummary.plannedBudgetPct)}%`,
+                        }}
+                      />
+                    </div>
+                    {optSummary.isPlannedOverIncome ? (
+                      <p
+                        role="alert"
+                        className="mt-2 rounded-[10px] border border-danger/30 bg-[#fff0f2] px-2.5 py-1.5 text-[11.5px] font-medium leading-snug text-danger"
+                      >
+                        🚨{" "}
+                        {t(
+                          `Tổng ngân sách các danh mục đang vượt thu nhập tháng ${formatVND(optSummary.plannedBudgetTotal - optSummary.monthlyIncome)}! Nếu chi hết hạn mức này bạn sẽ bị âm tiền — hãy giảm bớt danh mục không thiết yếu.`,
+                          `Total category budgets exceed monthly income by ${formatVND(optSummary.plannedBudgetTotal - optSummary.monthlyIncome)}! Trim non-essential categories to avoid running a deficit.`,
+                        )}
+                      </p>
+                    ) : optSummary.isPlannedOverOptimal ? (
+                      <p
+                        role="status"
+                        className="mt-2 rounded-[10px] border border-warning/35 bg-warning-soft px-2.5 py-1.5 text-[11.5px] font-medium leading-snug text-warning"
+                      >
+                        ⚠️{" "}
+                        {t(
+                          `Tổng ngân sách đang chiếm ${optSummary.plannedBudgetPct}% thu nhập (vượt mốc tối ưu 80%). Nên giữ tổng hạn mức ≤ ${formatVND(Math.round(optSummary.monthlyIncome * 0.8))} để để dành tối thiểu 20%.`,
+                          `Total budgets take ${optSummary.plannedBudgetPct}% of income (above the optimal 80%). Keep total limits ≤ ${formatVND(Math.round(optSummary.monthlyIncome * 0.8))} to save at least 20%.`,
+                        )}
+                      </p>
+                    ) : (
+                      <p className="mt-1.5 text-[11px] font-medium text-success">
+                        ✅{" "}
+                        {t(
+                          `Kế hoạch ngân sách an toàn (${optSummary.plannedBudgetPct}% thu nhập) — giữ được ≥ 20% để tiết kiệm.`,
+                          `Healthy budget plan (${optSummary.plannedBudgetPct}% of income) — leaves ≥ 20% for savings.`,
+                        )}
+                      </p>
+                    )}
+                  </div>
+                ) : null}
                 <form
                   onSubmit={handleCreateBudget}
                   className="mb-3 grid grid-cols-[1fr_1fr_auto] gap-2"

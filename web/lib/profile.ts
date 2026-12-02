@@ -433,9 +433,48 @@ export async function resetAccountPassword(
   return { ok: true, label: users[idx].username };
 }
 
+export function isDemoProfileId(personaId: string): boolean {
+  return personaId in DEMO_PROFILES;
+}
+
+export function resetDemoCategoryBudgets(personaId: string): UserProfile {
+  const base = DEMO_PROFILES[personaId];
+  const current = getUserProfile(personaId);
+  if (!base) return current;
+  const cleaned: UserProfile = {
+    ...current,
+    expenseCategories: [...base.expenseCategories],
+    categoryBudgets: { ...base.categoryBudgets },
+  };
+  saveUserProfile(personaId, cleaned);
+  return cleaned;
+}
+
 export function getUserProfile(personaId: string): UserProfile {
   const profiles = readJson<Record<string, UserProfile>>(PROFILES_KEY, {});
-  if (profiles[personaId]) return profiles[personaId];
+  const stored = profiles[personaId];
+  if (stored) {
+    // Tự động làm sạch dữ liệu ngân sách bị cộng dồn nhiều tháng từ bản cũ ở 3 tài khoản demo
+    const demoBase = DEMO_PROFILES[personaId];
+    if (demoBase) {
+      const income = Number(stored.monthlyIncome || demoBase.monthlyIncome) || 3_000_000;
+      const totalPlanned = Object.values(stored.categoryBudgets ?? {}).reduce(
+        (sum, v) => sum + (Number(v) > 0 ? Number(v) : 0),
+        0,
+      );
+      if (totalPlanned > income * 2.5) {
+        const healed: UserProfile = {
+          ...stored,
+          expenseCategories: [...demoBase.expenseCategories],
+          categoryBudgets: { ...demoBase.categoryBudgets },
+        };
+        profiles[personaId] = healed;
+        writeJson(PROFILES_KEY, profiles);
+        return healed;
+      }
+    }
+    return stored;
+  }
   if (DEMO_PROFILES[personaId]) return DEMO_PROFILES[personaId];
   return createEmptyProfile();
 }
