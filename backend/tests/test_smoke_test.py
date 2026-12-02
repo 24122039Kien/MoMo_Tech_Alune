@@ -16,7 +16,15 @@ def fake_api(chat_fallback=False, scam_risk="high", quote="phí hồ sơ 500k"):
             "/api/chat": {
                 "answer_blocks": [{"text": "Bạn trả góp 3 kỳ được."}],
                 "meta": {"fallback": chat_fallback, "claims_total": 2, "claims_grounded": 2},
+                "plan": {"summary_vi": "Bạn mua được.", "steps": [{"text_vi": "Chọn 3 kỳ"}]},
             },
+            "/api/transfer/scan": {
+                "amount": 250_000,
+                "recipient_account": "1031234567",
+                "reader": "rules",
+                "action": {"action_id": "a1", "status": "pending", "level": "C"},
+            },
+            "/api/actions/a1/cancel": {"action_id": "a1", "status": "cancelled"},
             "/api/scam/check": {
                 "risk": scam_risk,
                 "scam_type": "advance_fee_loan",

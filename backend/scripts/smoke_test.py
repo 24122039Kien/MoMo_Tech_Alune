@@ -20,12 +20,16 @@ import time
 
 import httpx
 
-STEPS = ("health", "personas", "session", "wallet", "chat", "scam", "reset")
+STEPS = ("health", "personas", "session", "wallet", "chat", "scam", "transfer", "reset")
 
 SCAM_MESSAGE = (
     "Vay online duyệt 5 phút, không cần thế chấp. Chuyển phí hồ sơ 500k vào "
     "STK 0123456789 để được giải ngân ngay hôm nay."
 )
+
+
+# A pasted message: read by rules, no model needed. Not a reported account (alune/policy.yaml)
+TRANSFER_MESSAGE = "STK 1031234567 Vietcombank NGUYEN VAN A, ck giúp 250k tiền sách"
 
 
 class SmokeTestFailure(Exception):
@@ -110,8 +114,16 @@ class SmokeTest:
             raise SmokeTestFailure(
                 "chat: answered by the template (LLM chain down or daily budget spent)"
             )
+        plan = body.get("plan") or {}
+        self._require(
+            bool(plan.get("summary_vi")) and bool(plan.get("steps")),
+            "chat: a purchase question got no plan (summary and dated steps)",
+        )
         grounded = f"{meta.get('claims_grounded', '?')}/{meta.get('claims_total', '?')}"
-        return f"{len(blocks)} blocks, grounded {grounded}, {meta.get('latency_ms', '?')} ms"
+        return (
+            f"{len(blocks)} blocks, grounded {grounded}, plan of {len(plan['steps'])} steps, "
+            f"{meta.get('latency_ms', '?')} ms"
+        )
 
     def step_scam(self) -> str:
         body = self._call("POST", "/scam/check", json={"text": SCAM_MESSAGE})
@@ -122,6 +134,20 @@ class SmokeTest:
                 f"scam: quote {signal.get('quote')!r} is not in the message",
             )
         return f"{body.get('scam_type')}, {len(body.get('signals') or [])} signals"
+
+    def step_transfer(self) -> str:
+        body = self._call("POST", "/transfer/scan", json={"text": TRANSFER_MESSAGE})
+        self._require(
+            (body.get("amount"), body.get("recipient_account")) == (250_000, "1031234567"),
+            f"transfer: read {body.get('amount')} to {body.get('recipient_account')}",
+        )
+        action = body.get("action") or {}
+        self._require(
+            action.get("status") == "pending" and action.get("level") in ("B", "C"),
+            f"transfer: action {action.get('status')} at level {action.get('level')}",
+        )
+        self._call("POST", f"/actions/{action['action_id']}/cancel")  # nothing is sent
+        return f"read by {body.get('reader')}, level {action['level']}, cancelled"
 
     def step_reset(self) -> str:
         self._call("POST", "/session/reset")
@@ -158,7 +184,8 @@ def main() -> int:
 
     steps = list(args.steps)
     # Everything after "session" needs its token
-    if any(s in steps for s in ("wallet", "chat", "scam", "reset")) and "session" not in steps:
+    needs_session = ("wallet", "chat", "scam", "transfer", "reset")
+    if any(s in steps for s in needs_session) and "session" not in steps:
         steps.insert(0, "session")
     smoke = SmokeTest(
         args.url, args.persona, timeout=args.timeout, allow_fallback=args.allow_fallback
