@@ -5,27 +5,33 @@ import type { components } from "./types.gen";
 // Type lấy từ types.gen.ts (sinh tự động từ OpenAPI của backend: `npm run gen:types`).
 export type HealthResponse = components["schemas"]["HealthResponse"];
 
-const ENV_API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+// Địa chỉ backend, đặt lúc build (web/.env.example). Chuỗi rỗng = cùng domain với web: reverse
+// proxy (Caddy, docker-compose.prod.yml) chuyển /api/* sang backend.
+const ENV_API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+
+function isLocalHost(host: string): boolean {
+  return host === "localhost" || host === "127.0.0.1";
+}
 
 export function getApiUrl(): string {
-  if (typeof window !== "undefined") {
-    const host = window.location.hostname;
-    if (host && host !== "localhost" && host !== "127.0.0.1") {
-      try {
-        const parsed = new URL(ENV_API_URL);
-        if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
-          parsed.hostname = host;
-          return parsed.toString().replace(/\/$/, "");
-        }
-      } catch {
-        return `http://${host}:8000`;
+  if (!ENV_API_URL) return "";
+  // Thử trên điện thoại cùng mạng LAN: web mở bằng IP máy dev, backend localhost đổi sang IP đó
+  if (typeof window !== "undefined" && !isLocalHost(window.location.hostname)) {
+    try {
+      const parsed = new URL(ENV_API_URL);
+      if (isLocalHost(parsed.hostname)) {
+        parsed.hostname = window.location.hostname;
+        return parsed.toString().replace(/\/$/, "");
       }
+    } catch {
+      // URL sai cấu hình: dùng nguyên giá trị để lỗi hiện rõ trong tab Network
     }
   }
   return ENV_API_URL;
 }
 
-export const API_URL = ENV_API_URL;
+/** Để hiển thị (HealthBadge): chuỗi rỗng nghĩa là cùng domain với web. */
+export const API_URL = ENV_API_URL || "/api (cùng domain)";
 
 /** Lỗi API có mã của backend (errors.py), ví dụ "wrong_pin", để giao diện xử lý theo mã. */
 export class ApiError extends Error {

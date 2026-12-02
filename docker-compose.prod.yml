@@ -2,9 +2,10 @@
 # Chạy 1 lệnh:
 #   docker compose -f docker-compose.prod.yml up -d --build
 #
-# Chuẩn bị trước:
-#   1. Copy backend/.env.example -> backend/.env và điền GEMINI_API_KEY_1 / ADMIN_KEY
-#   2. Đặt APP_DOMAIN trong file .env ở thư mục gốc (mặc định :80 nếu chưa có tên miền)
+# Chuẩn bị trước (DEPLOY.md, phương án B):
+#   1. cp backend/.env.example backend/.env  → điền key LLM, ADMIN_KEY
+#   2. cp .env.example .env                  → điền POSTGRES_PASSWORD, APP_DOMAIN, ALLOWED_ORIGINS
+# Không có giá trị mặc định cho mật khẩu và origin: thiếu thì compose dừng và báo tên biến.
 
 services:
   postgres:
@@ -13,7 +14,7 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-alune}
       POSTGRES_USER: ${POSTGRES_USER:-alune}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-alune_change_me_strong}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?đặt POSTGRES_PASSWORD trong .env ở thư mục gốc}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -33,11 +34,13 @@ services:
       APP_ENV: prod
       ML_IMPL: real
       DB_AUTO_MIGRATE: "1"
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-alune}:${POSTGRES_PASSWORD:-alune_change_me_strong}@postgres:5432/${POSTGRES_DB:-alune}
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-alune}:${POSTGRES_PASSWORD:?đặt POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-alune}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?đặt ALLOWED_ORIGINS (URL web, vd. https://alune.example.com)}
+      # api không mở cổng ra ngoài, chỉ Caddy gọi tới được: tin X-Forwarded-For của nó
       FORWARDED_ALLOW_IPS: "*"
       TTS_ENGINE: browser
-      WORKERS: ${WORKERS:-2}
+      # Rate limit và ngân sách LLM nằm trong bộ nhớ mỗi process: nhiều worker = giới hạn nhân lên
+      WORKERS: "1"
       MAX_CONCURRENT_CHATS: ${MAX_CONCURRENT_CHATS:-5}
       KEEPALIVE_ENABLED: "0"
     depends_on:
