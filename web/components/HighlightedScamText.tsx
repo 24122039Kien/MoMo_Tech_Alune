@@ -74,7 +74,7 @@ export function HighlightedScamText({
         part.hit ? (
           <mark
             key={i}
-            className="rounded bg-danger/15 px-1 py-0.5 font-bold text-danger underline decoration-danger/60 decoration-wavy"
+            className="rounded-md bg-danger/12 px-1 py-0.5 font-semibold text-danger underline decoration-danger/45 underline-offset-2"
           >
             {part.text}
           </mark>

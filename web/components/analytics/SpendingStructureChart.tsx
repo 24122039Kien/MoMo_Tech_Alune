@@ -18,12 +18,12 @@ export interface SpendingSlice {
 const SLICE_COLORS = [
   "#E58BAF", // chi tiêu hồng san hô
   "#A99BEF", // tiết kiệm lavender
-  "#65B995", // xanh mint
+  "#65B995", // thu nhập xanh mint
   "#E6BD70", // cảnh báo vàng nhạt
   "#8172D5", // tím chủ đạo
-  "#7DB2FF", // xanh dương dịu
-  "#5CC8D7", // ngọc
-  "#89849E", // xám tím
+  "#C5B8FF", // moon glow
+  "#DF8FB7", // dusty pink
+  "#929BB8", // muted slate
 ];
 
 function shortTotal(v: number): string {

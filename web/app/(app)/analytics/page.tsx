@@ -116,7 +116,7 @@ function LineChart({
               y={t.y + 4}
               textAnchor="end"
               fontSize="10"
-              fill="#8a6d79"
+              fill="var(--color-muted)"
             >
               {t.label}
             </text>
@@ -144,7 +144,7 @@ function LineChart({
                 cx={c.x}
                 cy={c.y}
                 r={c.val > 0 ? 3.8 : 2}
-                fill={c.val > 0 ? "#ffffff" : strokeColor}
+                fill={c.val > 0 ? "var(--color-surface)" : strokeColor}
                 stroke={strokeColor}
                 strokeWidth="2"
               />
@@ -156,7 +156,7 @@ function LineChart({
                   fontSize="9.5"
                   fontWeight="600"
                   fill={strokeColor}
-                  stroke="#ffffff"
+                  stroke="var(--color-surface)"
                   strokeWidth="3"
                   paintOrder="stroke"
                 >
@@ -169,7 +169,7 @@ function LineChart({
                   y={height - 6}
                   textAnchor="middle"
                   fontSize="10"
-                  fill="#8a6d79"
+                  fill="var(--color-muted)"
                 >
                   {c.label}
                 </text>
@@ -351,7 +351,7 @@ function AnalyticsContent() {
           type="button"
           onClick={() => setTab("expense")}
           className={`rounded-full py-2 text-[13px] font-semibold transition-colors ${
-            tab === "expense" ? "bg-rose text-white" : "text-muted hover:text-ink"
+            tab === "expense" ? "bg-[#E58BAF] text-white" : "text-muted hover:text-ink"
           }`}
         >
           {en ? "Expenses" : "Chi tiêu"}

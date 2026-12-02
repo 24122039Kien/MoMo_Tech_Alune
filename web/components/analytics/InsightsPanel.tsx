@@ -91,7 +91,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
                     y={tick.y + 3.5}
                     textAnchor="end"
                     fontSize="10"
-                    fill="#8a6d79"
+                    fill="var(--color-muted)"
                   >
                     {tick.label}
                   </text>
@@ -100,7 +100,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
 
               {/* Dải 7/10 khả năng */}
               {geo.forecastBandPath ? (
-                <path d={geo.forecastBandPath} fill="#E58BAF" fillOpacity="0.2" />
+                <path d={geo.forecastBandPath} fill="#E58BAF" fillOpacity="0.22" />
               ) : null}
 
               {/* Đường mức thường lệ */}
@@ -108,7 +108,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
                 <path
                   d={geo.usualPath}
                   fill="none"
-                  stroke="#89849E"
+                  stroke="var(--color-muted)"
                   strokeWidth="1.6"
                   strokeDasharray="4 4"
                 />
@@ -142,7 +142,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
                   cx={geo.lastActualPoint.x}
                   cy={geo.lastActualPoint.y}
                   r="4"
-                  fill="#ffffff"
+                  fill="var(--color-surface)"
                   stroke="#E58BAF"
                   strokeWidth="2.2"
                 />
@@ -155,7 +155,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
                   y={geo.height - 6}
                   textAnchor="middle"
                   fontSize="10"
-                  fill="#8a6d79"
+                  fill="var(--color-muted)"
                 >
                   {tick.label}
                 </text>
@@ -165,17 +165,17 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
             {/* Chú thích màu đường */}
             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-muted">
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-0.5 w-4 rounded bg-rose" />
+                <span className="inline-block h-0.5 w-4 rounded bg-[#E58BAF]" />
                 {t("Thực tế tháng này", "Actual this month")}
               </span>
               {geo.hasForecastBand ? (
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-4 rounded-sm bg-rose/25" />
+                  <span className="inline-block h-2.5 w-4 rounded-sm bg-[#E58BAF]/25" />
                   {t("Khoảng dự báo (7/10)", "Forecast band (7/10)")}
                 </span>
               ) : null}
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-[#9c8791]" />
+                <span className="inline-block h-0.5 w-4 border-t-2 border-dashed border-muted" />
                 {t("Nhịp thường lệ", "Usual pace")}
               </span>
             </div>
