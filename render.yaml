@@ -42,6 +42,10 @@ services:
         value: "5"
       - key: KEEPALIVE_ENABLED
         value: "1"
+      # Ping thêm web (Render Free ngủ sau 15 phút không có khách). API tự ping chính nó
+      # qua RENDER_EXTERNAL_URL do Render đặt. Điền URL alune-web sau khi tạo.
+      - key: KEEPALIVE_URLS
+        sync: false
       - key: LANGSMITH_TRACING
         value: "false"
       # Nhập trên Render Dashboard sau khi tạo Blueprint:
@@ -71,3 +75,6 @@ services:
       # Nhập URL public của alune-api (vd: https://alune-api.onrender.com)
       - key: NEXT_PUBLIC_API_URL
         sync: false
+      # Trùng DEMO_TODAY của backend (mặc định 2026-11-30 ở cả hai)
+      - key: NEXT_PUBLIC_DEMO_TODAY
+        value: "2026-11-30"

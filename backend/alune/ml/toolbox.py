@@ -4,7 +4,7 @@ ML_IMPL=real: the agent graph's tools on the demo personas' real wallet historie
 - get_features: the six core features and the bill features, each with its transactions;
 - score_user: Taiwan bill-repayment model + scorecard + tier policy (ml/scoring/credit.py);
 - what_if: the gates that block the next tier, as concrete actions;
-- decide, plan_purchase: the demo toolbox's calculators, fed with these numbers;
+- decide, plan_purchase: alune/credit_plan.py, fed with these numbers;
 - scam_check: Scam Guard (alune/scam/guard.py).
 
 The histories come from alune/ml/datagen/personas.py (seeded, same as data/personas.json).
@@ -13,8 +13,8 @@ The histories come from alune/ml/datagen/personas.py (seeded, same as data/perso
 from dataclasses import dataclass
 from functools import cached_property
 
-from alune.demo.toolbox import DemoToolbox, DemoUser, _feature_evidence
-from alune.llm.tools import ToolOutput
+from alune.credit_plan import Borrower, PlanningToolbox, feature_evidence
+from alune.domain.tool_output import ToolOutput
 from alune.ml.datagen.personas import WINDOW, build_all
 from alune.ml.features.core import Bill, core_features
 from alune.ml.scoring import credit
@@ -27,13 +27,13 @@ TIERS: list[Tier] = ["T0", "T1", "T2"]
 
 @dataclass(frozen=True)
 class _Profile:
-    user: DemoUser
+    user: Borrower
     core: list[FeatureValue]
     bills: list[FeatureValue]
     score: credit.Score
 
 
-class MLToolbox(DemoToolbox):
+class MLToolbox(PlanningToolbox):
     @cached_property
     def _profiles(self) -> dict[str, _Profile]:
         out = {}
@@ -45,7 +45,7 @@ class MLToolbox(DemoToolbox):
             bill_feats = credit.bill_features(bills, WINDOW)
             s = credit.score(core, bill_feats)
             v = {f.name: f.value for f in core}
-            user = DemoUser(
+            user = Borrower(
                 name=data.persona.display_name,
                 balance=data.balance,
                 income_min=int(v["income_min_6m"]),
@@ -67,7 +67,7 @@ class MLToolbox(DemoToolbox):
         except KeyError:
             raise ValueError(f"unknown user {user_id!r}") from None
 
-    def _user(self, user_id: str) -> DemoUser:
+    def _user(self, user_id: str) -> Borrower:
         return self._profile(user_id).user
 
     def _features(self, user_id: str) -> list[FeatureValue]:
@@ -98,7 +98,7 @@ class MLToolbox(DemoToolbox):
         )
         features = {f.name: f for f in self._features(user_id)}
         used = [features[f.feature] for f in s.factors]
-        return ToolOutput(result, [score_ev, *(_feature_evidence(f) for f in used)])
+        return ToolOutput(result, [score_ev, *(feature_evidence(f) for f in used)])
 
     def what_if(self, user_id: str, target_tier: Tier) -> ToolOutput:
         p = self._profile(user_id)

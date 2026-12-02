@@ -5,7 +5,13 @@ from fastapi import APIRouter
 from alune import actions as service
 from alune.db import DbSession
 from alune.llm.graph.build import get_orchestrator
-from alune.schemas import ActionConfirm, ActionRequest, ActionResult, PendingAction
+from alune.schemas import (
+    ActionBatchRequest,
+    ActionConfirm,
+    ActionRequest,
+    ActionResult,
+    PendingAction,
+)
 from alune.sessions import CurrentSession
 
 router = APIRouter(prefix="/actions", tags=["actions"])
@@ -19,6 +25,16 @@ def create(
 ) -> PendingAction:
     """An action the user starts: level A runs at once (with undo), the others wait."""
     return service.propose(db, ctx, body, get_orchestrator().toolbox, origin="user")
+
+
+@router.post("/batch", response_model=list[PendingAction])
+def create_batch(
+    body: ActionBatchRequest,
+    ctx: CurrentSession,
+    db: DbSession,
+) -> list[PendingAction]:
+    """Two to five transfers said in one sentence: one action each, limits judged on the total."""
+    return service.propose_batch(db, ctx, body.transfers, get_orchestrator().toolbox)
 
 
 @router.post("/{action_id}/confirm", response_model=ActionResult)

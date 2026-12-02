@@ -99,7 +99,13 @@ def classify(request: ActionRequest, ctx: PolicyContext, policy: Policy) -> Clas
             )
         return Classification("B", ["Trả góp trong hạn mức code đã tính cho bạn."])
 
-    # transfer
+    return _classify_transfer(request, ctx, policy)
+
+
+def _classify_transfer(
+    request: ActionRequest, ctx: PolicyContext, policy: Policy
+) -> Classification:
+    """D when any sign of a scam, C when anything is unusual, B otherwise."""
     account = (request.recipient_account or "").strip()
     reasons_d: list[str] = []
     if account and account in policy.reported_accounts:

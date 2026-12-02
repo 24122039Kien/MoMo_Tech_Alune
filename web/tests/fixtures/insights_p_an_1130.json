@@ -1,0 +1,253 @@
+{
+  "forecast": {
+    "month": "2026-11",
+    "as_of": "2026-11-30",
+    "days_passed": 30,
+    "days_in_month": 30,
+    "spent_so_far": 3073000,
+    "bills_left": 0,
+    "end_of_month": {
+      "low": 3073000,
+      "mid": 3073000,
+      "high": 3073000
+    },
+    "usual_month": 3040000,
+    "explain_vi": "Tháng 11 đã hết ngày: bạn chi 3,1 triệu. Thường một tháng bạn chi khoảng 3 triệu.",
+    "method_vi": "Số giữa: phần còn lại của tháng bạn thường tiêu (trung vị các tháng trước). Độ rộng: lấy ngẫu nhiên từng tuần chi tiêu thật của bạn trong 13 tuần qua, ghép cho những ngày còn lại, làm 2.000 lần; 7 trên 10 lần nằm trong khoảng đưa ra. Hóa đơn sắp đến hạn được cộng đúng số tiền."
+  },
+  "by_category": [
+    {
+      "category": "food",
+      "label_vi": "Ăn uống",
+      "spent": 1893000,
+      "usual_by_now": 1777500,
+      "share": 0.616
+    },
+    {
+      "category": "shopping",
+      "label_vi": "Mua sắm",
+      "spent": 390000,
+      "usual_by_now": 390000,
+      "share": 0.127
+    },
+    {
+      "category": "bill_utility",
+      "label_vi": "Điện nước",
+      "spent": 280000,
+      "usual_by_now": 280000,
+      "share": 0.091
+    },
+    {
+      "category": "transport",
+      "label_vi": "Di chuyển",
+      "spent": 228000,
+      "usual_by_now": 245000,
+      "share": 0.074
+    },
+    {
+      "category": "entertainment",
+      "label_vi": "Giải trí",
+      "spent": 182000,
+      "usual_by_now": 193000,
+      "share": 0.059
+    },
+    {
+      "category": "bill_phone",
+      "label_vi": "Cước điện thoại",
+      "spent": 100000,
+      "usual_by_now": 100000,
+      "share": 0.033
+    }
+  ],
+  "daily": [
+    {
+      "day": 1,
+      "actual": 117000,
+      "band": null,
+      "usual": 80000
+    },
+    {
+      "day": 2,
+      "actual": 117000,
+      "band": null,
+      "usual": 134000
+    },
+    {
+      "day": 3,
+      "actual": 371000,
+      "band": null,
+      "usual": 134000
+    },
+    {
+      "day": 4,
+      "actual": 395000,
+      "band": null,
+      "usual": 221000
+    },
+    {
+      "day": 5,
+      "actual": 395000,
+      "band": null,
+      "usual": 285500
+    },
+    {
+      "day": 6,
+      "actual": 395000,
+      "band": null,
+      "usual": 366000
+    },
+    {
+      "day": 7,
+      "actual": 395000,
+      "band": null,
+      "usual": 508000
+    },
+    {
+      "day": 8,
+      "actual": 575000,
+      "band": null,
+      "usual": 678000
+    },
+    {
+      "day": 9,
+      "actual": 793000,
+      "band": null,
+      "usual": 803000
+    },
+    {
+      "day": 10,
+      "actual": 793000,
+      "band": null,
+      "usual": 1024500
+    },
+    {
+      "day": 11,
+      "actual": 1143000,
+      "band": null,
+      "usual": 1239000
+    },
+    {
+      "day": 12,
+      "actual": 1206000,
+      "band": null,
+      "usual": 1452500
+    },
+    {
+      "day": 13,
+      "actual": 1381000,
+      "band": null,
+      "usual": 1491000
+    },
+    {
+      "day": 14,
+      "actual": 1528000,
+      "band": null,
+      "usual": 1618000
+    },
+    {
+      "day": 15,
+      "actual": 1648000,
+      "band": null,
+      "usual": 1735000
+    },
+    {
+      "day": 16,
+      "actual": 1835000,
+      "band": null,
+      "usual": 1760500
+    },
+    {
+      "day": 17,
+      "actual": 2159000,
+      "band": null,
+      "usual": 1820000
+    },
+    {
+      "day": 18,
+      "actual": 2383000,
+      "band": null,
+      "usual": 1874500
+    },
+    {
+      "day": 19,
+      "actual": 2383000,
+      "band": null,
+      "usual": 2001000
+    },
+    {
+      "day": 20,
+      "actual": 2383000,
+      "band": null,
+      "usual": 2168000
+    },
+    {
+      "day": 21,
+      "actual": 2383000,
+      "band": null,
+      "usual": 2168000
+    },
+    {
+      "day": 22,
+      "actual": 2598000,
+      "band": null,
+      "usual": 2306500
+    },
+    {
+      "day": 23,
+      "actual": 2664000,
+      "band": null,
+      "usual": 2362500
+    },
+    {
+      "day": 24,
+      "actual": 2664000,
+      "band": null,
+      "usual": 2448000
+    },
+    {
+      "day": 25,
+      "actual": 2751000,
+      "band": null,
+      "usual": 2544500
+    },
+    {
+      "day": 26,
+      "actual": 2804000,
+      "band": null,
+      "usual": 2654500
+    },
+    {
+      "day": 27,
+      "actual": 2804000,
+      "band": null,
+      "usual": 2779000
+    },
+    {
+      "day": 28,
+      "actual": 2804000,
+      "band": null,
+      "usual": 2859000
+    },
+    {
+      "day": 29,
+      "actual": 2804000,
+      "band": null,
+      "usual": 2893000
+    },
+    {
+      "day": 30,
+      "actual": 3073000,
+      "band": {
+        "low": 3073000,
+        "mid": 3073000,
+        "high": 3073000
+      },
+      "usual": 2992500
+    }
+  ],
+  "anomalies": [],
+  "advice_vi": [
+    "Tháng này bạn đang chi giống các tháng trước, chưa thấy khoản nào lạ."
+  ],
+  "simulated": true
+}

@@ -1,31 +1,14 @@
 """
 Text helpers shared by the Evidence Verifier (KI-07) and the eval harness.
 
-Vietnamese has two Unicode forms for the same letter with diacritics (precomposed and
-combining). Text from a model and text from our code may use different ones, so every
-comparison goes through `normalise` first.
+`normalise` and `fold_vi` live in alune/domain/text.py so lower layers can use them too.
 """
 
 import re
-import unicodedata
 
-from alune.sanitize import clean_text
+from alune.domain.text import fold_vi, normalise
 
-
-def normalise(text: str) -> str:
-    """Lowercase, single spaces, without invisible characters, fullwidth forms as plain ones.
-
-    NFKC also composes like NFC. The rules of the router read this, so "O<ZWSP>TP" or "ＯＴＰ"
-    cannot slip past them (alune/sanitize.py).
-    """
-    return " ".join(clean_text(text).lower().split())
-
-
-def fold_vi(text: str) -> str:
-    """Lowercase Vietnamese without diacritics (đ -> d, ă/â -> a, ...) and single spaces."""
-    decomposed = unicodedata.normalize("NFD", normalise(text))
-    stripped = "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
-    return stripped.replace("đ", "d")
+__all__ = ["contains_fact", "fact_recall", "fold_vi", "normalise"]
 
 
 def contains_fact(text: str, fact: str) -> bool:

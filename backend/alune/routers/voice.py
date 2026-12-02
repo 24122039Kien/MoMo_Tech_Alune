@@ -6,6 +6,7 @@ from alune import clock, tts, voice, voice_records
 from alune.db import DbSession
 from alune.errors import AluneError
 from alune.schemas import (
+    VoiceBatchDraft,
     VoiceContact,
     VoiceDraft,
     VoiceEngine,
@@ -23,6 +24,12 @@ router = APIRouter(prefix="/voice", tags=["voice"])
 def parse(body: VoiceParseRequest, ctx: CurrentSession, db: DbSession) -> VoiceDraft:
     """Fills the transfer form only. Scam Guard, levels A-D and the PIN still apply."""
     return voice.parse(body.text, voice.contacts(load_view(db, ctx)))
+
+
+@router.post("/parse-many", response_model=VoiceBatchDraft)
+def parse_many(body: VoiceParseRequest, ctx: CurrentSession, db: DbSession) -> VoiceBatchDraft:
+    """One sentence, one or more people: a draft each. Send them with POST /api/actions/batch."""
+    return voice.parse_many(body.text, voice.contacts(load_view(db, ctx)))
 
 
 @router.post("/record", response_model=VoiceRecordDraft)

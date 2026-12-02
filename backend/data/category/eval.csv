@@ -1,0 +1,301 @@
+id,note,label,label_b,ambiguous,sure_b,style
+e001,an pho bo tai nam 45k,food,food,0,1,no_accent
+e002,an pho bo tai 45k,food,food,0,1,no_accent
+e003,ck bun bo hue 50k,food,food,0,0,teencode_typo
+e004,cafe sua da quan co Ba,food,food,0,1,no_accent
+e005,cf sua da 15k,food,food,0,1,teencode_typo
+e006,Highlands,food,food,0,1,brand_only
+e007,banh mi thit nguoi 25k,food,food,0,1,no_accent
+e008,banh mi op la,food,food,0,1,no_accent
+e009,grab food cơm tấm sườn bì,food,food,1,1,english_mix
+e010,Trà sữa Phúc Long với friends,food,food,0,1,english_mix
+e011,"cơm gà 35k, trà đá 5k",food,food,0,1,multi_item
+e012,mua com canteen trua,food,food,0,1,no_accent
+e013,mi quang ba tu,food,food,0,1,no_accent
+e014,bun cha Ha Noi an voi tui ban,food,food,0,1,no_accent
+e015,mua banh trang tron 15k ko,food,food,0,1,teencode_typo
+e016,ck bun rieu cua,food,food,0,0,teencode_typo
+e017,bia hoi 3 ly 30k,food,food,0,1,no_accent
+e018,bia lon Sai Gon do toi nay,food,food,0,1,no_accent
+e019,ccf da xay 30k,food,food,0,1,teencode_typo
+e020,Phuc Long,food,food,0,1,brand_only
+e021,"gà xối mỡ 40k, nước mía 10k",food,food,0,1,multi_item
+e022,hu tieu nam vang 40k,food,food,0,1,no_accent
+e023,che buoi 15k,food,food,0,1,no_accent
+e024,banh xeo mien Tay an trua,food,food,0,1,no_accent
+e025,an vat vat vo 20k,food,food,0,1,no_accent
+e026,mua bap xao cong truong,food,food,0,1,no_accent
+e027,Gong Cha,food,food,0,1,brand_only
+e028,shopeefood 65k com ga,food,food,0,1,no_accent
+e029,banh cuon cha lua 30k,food,food,0,1,no_accent
+e030,bánh tráng nướng Đà Lạt bn ăn hqua,food,food,0,1,teencode_typo
+e031,an lau nhom 150k chia 4,food,food,0,1,no_accent
+e032,lau thai 2 nguoi,food,food,0,1,no_accent
+e033,cafe dua nua ly,food,food,0,1,no_accent
+e034,mì gói tạp hóa 12k,food,food,1,1,accented
+e035,Starbucks,food,food,0,1,brand_only
+e036,hu tieu go kho 35k,food,food,0,1,no_accent
+e037,an sang xoi 15k,food,food,0,1,no_accent
+e038,cafe muoi sang nay 25k,food,food,0,1,no_accent
+e039,banh bao trung muoi 12k,food,food,0,1,no_accent
+e040,nem nuong Nha Trang an voi ban,food,food,0,1,no_accent
+e041,"bún đậu mắm tôm, bia 20k",food,food,0,1,multi_item
+e042,Katinat,food,food,0,1,brand_only
+e043,an bun cha 40000,food,food,0,1,no_accent
+e044,tra sua 50k ko,food,food,0,1,teencode_typo
+e045,bo bia o quan nhau,food,food,0,1,no_accent
+e046,tra dao cam sa 45k,food,food,0,1,no_accent
+e047,cafe sang voi lop,food,food,0,1,no_accent
+e048,mua do an vat cong truong 30k,food,food,0,1,no_accent
+e049,an che thap cam sau gio hoc,food,food,0,1,no_accent
+e050,com tam suon bi cha 40k,food,food,0,1,no_accent
+e051,Mixue,food,food,0,1,brand_only
+e052,banh mi Hoi An 20k,food,food,0,1,no_accent
+e053,mua nguyên liệu nấu cháo gà 30k,food,food,1,1,accented
+e054,lunch cơm hộp 35k,food,food,0,1,english_mix
+e055,grab food trà sữa 55k,food,food,0,1,english_mix
+e056,dinner pizza với team 120k,food,food,0,1,english_mix
+e057,"bánh flan 10k, sữa đậu nành 8k",food,food,0,1,multi_item
+e058,mua cafe takeaway tầng trệt,food,food,0,1,english_mix
+e059,coffee với bạn cuối tuần 45k,food,food,0,1,english_mix
+e060,ăn bánh canh cua ngon quá mik,food,food,0,1,teencode_typo
+e061,Circle K,food,food,1,0,brand_only
+e062,ga ran KFC 89k,food,food,0,1,no_accent
+e063,an Lotteria trua 60k,food,food,0,1,no_accent
+e064,pho ga 40k,food,food,0,1,no_accent
+e065,mua bánh kem sinh nhật bạn 250k,food,food,1,0,accented
+e066,"sữa chua nếp cẩm, cơm tấm",food,food,0,1,multi_item
+e067,nuoc mia 15k,food,food,0,1,no_accent
+e068,an toi com nieu,food,food,0,1,no_accent
+e069,mua trai cay ve nha 60k,food,food,0,1,no_accent
+e070,banh khot Vung Tau,food,food,0,1,no_accent
+e071,mua rau cu cho 40k,food,food,0,1,no_accent
+e072,an sang banh mi 15k,food,food,0,1,no_accent
+e073,tra dao cam sa 35k,food,food,0,1,teencode_typo
+e074,ck bánh đa cua 35k,food,food,0,0,teencode_typo
+e075,mua sua tuoi uong 2 hop,food,food,0,1,no_accent
+e076,an tra sua o gan truong,food,food,0,1,no_accent
+e077,hom nay an chao long 35k,food,food,0,1,no_accent
+e078,"bánh bèo, nước dừa 30k",food,food,0,1,multi_item
+e079,cf vs ban 50k,food,food,0,1,teencode_typo
+e080,ăn bánh tét sáng,food,food,0,1,accented
+e081,bo kho banh mi sang 35k,food,food,0,1,no_accent
+e082,The Coffee House,food,food,0,1,brand_only
+e083,ăn cơm bình dân gần trường,food,food,0,1,accented
+e084,cháo sườn sáng 25k,food,food,0,1,accented
+e085,mua hột gà ăn sáng,food,food,0,1,accented
+e086,bánh mì phá lấu 20k,food,food,0,1,accented
+e087,nước ép ổi 20k,food,food,0,1,accented
+e088,ăn vặt bn rủ 50k,food,food,0,1,teencode_typo
+e089,ăn lẩu bò tối thứ bảy,food,food,0,1,accented
+e090,bánh tiêu Sài Gòn 15k,food,food,0,1,accented
+e091,mua sạc điện thoại 150k,shopping,shopping,1,1,accented
+e092,mua áo thun uniqlo 299k,shopping,shopping,0,1,accented
+e093,Shopee,shopping,shopping,1,1,brand_only
+e094,mua son mac 420k,shopping,shopping,0,1,no_accent
+e095,mua sách giải tích 1 cho kỳ mới 85k,shopping,shopping,0,1,accented
+e096,mua kem chong nang cerave,shopping,shopping,0,1,no_accent
+e097,mua bút bi thiên long hộp 10 cây,shopping,shopping,0,1,accented
+e098,ao khoac gio 180k,shopping,shopping,0,1,no_accent
+e099,mua dau goi clear 95k,shopping,shopping,0,1,no_accent
+e100,mua quần jean ở chợ,shopping,shopping,0,1,accented
+e101,mua giày sneaker tiki,shopping,shopping,0,1,accented
+e102,"mua nồi chiên không dầu, bàn chải 1 cây",shopping,shopping,0,1,multi_item
+e103,mua khăn giấy và xà phòng 60k,shopping,shopping,0,1,accented
+e104,Lazada,shopping,shopping,1,1,brand_only
+e105,order đồ Lazada cho phòng trọ,shopping,shopping,0,1,english_mix
+e106,mua tai nghe airpods cũ 600k,shopping,shopping,0,1,accented
+e107,mua ốp lưng điện thoại 80k,shopping,shopping,0,1,accented
+e108,mua quà sinh nhật cho mẹ áo len,shopping,shopping,0,1,accented
+e109,mua dép lê cho ba,shopping,shopping,0,1,accented
+e110,mua sạc dự phòng xiaomi 250k,shopping,shopping,0,1,accented
+e111,mua vở ô ly vs bút chì 45k,shopping,shopping,0,1,teencode_typo
+e112,mua máy sấy tóc,shopping,shopping,0,1,no_accent
+e113,mua đồ dùng nhà bếp ở Daiso,shopping,shopping,0,1,accented
+e114,mua máy tính bỏ túi casio fx 580,shopping,shopping,0,1,accented
+e115,mua tất đi học 3 đôi,shopping,shopping,0,1,no_accent
+e116,mua nước rửa chén sunlight,shopping,shopping,0,1,no_accent
+e117,mua quần lót 2 cái,shopping,shopping,0,1,no_accent
+e118,mua bộ đồ ngủ cho em gái,shopping,shopping,0,1,accented
+e119,ghe tiki mua chuot mt 150k,shopping,shopping,0,1,teencode_typo
+e120,mua mascara maybelline,shopping,shopping,0,1,english_mix
+e121,"mua dầu gội, sữa tắm 120k",shopping,shopping,0,1,multi_item
+e122,mua đồ skincare the ordinary,shopping,shopping,0,1,english_mix
+e123,mua bộ bút highlight 3 màu,shopping,shopping,0,1,accented
+e124,mua sổ tay bìa da,shopping,shopping,0,1,accented
+e125,ck mua ao thun 100k,shopping,shopping,0,0,teencode_typo
+e126,mua sách Nguyễn Nhật Ánh tặng em,shopping,shopping,1,1,accented
+e127,mua tã cho em bé 180k,shopping,shopping,0,1,accented
+e128,mua máy ảnh instax film,shopping,shopping,0,1,english_mix
+e129,mua bình giữ nhiệt 250k,shopping,shopping,0,1,accented
+e130,mua quạt mini cho phòng,shopping,shopping,0,1,no_accent
+e131,mua vali kéo đi Tết,shopping,shopping,0,1,accented
+e132,Uniqlo,shopping,shopping,0,1,brand_only
+e133,"mua vở, bút, thước kẻ 70k",shopping,shopping,0,1,multi_item
+e134,mua gối ôm cho phòng,shopping,shopping,0,1,no_accent
+e135,mua innisfree sunscreen 200k,shopping,shopping,0,1,english_mix
+e136,đổ xăng 50k,transport,transport,0,1,accented
+e137,do xang 100k,transport,transport,0,1,no_accent
+e138,grab về trường 35k,transport,transport,0,1,accented
+e139,Grab,transport,transport,1,0,brand_only
+e140,gửi xe 5k,transport,transport,0,1,accented
+e141,gửi xe máy tháng 120k,transport,transport,0,1,accented
+e142,thay nhớt xe máy 70k,transport,transport,0,1,accented
+e143,vá xe 20k,transport,transport,0,1,accented
+e144,vé xe khách về Nghệ An 250k,transport,transport,0,1,accented
+e145,vé tàu SE về Huế 350k,transport,transport,0,1,accented
+e146,vé máy bay HN SG 1tr2,transport,transport,0,1,accented
+e147,vé buýt 7k,transport,transport,0,1,accented
+e148,taxi ra sân bay 200k,transport,transport,0,1,accented
+e149,be om 25k,transport,transport,0,1,teencode_typo
+e150,Xanh SM,transport,transport,0,1,brand_only
+e151,phí cầu đường 30k,transport,transport,0,1,accented
+e152,phí trạm BOT 40k,transport,transport,0,1,accented
+e153,rua xe 30k,transport,transport,0,0,no_accent
+e154,thay bình ắc quy xe 600k,transport,transport,0,1,accented
+e155,sửa xe máy thủng săm,transport,transport,0,1,no_accent
+e156,do xang e5 full binh,transport,transport,0,1,no_accent
+e157,vé metro số 1 12k,transport,transport,0,1,accented
+e158,xe ôm Mỹ Đình 40k,transport,transport,0,1,accented
+e159,gửi xe ô tô sân bay 150k,transport,transport,0,1,accented
+e160,bảo dưỡng xe ô tô 1tr5,transport,transport,0,1,accented
+e161,xăng xe cho ba 100k,transport,transport,0,1,accented
+e162,vé tàu hỏa Đà Nẵng,transport,transport,0,1,accented
+e163,thuê xe máy đi Đà Lạt 150k,transport,transport,1,0,accented
+e164,vé xe giường nằm 300k,transport,transport,0,1,accented
+e165,bến xe Miền Đông vé về quê,transport,transport,0,1,accented
+e166,Gojek,transport,transport,1,0,brand_only
+e167,sửa phanh xe đạp 50k,transport,transport,1,1,accented
+e168,ngày đi học grab 2 chuyến 60k,transport,transport,0,1,english_mix
+e169,đổ xăng petrolimex 120k,transport,transport,0,1,accented
+e170,vé xe Phương Trang đi Vũng Tàu,transport,transport,0,1,accented
+e171,Vinasun,transport,transport,0,1,brand_only
+e172,nạp game liên quân 100k,entertainment,entertainment,1,1,accented
+e173,nap tien pubg 50k,entertainment,entertainment,0,1,no_accent
+e174,netflix tháng này 260k,entertainment,entertainment,0,1,accented
+e175,Spotify,entertainment,entertainment,0,1,brand_only
+e176,xem phim CGV 2 vé 180k,entertainment,entertainment,0,1,accented
+e177,karaoke vs hội 300k,entertainment,entertainment,0,1,teencode_typo
+e178,bar bia nhậu tối thứ 6,entertainment,entertainment,1,0,accented
+e179,homestay Đà Lạt 2 đêm 800k,entertainment,entertainment,0,1,accented
+e180,vé concert Sơn Tùng 1tr2,entertainment,entertainment,0,1,accented
+e181,vé công viên nước Đầm Sen 200k,entertainment,entertainment,0,1,accented
+e182,mua game steam sale 150k,entertainment,entertainment,0,1,accented
+e183,nap free fire kim cuong 50k,entertainment,entertainment,0,1,teencode_typo
+e184,youtube premium,entertainment,entertainment,0,1,english_mix
+e185,chơi bowling 80k,entertainment,entertainment,0,1,accented
+e186,vé Vinpearl Nha Trang,entertainment,entertainment,0,1,accented
+e187,bida 40k với bạn,entertainment,entertainment,0,1,no_accent
+e188,vé xem bóng đá sân Mỹ Đình,entertainment,entertainment,0,1,accented
+e189,đá sân bóng vs team 50k,entertainment,entertainment,0,1,teencode_typo
+e190,board game quán 60k,entertainment,entertainment,0,1,english_mix
+e191,thuê ps5 1 tiếng,entertainment,entertainment,0,1,english_mix
+e192,bar Hà Nội ly rượu 90k,entertainment,entertainment,1,1,accented
+e193,khách sạn Đà Nẵng 2 đêm 1tr,entertainment,entertainment,0,1,accented
+e194,chơi pickleball 100k,entertainment,entertainment,0,1,accented
+e195,Garena shell 50k,entertainment,entertainment,0,1,english_mix
+e196,vé IMAX Lotte,entertainment,entertainment,0,1,accented
+e197,vé triển lãm tranh 60k,entertainment,entertainment,0,1,accented
+e198,mua đồ vẽ tranh hobby 200k,entertainment,entertainment,1,0,accented
+e199,ca nhạc acoustic quán cà phê 80k,entertainment,entertainment,0,1,accented
+e200,nap zing tien game,entertainment,entertainment,0,1,no_accent
+e201,cafe karaoke 2 tiếng 120k,entertainment,entertainment,1,1,accented
+e202,trả nợ anh Hùng 500k,p2p_out,p2p_out,0,1,accented
+e203,gửi mẹ tiền ăn tháng này 1tr,p2p_out,p2p_out,0,1,accented
+e204,lì xì em 100k,p2p_out,p2p_out,0,1,accented
+e205,mừng cưới bn 500k phong bì,p2p_out,p2p_out,0,1,teencode_typo
+e206,hùn tiền mua quà cho thầy 100k,p2p_out,p2p_out,1,1,accented
+e207,quỹ lớp 50k,p2p_out,p2p_out,0,1,no_accent
+e208,chuyển Lan trả tiền ăn hôm qua,p2p_out,p2p_out,0,1,accented
+e209,mừng cưới anh họ,p2p_out,p2p_out,0,1,accented
+e210,đóng quỹ chi đoàn 30k,p2p_out,p2p_out,0,1,accented
+e211,cho bn Minh mượn 200k,p2p_out,p2p_out,0,1,teencode_typo
+e212,bù tiền taxi cho bn,p2p_out,p2p_out,0,0,teencode_typo
+e213,gui tien cho ba me o que,p2p_out,p2p_out,0,1,no_accent
+e214,trả bn tiền xem phim hôm qua,p2p_out,p2p_out,0,1,teencode_typo
+e215,ck em gái tiền sinh hoạt,p2p_out,p2p_out,0,1,teencode_typo
+e216,góp tiền mừng đám hỏi,p2p_out,p2p_out,0,1,accented
+e217,hùn tiền đặt bánh sinh nhật lớp 150k,p2p_out,p2p_out,1,0,accented
+e218,tiền mừng tuổi cháu 200k,p2p_out,p2p_out,0,1,accented
+e219,lì xì tết cho các em họ,p2p_out,p2p_out,0,1,accented
+e220,trả nợ bn cùng phòng,p2p_out,p2p_out,0,1,teencode_typo
+e221,cho bn mượn 200k,p2p_out,p2p_out,0,1,teencode_typo
+e222,boi thuong ban lam vo ly 150k,p2p_out,p2p_out,1,0,no_accent
+e223,góp quỹ lớp học kỳ,p2p_out,p2p_out,0,1,accented
+e224,đóng góp đám tang bác hàng xóm 200k,p2p_out,p2p_out,0,1,accented
+e225,nạp tiền cho em trai tiêu vặt,p2p_out,p2p_out,0,1,accented
+e226,"tiền tip shipper, 20k",p2p_out,p2p_out,1,0,teencode_typo
+e227,ck bạn tiền ăn chung,p2p_out,p2p_out,0,0,teencode_typo
+e228,money gửi bố,p2p_out,p2p_out,0,1,english_mix
+e229,hùn quà 8/3 cho cô chủ nhiệm,p2p_out,p2p_out,1,1,accented
+e230,giúp bn trả tiền trọ 1tr,p2p_out,p2p_out,0,1,teencode_typo
+e231,"mừng sinh nhật bạn 100k, tiền ăn",p2p_out,p2p_out,1,0,multi_item
+e232,khám bệnh phòng khám 200k,other,other,0,1,accented
+e233,mua thuốc cảm paracetamol,other,other,0,1,accented
+e234,cắt tóc 40k,other,other,0,1,accented
+e235,giat do tiem 60k,other,other,0,1,no_accent
+e236,in 20 trang tài liệu,other,other,0,1,accented
+e237,phí duy trì tài khoản ngân hàng,other,other,0,1,accented
+e238,phạt nguội vượt đèn đỏ 800k,other,other,1,1,accented
+e239,bảo hiểm y tế sinh viên,other,other,0,1,accented
+e240,gym tháng 300k,other,other,0,1,accented
+e241,sửa màn hình điện thoại 450k,other,other,1,1,accented
+e242,sửa khóa cửa phòng,other,other,0,1,accented
+e243,photocopy đề cương 25k,other,other,0,1,accented
+e244,nhổ răng khôn,other,other,0,1,no_accent
+e245,kính cận đo mắt 500k,other,other,0,0,accented
+e246,vitamin C sủi,other,other,0,0,accented
+e247,băng cá nhân băng gạc,other,other,0,1,accented
+e248,khám răng định kỳ,other,other,0,1,accented
+e249,phi rut atm 3k,other,other,0,1,no_accent
+e250,giặt sấy quần áo 50k,other,other,0,1,accented
+e251,nail 120k,other,other,1,1,english_mix
+e252,Pharmacity,other,other,0,1,brand_only
+e253,tiền điện tháng 10 185k,bill_utility,bill_utility,0,1,accented
+e254,dong tien nuoc phong tro,bill_utility,bill_utility,0,1,no_accent
+e255,tiền phòng trọ tháng 1tr8,bill_utility,bill_utility,0,1,accented
+e256,tiền ký túc xá kỳ này,bill_utility,bill_utility,0,1,accented
+e257,phí dịch vụ chung cư 200k,bill_utility,bill_utility,0,1,accented
+e258,tiền rác 20k,bill_utility,bill_utility,0,1,accented
+e259,bình gas 45k,bill_utility,bill_utility,0,1,accented
+e260,EVN,bill_utility,bill_utility,0,1,brand_only
+e261,tiền nhà 2tr5,bill_utility,bill_utility,0,1,accented
+e262,tien dien ky tuc xa hom nay,bill_utility,bill_utility,0,1,no_accent
+e263,phí quản lý tòa nhà,bill_utility,bill_utility,0,1,accented
+e264,tiền nước tháng này 60k,bill_utility,bill_utility,0,1,accented
+e265,tiền thuê nhà tháng 12 2tr3,bill_utility,bill_utility,0,1,accented
+e266,bình ga 12kg,bill_utility,bill_utility,0,1,accented
+e267,tien dien nuoc phong tro chia 3 nguoi,bill_utility,bill_utility,0,1,no_accent
+e268,"tiền điện 150k, tiền nước 40k",bill_utility,bill_utility,0,1,multi_item
+e269,tiền cọc phòng trọ 3tr,bill_utility,bill_utility,1,1,accented
+e270,tiền rác chung cư tháng 12 15k,bill_utility,bill_utility,0,1,accented
+e271,nạp điện thoại 50k,bill_phone,bill_phone,0,1,accented
+e272,Viettel,bill_phone,bill_phone,0,0,brand_only
+e273,mua gói data 4G 30k,bill_phone,bill_phone,0,1,accented
+e274,đóng cước wifi FPT 240k,bill_phone,bill_phone,0,1,accented
+e275,nap the cao 20k,bill_phone,bill_phone,0,1,no_accent
+e276,gói cước 5G Mobifone,bill_phone,bill_phone,0,1,accented
+e277,Vinaphone,bill_phone,bill_phone,0,1,brand_only
+e278,cước wifi nhà tháng này,bill_phone,bill_phone,0,1,no_accent
+e279,gia hạn gói cước Viettel 70k,bill_phone,bill_phone,0,1,accented
+e280,mua sim 4G 50k,bill_phone,bill_phone,0,1,accented
+e281,ck dt 100k,bill_phone,bill_phone,1,0,teencode_typo
+e282,data 1 tháng,bill_phone,bill_phone,0,1,no_accent
+e283,wifi Viettel tháng này,bill_phone,bill_phone,0,1,accented
+e284,cước internet tháng 12,bill_phone,bill_phone,0,1,accented
+e285,tiền mạng FPT 200k,bill_phone,bill_phone,0,1,accented
+e286,nap tien dt 100k,bill_phone,bill_phone,0,1,no_accent
+e287,mua thẻ cào Viettel 50k,bill_phone,bill_phone,0,1,accented
+e288,"nạp điện thoại, mua data 4G, 150k",bill_phone,bill_phone,0,1,multi_item
+e289,đóng học phí kỳ 2,tuition,tuition,0,1,accented
+e290,tiền học lái xe B2,tuition,tuition,1,1,accented
+e291,lệ phí thi IELTS 4tr,tuition,tuition,0,1,accented
+e292,gia sư toán cho em 2 buổi 300k,tuition,tuition,0,1,accented
+e293,khoá tiếng Anh giao tiếp,tuition,tuition,0,1,accented
+e294,lệ phí đăng ký môn học,tuition,tuition,0,1,accented
+e295,học phí khóa Python online,tuition,tuition,0,1,english_mix
+e296,đóng tiền thi TOEIC,tuition,tuition,0,1,accented
+e297,học thêm toán cô Lan,tuition,tuition,0,1,accented
+e298,hoc phi ky 2 con,tuition,tuition,0,1,no_accent
+e299,luyện thi cuối kỳ 500k,tuition,tuition,0,1,accented
+e300,phí bảo vệ đồ án 200k,tuition,tuition,0,0,accented

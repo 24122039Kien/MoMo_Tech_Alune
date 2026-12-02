@@ -946,6 +946,7 @@
           "assistant"
         ],
         "summary": "Scan Receipt",
+        "description": "A draft from a photo; the user checks it and saves it with POST /api/records.",
         "operationId": "scan_receipt_api_receipt_scan_post",
         "parameters": [
           {
@@ -1042,6 +1043,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PendingAction"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/actions/batch": {
+      "post": {
+        "tags": [
+          "actions"
+        ],
+        "summary": "Create Batch",
+        "description": "Two to five transfers said in one sentence: one action each, limits judged on the total.",
+        "operationId": "create_batch_api_actions_batch_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionBatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingAction"
+                  },
+                  "title": "Response Create Batch Api Actions Batch Post"
                 }
               }
             }
@@ -1303,6 +1368,66 @@
         }
       }
     },
+    "/api/voice/parse-many": {
+      "post": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "Parse Many",
+        "description": "One sentence, one or more people: a draft each. Send them with POST /api/actions/batch.",
+        "operationId": "parse_many_api_voice_parse_many_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceParseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceBatchDraft"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/voice/record": {
       "post": {
         "tags": [
@@ -1520,10 +1645,96 @@
           }
         }
       }
+    },
+    "/api/insights": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Spending Insights",
+        "description": "`as_of` (YYYY-MM-DD, not after today) replays an earlier day with only the\ntransactions up to it.",
+        "operationId": "spending_insights_api_insights_get",
+        "parameters": [
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "As Of"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ActionBatchRequest": {
+        "properties": {
+          "transfers": {
+            "items": {
+              "$ref": "#/components/schemas/ActionRequest"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 2,
+            "title": "Transfers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "transfers"
+        ],
+        "title": "ActionBatchRequest",
+        "description": "Vài khoản chuyển trong một câu nói: mỗi người một hành động, xét như chuyển riêng."
+      },
       "ActionConfirm": {
         "properties": {
           "reason_vi": {
@@ -1686,9 +1897,76 @@
         "type": "object",
         "required": [
           "action",
-          "message_vi"
+          "message_vi",
+          "transaction"
         ],
         "title": "ActionResult"
+      },
+      "Anomaly": {
+        "properties": {
+          "anomaly_id": {
+            "type": "string",
+            "title": "Anomaly Id"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "transaction",
+              "category_month"
+            ],
+            "title": "Kind"
+          },
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "label_vi": {
+            "type": "string",
+            "title": "Label Vi"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "usual": {
+            "type": "integer",
+            "title": "Usual"
+          },
+          "ratio": {
+            "type": "number",
+            "title": "Ratio"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "tx_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Tx Ids"
+          },
+          "explain_vi": {
+            "type": "string",
+            "title": "Explain Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "anomaly_id",
+          "kind",
+          "category",
+          "label_vi",
+          "amount",
+          "usual",
+          "ratio",
+          "day",
+          "tx_ids",
+          "explain_vi"
+        ],
+        "title": "Anomaly"
       },
       "AnswerBlock": {
         "properties": {
@@ -1706,9 +1984,34 @@
         },
         "type": "object",
         "required": [
-          "text"
+          "text",
+          "evidence_ids"
         ],
         "title": "AnswerBlock"
+      },
+      "Band": {
+        "properties": {
+          "low": {
+            "type": "integer",
+            "title": "Low"
+          },
+          "mid": {
+            "type": "integer",
+            "title": "Mid"
+          },
+          "high": {
+            "type": "integer",
+            "title": "High"
+          }
+        },
+        "type": "object",
+        "required": [
+          "low",
+          "mid",
+          "high"
+        ],
+        "title": "Band",
+        "description": "Một con số dự báo: giữa là khả năng nhất, 7 trên 10 khả năng nằm trong [low, high]."
       },
       "Card": {
         "properties": {
@@ -1731,7 +2034,8 @@
         },
         "type": "object",
         "required": [
-          "type"
+          "type",
+          "data"
         ],
         "title": "Card"
       },
@@ -1767,6 +2071,46 @@
           "leftover"
         ],
         "title": "CashflowMonth"
+      },
+      "CategorySpend": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "title": "Category"
+          },
+          "label_vi": {
+            "type": "string",
+            "title": "Label Vi"
+          },
+          "spent": {
+            "type": "integer",
+            "title": "Spent"
+          },
+          "usual_by_now": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual By Now"
+          },
+          "share": {
+            "type": "number",
+            "title": "Share"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "label_vi",
+          "spent",
+          "usual_by_now",
+          "share"
+        ],
+        "title": "CategorySpend"
       },
       "ChatMeta": {
         "properties": {
@@ -1829,6 +2173,17 @@
           }
         },
         "type": "object",
+        "required": [
+          "claims_total",
+          "claims_grounded",
+          "regenerated",
+          "fallback",
+          "tools_called",
+          "latency_ms",
+          "exit",
+          "revisions",
+          "steps"
+        ],
         "title": "ChatMeta"
       },
       "ChatRequest": {
@@ -1928,7 +2283,13 @@
         "type": "object",
         "required": [
           "conversation_id",
-          "answer_blocks"
+          "answer_blocks",
+          "recommendation",
+          "alternatives",
+          "cards",
+          "evidence",
+          "meta",
+          "pending_action"
         ],
         "title": "ChatResponse"
       },
@@ -1988,7 +2349,9 @@
         "type": "object",
         "required": [
           "user_id",
-          "credit"
+          "credit",
+          "what_if",
+          "evidence"
         ],
         "title": "CreditReadinessResponse",
         "description": "The shape the web app (web/lib/api.ts) reads; same data as /credit plus evidence."
@@ -2038,7 +2401,9 @@
           "tier",
           "pd",
           "scorecard_points",
-          "model_version"
+          "model_version",
+          "factors",
+          "what_if_next"
         ],
         "title": "CreditResponse"
       },
@@ -2080,9 +2445,59 @@
           "tier",
           "pd",
           "scorecard_points",
-          "model_version"
+          "model_version",
+          "factors"
         ],
         "title": "CreditResult"
+      },
+      "DailyPoint": {
+        "properties": {
+          "day": {
+            "type": "integer",
+            "title": "Day"
+          },
+          "actual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actual"
+          },
+          "band": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Band"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "actual",
+          "band",
+          "usual"
+        ],
+        "title": "DailyPoint",
+        "description": "Chi lũy kế tới hết ngày `day` của tháng. actual có tới as_of, band có từ as_of."
       },
       "Decision": {
         "properties": {
@@ -2132,7 +2547,10 @@
         "required": [
           "status",
           "tier",
-          "max_limit"
+          "max_limit",
+          "allowed_tenors",
+          "min_down_payment",
+          "reasons"
         ],
         "title": "Decision"
       },
@@ -2202,7 +2620,11 @@
         "required": [
           "evidence_id",
           "kind",
-          "label_vi"
+          "label_vi",
+          "value",
+          "unit",
+          "tx_ids",
+          "detail"
         ],
         "title": "Evidence"
       },
@@ -2279,7 +2701,12 @@
         "required": [
           "evidence_id",
           "kind",
-          "label_vi"
+          "label_vi",
+          "value",
+          "unit",
+          "tx_ids",
+          "detail",
+          "transactions"
         ],
         "title": "EvidenceDetail"
       },
@@ -2355,15 +2782,143 @@
               "real"
             ],
             "title": "Ml Impl"
+          },
+          "demo_today": {
+            "type": "string",
+            "format": "date",
+            "title": "Demo Today"
           }
         },
         "type": "object",
         "required": [
           "ok",
           "version",
-          "ml_impl"
+          "ml_impl",
+          "demo_today"
         ],
         "title": "HealthResponse"
+      },
+      "InsightsResponse": {
+        "properties": {
+          "forecast": {
+            "$ref": "#/components/schemas/MonthForecast"
+          },
+          "by_category": {
+            "items": {
+              "$ref": "#/components/schemas/CategorySpend"
+            },
+            "type": "array",
+            "title": "By Category"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/DailyPoint"
+            },
+            "type": "array",
+            "title": "Daily"
+          },
+          "anomalies": {
+            "items": {
+              "$ref": "#/components/schemas/Anomaly"
+            },
+            "type": "array",
+            "title": "Anomalies"
+          },
+          "advice_vi": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Advice Vi"
+          },
+          "simulated": {
+            "type": "boolean",
+            "title": "Simulated",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "forecast",
+          "by_category",
+          "daily",
+          "anomalies",
+          "advice_vi",
+          "simulated"
+        ],
+        "title": "InsightsResponse"
+      },
+      "MonthForecast": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of"
+          },
+          "days_passed": {
+            "type": "integer",
+            "title": "Days Passed"
+          },
+          "days_in_month": {
+            "type": "integer",
+            "title": "Days In Month"
+          },
+          "spent_so_far": {
+            "type": "integer",
+            "title": "Spent So Far"
+          },
+          "bills_left": {
+            "type": "integer",
+            "title": "Bills Left"
+          },
+          "end_of_month": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Band"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "usual_month": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usual Month"
+          },
+          "explain_vi": {
+            "type": "string",
+            "title": "Explain Vi"
+          },
+          "method_vi": {
+            "type": "string",
+            "title": "Method Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "as_of",
+          "days_passed",
+          "days_in_month",
+          "spent_so_far",
+          "bills_left",
+          "end_of_month",
+          "usual_month",
+          "explain_vi",
+          "method_vi"
+        ],
+        "title": "MonthForecast"
       },
       "OkResponse": {
         "properties": {
@@ -2374,6 +2929,9 @@
           }
         },
         "type": "object",
+        "required": [
+          "ok"
+        ],
         "title": "OkResponse"
       },
       "PendingAction": {
@@ -2498,8 +3056,17 @@
           "action_id",
           "type",
           "amount",
+          "recipient",
           "level",
-          "expires_at"
+          "expires_at",
+          "reasons_vi",
+          "status",
+          "requires_reason",
+          "confirm_after",
+          "confirm_code",
+          "undo_until",
+          "requires_pin",
+          "params"
         ],
         "title": "PendingAction"
       },
@@ -2545,7 +3112,9 @@
           "persona_id",
           "user_id",
           "display_name",
-          "story_vi"
+          "avatar",
+          "story_vi",
+          "suggested_questions"
         ],
         "title": "Persona"
       },
@@ -2629,6 +3198,7 @@
         "type": "object",
         "required": [
           "pin_set",
+          "locked_until",
           "attempts_left"
         ],
         "title": "PinStatus"
@@ -2706,8 +3276,12 @@
           "monthly_payment",
           "months",
           "total_cost",
+          "fee",
+          "down_payment",
           "affordable",
-          "payment_to_min_income"
+          "payment_to_min_income",
+          "cashflow",
+          "evidence_ids"
         ],
         "title": "PlanOption"
       },
@@ -2758,7 +3332,8 @@
         "type": "object",
         "required": [
           "decision",
-          "options"
+          "options",
+          "recommended_option_id"
         ],
         "title": "PlanResponse"
       },
@@ -2782,7 +3357,8 @@
         },
         "type": "object",
         "required": [
-          "text_vi"
+          "text_vi",
+          "evidence_id"
         ],
         "title": "Reason"
       },
@@ -2817,7 +3393,8 @@
         "required": [
           "image_base64"
         ],
-        "title": "ReceiptScanRequest"
+        "title": "ReceiptScanRequest",
+        "description": "A photo of a receipt or a banking screenshot, as base64 (a data URL is accepted)."
       },
       "ReceiptScanResponse": {
         "properties": {
@@ -2875,9 +3452,17 @@
         },
         "type": "object",
         "required": [
-          "counterparty"
+          "kind",
+          "amount",
+          "counterparty",
+          "category",
+          "note",
+          "items",
+          "confidence",
+          "source"
         ],
-        "title": "ReceiptScanResponse"
+        "title": "ReceiptScanResponse",
+        "description": "A draft the user checks before saving. `demo_ocr` is no longer produced (kept so old\nclients still parse); an unreadable image is a 422 `receipt_unreadable` instead."
       },
       "Recommendation": {
         "properties": {
@@ -2912,7 +3497,8 @@
         "type": "object",
         "required": [
           "type",
-          "title_vi"
+          "title_vi",
+          "option_id"
         ],
         "title": "Recommendation"
       },
@@ -3093,7 +3679,10 @@
           "risk",
           "score",
           "scam_type",
-          "advice_vi"
+          "signals",
+          "advice_vi",
+          "safe_alternatives",
+          "evidence_ids"
         ],
         "title": "ScamResult"
       },
@@ -3226,7 +3815,9 @@
           "amount",
           "category",
           "counterparty",
-          "counterparty_type"
+          "counterparty_type",
+          "note",
+          "cash"
         ],
         "title": "Transaction"
       },
@@ -3349,7 +3940,8 @@
         },
         "type": "object",
         "required": [
-          "items"
+          "items",
+          "next_cursor"
         ],
         "title": "TransactionPage"
       },
@@ -3490,6 +4082,62 @@
         ],
         "title": "ValidationError"
       },
+      "VoiceBatchDraft": {
+        "properties": {
+          "transcript": {
+            "type": "string",
+            "title": "Transcript"
+          },
+          "transfers": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceDraft"
+            },
+            "type": "array",
+            "title": "Transfers"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "issue_vi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Vi"
+          },
+          "readback_vi": {
+            "type": "string",
+            "title": "Readback Vi"
+          },
+          "spoken_vi": {
+            "type": "string",
+            "title": "Spoken Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "transcript",
+          "transfers",
+          "total",
+          "issue_vi",
+          "readback_vi",
+          "spoken_vi"
+        ],
+        "title": "VoiceBatchDraft",
+        "description": "Một câu nói cho một hay nhiều người: mỗi người một bản nháp. Không bao giờ tự chuyển."
+      },
       "VoiceContact": {
         "properties": {
           "name": {
@@ -3594,6 +4242,13 @@
         "type": "object",
         "required": [
           "transcript",
+          "amount",
+          "recipient_name",
+          "recipient_account",
+          "note",
+          "known_contact",
+          "candidates",
+          "missing",
           "readback_vi",
           "spoken_vi"
         ],
@@ -3741,6 +4396,14 @@
         "required": [
           "transcript",
           "kind",
+          "amount",
+          "category",
+          "counterparty",
+          "source",
+          "date",
+          "total",
+          "shares",
+          "missing",
           "readback_vi",
           "spoken_vi"
         ],
@@ -3818,7 +4481,11 @@
         },
         "type": "object",
         "required": [
-          "balance"
+          "balance",
+          "piggybanks",
+          "upcoming_bills",
+          "safe_to_spend",
+          "simulated"
         ],
         "title": "WalletResponse"
       },
