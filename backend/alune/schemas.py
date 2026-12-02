@@ -10,7 +10,7 @@ from datetime import date, datetime
 from datetime import date as Day
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_serializer
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 from alune import observability
 from alune.sanitize import CleanNote, CleanText
@@ -19,15 +19,26 @@ Money = int
 Tier = Literal["T0", "T1", "T2"]
 
 
+class Model(BaseModel):
+    """Base of every contract model.
+
+    A field with a default is always in a response (FastAPI sends defaults), so the OpenAPI
+    of responses lists it as required: the web's generated types then match what arrives
+    (web/lib/types.gen.ts), instead of marking `meta`, `cards`... as possibly undefined.
+    """
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
 # ---------- Meta ----------
-class HealthResponse(BaseModel):
+class HealthResponse(Model):
     ok: bool
     version: str
     ml_impl: Literal["stub", "real"]
 
 
 # ---------- Persona, ví, giao dịch ----------
-class Persona(BaseModel):
+class Persona(Model):
     persona_id: str
     user_id: str
     display_name: str
@@ -36,7 +47,7 @@ class Persona(BaseModel):
     suggested_questions: list[str] = Field(default_factory=list)
 
 
-class Transaction(BaseModel):
+class Transaction(Model):
     tx_id: str
     ts: datetime
     amount: Money  # dương = tiền vào, âm = tiền ra
@@ -48,7 +59,7 @@ class Transaction(BaseModel):
 
 
 # ---------- Evidence: đơn vị của "proof" ----------
-class Evidence(BaseModel):
+class Evidence(Model):
     evidence_id: str  # ổn định, không sinh ngẫu nhiên
     kind: Literal["feature", "transactions", "calculation", "model_factor", "scam_signal"]
     label_vi: str
@@ -59,7 +70,7 @@ class Evidence(BaseModel):
 
 
 # ---------- ML (mục 3.3) ----------
-class FeatureValue(BaseModel):
+class FeatureValue(Model):
     name: str
     label_vi: str
     value: float
@@ -69,7 +80,7 @@ class FeatureValue(BaseModel):
     evidence_id: str
 
 
-class Factor(BaseModel):
+class Factor(Model):
     feature: str
     label_vi: str
     direction: Literal["+", "-"]
@@ -78,7 +89,7 @@ class Factor(BaseModel):
     evidence_id: str
 
 
-class CreditResult(BaseModel):
+class CreditResult(Model):
     tier: Tier
     pd: float = Field(ge=0, le=1)
     scorecard_points: int
@@ -86,12 +97,12 @@ class CreditResult(BaseModel):
     factors: list[Factor] = Field(default_factory=list)
 
 
-class Reason(BaseModel):
+class Reason(Model):
     text_vi: str
     evidence_id: str | None = None
 
 
-class Decision(BaseModel):
+class Decision(Model):
     status: Literal["approve", "counter_offer", "save_first"]
     tier: Tier
     max_limit: Money
@@ -100,7 +111,7 @@ class Decision(BaseModel):
     reasons: list[Reason] = Field(default_factory=list)
 
 
-class WhatIfChange(BaseModel):
+class WhatIfChange(Model):
     feature: str
     label_vi: str
     from_value: float
@@ -108,7 +119,7 @@ class WhatIfChange(BaseModel):
     action_vi: str
 
 
-class WhatIfPath(BaseModel):
+class WhatIfPath(Model):
     changes: list[WhatIfChange]
     weeks_needed: int
     resulting_tier: Tier
@@ -116,7 +127,7 @@ class WhatIfPath(BaseModel):
 
 
 # ---------- Plan calculator (mục 3.4) ----------
-class CashflowMonth(BaseModel):
+class CashflowMonth(Model):
     month: str  # "2026-12"
     income_min: Money
     essentials_avg: Money
@@ -124,7 +135,7 @@ class CashflowMonth(BaseModel):
     leftover: Money
 
 
-class PlanOption(BaseModel):
+class PlanOption(Model):
     option_id: str
     type: Literal["pay_now", "snpl", "installment", "wait"]
     title_vi: str
@@ -139,12 +150,12 @@ class PlanOption(BaseModel):
     evidence_ids: list[str] = Field(default_factory=list)
 
 
-class PlanRequest(BaseModel):
+class PlanRequest(Model):
     amount: Money = Field(gt=0)
     item: CleanNote = Field(max_length=80)
 
 
-class PlanResponse(BaseModel):
+class PlanResponse(Model):
     decision: Decision
     options: list[PlanOption]
     # The option code recommends (same rule as the chat); None when no option fits.
@@ -152,28 +163,28 @@ class PlanResponse(BaseModel):
 
 
 # ---------- Session, ví (mục 3.6, flows.md mục 11) ----------
-class SessionCreate(BaseModel):
+class SessionCreate(Model):
     persona_id: str = Field(min_length=1, max_length=40)
 
 
-class SessionResponse(BaseModel):
+class SessionResponse(Model):
     token: str
     expires_at: datetime
     persona: Persona
 
 
-class OkResponse(BaseModel):
+class OkResponse(Model):
     ok: bool = True
 
 
-class Piggybank(BaseModel):
+class Piggybank(Model):
     piggy_id: str
     goal_name: str
     goal_amount: Money
     saved_amount: Money
 
 
-class UpcomingBill(BaseModel):
+class UpcomingBill(Model):
     bill_id: str
     biller: str
     category: str
@@ -181,7 +192,7 @@ class UpcomingBill(BaseModel):
     due_date: date
 
 
-class SafeToSpend(BaseModel):
+class SafeToSpend(Model):
     """Còn được tiêu bao nhiêu mỗi ngày: (số dư - hóa đơn đến hạn) / số ngày."""
 
     per_day: Money
@@ -191,7 +202,7 @@ class SafeToSpend(BaseModel):
     bills_total: Money
 
 
-class WalletResponse(BaseModel):
+class WalletResponse(Model):
     balance: Money
     piggybanks: list[Piggybank] = Field(default_factory=list)
     upcoming_bills: list[UpcomingBill] = Field(default_factory=list)
@@ -199,7 +210,7 @@ class WalletResponse(BaseModel):
     simulated: bool = True  # dữ liệu mô phỏng, không phải tiền thật
 
 
-class TransactionPage(BaseModel):
+class TransactionPage(Model):
     items: list[Transaction]
     next_cursor: str | None = None
 
@@ -212,7 +223,7 @@ RecordCategory = Literal[
 ]  # fmt: skip
 
 
-class TransactionUpdate(BaseModel):
+class TransactionUpdate(Model):
     kind: RecordKind
     amount: int = Field(ge=1_000, le=1_000_000_000)
     category: RecordCategory
@@ -241,7 +252,7 @@ ActionLevel = Literal["A", "B", "C", "D"]
 ActionStatus = Literal["pending", "done", "cancelled", "expired", "blocked", "undone"]
 
 
-class ActionRequest(BaseModel):
+class ActionRequest(Model):
     type: ActionType
     amount: Money = Field(gt=0)
     recipient_account: CleanNote | None = Field(default=None, max_length=32)
@@ -253,7 +264,7 @@ class ActionRequest(BaseModel):
     item: CleanNote | None = Field(default=None, max_length=80)
 
 
-class PendingAction(BaseModel):
+class PendingAction(Model):
     action_id: str
     type: ActionType
     amount: Money
@@ -270,48 +281,48 @@ class PendingAction(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)  # kỳ hạn, piggy_id, option_id...
 
 
-class ActionConfirm(BaseModel):
+class ActionConfirm(Model):
     reason_vi: CleanNote | None = Field(default=None, max_length=300)
     confirm_code: str | None = Field(default=None, max_length=12)
     pin: str | None = Field(default=None, max_length=6)  # PIN demo, mức B và C
 
 
-class PinStatus(BaseModel):
+class PinStatus(Model):
     pin_set: bool
     locked_until: datetime | None = None  # sai quá số lần: khóa xác nhận tới lúc này
     attempts_left: int
 
 
-class PinSet(BaseModel):
+class PinSet(Model):
     pin: str = Field(max_length=6)
     current_pin: str | None = Field(default=None, max_length=6)  # bắt buộc khi đổi PIN
 
 
-class ActionResult(BaseModel):
+class ActionResult(Model):
     action: PendingAction
     message_vi: str
     transaction: Transaction | None = None
 
 
 # ---------- Chat (mục 3.7) ----------
-class ChatRequest(BaseModel):
+class ChatRequest(Model):
     conversation_id: str | None = Field(default=None, max_length=40)
     message: CleanText = Field(min_length=1, max_length=2000)
     language: Literal["vi", "en"] = "vi"  # ngôn ngữ của câu trả lời
 
 
-class AnswerBlock(BaseModel):
+class AnswerBlock(Model):
     text: str
     evidence_ids: list[str] = Field(default_factory=list)
 
 
-class Recommendation(BaseModel):
+class Recommendation(Model):
     type: Literal["installment", "pay_now", "snpl", "wait", "block_transfer", "info"]
     title_vi: str
     option_id: str | None = None
 
 
-class Card(BaseModel):
+class Card(Model):
     type: Literal["credit_readiness", "plan_compare", "scam_alert", "tx_list", "what_if"]
     data: dict[str, Any] = Field(default_factory=dict)
 
@@ -319,7 +330,7 @@ class Card(BaseModel):
 ChatExit = Literal["answered", "revised", "partial", "clarify", "template", "handoff"]
 
 
-class ChatStep(BaseModel):
+class ChatStep(Model):
     """Một bước của graph, cho bảng "Cách Alune hoạt động" (decisions_2811.md 2.2)."""
 
     name: str
@@ -328,7 +339,7 @@ class ChatStep(BaseModel):
     end_ms: int
 
 
-class ChatMeta(BaseModel):
+class ChatMeta(Model):
     claims_total: int = 0
     claims_grounded: int = 0
     # json_schema_extra: a field serializer would otherwise drop the default from the API
@@ -355,7 +366,7 @@ class ChatMeta(BaseModel):
         return value if observability.show_debug.get() else 0
 
 
-class ChatResponse(BaseModel):
+class ChatResponse(Model):
     conversation_id: str
     answer_blocks: list[AnswerBlock]
     recommendation: Recommendation | None = None
@@ -379,10 +390,19 @@ ScamType = Literal[
 ]
 
 
+class CreditReadinessResponse(Model):
+    """The shape the web app (web/lib/api.ts) reads; same data as /credit plus evidence."""
+
+    user_id: str
+    credit: CreditResult
+    what_if: list[WhatIfPath] = Field(default_factory=list)
+    evidence: dict[str, Evidence] = Field(default_factory=dict)
+
+
 # ---- Quét hóa đơn (alune/receipts.py) ----
 
 
-class ReceiptScanRequest(BaseModel):
+class ReceiptScanRequest(Model):
     """A photo of a receipt or a banking screenshot, as base64 (a data URL is accepted)."""
 
     image_base64: str = Field(min_length=20, max_length=8_000_000)
@@ -390,7 +410,7 @@ class ReceiptScanRequest(BaseModel):
     filename: str | None = Field(default=None, max_length=200)
 
 
-class ReceiptScanResponse(BaseModel):
+class ReceiptScanResponse(Model):
     """A draft the user checks before saving. `demo_ocr` is no longer produced (kept so old
     clients still parse); an unreadable image is a 422 `receipt_unreadable` instead."""
 
@@ -404,26 +424,26 @@ class ReceiptScanResponse(BaseModel):
     source: Literal["gemini_vision", "demo_ocr"] = "demo_ocr"
 
 
-class ScamCheckRequest(BaseModel):
+class ScamCheckRequest(Model):
     text: CleanNote | None = Field(default=None, max_length=5000)
     recipient_account: CleanNote | None = Field(default=None, max_length=32)
     recipient_name: CleanNote | None = Field(default=None, max_length=80)
     amount: Money | None = None
 
 
-class ScamSignal(BaseModel):
+class ScamSignal(Model):
     source: Literal["rule", "llm"]
     code: str
     quote: str  # phải là chuỗi con nguyên văn của input
     reason_vi: str
 
 
-class SafeAlternative(BaseModel):
+class SafeAlternative(Model):
     type: Literal["open_plan", "call_hotline", "ask_family"]
     title_vi: str
 
 
-class ScamResult(BaseModel):
+class ScamResult(Model):
     check_id: str
     risk: Literal["low", "medium", "high"]
     score: float = Field(ge=0, le=1)
@@ -434,7 +454,7 @@ class ScamResult(BaseModel):
     evidence_ids: list[str] = Field(default_factory=list)
 
 
-class TransferRequest(BaseModel):
+class TransferRequest(Model):
     recipient_account: str
     recipient_name: str
     amount: Money = Field(gt=0)
@@ -444,27 +464,27 @@ class TransferRequest(BaseModel):
 
 
 # ---------- Chuyển tiền bằng giọng nói (alune/voice.py) ----------
-class VoiceParseRequest(BaseModel):
+class VoiceParseRequest(Model):
     # Câu trình duyệt nghe được (Web Speech API), không phải file âm thanh
     text: CleanText = Field(min_length=1, max_length=300)
 
 
-class VoiceSpeakRequest(BaseModel):
+class VoiceSpeakRequest(Model):
     # Câu đọc lại (spoken_vi), không quá dài để một lần đọc không giữ CPU quá lâu
     text: CleanText = Field(min_length=1, max_length=300)
 
 
-class VoiceEngine(BaseModel):
+class VoiceEngine(Model):
     # "vieneu": server đọc bằng VieNeu-TTS; "browser": trình duyệt tự đọc
     engine: Literal["vieneu", "browser"]
 
 
-class VoiceShare(BaseModel):
+class VoiceShare(Model):
     name: str
     amount: Money
 
 
-class VoiceRecordDraft(BaseModel):
+class VoiceRecordDraft(Model):
     """A spoken note about money, to confirm before it is saved (alune/voice_records.py)."""
 
     transcript: str
@@ -481,12 +501,12 @@ class VoiceRecordDraft(BaseModel):
     spoken_vi: str
 
 
-class VoiceContact(BaseModel):
+class VoiceContact(Model):
     name: str
     account: str
 
 
-class VoiceDraft(BaseModel):
+class VoiceDraft(Model):
     """Bản nháp điền vào form chuyển tiền. Không bao giờ tự chuyển."""
 
     transcript: str

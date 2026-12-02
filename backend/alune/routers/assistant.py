@@ -7,7 +7,6 @@ import time
 
 from fastapi import APIRouter
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field
 
 from alune import chat as chat_service
 from alune import receipts
@@ -20,16 +19,14 @@ from alune.scam import guard
 from alune.schemas import (
     ChatRequest,
     ChatResponse,
+    CreditReadinessResponse,
     CreditResponse,
-    CreditResult,
-    Evidence,
     PlanRequest,
     PlanResponse,
     ReceiptScanRequest,
     ReceiptScanResponse,
     ScamCheckRequest,
     ScamResult,
-    WhatIfPath,
 )
 from alune.sessions import CurrentSession
 
@@ -97,15 +94,6 @@ async def credit(ctx: CurrentSession) -> CreditResponse:
     if target := NEXT_TIER.get(result.tier):
         paths = (await run_in_threadpool(toolbox.what_if, ctx.user_id, target)).data
     return CreditResponse(**result.model_dump(), what_if_next=paths)
-
-
-class CreditReadinessResponse(BaseModel):
-    """The shape the web app (web/lib/api.ts) reads; same data as /credit plus evidence."""
-
-    user_id: str
-    credit: CreditResult
-    what_if: list[WhatIfPath] = Field(default_factory=list)
-    evidence: dict[str, Evidence] = Field(default_factory=dict)
 
 
 @router.get("/credit/readiness", response_model=CreditReadinessResponse)

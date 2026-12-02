@@ -469,14 +469,14 @@ export interface components {
             action: components["schemas"]["PendingAction"];
             /** Message Vi */
             message_vi: string;
-            transaction?: components["schemas"]["Transaction"] | null;
+            transaction: components["schemas"]["Transaction"] | null;
         };
         /** AnswerBlock */
         AnswerBlock: {
             /** Text */
             text: string;
             /** Evidence Ids */
-            evidence_ids?: string[];
+            evidence_ids: string[];
         };
         /** Card */
         Card: {
@@ -486,7 +486,7 @@ export interface components {
              */
             type: "credit_readiness" | "plan_compare" | "scam_alert" | "tx_list" | "what_if";
             /** Data */
-            data?: {
+            data: {
                 [key: string]: unknown;
             };
         };
@@ -526,7 +526,7 @@ export interface components {
              */
             fallback: boolean;
             /** Tools Called */
-            tools_called?: string[];
+            tools_called: string[];
             /**
              * Latency Ms
              * @default 0
@@ -544,7 +544,7 @@ export interface components {
              */
             revisions: number;
             /** Steps */
-            steps?: components["schemas"]["ChatStep"][];
+            steps: components["schemas"]["ChatStep"][];
         };
         /** ChatRequest */
         ChatRequest: {
@@ -565,17 +565,17 @@ export interface components {
             conversation_id: string;
             /** Answer Blocks */
             answer_blocks: components["schemas"]["AnswerBlock"][];
-            recommendation?: components["schemas"]["Recommendation"] | null;
+            recommendation: components["schemas"]["Recommendation"] | null;
             /** Alternatives */
-            alternatives?: components["schemas"]["PlanOption"][];
+            alternatives: components["schemas"]["PlanOption"][];
             /** Cards */
-            cards?: components["schemas"]["Card"][];
+            cards: components["schemas"]["Card"][];
             /** Evidence */
-            evidence?: {
+            evidence: {
                 [key: string]: components["schemas"]["Evidence"];
             };
-            meta?: components["schemas"]["ChatMeta"];
-            pending_action?: components["schemas"]["PendingAction"] | null;
+            meta: components["schemas"]["ChatMeta"];
+            pending_action: components["schemas"]["PendingAction"] | null;
         };
         /**
          * ChatStep
@@ -600,9 +600,9 @@ export interface components {
             user_id: string;
             credit: components["schemas"]["CreditResult"];
             /** What If */
-            what_if?: components["schemas"]["WhatIfPath"][];
+            what_if: components["schemas"]["WhatIfPath"][];
             /** Evidence */
-            evidence?: {
+            evidence: {
                 [key: string]: components["schemas"]["Evidence"];
             };
         };
@@ -620,9 +620,9 @@ export interface components {
             /** Model Version */
             model_version: string;
             /** Factors */
-            factors?: components["schemas"]["Factor"][];
+            factors: components["schemas"]["Factor"][];
             /** What If Next */
-            what_if_next?: components["schemas"]["WhatIfPath"][];
+            what_if_next: components["schemas"]["WhatIfPath"][];
         };
         /** CreditResult */
         CreditResult: {
@@ -638,7 +638,7 @@ export interface components {
             /** Model Version */
             model_version: string;
             /** Factors */
-            factors?: components["schemas"]["Factor"][];
+            factors: components["schemas"]["Factor"][];
         };
         /** Decision */
         Decision: {
@@ -655,14 +655,14 @@ export interface components {
             /** Max Limit */
             max_limit: number;
             /** Allowed Tenors */
-            allowed_tenors?: number[];
+            allowed_tenors: number[];
             /**
              * Min Down Payment
              * @default 0
              */
             min_down_payment: number;
             /** Reasons */
-            reasons?: components["schemas"]["Reason"][];
+            reasons: components["schemas"]["Reason"][];
         };
         /** Evidence */
         Evidence: {
@@ -676,13 +676,13 @@ export interface components {
             /** Label Vi */
             label_vi: string;
             /** Value */
-            value?: number | string | null;
+            value: number | string | null;
             /** Unit */
-            unit?: string | null;
+            unit: string | null;
             /** Tx Ids */
-            tx_ids?: string[];
+            tx_ids: string[];
             /** Detail */
-            detail?: {
+            detail: {
                 [key: string]: unknown;
             };
         };
@@ -698,17 +698,17 @@ export interface components {
             /** Label Vi */
             label_vi: string;
             /** Value */
-            value?: number | string | null;
+            value: number | string | null;
             /** Unit */
-            unit?: string | null;
+            unit: string | null;
             /** Tx Ids */
-            tx_ids?: string[];
+            tx_ids: string[];
             /** Detail */
-            detail?: {
+            detail: {
                 [key: string]: unknown;
             };
             /** Transactions */
-            transactions?: components["schemas"]["Transaction"][];
+            transactions: components["schemas"]["Transaction"][];
         };
         /** Factor */
         Factor: {
@@ -765,7 +765,7 @@ export interface components {
             /** Amount */
             amount: number;
             /** Recipient */
-            recipient?: string | null;
+            recipient: string | null;
             /**
              * Level
              * @enum {string}
@@ -777,7 +777,7 @@ export interface components {
              */
             expires_at: string;
             /** Reasons Vi */
-            reasons_vi?: string[];
+            reasons_vi: string[];
             /**
              * Status
              * @default pending
@@ -790,18 +790,18 @@ export interface components {
              */
             requires_reason: boolean;
             /** Confirm After */
-            confirm_after?: string | null;
+            confirm_after: string | null;
             /** Confirm Code */
-            confirm_code?: string | null;
+            confirm_code: string | null;
             /** Undo Until */
-            undo_until?: string | null;
+            undo_until: string | null;
             /**
              * Requires Pin
              * @default false
              */
             requires_pin: boolean;
             /** Params */
-            params?: {
+            params: {
                 [key: string]: unknown;
             };
         };
@@ -814,11 +814,11 @@ export interface components {
             /** Display Name */
             display_name: string;
             /** Avatar */
-            avatar?: string | null;
+            avatar: string | null;
             /** Story Vi */
             story_vi: string;
             /** Suggested Questions */
-            suggested_questions?: string[];
+            suggested_questions: string[];
         };
         /** Piggybank */
         Piggybank: {
@@ -843,7 +843,7 @@ export interface components {
             /** Pin Set */
             pin_set: boolean;
             /** Locked Until */
-            locked_until?: string | null;
+            locked_until: string | null;
             /** Attempts Left */
             attempts_left: number;
         };
@@ -879,9 +879,9 @@ export interface components {
             /** Payment To Min Income */
             payment_to_min_income: number;
             /** Cashflow */
-            cashflow?: components["schemas"]["CashflowMonth"][];
+            cashflow: components["schemas"]["CashflowMonth"][];
             /** Evidence Ids */
-            evidence_ids?: string[];
+            evidence_ids: string[];
         };
         /** PlanRequest */
         PlanRequest: {
@@ -896,14 +896,14 @@ export interface components {
             /** Options */
             options: components["schemas"]["PlanOption"][];
             /** Recommended Option Id */
-            recommended_option_id?: string | null;
+            recommended_option_id: string | null;
         };
         /** Reason */
         Reason: {
             /** Text Vi */
             text_vi: string;
             /** Evidence Id */
-            evidence_id?: string | null;
+            evidence_id: string | null;
         };
         /**
          * ReceiptScanRequest
@@ -950,7 +950,7 @@ export interface components {
              */
             note: string;
             /** Items */
-            items?: string[];
+            items: string[];
             /**
              * Confidence
              * @default 0.85
@@ -973,7 +973,7 @@ export interface components {
             /** Title Vi */
             title_vi: string;
             /** Option Id */
-            option_id?: string | null;
+            option_id: string | null;
         };
         /** SafeAlternative */
         SafeAlternative: {
@@ -1032,13 +1032,13 @@ export interface components {
              */
             scam_type: "advance_fee_loan" | "job_scam" | "fake_shop" | "impersonation_authority" | "phishing_link" | "other" | "none";
             /** Signals */
-            signals?: components["schemas"]["ScamSignal"][];
+            signals: components["schemas"]["ScamSignal"][];
             /** Advice Vi */
             advice_vi: string;
             /** Safe Alternatives */
-            safe_alternatives?: components["schemas"]["SafeAlternative"][];
+            safe_alternatives: components["schemas"]["SafeAlternative"][];
             /** Evidence Ids */
-            evidence_ids?: string[];
+            evidence_ids: string[];
         };
         /** ScamSignal */
         ScamSignal: {
@@ -1091,7 +1091,7 @@ export interface components {
              */
             counterparty_type: "employer" | "family" | "merchant" | "biller" | "p2p" | "piggy";
             /** Note */
-            note?: string | null;
+            note: string | null;
             /**
              * Cash
              * @default false
@@ -1132,7 +1132,7 @@ export interface components {
             /** Items */
             items: components["schemas"]["Transaction"][];
             /** Next Cursor */
-            next_cursor?: string | null;
+            next_cursor: string | null;
         };
         /** TransactionUpdate */
         TransactionUpdate: {
@@ -1197,22 +1197,22 @@ export interface components {
             /** Transcript */
             transcript: string;
             /** Amount */
-            amount?: number | null;
+            amount: number | null;
             /** Recipient Name */
-            recipient_name?: string | null;
+            recipient_name: string | null;
             /** Recipient Account */
-            recipient_account?: string | null;
+            recipient_account: string | null;
             /** Note */
-            note?: string | null;
+            note: string | null;
             /**
              * Known Contact
              * @default false
              */
             known_contact: boolean;
             /** Candidates */
-            candidates?: components["schemas"]["VoiceContact"][];
+            candidates: components["schemas"]["VoiceContact"][];
             /** Missing */
-            missing?: ("amount" | "recipient" | "account")[];
+            missing: ("amount" | "recipient" | "account")[];
             /** Readback Vi */
             readback_vi: string;
             /** Spoken Vi */
@@ -1244,11 +1244,11 @@ export interface components {
              */
             kind: "expense" | "income" | "split" | "transfer" | "unknown";
             /** Amount */
-            amount?: number | null;
+            amount: number | null;
             /** Category */
-            category?: string | null;
+            category: string | null;
             /** Counterparty */
-            counterparty?: string | null;
+            counterparty: string | null;
             /**
              * Source
              * @default cash
@@ -1256,13 +1256,13 @@ export interface components {
              */
             source: "cash" | "wallet";
             /** Date */
-            date?: string | null;
+            date: string | null;
             /** Total */
-            total?: number | null;
+            total: number | null;
             /** Shares */
-            shares?: components["schemas"]["VoiceShare"][];
+            shares: components["schemas"]["VoiceShare"][];
             /** Missing */
-            missing?: string[];
+            missing: string[];
             /** Readback Vi */
             readback_vi: string;
             /** Spoken Vi */
@@ -1285,10 +1285,10 @@ export interface components {
             /** Balance */
             balance: number;
             /** Piggybanks */
-            piggybanks?: components["schemas"]["Piggybank"][];
+            piggybanks: components["schemas"]["Piggybank"][];
             /** Upcoming Bills */
-            upcoming_bills?: components["schemas"]["UpcomingBill"][];
-            safe_to_spend?: components["schemas"]["SafeToSpend"] | null;
+            upcoming_bills: components["schemas"]["UpcomingBill"][];
+            safe_to_spend: components["schemas"]["SafeToSpend"] | null;
             /**
              * Simulated
              * @default true
