@@ -28,7 +28,7 @@ Danh sách đầy đủ việc đã bàn: [ghi_chu_tu_02_12.md](ghi_chu_tu_02_12
 |---|---|---|
 | T1 | Push và mở PR `feat/tu/category-model` | Đã commit, test qua. Cần Kiên hoặc Tài đọc qua |
 | T2 | **Chốt schema `insights`** (dự báo cuối tháng, khoản bất thường, câu giải thích) và đưa Tài **file JSON mẫu** | Trong 30 phút đầu; Tài cần nó để vẽ biểu đồ |
-| T3 | **Voice chuyển cho 2 người**: hạn mức xét theo **tổng** của một lượt nói; mỗi người là một action riêng; người nhận mới vẫn cần lý do và đếm ngược | Viết test trước (1,9tr + 1,9tr phải bị chặn) rồi mới sửa `policy.py` |
+| T3 | **Voice chuyển cho nhiều người** (2–5): mỗi người một action, **không đổi luật nào**, y như chuyển riêng từng người | **Backend xong**, PR #22 (đã bỏ luật "tổng cả lượt": nó làm chuyển một câu khó hơn chuyển hai lần riêng). Còn giao diện (W3) |
 | T4 | Module `insights/`: dự báo cuối tháng, khoản bất thường, giải thích dễ hiểu (nấc 2 và 3) | Dùng thống kê, test biên |
 | T5 | Gán nhãn tay 50 câu cho model danh mục (cả nhóm làm, mục 4) | |
 | T6 | Cập nhật `ARCHITECTURE.md` sau khi PR refactor của Kiên vào `main` | D21 đã xong, thêm khóa phiên và `ml/category` |
@@ -53,7 +53,12 @@ Danh sách đầy đủ việc đã bàn: [ghi_chu_tu_02_12.md](ghi_chu_tu_02_12
 
 - **Kế hoạch (K1 ↔ W1):** Kiên trả `plan` có: `summary_vi` (một câu kết luận), `steps[]` (mỗi bước: `text_vi`, `when`), `alternatives[]` (mỗi phương án: tên, một câu mô tả, `affordable`). Tài chỉ render, không tự tính số.
 - **Insights (T2 ↔ W2):** Tú chốt, đưa file JSON mẫu vào `web/tests/fixtures/` hoặc gửi trong nhóm; mọi con số kèm khoảng "7 trên 10 khả năng".
-- **Chuyển hai người (T3 ↔ W3):** hai `action_id` riêng trong một lượt nói, kèm tổng và lý do nếu bị chặn vì vượt hạn mức theo tổng.
+- **Chuyển nhiều người (T3 ↔ W3), đã chốt, có trong PR #22:**
+  1. `POST /api/voice/parse-many` `{text}` trả `VoiceBatchDraft`: `transfers[]` (mỗi phần tử là `VoiceDraft` như `/voice/parse`: `amount`, `recipient_name`, `recipient_account`, `note`, `known_contact`, `missing`...), `total` (null khi còn khoản thiếu số tiền), `issue_vi` (có khi không điền gì: người dùng từ chối, quá 5 người, không hiểu), `readback_vi`, `spoken_vi`. Một người thì `transfers` có đúng một phần tử.
+  2. Người dùng kiểm tra rồi web gọi `POST /api/actions/batch` `{transfers: [ActionRequest, ...]}` (2–5 khoản, đều là `transfer`). Trả `PendingAction[]`, mỗi cái có `params.batch_id`. Tất cả hoặc không gì: một khoản lỗi thì không khoản nào được tạo. Lỗi hay gặp: `insufficient_balance` (tổng lớn hơn số dư), `missing_recipient`, `not_a_transfer` (đều 422).
+  3. Mỗi người xác nhận riêng bằng `POST /api/actions/{id}/confirm` như chuyển lẻ: bậc nào thì cần đúng thứ đó (B: PIN; C: PIN, lý do, đếm ngược, mã). **Mỗi người là một giao dịch riêng**: người thứ hai lỗi thì người thứ nhất vẫn xong, người thứ hai không trừ gì; web hiện kết quả từng người.
+  4. "Vân tay" là bước giao diện mô phỏng; server không kiểm được nó và vẫn cần PIN ở mỗi lần confirm. Đề xuất: hỏi PIN một lần cho cả lượt, giữ trong bộ nhớ của trang trong lúc xác nhận, xóa ngay sau đó, không lưu `localStorage`.
+  5. Chưa có luật cộng dồn theo thời gian: chuyển hai câu riêng hay một câu đều xét từng khoản như nhau.
 - **Chuyển từ ảnh (K2 ↔ W3):** một endpoint nhận ảnh hoặc văn bản, trả `ActionResponse` đang chờ xác nhận, kèm các trường AI đọc được và độ tin cậy từng trường để web hiện cho người dùng sửa.
 
 ## 4. Việc cả nhóm làm cùng
