@@ -7,6 +7,11 @@ from typing import Literal
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+# Lộ ADMIN_KEY là lộ thông tin kỹ thuật của mọi câu trả lời: không cho đặt key dễ đoán
+MIN_ADMIN_KEY_LEN = 24
+# Mật khẩu trong DATABASE_URL mẫu (.env.example, chạy local): không được dùng trên prod
+_EXAMPLE_DB_PASSWORD = "://alune:alune@"
+
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
@@ -113,6 +118,16 @@ class Settings(BaseSettings):
             problems.append("APP_ENV=prod cần Postgres: đặt DATABASE_URL=postgresql+psycopg://...")
         if self.ml_impl != "real":
             problems.append("APP_ENV=prod cần model thật: đặt ML_IMPL=real")
+        if not self.cors_origins or "*" in self.cors_origins:
+            problems.append(
+                "APP_ENV=prod cần ALLOWED_ORIGINS là URL của web, không để trống, không *"
+            )
+        if self.admin_key and len(self.admin_key) < MIN_ADMIN_KEY_LEN:
+            problems.append(
+                f"ADMIN_KEY quá ngắn (cần >= {MIN_ADMIN_KEY_LEN} ký tự): openssl rand -hex 24"
+            )
+        if _EXAMPLE_DB_PASSWORD in self.database_url:
+            problems.append("DATABASE_URL đang dùng mật khẩu mẫu của .env.example: đổi mật khẩu")
         return problems
 
     @property

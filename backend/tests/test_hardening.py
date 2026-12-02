@@ -55,6 +55,8 @@ def test_prod_refuses_sqlite_and_the_stub_model(monkeypatch, tmp_path) -> None:
 
 def test_prod_with_postgres_and_the_real_model_has_no_problem(monkeypatch) -> None:
     monkeypatch.setenv("APP_ENV", "prod")
+    monkeypatch.setenv("ALLOWED_ORIGINS", "https://alune.example.com")
+    monkeypatch.setenv("ADMIN_KEY", "x" * 32)
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@db:5432/alune")
     monkeypatch.setenv("ML_IMPL", "real")
     get_settings.cache_clear()
@@ -77,3 +79,24 @@ def test_keepalive_pings_the_public_address_render_gives(monkeypatch) -> None:
     monkeypatch.delenv("KEEPALIVE_URLS")
     get_settings.cache_clear()
     assert keepalive.targets(9000) == ["http://127.0.0.1:9000/api/health"]
+
+
+@pytest.mark.parametrize(
+    ("env", "problem"),
+    [
+        ({"ALLOWED_ORIGINS": "*"}, "ALLOWED_ORIGINS"),
+        ({"ALLOWED_ORIGINS": " , "}, "ALLOWED_ORIGINS"),
+        ({"ADMIN_KEY": "admin123"}, "ADMIN_KEY"),
+        ({"DATABASE_URL": "postgresql+psycopg://alune:alune@db:5432/alune"}, "mật khẩu mẫu"),
+    ],
+)
+def test_prod_refuses_unsafe_settings(env: dict[str, str], problem: str, monkeypatch) -> None:
+    monkeypatch.setenv("APP_ENV", "prod")
+    monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:p@db:5432/alune")
+    monkeypatch.setenv("ML_IMPL", "real")
+    monkeypatch.setenv("ALLOWED_ORIGINS", "https://alune.example.com")
+    monkeypatch.setenv("ADMIN_KEY", "")
+    for key, value in env.items():
+        monkeypatch.setenv(key, value)
+    get_settings.cache_clear()
+    assert any(problem in p for p in get_settings().production_problems())
