@@ -946,6 +946,7 @@
           "assistant"
         ],
         "summary": "Scan Receipt",
+        "description": "A draft from a photo; the user checks it and saves it with POST /api/records.",
         "operationId": "scan_receipt_api_receipt_scan_post",
         "parameters": [
           {
@@ -1753,7 +1754,8 @@
         "type": "object",
         "required": [
           "action",
-          "message_vi"
+          "message_vi",
+          "transaction"
         ],
         "title": "ActionResult"
       },
@@ -1838,7 +1840,8 @@
         },
         "type": "object",
         "required": [
-          "text"
+          "text",
+          "evidence_ids"
         ],
         "title": "AnswerBlock"
       },
@@ -1887,7 +1890,8 @@
         },
         "type": "object",
         "required": [
-          "type"
+          "type",
+          "data"
         ],
         "title": "Card"
       },
@@ -2025,6 +2029,17 @@
           }
         },
         "type": "object",
+        "required": [
+          "claims_total",
+          "claims_grounded",
+          "regenerated",
+          "fallback",
+          "tools_called",
+          "latency_ms",
+          "exit",
+          "revisions",
+          "steps"
+        ],
         "title": "ChatMeta"
       },
       "ChatRequest": {
@@ -2124,7 +2139,13 @@
         "type": "object",
         "required": [
           "conversation_id",
-          "answer_blocks"
+          "answer_blocks",
+          "recommendation",
+          "alternatives",
+          "cards",
+          "evidence",
+          "meta",
+          "pending_action"
         ],
         "title": "ChatResponse"
       },
@@ -2184,7 +2205,9 @@
         "type": "object",
         "required": [
           "user_id",
-          "credit"
+          "credit",
+          "what_if",
+          "evidence"
         ],
         "title": "CreditReadinessResponse",
         "description": "The shape the web app (web/lib/api.ts) reads; same data as /credit plus evidence."
@@ -2234,7 +2257,9 @@
           "tier",
           "pd",
           "scorecard_points",
-          "model_version"
+          "model_version",
+          "factors",
+          "what_if_next"
         ],
         "title": "CreditResponse"
       },
@@ -2276,7 +2301,8 @@
           "tier",
           "pd",
           "scorecard_points",
-          "model_version"
+          "model_version",
+          "factors"
         ],
         "title": "CreditResult"
       },
@@ -2374,7 +2400,10 @@
         "required": [
           "status",
           "tier",
-          "max_limit"
+          "max_limit",
+          "allowed_tenors",
+          "min_down_payment",
+          "reasons"
         ],
         "title": "Decision"
       },
@@ -2444,7 +2473,11 @@
         "required": [
           "evidence_id",
           "kind",
-          "label_vi"
+          "label_vi",
+          "value",
+          "unit",
+          "tx_ids",
+          "detail"
         ],
         "title": "Evidence"
       },
@@ -2521,7 +2554,12 @@
         "required": [
           "evidence_id",
           "kind",
-          "label_vi"
+          "label_vi",
+          "value",
+          "unit",
+          "tx_ids",
+          "detail",
+          "transactions"
         ],
         "title": "EvidenceDetail"
       },
@@ -2597,13 +2635,19 @@
               "real"
             ],
             "title": "Ml Impl"
+          },
+          "demo_today": {
+            "type": "string",
+            "format": "date",
+            "title": "Demo Today"
           }
         },
         "type": "object",
         "required": [
           "ok",
           "version",
-          "ml_impl"
+          "ml_impl",
+          "demo_today"
         ],
         "title": "HealthResponse"
       },
@@ -2737,6 +2781,9 @@
           }
         },
         "type": "object",
+        "required": [
+          "ok"
+        ],
         "title": "OkResponse"
       },
       "PendingAction": {
@@ -2861,8 +2908,17 @@
           "action_id",
           "type",
           "amount",
+          "recipient",
           "level",
-          "expires_at"
+          "expires_at",
+          "reasons_vi",
+          "status",
+          "requires_reason",
+          "confirm_after",
+          "confirm_code",
+          "undo_until",
+          "requires_pin",
+          "params"
         ],
         "title": "PendingAction"
       },
@@ -2908,7 +2964,9 @@
           "persona_id",
           "user_id",
           "display_name",
-          "story_vi"
+          "avatar",
+          "story_vi",
+          "suggested_questions"
         ],
         "title": "Persona"
       },
@@ -2992,6 +3050,7 @@
         "type": "object",
         "required": [
           "pin_set",
+          "locked_until",
           "attempts_left"
         ],
         "title": "PinStatus"
@@ -3069,8 +3128,12 @@
           "monthly_payment",
           "months",
           "total_cost",
+          "fee",
+          "down_payment",
           "affordable",
-          "payment_to_min_income"
+          "payment_to_min_income",
+          "cashflow",
+          "evidence_ids"
         ],
         "title": "PlanOption"
       },
@@ -3121,7 +3184,8 @@
         "type": "object",
         "required": [
           "decision",
-          "options"
+          "options",
+          "recommended_option_id"
         ],
         "title": "PlanResponse"
       },
@@ -3145,7 +3209,8 @@
         },
         "type": "object",
         "required": [
-          "text_vi"
+          "text_vi",
+          "evidence_id"
         ],
         "title": "Reason"
       },
@@ -3180,7 +3245,8 @@
         "required": [
           "image_base64"
         ],
-        "title": "ReceiptScanRequest"
+        "title": "ReceiptScanRequest",
+        "description": "A photo of a receipt or a banking screenshot, as base64 (a data URL is accepted)."
       },
       "ReceiptScanResponse": {
         "properties": {
@@ -3238,9 +3304,17 @@
         },
         "type": "object",
         "required": [
-          "counterparty"
+          "kind",
+          "amount",
+          "counterparty",
+          "category",
+          "note",
+          "items",
+          "confidence",
+          "source"
         ],
-        "title": "ReceiptScanResponse"
+        "title": "ReceiptScanResponse",
+        "description": "A draft the user checks before saving. `demo_ocr` is no longer produced (kept so old\nclients still parse); an unreadable image is a 422 `receipt_unreadable` instead."
       },
       "Recommendation": {
         "properties": {
@@ -3275,7 +3349,8 @@
         "type": "object",
         "required": [
           "type",
-          "title_vi"
+          "title_vi",
+          "option_id"
         ],
         "title": "Recommendation"
       },
@@ -3456,7 +3531,10 @@
           "risk",
           "score",
           "scam_type",
-          "advice_vi"
+          "signals",
+          "advice_vi",
+          "safe_alternatives",
+          "evidence_ids"
         ],
         "title": "ScamResult"
       },
@@ -3589,7 +3667,9 @@
           "amount",
           "category",
           "counterparty",
-          "counterparty_type"
+          "counterparty_type",
+          "note",
+          "cash"
         ],
         "title": "Transaction"
       },
@@ -3712,7 +3792,8 @@
         },
         "type": "object",
         "required": [
-          "items"
+          "items",
+          "next_cursor"
         ],
         "title": "TransactionPage"
       },
@@ -3957,6 +4038,13 @@
         "type": "object",
         "required": [
           "transcript",
+          "amount",
+          "recipient_name",
+          "recipient_account",
+          "note",
+          "known_contact",
+          "candidates",
+          "missing",
           "readback_vi",
           "spoken_vi"
         ],
@@ -4104,6 +4192,14 @@
         "required": [
           "transcript",
           "kind",
+          "amount",
+          "category",
+          "counterparty",
+          "source",
+          "date",
+          "total",
+          "shares",
+          "missing",
           "readback_vi",
           "spoken_vi"
         ],
@@ -4181,7 +4277,11 @@
         },
         "type": "object",
         "required": [
-          "balance"
+          "balance",
+          "piggybanks",
+          "upcoming_bills",
+          "safe_to_spend",
+          "simulated"
         ],
         "title": "WalletResponse"
       },

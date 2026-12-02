@@ -18,6 +18,7 @@ from typing import Any, Protocol
 
 from pydantic import BaseModel
 
+from alune.domain.tool_output import ToolOutput
 from alune.llm import untrusted
 from alune.schemas import (
     CreditResult,
@@ -32,12 +33,6 @@ from alune.schemas import (
 )
 
 logger = logging.getLogger("alune.agents")
-
-
-@dataclass
-class ToolOutput:
-    data: Any
-    evidence: list[Evidence] = field(default_factory=list)
 
 
 class Toolbox(Protocol):

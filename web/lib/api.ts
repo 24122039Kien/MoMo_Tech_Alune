@@ -5,27 +5,53 @@ import type { components } from "./types.gen";
 // Type lấy từ types.gen.ts (sinh tự động từ OpenAPI của backend: `npm run gen:types`).
 export type HealthResponse = components["schemas"]["HealthResponse"];
 
-const ENV_API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+// Địa chỉ backend, đặt lúc build (web/.env.example). Chuỗi rỗng = cùng domain với web: reverse
+// proxy (Caddy, docker-compose.prod.yml) chuyển /api/* sang backend.
+const ENV_API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
+
+function isLocalHost(host: string): boolean {
+  return host === "localhost" || host === "127.0.0.1";
+}
 
 export function getApiUrl(): string {
-  if (typeof window !== "undefined") {
-    const host = window.location.hostname;
-    if (host && host !== "localhost" && host !== "127.0.0.1") {
-      try {
-        const parsed = new URL(ENV_API_URL);
-        if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
-          parsed.hostname = host;
-          return parsed.toString().replace(/\/$/, "");
-        }
-      } catch {
-        return `http://${host}:8000`;
+  if (!ENV_API_URL) return "";
+  // Thử trên điện thoại cùng mạng LAN: web mở bằng IP máy dev, backend localhost đổi sang IP đó
+  if (typeof window !== "undefined" && !isLocalHost(window.location.hostname)) {
+    try {
+      const parsed = new URL(ENV_API_URL);
+      if (isLocalHost(parsed.hostname)) {
+        parsed.hostname = window.location.hostname;
+        return parsed.toString().replace(/\/$/, "");
       }
+    } catch {
+      // URL sai cấu hình: dùng nguyên giá trị để lỗi hiện rõ trong tab Network
     }
   }
   return ENV_API_URL;
 }
 
-export const API_URL = ENV_API_URL;
+/** Để hiển thị (HealthBadge): chuỗi rỗng nghĩa là cùng domain với web. */
+export const API_URL = ENV_API_URL || "/api (cùng domain)";
+
+let demoTodayChecked = false;
+
+/** Một lần mỗi lần mở app: ngày demo của web phải trùng của backend, nếu không "tháng này",
+ * "hôm nay" và hóa đơn đến hạn hiện khác nhau giữa các màn hình. */
+export function checkDemoToday(simToday: string): void {
+  if (demoTodayChecked || typeof window === "undefined") return;
+  demoTodayChecked = true;
+  getHealth()
+    .then((health) => {
+      if (health.demo_today !== simToday) {
+        console.warn(
+          `Ngày demo lệch: web NEXT_PUBLIC_DEMO_TODAY=${simToday}, backend DEMO_TODAY=${health.demo_today}`,
+        );
+      }
+    })
+    .catch(() => {
+      // Backend chưa chạy: các màn hình tự báo lỗi kết nối
+    });
+}
 
 /** Lỗi API có mã của backend (errors.py), ví dụ "wrong_pin", để giao diện xử lý theo mã. */
 export class ApiError extends Error {
@@ -210,166 +236,30 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
 }
 
 // ---------- Backend contract types (alune/schemas.py) ----------
+// Sinh từ OpenAPI (`npm run gen:types`): backend đổi schema thì TypeScript báo lỗi ở đây.
+// Tên cũ của web được giữ làm alias để các màn hình không phải đổi import.
+type Schemas = components["schemas"];
 
-export interface EvidenceItem {
-  evidence_id: string;
-  kind: "feature" | "transactions" | "calculation" | "model_factor" | "scam_signal";
-  label_vi: string;
-  value?: number | string | null;
-  unit?: string | null;
-  tx_ids?: string[];
-}
-
-export interface AnswerBlock {
-  text: string;
-  evidence_ids: string[];
-}
-
-export interface Recommendation {
-  type: "installment" | "pay_now" | "snpl" | "wait" | "block_transfer" | "info";
-  title_vi: string;
-  option_id?: string | null;
-}
-
-export interface ChatCard {
-  type: "credit_readiness" | "plan_compare" | "scam_alert" | "tx_list" | "what_if";
-  data: Record<string, unknown>;
-}
-
-export interface CashflowMonth {
-  month: string;
-  income_min: number;
-  essentials_avg: number;
-  payment: number;
-  leftover: number;
-}
-
-export interface PlanOption {
-  option_id: string;
-  type: "pay_now" | "snpl" | "installment" | "wait";
-  title_vi: string;
-  monthly_payment: number;
-  months: number;
-  total_cost: number;
-  fee: number;
-  down_payment: number;
-  affordable: boolean;
-  payment_to_min_income: number;
-  cashflow?: CashflowMonth[];
-  evidence_ids?: string[];
-}
-
-export interface ChatStep {
-  name: string;
-  status: string;
-  start_ms: number;
-  end_ms: number;
-}
-
-export interface ChatMeta {
-  claims_total: number;
-  claims_grounded: number;
-  regenerated: boolean;
-  fallback: boolean;
-  tools_called: string[];
-  latency_ms: number;
-  exit?: "answered" | "revised" | "partial" | "clarify" | "template" | "handoff";
-  revisions?: number;
-  steps?: ChatStep[];
-}
-
-export interface ChatResponse {
-  conversation_id: string;
-  answer_blocks: AnswerBlock[];
-  recommendation: Recommendation | null;
-  alternatives: PlanOption[];
-  cards: ChatCard[];
-  evidence: Record<string, EvidenceItem>;
-  meta: ChatMeta;
-}
-
-export interface ScamSignal {
-  source: "rule" | "llm";
-  code: string;
-  quote: string;
-  reason_vi: string;
-}
-
-export interface SafeAlternative {
-  type: "open_plan" | "call_hotline" | "ask_family";
-  title_vi: string;
-}
-
-export interface ScamResult {
-  check_id: string;
-  risk: "low" | "medium" | "high";
-  score: number;
-  scam_type: string;
-  signals: ScamSignal[];
-  advice_vi: string;
-  safe_alternatives: SafeAlternative[];
-  evidence_ids: string[];
-}
-
-export interface DecisionReason {
-  text_vi: string;
-  evidence_id?: string | null;
-}
-
-export interface Decision {
-  status: "approve" | "counter_offer" | "save_first";
-  tier: "T0" | "T1" | "T2";
-  max_limit: number;
-  allowed_tenors: number[];
-  min_down_payment: number;
-  reasons: DecisionReason[];
-}
-
-export interface PlanResponse {
-  decision: Decision;
-  options: PlanOption[];
-  /** Phương án backend đề xuất (cùng quy tắc với AI Chat); null khi không có phương án phù hợp. */
-  recommended_option_id?: string | null;
-}
-
-export interface CreditFactor {
-  feature: string;
-  label_vi: string;
-  direction: "+" | "-";
-  impact: number;
-  sentence_vi: string;
-  evidence_id: string;
-}
-
-export interface CreditResult {
-  tier: "T0" | "T1" | "T2";
-  pd: number;
-  scorecard_points: number;
-  model_version: string;
-  factors: CreditFactor[];
-}
-
-export interface WhatIfChange {
-  feature: string;
-  label_vi: string;
-  from_value: number;
-  to_value: number;
-  action_vi: string;
-}
-
-export interface WhatIfPath {
-  changes: WhatIfChange[];
-  weeks_needed: number;
-  resulting_tier: "T0" | "T1" | "T2";
-  resulting_pd: number;
-}
-
-export interface CreditReadinessResponse {
-  user_id: string;
-  credit: CreditResult;
-  what_if: WhatIfPath[];
-  evidence: Record<string, EvidenceItem>;
-}
+export type EvidenceItem = Schemas["Evidence"];
+export type AnswerBlock = Schemas["AnswerBlock"];
+export type Recommendation = Schemas["Recommendation"];
+export type ChatCard = Schemas["Card"];
+export type CashflowMonth = Schemas["CashflowMonth"];
+export type PlanOption = Schemas["PlanOption"];
+export type ChatStep = Schemas["ChatStep"];
+export type ChatMeta = Schemas["ChatMeta"];
+export type ChatResponse = Schemas["ChatResponse"];
+export type ScamSignal = Schemas["ScamSignal"];
+export type SafeAlternative = Schemas["SafeAlternative"];
+export type ScamResult = Schemas["ScamResult"];
+export type DecisionReason = Schemas["Reason"];
+export type Decision = Schemas["Decision"];
+export type PlanResponse = Schemas["PlanResponse"];
+export type CreditFactor = Schemas["Factor"];
+export type CreditResult = Schemas["CreditResult"];
+export type WhatIfChange = Schemas["WhatIfChange"];
+export type WhatIfPath = Schemas["WhatIfPath"];
+export type CreditReadinessResponse = Schemas["CreditReadinessResponse"];
 
 // ---------- Endpoint helpers ----------
 
@@ -425,12 +315,11 @@ export type PendingAction = components["schemas"]["PendingAction"];
 export type ActionResult = components["schemas"]["ActionResult"];
 export type PinStatus = components["schemas"]["PinStatus"];
 
-export interface TransferRequest {
-  amount: number;
-  recipient_name: string;
-  recipient_account: string;
-  note?: string | null;
-}
+/** Phần của ActionRequest mà màn chuyển tiền gửi (type luôn là "transfer"). */
+export type TransferRequest = Pick<
+  Schemas["ActionRequest"],
+  "amount" | "recipient_name" | "recipient_account" | "note"
+>;
 
 export function createTransfer(userId: string, body: TransferRequest): Promise<PendingAction> {
   return apiPost<PendingAction>("/api/actions", { type: "transfer", ...body }, userId);
@@ -496,16 +385,7 @@ export function setPin(userId: string, pin: string, currentPin?: string): Promis
   return apiPost<PinStatus>("/api/session/pin", { pin, current_pin: currentPin ?? null }, userId);
 }
 
-export interface ReceiptScanResponse {
-  kind: "expense" | "income";
-  amount: number;
-  counterparty: string;
-  category: string;
-  note: string;
-  items: string[];
-  confidence: number;
-  source: "gemini_vision" | "demo_ocr";
-}
+export type ReceiptScanResponse = Schemas["ReceiptScanResponse"];
 
 export function scanReceipt(
   imageBase64: string,

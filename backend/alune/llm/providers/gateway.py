@@ -96,6 +96,33 @@ def parse_json_answer(schema: type[BaseModel], content: str) -> BaseModel:
     return schema.model_validate_json(match.group(1) if match else content)
 
 
+@dataclass
+class _Run:
+    """What one chat() call carries from link to link."""
+
+    role: str
+    request: ChatRequest
+    started: float
+    skipped: list[str] = field(default_factory=list)
+    wait_left: float = 0.0  # LLM_MAX_RETRY_WAIT_S, shared by every link
+    dead_hosts: set[str] = field(default_factory=set)
+
+
+@dataclass
+class _Try:
+    """The calls made to one link: attempts, retries, the current key."""
+
+    link: Link
+    provider: Provider
+    retries: int = 0
+    attempt: int = 0
+    schema_retry_used: bool = False
+    key_index: int = 0
+    call_started: float = 0.0
+    timeout: float = 0.0
+    cut_short_possible: bool = False
+
+
 class Gateway:
     def __init__(
         self,
@@ -120,146 +147,165 @@ class Gateway:
     async def chat(self, role: str, request: ChatRequest) -> ChatResult:
         if role not in self.roles:
             raise ValueError(f"unknown LLM role {role!r}; known: {sorted(self.roles)}")
-        started = time.monotonic()
-        skipped: list[str] = []
-
+        run = _Run(role, request, time.monotonic(), wait_left=self.max_wait_s)
         if self.disabled:
-            return self._template(role, request, started, skipped + ["LLM_DISABLED"])
-
-        wait_left = self.max_wait_s
-        dead_hosts: set[str] = set()
+            return self._template(run, "LLM_DISABLED")
 
         for link in self.roles[role]:
             if link.provider == TEMPLATE:
-                return self._template(role, request, started, skipped)
-
-            provider = self.providers.get(link.provider)
+                return self._template(run)
+            provider = self._usable(run, link)
             if provider is None:
-                skipped.append(f"{link.label} not configured")
                 continue
-            if provider.host in dead_hosts:
-                skipped.append(f"{link.label} host unreachable")
-                continue
-            breaker = provider.breaker_for(link.model)
-            if not breaker.allow():
-                skipped.append(f"{link.label} circuit open")
-                continue
-
-            retries = 0
-            schema_retry_used = False
-            attempt = 0
-            while True:
-                if self.budget is not None:
-                    try:
-                        self.budget.check()
-                    except BudgetExceeded:
-                        return self._template(role, request, started, skipped + ["budget"])
-
-                remaining = request.remaining_s(time.monotonic())
-                if remaining is not None and remaining < MIN_CALL_S:
-                    return self._template(role, request, started, skipped + ["deadline"])
-                full_timeout = provider.adapter.config.timeout_s
-                timeout = full_timeout if remaining is None else min(full_timeout, remaining)
-
-                key = provider.keys.acquire(link.model)
-                if key is None:
-                    skipped.append(f"{link.label} no usable key")
-                    break
-                key_index, api_key = key
-                attempt += 1
-                call_started = time.monotonic()
-
-                try:
-                    message, tokens_in, tokens_out = await provider.adapter.complete(
-                        link.model, request, api_key, timeout_s=timeout
-                    )
-                except Exception as error:
-                    failure = classify(error)
-                    self._log(
-                        role, request, link, key_index, attempt, call_started,
-                        outcome=failure.kind.value if failure else type(error).__name__,
-                        code=status_code(error),
-                    )  # fmt: skip
-                    if failure is None:
-                        if not isinstance(error, BadResponse) and status_code(error) is None:
-                            raise  # a bug in our code, not the provider's answer
-                        # Rejected request (wrong model name, bad body) or garbage: another
-                        # link may accept it
-                        skipped.append(
-                            f"{link.label} rejected ({status_code(error) or 'bad body'})"
-                        )
-                        break
-
-                    cut_short = failure.kind is FailureKind.TIMEOUT and timeout < full_timeout
-                    if not cut_short:  # our deadline, not the provider's slowness
-                        breaker.record_failure(failure)
-                    if failure.kind in (
-                        FailureKind.QUOTA,
-                        FailureKind.RATE_LIMIT,
-                        FailureKind.AUTH,
-                    ):
-                        provider.keys.report(key_index, failure, link.model)
-                        continue  # the next key, or "no usable key"
-
-                    if failure.kind is FailureKind.TIMEOUT:
-                        skipped.append(f"{link.label} timeout")
-                        break
-
-                    retries += 1
-                    delay = failure.retry_after or backoff_delay(retries)
-                    # Measured again: the failed call itself may have used most of the time
-                    remaining = request.remaining_s(time.monotonic())
-                    after_wait = None if remaining is None else remaining - delay
-                    no_time = after_wait is not None and after_wait < MIN_CALL_S
-                    if retries >= self.retries or delay > wait_left or no_time:
-                        skipped.append(f"{link.label} {failure.kind.value}")
-                        if failure.kind is FailureKind.NETWORK:
-                            dead_hosts.add(provider.host)
-                        break
-                    wait_left -= delay
-                    await self._sleep(delay)
-                    continue
-
-                breaker.record_success()
-                cost = self._cost(link, tokens_in, tokens_out)
-                if self.budget is not None:
-                    self.budget.add(cost)
-
-                parsed = None
-                if request.response_schema is not None:
-                    try:
-                        parsed = parse_json_answer(
-                            request.response_schema, message.get("content") or ""
-                        )
-                    except (ValidationError, ValueError):
-                        self._log(
-                            role, request, link, key_index, attempt, call_started,
-                            outcome="invalid_json", tokens=(tokens_in, tokens_out), cost=cost,
-                        )  # fmt: skip
-                        if not schema_retry_used:
-                            schema_retry_used = True
-                            continue
-                        skipped.append(f"{link.label} invalid json")
-                        break
-
-                latency = self._log(
-                    role, request, link, key_index, attempt, call_started,
-                    outcome="ok", tokens=(tokens_in, tokens_out), cost=cost,
-                )  # fmt: skip
-                return ChatResult(
-                    message=message,
-                    provider=link.provider,
-                    model=link.model,
-                    input_tokens=tokens_in,
-                    output_tokens=tokens_out,
-                    cost_usd=cost,
-                    latency_ms=latency,
-                    parsed=parsed,
-                    skipped=skipped,
-                )
+            result = await self._try_link(run, _Try(link, provider))
+            if result is not None:
+                return result
 
         # A chain without `template` at the end is a configuration mistake; stay safe
-        return self._template(role, request, started, skipped)
+        return self._template(run)
+
+    def _usable(self, run: "_Run", link: Link) -> "Provider | None":
+        """The link's provider, or None (and why) when calling it now would be pointless."""
+        provider = self.providers.get(link.provider)
+        if provider is None:
+            run.skipped.append(f"{link.label} not configured")
+        elif provider.host in run.dead_hosts:
+            run.skipped.append(f"{link.label} host unreachable")
+        elif not provider.breaker_for(link.model).allow():
+            run.skipped.append(f"{link.label} circuit open")
+        else:
+            return provider
+        return None
+
+    async def _try_link(self, run: "_Run", t: "_Try") -> ChatResult | None:
+        """Calls one link until it answers. None: go on with the next link."""
+        while True:
+            stop = self._must_stop(run.request)
+            if stop:
+                return self._template(run, stop)
+            remaining = run.request.remaining_s(time.monotonic())
+            full_timeout = t.provider.adapter.config.timeout_s
+            t.timeout = full_timeout if remaining is None else min(full_timeout, remaining)
+            t.cut_short_possible = t.timeout < full_timeout
+
+            key = t.provider.keys.acquire(t.link.model)
+            if key is None:
+                run.skipped.append(f"{t.link.label} no usable key")
+                return None
+            t.key_index, api_key = key
+            t.attempt += 1
+            t.call_started = time.monotonic()
+
+            try:
+                message, tokens_in, tokens_out = await t.provider.adapter.complete(
+                    t.link.model, run.request, api_key, timeout_s=t.timeout
+                )
+            except Exception as error:
+                if await self._after_error(run, t, error) == "next_link":
+                    return None
+                continue  # another key, or a retry after the wait
+
+            answer = self._accept(run, t, message, tokens_in, tokens_out)
+            if answer == "next_link":
+                return None
+            if answer == "again":
+                continue
+            return answer
+
+    def _must_stop(self, request: ChatRequest) -> str | None:
+        """'budget' or 'deadline' when no call may start now: the template answers."""
+        if self.budget is not None:
+            try:
+                self.budget.check()
+            except BudgetExceeded:
+                return "budget"
+        remaining = request.remaining_s(time.monotonic())
+        if remaining is not None and remaining < MIN_CALL_S:
+            return "deadline"
+        return None
+
+    async def _after_error(self, run: "_Run", t: "_Try", error: Exception) -> str:
+        """What to do after a failed call: 'next_key', 'retry' or 'next_link'."""
+        failure = classify(error)
+        self._log(
+            run.role, run.request, t.link, t.key_index, t.attempt, t.call_started,
+            outcome=failure.kind.value if failure else type(error).__name__,
+            code=status_code(error),
+        )  # fmt: skip
+        if failure is None:
+            if not isinstance(error, BadResponse) and status_code(error) is None:
+                raise error  # a bug in our code, not the provider's answer
+            # Rejected request (wrong model name, bad body) or garbage: another link may
+            # accept it
+            run.skipped.append(f"{t.link.label} rejected ({status_code(error) or 'bad body'})")
+            return "next_link"
+
+        cut_short = failure.kind is FailureKind.TIMEOUT and t.cut_short_possible
+        if not cut_short:  # our deadline, not the provider's slowness
+            t.provider.breaker_for(t.link.model).record_failure(failure)
+        if failure.kind in (FailureKind.QUOTA, FailureKind.RATE_LIMIT, FailureKind.AUTH):
+            t.provider.keys.report(t.key_index, failure, t.link.model)
+            return "next_key"  # the next key, or "no usable key"
+        if failure.kind is FailureKind.TIMEOUT:
+            run.skipped.append(f"{t.link.label} timeout")
+            return "next_link"
+
+        t.retries += 1
+        delay = failure.retry_after or backoff_delay(t.retries)
+        # Measured again: the failed call itself may have used most of the time
+        remaining = run.request.remaining_s(time.monotonic())
+        after_wait = None if remaining is None else remaining - delay
+        no_time = after_wait is not None and after_wait < MIN_CALL_S
+        if t.retries >= self.retries or delay > run.wait_left or no_time:
+            run.skipped.append(f"{t.link.label} {failure.kind.value}")
+            if failure.kind is FailureKind.NETWORK:
+                run.dead_hosts.add(t.provider.host)
+            return "next_link"
+        run.wait_left -= delay
+        await self._sleep(delay)
+        return "retry"
+
+    def _accept(
+        self, run: "_Run", t: "_Try", message: dict, tokens_in: int, tokens_out: int
+    ) -> ChatResult | str:
+        """The answer of a successful call, or 'again' / 'next_link' when its JSON is invalid."""
+        t.provider.breaker_for(t.link.model).record_success()
+        cost = self._cost(t.link, tokens_in, tokens_out)
+        if self.budget is not None:
+            self.budget.add(cost)
+
+        parsed = None
+        if run.request.response_schema is not None:
+            try:
+                parsed = parse_json_answer(
+                    run.request.response_schema, message.get("content") or ""
+                )
+            except (ValidationError, ValueError):
+                self._log(
+                    run.role, run.request, t.link, t.key_index, t.attempt, t.call_started,
+                    outcome="invalid_json", tokens=(tokens_in, tokens_out), cost=cost,
+                )  # fmt: skip
+                if not t.schema_retry_used:
+                    t.schema_retry_used = True
+                    return "again"
+                run.skipped.append(f"{t.link.label} invalid json")
+                return "next_link"
+
+        latency = self._log(
+            run.role, run.request, t.link, t.key_index, t.attempt, t.call_started,
+            outcome="ok", tokens=(tokens_in, tokens_out), cost=cost,
+        )  # fmt: skip
+        return ChatResult(
+            message=message,
+            provider=t.link.provider,
+            model=t.link.model,
+            input_tokens=tokens_in,
+            output_tokens=tokens_out,
+            cost_usd=cost,
+            latency_ms=latency,
+            parsed=parsed,
+            skipped=run.skipped,
+        )
 
     async def aclose(self) -> None:
         """Closes the providers' HTTP connections (app shutdown)."""
@@ -272,20 +318,19 @@ class Gateway:
         price = self.prices.get(link.label)
         return price.cost(tokens_in, tokens_out) if price else 0.0
 
-    def _template(
-        self, role: str, request: ChatRequest, started: float, skipped: list[str]
-    ) -> ChatResult:
+    def _template(self, run: "_Run", reason: str | None = None) -> ChatResult:
+        skipped = [*run.skipped, reason] if reason else run.skipped
         logger.warning(
             "llm_template role=%s operation=%s skipped=%s",
-            role,
-            request.operation,
+            run.role,
+            run.request.operation,
             "|".join(skipped) or "-",
         )
         return ChatResult(
             message=None,
             provider=TEMPLATE,
             model="",
-            latency_ms=int((time.monotonic() - started) * 1000),
+            latency_ms=int((time.monotonic() - run.started) * 1000),
             skipped=skipped,
         )
 

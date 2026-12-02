@@ -2,6 +2,8 @@
 
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 
+import { checkDemoToday } from "@/lib/api";
+import { SIM_TODAY } from "@/lib/format";
 import { LanguageContext, setCurrentLanguage } from "@/lib/i18n";
 import { getActiveDisplayPrefs, SETTINGS_EVENT, type AppLanguage } from "@/lib/settings";
 
@@ -12,6 +14,8 @@ import { getActiveDisplayPrefs, SETTINGS_EVENT, type AppLanguage } from "@/lib/s
  */
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLang] = useState<AppLanguage>("vi");
+
+  useEffect(() => checkDemoToday(SIM_TODAY), []);
 
   useEffect(() => {
     const sync = () => setLang(getActiveDisplayPrefs().language);

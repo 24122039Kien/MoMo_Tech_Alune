@@ -48,6 +48,9 @@ roles:
   # out: the offline eval is also judged outside the app and by hand.
   judge: [gemini:gemini-4-hydrogen, gemini:gemini-3.1-flash-lite, template]
   scam: [gemini:gemini-3.5-flash-lite, gemini:gemini-3.1-flash-lite, template]
+  # Receipt photos (alune/receipts.py). Flash-Lite reads images; no model -> a clear error,
+  # never made-up numbers.
+  vision: [gemini:gemini-3.5-flash-lite, gemini:gemini-3.1-flash-lite, template]
 
 # USD per 1M tokens, paid tier (price page read 28/11/2026). The free tier costs nothing:
 # these matter once billing is enabled, and keep DAILY_BUDGET_USD meaningful then.
