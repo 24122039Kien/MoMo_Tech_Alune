@@ -6,6 +6,14 @@ import type { ReactElement } from "react";
 
 import { IconCalendar, IconGauge, IconMore, LogoMark } from "@/components/icons";
 import { useLanguage } from "@/lib/i18n";
+import {
+  type AppRoute,
+  type NavIcon,
+  copy,
+  isActive,
+  SIDEBAR_ROUTES,
+  TAB_ROUTES,
+} from "@/lib/routes";
 
 type IconProps = { className?: string };
 
@@ -142,36 +150,23 @@ function IconUser({ className }: IconProps): ReactElement {
   );
 }
 
-type Tab = {
-  href: string;
-  label: string;
-  labelEn: string;
-  Icon: (p: IconProps) => ReactElement;
-  also?: string[];
+const ICONS: Record<NavIcon, (p: IconProps) => ReactElement> = {
+  home: IconHome,
+  receipt: IconReceipt,
+  budget: IconBudgetWallet,
+  piggy: IconPiggyBank,
+  chat: IconAIChat,
+  gauge: IconGauge,
+  chart: IconChart,
+  calendar: IconCalendar,
+  send: IconSend,
+  user: IconUser,
+  more: IconMore,
 };
 
-const TABS: Tab[] = [
-  { href: "/wallet", label: "Tổng quan", labelEn: "Overview", Icon: IconHome, also: ["/credit", "/transfer", "/analytics", "/profile", "/about"] },
-  { href: "/transactions", label: "Giao dịch", labelEn: "History", Icon: IconReceipt },
-  { href: "/plan", label: "Ngân sách", labelEn: "Budget", Icon: IconBudgetWallet },
-  { href: "/goal", label: "Mục tiêu", labelEn: "Goals", Icon: IconPiggyBank, also: ["/piggy"] },
-  { href: "/chat", label: "AI Chat", labelEn: "AI Chat", Icon: IconAIChat },
-];
-
-// Trang phụ: trên điện thoại vào từ màn Tổng quan; trên desktop có sẵn ở sidebar.
-const MORE_LINKS: Tab[] = [
-  { href: "/credit", label: "Sẵn sàng tín dụng", labelEn: "Credit readiness", Icon: IconGauge },
-  { href: "/analytics", label: "Báo cáo & biểu đồ", labelEn: "Reports & charts", Icon: IconChart },
-  { href: "/subscriptions", label: "Đăng ký định kỳ", labelEn: "Subscriptions", Icon: IconCalendar },
-  { href: "/transfer", label: "Chuyển tiền", labelEn: "Transfer", Icon: IconSend },
-  { href: "/profile", label: "Cá nhân & PIN", labelEn: "Profile & PIN", Icon: IconUser },
-  { href: "/more", label: "Tất cả tính năng", labelEn: "All features", Icon: IconMore, also: ["/about"] },
-];
-
-function isActive(pathname: string, tab: Tab, withAlso = true): boolean {
-  return [tab.href, ...(withAlso ? (tab.also ?? []) : [])].some(
-    (p) => pathname === p || pathname.startsWith(`${p}/`),
-  );
+function RouteIcon({ route, className }: { route: AppRoute; className: string }) {
+  const Icon = route.icon ? ICONS[route.icon] : IconMore;
+  return <Icon className={className} />;
 }
 
 export function TabBar() {
@@ -179,7 +174,7 @@ export function TabBar() {
   const lang = useLanguage();
   const en = lang === "en";
   // Trên desktop trang phụ có mục riêng ở sidebar, nên "Tổng quan" không sáng theo nữa.
-  const onMoreLink = MORE_LINKS.some((l) => isActive(pathname, l));
+  const onMoreLink = SIDEBAR_ROUTES.some((l) => isActive(pathname, l));
 
   return (
     <nav
@@ -196,7 +191,7 @@ export function TabBar() {
         </span>
       </Link>
       <ul className="grid grid-cols-5 px-1 md:flex md:flex-col md:gap-1 md:px-2 lg:px-3">
-        {TABS.map((tab) => {
+        {TAB_ROUTES.map((tab) => {
           const exact = isActive(pathname, tab, false);
           const active = isActive(pathname, tab);
           // Sáng ở mọi cỡ màn hình, trừ khi chỉ sáng "ké" theo trang phụ đã có mục riêng trên desktop.
@@ -217,7 +212,7 @@ export function TabBar() {
                       : "text-ink/75 hover:bg-blush-50 hover:text-rose-deep lg:hover:bg-transparent"
                   }`}
                 >
-                  <tab.Icon className="h-[21px] w-[21px]" />
+                  <RouteIcon route={tab} className="h-[21px] w-[21px]" />
                 </span>
                 <span
                   className={`text-[11px] leading-none transition-colors lg:text-[14px] ${
@@ -226,7 +221,7 @@ export function TabBar() {
                       : "font-medium text-ink/70"
                   }`}
                 >
-                  {en ? tab.labelEn : tab.label}
+                  {copy(tab.label, en)}
                 </span>
               </Link>
             </li>
@@ -238,7 +233,7 @@ export function TabBar() {
           {en ? "More" : "Thêm"}
         </p>
         <ul className="flex flex-col gap-0.5 px-3">
-          {MORE_LINKS.map((link) => {
+          {SIDEBAR_ROUTES.map((link) => {
             const active = isActive(pathname, link);
             return (
               <li key={link.href}>
@@ -251,8 +246,8 @@ export function TabBar() {
                       : "font-medium text-ink/75 hover:bg-blush-50 hover:text-rose-deep"
                   }`}
                 >
-                  <link.Icon className="h-[18px] w-[18px] shrink-0" />
-                  {en ? link.labelEn : link.label}
+                  <RouteIcon route={link} className="h-[18px] w-[18px] shrink-0" />
+                  {copy(link.label, en)}
                 </Link>
               </li>
             );
