@@ -193,6 +193,7 @@ function AnalyticsContent() {
   const resolvedTab: ChartTab = tabParam === "income" ? "income" : "expense";
 
   const [tab, setTab] = useState<ChartTab>(resolvedTab);
+  const [showAllTxs, setShowAllTxs] = useState(false);
   const [prevTabParam, setPrevTabParam] = useState(tabParam);
   if (tabParam !== prevTabParam) {
     setPrevTabParam(tabParam);
@@ -634,11 +635,27 @@ function AnalyticsContent() {
                 {t("Chưa có giao dịch nào.", "No transactions yet.")}
               </p>
             ) : (
-              <ul>
-                {filteredTxs.slice(0, 10).map((tx) => (
-                  <TransactionRow key={tx.tx_id} tx={tx} showDate />
-                ))}
-              </ul>
+              <>
+                <ul>
+                  {(showAllTxs ? filteredTxs : filteredTxs.slice(0, 20)).map((tx) => (
+                    <TransactionRow key={tx.tx_id} tx={tx} showDate />
+                  ))}
+                </ul>
+                {filteredTxs.length > 20 ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllTxs((v) => !v)}
+                    className="mt-3 h-9 w-full rounded-full border border-hairline-strong bg-canvas text-[12px] font-semibold text-rose-deep"
+                  >
+                    {showAllTxs
+                      ? t("Thu gọn danh sách", "Show less")
+                      : t(
+                          `Xem tất cả (${filteredTxs.length} giao dịch)`,
+                          `Show all (${filteredTxs.length} transactions)`,
+                        )}
+                  </button>
+                ) : null}
+              </>
             )}
           </section>
         </div>
