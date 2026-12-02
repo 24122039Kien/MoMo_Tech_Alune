@@ -22,10 +22,10 @@ from sqlalchemy.orm import Session
 from alune import clock, spending
 from alune.actions import propose
 from alune.domain.money import parse_amount
+from alune.domain.text import fold_vi
 from alune.errors import AluneError
-from alune.llm.agents.router import rules_route
+from alune.intent import rules_route
 from alune.llm.graph.build import TurnOutcome
-from alune.llm.text import fold_vi
 from alune.llm.tools import Toolbox
 from alune.llm.verifier import verify
 from alune.models import Conversation, EvidenceRow, SessionEvent

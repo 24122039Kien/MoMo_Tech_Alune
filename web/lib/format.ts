@@ -1,8 +1,12 @@
 import { t } from "@/lib/i18n";
 import { getActiveDisplayPrefs, TIMEZONE_OFFSETS } from "@/lib/settings";
 
-/** "Hôm nay giả lập" của dữ liệu demo (xem implementation_plan 3.1). */
-export const SIM_TODAY = "2026-11-30";
+/**
+ * "Hôm nay" của dữ liệu demo, phải trùng DEMO_TODAY của backend (lịch sử persona kết thúc
+ * ngày này). Đặt lúc build bằng NEXT_PUBLIC_DEMO_TODAY (web/.env.example); khi app mở, web
+ * so với /api/health và cảnh báo trong console nếu lệch (lib/api.ts checkDemoToday).
+ */
+export const SIM_TODAY = process.env.NEXT_PUBLIC_DEMO_TODAY || "2026-11-30";
 
 const numberFormat = new Intl.NumberFormat("vi-VN");
 const usdFormat = new Intl.NumberFormat("en-US", {

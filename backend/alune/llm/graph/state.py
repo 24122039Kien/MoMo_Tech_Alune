@@ -4,22 +4,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Literal
 
+from alune.intent import AGENT_ORDER, AgentName, Intent, Route  # noqa: F401
 from alune.llm.tools import ToolResults
-
-Intent = Literal["purchase", "credit", "scam", "saving", "greeting", "forbidden", "other"]
-AgentName = Literal["credit", "plan", "scam"]
-AGENT_ORDER: tuple[AgentName, ...] = ("credit", "plan", "scam")
-
-
-@dataclass
-class Route:
-    intent: Intent
-    agents: list[AgentName]
-    amount: int | None = None  # read by code from the message, never by a model
-    item: str | None = None
-    scam_text: str | None = None
-    need_amount: bool = False  # wants to buy but gave no price
-    source: Literal["llm", "rules"] = "rules"
 
 
 @dataclass

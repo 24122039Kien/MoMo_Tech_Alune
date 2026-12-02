@@ -116,11 +116,11 @@ Mỗi luật có một nơi giữ bằng code. Sửa nơi đó cần cả nhóm 
 | 5 | HTTP | `main`, `middleware`, `routers/` |
 | 4 | Use case | `chat`, `actions`, `voice`, `voice_records`, `keepalive` |
 | 3 | Agent | `llm/` trừ `llm/providers/` |
-| 2 | Nghiệp vụ | `spending`, `policy`, `wallet`, `records`, `sessions`, `pin`, `personas`, `scam/`, `ml/`, `demo/`, `voice_amount`, `tts` |
+| 2 | Nghiệp vụ | `intent`, `receipts`, `credit_plan`, `spending`, `policy`, `wallet`, `records`, `sessions`, `pin`, `personas`, `scam/`, `ml/`, `demo/`, `voice_amount`, `tts` |
 | 1 | Cổng LLM | `llm/providers/` |
 | 0 | Nền | `config`, `clock`, `db`, `models`, `migrations/`, `schemas`, `domain/`, `errors`, `sanitize`, `observability`, `concurrency` |
 
-Cổng LLM nằm **dưới** lớp nghiệp vụ vì Scam Guard (tầng 2) được phép gọi model. Hiện có **7 import đi ngược chiều** (D1 đến D4 ở mục 16).
+Cổng LLM nằm **dưới** lớp nghiệp vụ vì Scam Guard và quét hóa đơn (tầng 2) được phép gọi model. **Không còn import nào đi ngược chiều**: `tests/test_layers.py` hỏng ngay khi có import mới như vậy.
 
 ### 5.2 Vai trò từng module
 
@@ -133,6 +133,9 @@ Cổng LLM nằm **dưới** lớp nghiệp vụ vì Scam Guard (tầng 2) đư�
 | `db.py`, `models.py`, `migrations/` | Engine, session, 5 bảng (mục 10.2), 3 migration Alembic |
 | `schemas.py` | Mọi model pydantic của request và response; **là hợp đồng API** |
 | `domain/money.py` | Đọc và định dạng số tiền tiếng Việt |
+| `domain/text.py` | `normalise`, `fold_vi`: chuẩn hóa và bỏ dấu tiếng Việt cho mọi luật regex |
+| `domain/tool_output.py` | `ToolOutput`: dữ liệu và evidence một công cụ trả về |
+| `domain/categories.py` | Tên hiển thị của danh mục giao dịch (Việt, Anh) |
 | `errors.py` | `AluneError` (mã lỗi, HTTP status) và handler chung |
 | `sanitize.py` | Bỏ ký tự vô hình, chuẩn hóa Unicode cho văn bản người dùng |
 | `observability.py` | Log một dòng mỗi sự kiện, request id, ẩn trường kỹ thuật khi prod |
@@ -144,6 +147,9 @@ Cổng LLM nằm **dưới** lớp nghiệp vụ vì Scam Guard (tầng 2) đư�
 
 | Module | Vai trò |
 |---|---|
+| `intent.py` | Luật bằng code đoán ý tin nhắn (`rules_route`, `Route`): chạy cả khi không có model; router của agent dùng lại để sửa lựa chọn của model |
+| `receipts.py` | Ảnh hóa đơn thành bản nháp giao dịch, gọi model qua gateway (role `vision`); không đọc được thì báo lỗi `receipt_unreadable`, không bịa số |
+| `credit_plan.py` | `PlanningToolbox`: quyết định trả góp, các phương án trả, Scam Guard; dùng chung cho cả hai toolbox |
 | `spending.py` | Trả lời bằng code các câu hỏi về tiền của chính mình: tiêu vào đâu, còn tiêu được bao nhiêu, hóa đơn sắp tới, để dành |
 | `policy.py` + `policy.yaml` | Xếp hành động có tiền vào mức xác nhận A–D; ngưỡng nằm trong YAML |
 | `wallet.py` | Ví của một phiên = dữ liệu persona + overlay của phiên |
@@ -153,7 +159,7 @@ Cổng LLM nằm **dưới** lớp nghiệp vụ vì Scam Guard (tầng 2) đư�
 | `personas.py` | Nạp `data/personas.json` |
 | `scam/` | Scam Guard (mục 8) |
 | `ml/` | Mô hình tín dụng (mục 9) |
-| `demo/toolbox.py` | `DemoToolbox`: dữ liệu cố định khi `ML_IMPL=stub`; đồng thời là lớp cha của `MLToolbox`, nên `decide`, `plan_purchase`, `get_features`, `scam_check` chạy từ đây ở cả hai chế độ |
+| `demo/toolbox.py` | `DemoToolbox`: số liệu, điểm và lộ trình cố định khi `ML_IMPL=stub` và trong test của graph. Chế độ thật không phụ thuộc file này |
 | `voice_amount.py`, `tts.py` | Đọc số tiền trong câu nói; chọn engine giọng đọc |
 
 **Lớp 3, agent** (`llm/`): xem mục 7.
@@ -165,17 +171,17 @@ Cổng LLM nằm **dưới** lớp nghiệp vụ vì Scam Guard (tầng 2) đư�
 | `chat.py` | Bao quanh graph: chuẩn bị lượt, lưu lịch sử, lưu evidence, biến khuyến nghị thành hành động chờ xác nhận |
 | `actions.py` | Vòng đời hành động có tiền: đề xuất, xác nhận, hủy, hoàn tác |
 | `voice.py`, `voice_records.py` | Câu nói thành bản nháp chuyển tiền hoặc bản nháp giao dịch |
-| `keepalive.py` | Tự gọi `/api/health` để gói miễn phí của Render không ngủ |
+| `keepalive.py` | Ping `/api/health` qua địa chỉ công khai (`RENDER_EXTERNAL_URL`, `KEEPALIVE_URLS`) để gói miễn phí của Render không ngủ |
 
 **Lớp 5, HTTP**: `main.py` dựng app; `middleware.py` (rate limit, request id, header bảo mật); `routers/` gồm `session`, `wallet`, `assistant`, `actions`, `voice`, `meta`.
 
 ### 5.3 Quy ước
 
-- **Router mỏng**: đọc request, gọi lớp dưới, trả response. Không viết query hay quy tắc nghiệp vụ trong router (hiện chưa có router nào query database trực tiếp; ngoại lệ là quét hóa đơn, D5).
+- **Router mỏng**: đọc request, gọi lớp dưới, trả response. Không viết query hay quy tắc nghiệp vụ trong router (không router nào query database hay gọi provider trực tiếp).
 - Việc chặn I/O (database, LightGBM) chạy qua `run_in_threadpool` để không chặn event loop.
 - Lỗi nghiệp vụ ném `AluneError(code, status)`; client hiển thị theo `code`, không theo câu chữ.
 - Mọi lời gọi LLM đi qua `await get_gateway().chat(role, ChatRequest(...))`.
-- Cấu hình đọc qua `get_settings()`, không đọc `os.environ` rải rác (đang lệch, D6).
+- Cấu hình đọc qua `get_settings()`, không đọc `os.environ` rải rác. Ngoại lệ có chủ đích: `llm/providers/registry.py` dò các biến `*_API_KEY_n` theo tên trong `llm_providers.yaml`.
 - Comment và docstring viết vì sao, không lặp lại code làm gì.
 
 ## 6. Backend: luồng xử lý chính
@@ -298,7 +304,7 @@ notebooks/ (Kaggle) ──huấn luyện──> artifacts (LightGBM 5 fold, cali
                              (artifacts/taiwan + 3 điều kiện chính sách ──> bậc T0 / T1)
 ```
 
-- Backend gọi ML qua giao diện `Toolbox` (`llm/tools.py`). `ML_IMPL=stub` dùng `DemoToolbox`, `ML_IMPL=real` dùng `MLToolbox`; prod bắt buộc `real` (R11). `ml/service.py` khai báo `MLService` nhưng không nơi nào dùng (D20).
+- Backend gọi ML qua giao diện `Toolbox` (`llm/tools.py`). `ML_IMPL=stub` dùng `DemoToolbox`, `ML_IMPL=real` dùng `MLToolbox`; prod bắt buộc `real` (R11). `decide` và `plan_purchase` nằm ở `credit_plan.py`, dùng chung cho hai chế độ.
 - **Model đang chạy là model Taiwan** (hành vi trả hóa đơn). Bậc do luật quyết định: đủ ba điều kiện cho vay có trách nhiệm và xác suất trễ hạn không quá 22,1%.
 - **Model Alfa không chạy trong app**: 16 feature của nó chỉ đo nhịp giao dịch nên ba persona ra gần cùng một xác suất. `ml/features/portable.py` và `ml/artifacts/alfa/` được giữ để đo lại khi có dữ liệu ví thật. Lý do và giới hạn: [plan_and_report/model_results/ML_IN_APP.md](plan_and_report/model_results/ML_IN_APP.md).
 - `ml/datagen/personas.py` và `scripts/build_personas.py` sinh `data/personas.json`.
@@ -330,7 +336,7 @@ Phiên sống 2 giờ. `POST /api/session/reset` xóa overlay, hành động, h�
 
 ### 10.3 Thời gian
 
-Dữ liệu persona kết thúc ngày 30/11/2026, nên backend mặc định `DEMO_TODAY=2026-11-30` và web dùng hằng `SIM_TODAY` cùng giá trị. Hai giá trị này phải đổi cùng nhau (D10).
+Dữ liệu persona kết thúc ngày 30/11/2026, nên backend mặc định `DEMO_TODAY=2026-11-30` và web đọc `NEXT_PUBLIC_DEMO_TODAY` (cùng giá trị) vào `SIM_TODAY`. `/api/health` trả `demo_today`; web so hai giá trị mỗi lần mở app và cảnh báo trong console nếu lệch.
 
 ## 11. Web
 
@@ -361,7 +367,7 @@ Dữ liệu persona kết thúc ngày 30/11/2026, nên backend mặc định `DE
 | Tablet (`md`, ≥ 768px) | Toàn màn hình; nội dung trong `ContentColumn` rộng tối đa 720px | `TabBar` thành cột icon bên trái | Hiện giữa màn hình |
 | Desktop (`lg`, ≥ 1024px) | Cột nội dung 780px, riêng `/wallet` 1.040px và chia 2 cột | Sidebar có chữ, thêm nhóm "Thêm" dẫn tới các trang phụ | Như tablet |
 
-Trang đăng nhập và onboarding nằm ngoài `(app)`, từ tablet trở lên hiện thành một thẻ ở giữa. Danh sách trang phụ trên sidebar (`MORE_LINKS` trong `TabBar.tsx`) và trang `/more` đang khai báo riêng, thêm trang mới phải sửa cả hai chỗ (D19).
+Trang đăng nhập và onboarding nằm ngoài `(app)`, từ tablet trở lên hiện thành một thẻ ở giữa. Mọi màn hình trong điều hướng khai báo một lần ở `lib/routes.ts` (tab, nhóm "Thêm" của sidebar, trang `/more`); thêm trang mới chỉ sửa file này.
 
 ### 11.2 Luật đang giữ được
 
@@ -427,7 +433,7 @@ Giới hạn đã biết: tài khoản tự tạo và mật khẩu của nó ch�
 
 **Giới hạn tải**: rate limit, ngân sách LLM và cache đều **nằm trong bộ nhớ của một process**. Chạy nhiều worker hoặc nhiều instance thì mỗi process có giới hạn riêng, tức tổng giới hạn nhân lên. Vì vậy mặc định `WORKERS=1`. Muốn mở rộng ngang cần chuyển các bộ đếm này ra Redis hoặc database. Chi tiết: [Docs/SCALING.md](Docs/SCALING.md).
 
-**Sức khỏe**: `GET /api/health` trả version và `ml_impl`; Docker `HEALTHCHECK` và CI dùng nó. `keepalive.py` chỉ cần cho gói miễn phí của Render.
+**Sức khỏe**: `GET /api/health` trả version, `ml_impl` và `demo_today`; Docker `HEALTHCHECK` và CI dùng nó. `keepalive.py` chỉ cần cho gói miễn phí của Render.
 
 ## 14. Chất lượng: test, eval, CI
 
@@ -436,7 +442,7 @@ Giới hạn đã biết: tài khoản tự tạo và mật khẩu của nó ch�
 - 30 file trong `backend/tests/`. Mặc định chạy trên SQLite tạm; đặt `TEST_DATABASE_URL` thì chạy trên Postgres (CI làm vậy).
 - Test không được gọi mạng thật; LLM được thay bằng bản giả.
 - Test canh luật toàn cục: `test_route_guards.py` (R5), `test_agent_guards.py` (vòng tool, R6), `test_hardening.py`, `test_security.py`.
-- Web **chưa có test tự động**; chỉ có lint, typecheck và build (D9).
+- Web: `npm test` (Vitest) cho hàm thuần trong `lib/` và `features/*/logic.ts`, chạy trong CI cùng lint, typecheck và build. Chưa có test giao diện tự động (Playwright).
 
 ### 14.2 Eval agent
 
@@ -486,26 +492,26 @@ Mức: **Cao** ảnh hưởng người dùng hoặc an toàn; **Vừa** gây l�
 
 | ID | Vấn đề | Mức | Cách xử lý |
 |---|---|---|---|
-| D1 | `scam/guard.py`, `ml/toolbox.py`, `demo/toolbox.py` import `ToolOutput` từ `llm/tools.py` (lớp 2 → 3) | Vừa | Chuyển `ToolOutput` xuống lớp nền |
-| D2 | `domain/money.py` và `spending.py` import `normalise`, `fold_vi` từ `llm/text.py` (lớp 0 và 2 → 3) | Vừa | Chuyển xử lý văn bản tiếng Việt xuống `domain/` |
-| D3 | `spending.py` import `rules_route` từ `llm/agents/router.py` (2 → 3) | Vừa | Chuyển luật phân loại bằng code xuống lớp nghiệp vụ; router của agent import lại |
-| D4 | `spending.py` import `CATEGORY_VI` từ `voice_records.py` (2 → 4) | Thấp | Chuyển bảng tên danh mục xuống `domain/` |
-| D5 | Quét hóa đơn gọi thẳng Gemini từ router: bỏ qua gateway (không tính ngân sách, không xoay key, lỗi bị nuốt không log) và trả **số liệu dựng sẵn** khi không đọc được ảnh | Cao | Gọi qua gateway với role riêng; không đọc được thì báo lỗi rõ, không điền số |
-| D6 | `main.py` (rate limit), `keepalive.py`, `routers/assistant.py` đọc `os.environ` trực tiếp; `KEEPALIVE_ENABLED` không có trong `.env.example` | Vừa | Đưa vào `config.py` và `.env.example` |
+| D1 | `scam/guard.py`, `ml/toolbox.py`, `demo/toolbox.py` import `ToolOutput` từ `llm/tools.py` (lớp 2 → 3) | Vừa | **Đã xử lý 02/12**: `domain/tool_output.py` |
+| D2 | `domain/money.py` và `spending.py` import `normalise`, `fold_vi` từ `llm/text.py` (lớp 0 và 2 → 3) | Vừa | **Đã xử lý 02/12**: `domain/text.py` |
+| D3 | `spending.py` import `rules_route` từ `llm/agents/router.py` (2 → 3) | Vừa | **Đã xử lý 02/12**: `intent.py` (lớp nghiệp vụ) |
+| D4 | `spending.py` import `CATEGORY_VI` từ `voice_records.py` (2 → 4) | Thấp | **Đã xử lý 02/12**: `domain/categories.py` |
+| D5 | Quét hóa đơn gọi thẳng Gemini từ router: bỏ qua gateway (không tính ngân sách, không xoay key, lỗi bị nuốt không log) và trả **số liệu dựng sẵn** khi không đọc được ảnh | Cao | **Đã xử lý 02/12**: `receipts.py`, role `vision`; lỗi `receipt_unreadable` (422) |
+| D6 | `main.py` (rate limit), `keepalive.py`, `routers/assistant.py` đọc `os.environ` trực tiếp; `KEEPALIVE_ENABLED` không có trong `.env.example` | Vừa | **Đã xử lý 02/12**: rate limit, keepalive, `PORT` trong `config.py` và `.env.example` |
 | D7 | Web có hai nguồn sự thật: overlay ở server (`session_events`) và overlay ở `localStorage` (`lib/actions.ts`, ~970 dòng); heo đất, trả góp, gói đăng ký chỉ có ở trình duyệt nên chat không biết | Cao | Chuyển dần sang API của server; web chỉ giữ cài đặt giao diện |
-| D8 | `lib/api.ts` có 22 interface viết tay song song với `types.gen.ts`; backend đổi schema thì TypeScript không báo | Vừa | Thay bằng `components["schemas"][...]` |
-| D9 | Web chưa có test tự động | Vừa | Test cho hàm thuần trước (sau khi tách `logic.ts`), rồi test luồng chính bằng Playwright |
-| D10 | Danh sách persona viết tay trong `web/lib/data.ts` trùng `GET /api/personas`; `SIM_TODAY` trùng `DEMO_TODAY` | Thấp | Web lấy cả hai từ server |
-| D11 | Trang web quá lớn, logic trộn giao diện, ~600 lời gọi `t(vi, en)` tại chỗ | Vừa | Theo mục 11.3 |
+| D8 | `lib/api.ts` có 22 interface viết tay song song với `types.gen.ts`; backend đổi schema thì TypeScript không báo | Vừa | **Đã xử lý 02/12**: alias của `types.gen.ts`; response đánh dấu trường có mặc định là bắt buộc (`schemas.Model`) |
+| D9 | Web chưa có test tự động | Vừa | **Một phần 02/12**: Vitest cho hàm thuần (`web/tests/`), chạy trong CI; còn thiếu test luồng bằng Playwright |
+| D10 | Danh sách persona viết tay trong `web/lib/data.ts` trùng `GET /api/personas`; `SIM_TODAY` trùng `DEMO_TODAY` | Thấp | **Một phần 02/12**: ngày demo từ env + kiểm tra với `/api/health`; danh sách persona vẫn ở web vì `usePersona()` đồng bộ |
+| D11 | Trang web quá lớn, logic trộn giao diện, ~600 lời gọi `t(vi, en)` tại chỗ | Vừa | **Bắt đầu 02/12**: `features/credit/logic.ts` (bước 1 cho trang Tín dụng); các trang khác chưa tách |
 | D12 | Artifact ML được copy tay, không có kiểm tra khớp với notebook | Thấp | Ghi hash artifact và commit notebook vào `KAGGLE_RUNS.md`, test kiểm hash |
-| D13 | Cấu hình deploy (Render, Docker web, Compose) chưa vào `main` | Cao | Merge sau khi cả nhóm duyệt |
+| D13 | Cấu hình deploy (Render, Docker web, Compose) chưa vào `main` | Cao | **Đã xử lý 02/12**: `render.yaml`, `docker-compose.prod.yml`, `Caddyfile`, `web/Dockerfile`, `DEPLOY.md` vào `main` |
 | D14 | Hướng dẫn cho công cụ AI (`CLAUDE.md`, `.claude/`) bị gitignore; mỗi người một bản | Thấp | Thống nhất một bản và commit, hoặc dựa vào tài liệu này |
-| D15 | Hàm quá phức tạp: `gateway.chat` (86 câu lệnh), `composer.template_blocks`, `verifier.verify`, `policy.classify`, `scam/rules.fold` | Thấp | Tách khi sửa tới, có test bao trước |
-| D16 | Tài liệu lệch code: `ml/service.py` nhắc `service_stub.py` không tồn tại; `main.py` dẫn `docs/SCALING.md` trong khi file ở `Docs/`; luật trong `composer.md` đánh số lộn xộn | Thấp | Sửa câu chữ |
+| D15 | Hàm quá phức tạp: `gateway.chat` (86 câu lệnh), `composer.template_blocks`, `verifier.verify`, `policy.classify`, `scam/rules.fold` | Thấp | **Một phần 02/12**: tách `gateway.chat`, `policy.classify`, `rules.fold`; còn `composer.template_blocks`, `verifier.verify` |
+| D16 | Tài liệu lệch code: `ml/service.py` nhắc `service_stub.py` không tồn tại; `main.py` dẫn `docs/SCALING.md` trong khi file ở `Docs/`; luật trong `composer.md` đánh số lộn xộn | Thấp | **Một phần 02/12**: `ml/service.py` đã bỏ, đường dẫn `Docs/SCALING.md` đã sửa; còn số thứ tự luật trong `composer.md` |
 | D17 | Rate limit, ngân sách LLM, cache nằm trong bộ nhớ process | Thấp (với demo) | Chỉ cần xử lý khi chạy nhiều worker |
 | D18 | `README.md` vẫn ghi trạng thái "baseline" | Vừa | Viết lại trước khi nộp |
-| D19 | Danh sách điều hướng khai báo ở nhiều nơi: `TABS` và `MORE_LINKS` trong `TabBar.tsx`, trang `/more`, mảng `also` quyết định tab nào sáng | Thấp | Một file cấu hình route duy nhất cho cả ba |
-| D20 | `MLService` (`ml/service.py`) không được dùng, trong khi `ml/__init__.py` ghi backend chỉ gọi ML qua nó; `MLToolbox` kế thừa `DemoToolbox` nên chế độ thật phụ thuộc code demo | Vừa | Bỏ `MLService`; tách phần dùng chung (tính kế hoạch, quyết định) khỏi `demo/` |
+| D19 | Danh sách điều hướng khai báo ở nhiều nơi: `TABS` và `MORE_LINKS` trong `TabBar.tsx`, trang `/more`, mảng `also` quyết định tab nào sáng | Thấp | **Đã xử lý 02/12**: `web/lib/routes.ts` |
+| D20 | `MLService` (`ml/service.py`) không được dùng, trong khi `ml/__init__.py` ghi backend chỉ gọi ML qua nó; `MLToolbox` kế thừa `DemoToolbox` nên chế độ thật phụ thuộc code demo | Vừa | **Đã xử lý 02/12**: bỏ `ml/service.py`; phần chung ở `credit_plan.py` |
 | D21 | `active_week_ratio` trong `portable.py` đếm cặp (năm, tuần), notebook đếm số tuần; lệch ở 84/2.000 ví ngẫu nhiên. Test hiện chỉ so 6/16 feature trên dữ liệu đều | Thấp (app không dùng feature này) | Đếm theo số tuần; thêm test so trực tiếp với hàm của notebook |
 
 ## 17. Tài liệu liên quan và thuật ngữ

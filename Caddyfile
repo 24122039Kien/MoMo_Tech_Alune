@@ -1,0 +1,15 @@
+# Caddy reverse proxy cho Oracle Cloud VM
+# - Nếu đặt APP_DOMAIN=alune.yourdomain.com -> tự động cấp chứng chỉ HTTPS Let's Encrypt miễn phí
+# - Nếu chưa có tên miền -> giữ mặc định APP_DOMAIN=:80 (truy cập qua http://<PUBLIC_IP>)
+
+{$APP_DOMAIN::80} {
+	encode gzip zstd
+
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

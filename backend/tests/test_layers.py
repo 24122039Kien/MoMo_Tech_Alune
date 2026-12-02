@@ -20,7 +20,8 @@ LAYERS = [
     ("llm gateway", "llm.providers"),
     (
         "business",
-        "spending policy wallet records sessions pin personas scam ml demo voice_amount tts",
+        "intent receipts credit_plan spending policy wallet records sessions pin personas "
+        "scam ml demo voice_amount tts",
     ),
     ("agents", "llm"),
     ("use case", "chat actions voice voice_records keepalive"),
@@ -28,15 +29,7 @@ LAYERS = [
 ]
 RANK = {name: rank for rank, (_, names) in enumerate(LAYERS) for name in names.split()}
 
-KNOWN = {
-    ("demo.toolbox", "llm.tools"),
-    ("ml.toolbox", "llm.tools"),
-    ("scam.guard", "llm.tools"),
-    ("domain.money", "llm.text"),
-    ("spending", "llm.text"),
-    ("spending", "llm.agents.router"),
-    ("spending", "voice_records"),
-}
+KNOWN: set[tuple[str, str]] = set()
 
 
 def _modules() -> dict[str, Path]:
