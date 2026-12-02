@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from functools import cached_property
 
 from alune.demo.toolbox import DemoToolbox, DemoUser, _feature_evidence
-from alune.llm.tools import ToolOutput
+from alune.domain.tool_output import ToolOutput
 from alune.ml.datagen.personas import WINDOW, build_all
 from alune.ml.features.core import Bill, core_features
 from alune.ml.scoring import credit

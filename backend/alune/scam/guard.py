@@ -16,7 +16,7 @@ import re
 import time
 import unicodedata
 
-from alune.llm.tools import ToolOutput
+from alune.domain.tool_output import ToolOutput
 from alune.sanitize import clean_text
 from alune.scam import classifier
 from alune.scam.llm import Verdict, request

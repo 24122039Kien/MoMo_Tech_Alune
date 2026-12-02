@@ -16,7 +16,7 @@ import math
 from dataclasses import dataclass
 
 from alune.domain.money import ceil_to, floor_to, format_vnd
-from alune.llm.tools import ToolOutput
+from alune.domain.tool_output import ToolOutput
 from alune.scam import guard
 from alune.schemas import (
     CreditResult,

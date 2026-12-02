@@ -15,7 +15,7 @@ import re
 from dataclasses import dataclass
 from typing import Literal
 
-from alune.llm.text import normalise
+from alune.domain.text import normalise
 
 MentionKind = Literal["money", "percent", "count"]
 

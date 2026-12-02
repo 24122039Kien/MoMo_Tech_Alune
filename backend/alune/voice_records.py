@@ -9,26 +9,13 @@ a number that is not understood in full is asked again.
 import re
 from datetime import date, timedelta
 
+from alune.domain.categories import CATEGORY_VI
 from alune.domain.money import format_vnd
-from alune.llm.text import normalise
+from alune.domain.text import normalise
 from alune.schemas import VoiceRecordDraft, VoiceShare
 from alune.voice import REFUSAL_RE, spoken_vnd
 from alune.voice_amount import scan_amounts
 
-CATEGORY_VI = {
-    "income_parttime": "Làm thêm",
-    "income_family": "Gia đình gửi",
-    "p2p_in": "Nhận tiền",
-    "food": "Ăn uống",
-    "shopping": "Mua sắm",
-    "transport": "Di chuyển",
-    "entertainment": "Giải trí",
-    "bill_utility": "Điện nước",
-    "bill_phone": "Cước điện thoại",
-    "tuition": "Học phí",
-    "p2p_out": "Chuyển tiền",
-    "other": "Khác",
-}
 MAX_PEOPLE = 20
 
 
