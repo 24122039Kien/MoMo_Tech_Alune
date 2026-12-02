@@ -465,7 +465,7 @@ function GoalContent({ persona }: { persona: Persona }) {
       </div>
 
       {undo ? (
-        <div className="mb-3 flex items-center justify-between gap-2 rounded-[14px] bg-ink px-3.5 py-2.5 text-[12px] text-white shadow">
+        <div className="mb-3 flex items-center justify-between gap-2 rounded-[14px] border border-hairline bg-plum px-3.5 py-2.5 text-[12px] text-white shadow">
           <span className="truncate">{undo.label}</span>
           <button
             type="button"
@@ -732,7 +732,7 @@ function GoalContent({ persona }: { persona: Persona }) {
                         onClick={() =>
                           handleCustomTopup(piggy.piggy_id, piggy.goal_name)
                         }
-                        className="h-9 shrink-0 rounded-full bg-ink px-4 text-[12px] font-semibold text-white disabled:opacity-40"
+                        className="h-9 shrink-0 rounded-full bg-rose px-4 text-[12px] font-semibold text-white disabled:opacity-40"
                       >
                         {en ? "Deposit" : "Nạp"}
                       </button>

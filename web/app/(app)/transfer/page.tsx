@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 
 import { HomeBackButton } from "@/components/HomeBackButton";
 import { PinPad } from "@/components/PinPad";
+import { BatchTransferFlow } from "@/components/transfer/BatchTransferFlow";
 import { VoiceCommand } from "@/components/VoiceCommand";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { recordTransfer } from "@/lib/actions";
@@ -19,6 +20,7 @@ import {
   setPin,
   type PendingAction,
   type ScamResult,
+  type VoiceBatchDraft,
   type VoiceDraft,
 } from "@/lib/api";
 import { loadWallet } from "@/lib/data";
@@ -66,6 +68,7 @@ export default function TransferPage() {
   const [countdown, setCountdown] = useState(0);
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [batchDraft, setBatchDraft] = useState<VoiceBatchDraft | null>(null);
 
   const userId = session.status === "ready" ? session.persona.user_id : null;
   const wallet = useResource(
@@ -231,6 +234,7 @@ export default function TransferPage() {
   // Giọng nói chỉ điền form: người dùng vẫn phải bấm Kiểm tra, rồi qua mức A–D và PIN
   function handleVoiceDraft(draft: VoiceDraft) {
     if (review) handleCancel();
+    setBatchDraft(null);
     setDoneMsg(null);
     setError(null);
     // Câu mới thay cả form, để tên người này không đi kèm số tài khoản của người trước
@@ -238,6 +242,13 @@ export default function TransferPage() {
     setRecipientAccount(draft.recipient_account ?? "");
     setAmount(draft.amount ? String(draft.amount) : "");
     setNote(draft.note ?? "");
+  }
+
+  function handleVoiceBatchDraft(batch: VoiceBatchDraft) {
+    if (review) handleCancel();
+    setDoneMsg(null);
+    setError(null);
+    setBatchDraft(batch);
   }
 
   function handleCancel() {
@@ -267,7 +278,22 @@ export default function TransferPage() {
         </p>
       ) : null}
 
-      <VoiceCommand userId={persona.user_id} onDraft={handleVoiceDraft} />
+      <VoiceCommand
+        userId={persona.user_id}
+        onDraft={handleVoiceDraft}
+        onBatchDraft={handleVoiceBatchDraft}
+      />
+
+      {batchDraft ? (
+        <BatchTransferFlow
+          key={batchDraft.transcript}
+          userId={persona.user_id}
+          batch={batchDraft}
+          availableBalance={wallet.status === "ready" ? currentBalance : null}
+          onCompletedAny={() => setRefreshTick((tick) => tick + 1)}
+          onClose={() => setBatchDraft(null)}
+        />
+      ) : null}
 
       <form
         onSubmit={handleInspect}

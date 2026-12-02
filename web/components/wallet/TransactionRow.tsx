@@ -10,9 +10,11 @@ import { serverText } from "@/lib/serverText";
 export function TransactionRow({
   tx,
   showDate = false,
+  onSelect,
 }: {
   tx: Transaction;
   showDate?: boolean;
+  onSelect?: (tx: Transaction) => void;
 }) {
   const lang = useLanguage();
   const incoming = tx.amount > 0;
@@ -24,8 +26,8 @@ export function TransactionRow({
     .filter(Boolean)
     .join(", ");
 
-  return (
-    <li className="flex items-center gap-3 border-b border-hairline py-3.5 last:border-b-0">
+  const content = (
+    <>
       <span
         aria-hidden="true"
         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
@@ -39,7 +41,7 @@ export function TransactionRow({
         )}
       </span>
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 text-left">
         <p className="truncate text-[15px] font-medium text-ink">{serverText(tx.counterparty)}</p>
         <p className="truncate text-[13px] text-muted">{detail}</p>
       </div>
@@ -56,6 +58,22 @@ export function TransactionRow({
           <p className="text-[12px] text-muted">{dayLabel(tx.ts)}</p>
         ) : null}
       </div>
+    </>
+  );
+
+  return (
+    <li className="border-b border-hairline last:border-b-0">
+      {onSelect ? (
+        <button
+          type="button"
+          onClick={() => onSelect(tx)}
+          className="flex w-full items-center gap-3 rounded-[12px] px-1 py-3.5 transition-colors hover:bg-blush-50/50 active:bg-blush-50"
+        >
+          {content}
+        </button>
+      ) : (
+        <div className="flex items-center gap-3 py-3.5">{content}</div>
+      )}
     </li>
   );
 }

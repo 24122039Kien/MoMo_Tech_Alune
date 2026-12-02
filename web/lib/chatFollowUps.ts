@@ -19,7 +19,7 @@ export function followUpQuestions(response: ChatResponse | undefined): string[] 
     return [
       t("Thế còn kỳ hạn dài hơn thì sao?", "What about a longer term?"),
       t("Vì sao mình chỉ được hạn mức này?", "Why is my limit only this much?"),
-      t("Làm sao để lên bậc nhanh hơn?", "How can I move up a tier faster?"),
+      t("Làm sao để tăng hạn mức nhanh hơn?", "How can I grow my limit faster?"),
     ];
   }
   if (types.has("what_if") || types.has("credit_readiness")) {

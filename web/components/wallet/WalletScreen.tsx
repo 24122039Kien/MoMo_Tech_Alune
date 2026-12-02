@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { SpendingStructureChart } from "@/components/analytics/SpendingStructureChart";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { NotificationBell } from "@/components/NotificationBell";
 import { DailySpendCard } from "@/components/wallet/DailySpendCard";
@@ -13,7 +14,7 @@ import { createRecord } from "@/lib/api";
 import { payBill, type BillItem } from "@/lib/actions";
 import { isServerUser, loadTransactions, loadWallet } from "@/lib/data";
 import { dayDiff, formatDayMonth, formatVND, SIM_TODAY } from "@/lib/format";
-import { isExpense, isIncome } from "@/lib/insights";
+import { computeCategoryBreakdown, isExpense, isIncome } from "@/lib/insights";
 import { usePersona } from "@/lib/session";
 import {
   DEFAULT_APP_SETTINGS,
@@ -516,6 +517,18 @@ export function WalletScreen() {
     [txs],
   );
 
+  const monthCategorySlices = useMemo(() => {
+    if (txs.status !== "ready") return [];
+    const curMonth = SIM_TODAY.slice(0, 7);
+    const monthTxs = txs.data.filter((tx) => tx.ts.startsWith(curMonth));
+    return computeCategoryBreakdown(monthTxs).map((c) => ({
+      key: c.category,
+      label: c.label,
+      amount: c.total,
+      pct: c.pct,
+    }));
+  }, [txs]);
+
   const piggyTotal = useMemo(
     () =>
       wallet.status === "ready"
@@ -739,6 +752,21 @@ export function WalletScreen() {
                   safe={wallet.data.safe_to_spend}
                   piggybanks={wallet.data.piggybanks}
                   hidden={hideBalance}
+                />
+              ) : null}
+
+              {/* Biểu đồ cơ cấu chi tiêu tháng này — đặt ở cột trái trên desktop để cân đối 2 cột */}
+              {monthCategorySlices.length > 0 ? (
+                <SpendingStructureChart
+                  title={en ? "Spending Structure" : "Cơ cấu chi tiêu tháng này"}
+                  subtitle={
+                    en
+                      ? `Month ${SIM_TODAY.slice(0, 7)}`
+                      : `Tháng ${SIM_TODAY.slice(5, 7)}/${SIM_TODAY.slice(0, 4)}`
+                  }
+                  slices={monthCategorySlices}
+                  actionHref="/analytics"
+                  actionLabel={en ? "Details ›" : "Phân tích ›"}
                 />
               ) : null}
             </div>

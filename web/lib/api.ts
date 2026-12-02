@@ -325,6 +325,18 @@ export function createTransfer(userId: string, body: TransferRequest): Promise<P
   return apiPost<PendingAction>("/api/actions", { type: "transfer", ...body }, userId);
 }
 
+/** 2–5 lệnh chuyển tiền từ một câu nói: tất cả hoặc không gì (PR #22). */
+export function createTransferBatch(
+  userId: string,
+  transfers: TransferRequest[],
+): Promise<PendingAction[]> {
+  return apiPost<PendingAction[]>(
+    "/api/actions/batch",
+    { transfers: transfers.map((item) => ({ type: "transfer", ...item })) },
+    userId,
+  );
+}
+
 export function createPiggyDeposit(
   userId: string,
   body: { amount: number; piggy_id?: string | null },
@@ -463,10 +475,29 @@ export function parseVoiceRecord(userId: string, text: string): Promise<VoiceRec
 // Trình duyệt nghe và đổi thành chữ; server chỉ đọc câu đó thành bản nháp cho form.
 // Bản nháp không bao giờ tự chuyển: vẫn qua Scam Guard, mức A–D và PIN như gõ tay.
 export type VoiceDraft = components["schemas"]["VoiceDraft"];
+export type VoiceBatchDraft = components["schemas"]["VoiceBatchDraft"];
 export type VoiceContact = components["schemas"]["VoiceContact"];
 
 export function parseVoice(userId: string, text: string): Promise<VoiceDraft> {
   return apiPost<VoiceDraft>("/api/voice/parse", { text }, userId);
+}
+
+/** Đọc một câu nói có thể chứa 1–5 người nhận; luôn qua bước xác nhận trước khi gửi. */
+export function parseVoiceMany(userId: string, text: string): Promise<VoiceBatchDraft> {
+  return apiPost<VoiceBatchDraft>("/api/voice/parse-many", { text }, userId);
+}
+
+// ---------- Phân tích & dự báo chi tiêu (/api/insights, PR #23) ----------
+export type InsightsResponse = components["schemas"]["InsightsResponse"];
+export type InsightsForecast = components["schemas"]["MonthForecast"];
+export type InsightsCategorySpend = components["schemas"]["CategorySpend"];
+export type InsightsDailyPoint = components["schemas"]["DailyPoint"];
+export type InsightsAnomaly = components["schemas"]["Anomaly"];
+export type InsightsBand = components["schemas"]["Band"];
+
+export function getInsights(userId: string, asOf?: string): Promise<InsightsResponse> {
+  const query = asOf ? `?as_of=${encodeURIComponent(asOf)}` : "";
+  return apiGet<InsightsResponse>(`/api/insights${query}`, undefined, userId);
 }
 
 export function getVoiceContacts(userId: string): Promise<VoiceContact[]> {
