@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="alune-bg" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#8172D5" />
+      <stop offset="100%" stop-color="#A99BEF" />
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#alune-bg)" />
+  <path
+    d="M41.5 39.2A16.5 16.5 0 0 1 24.8 16.5a16.5 16.5 0 1 0 22.7 22.7 16.4 16.4 0 0 1-6 0z"
+    fill="#FAF9FF"
+  />
+  <circle cx="44" cy="20" r="3" fill="#DF8FB7" />
+</svg>

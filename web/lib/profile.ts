@@ -132,6 +132,8 @@ export interface UserProfile {
   // Bước 1: Thông tin cơ bản
   nickname: string;
   age: string;
+  /** Ngày sinh nhật định dạng YYYY-MM-DD (dùng cho hồ sơ & hiệu ứng sinh nhật) */
+  birthday?: string;
   occupation: string;
   occupationCustom: string;
   currency: string;
@@ -237,6 +239,7 @@ export function createEmptyProfile(nickname = ""): UserProfile {
     onboarded: false,
     nickname,
     age: "",
+    birthday: "",
     occupation: "Sinh viên",
     occupationCustom: "",
     currency: "VND",
