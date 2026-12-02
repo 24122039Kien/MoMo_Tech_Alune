@@ -108,9 +108,9 @@ export function SpendingStructureChart({
         ) : null}
       </div>
 
-      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:justify-between">
         {/* Donut SVG */}
-        <div className="relative h-[148px] w-[148px] shrink-0">
+        <div className="relative h-[144px] w-[144px] shrink-0">
           <svg
             viewBox={`0 0 ${size} ${size}`}
             className="h-full w-full -rotate-90"
@@ -152,7 +152,10 @@ export function SpendingStructureChart({
         {/* Chú thích danh mục */}
         <ul className="flex w-full min-w-0 flex-1 flex-col gap-2 text-[12px]">
           {segments.map(({ slice, color }) => (
-            <li key={slice.key} className="flex items-center justify-between gap-2">
+            <li
+              key={slice.key}
+              className="flex items-center justify-between gap-3 rounded-[10px] bg-canvas/70 px-2.5 py-1.5"
+            >
               <div className="flex min-w-0 items-center gap-2">
                 <span
                   aria-hidden
@@ -179,8 +182,10 @@ export function SpendingStructureChart({
                 </div>
               </div>
               <div className="shrink-0 text-right tabular-nums">
-                <p className="font-semibold text-ink">{formatVND(slice.amount)}</p>
-                <p className="text-[10.5px] text-muted">{slice.pct}%</p>
+                <span className="font-semibold text-ink">{formatVND(slice.amount)}</span>
+                <span className="ml-1.5 text-[11px] font-medium text-muted">
+                  {slice.pct}%
+                </span>
               </div>
             </li>
           ))}

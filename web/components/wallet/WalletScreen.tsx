@@ -754,6 +754,21 @@ export function WalletScreen() {
                   hidden={hideBalance}
                 />
               ) : null}
+
+              {/* Biểu đồ cơ cấu chi tiêu tháng này — đặt ở cột trái trên desktop để cân đối 2 cột */}
+              {monthCategorySlices.length > 0 ? (
+                <SpendingStructureChart
+                  title={en ? "Spending Structure" : "Cơ cấu chi tiêu tháng này"}
+                  subtitle={
+                    en
+                      ? `Month ${SIM_TODAY.slice(0, 7)}`
+                      : `Tháng ${SIM_TODAY.slice(5, 7)}/${SIM_TODAY.slice(0, 4)}`
+                  }
+                  slices={monthCategorySlices}
+                  actionHref="/analytics"
+                  actionLabel={en ? "Details ›" : "Phân tích ›"}
+                />
+              ) : null}
             </div>
 
             <div className="contents lg:flex lg:flex-col lg:gap-3">
@@ -842,17 +857,6 @@ export function WalletScreen() {
             </div>
           </div>
         )}
-
-        {/* Biểu đồ cơ cấu chi tiêu tháng này */}
-        {monthCategorySlices.length > 0 ? (
-          <SpendingStructureChart
-            title={en ? "Spending Structure" : "Cơ cấu chi tiêu tháng này"}
-            subtitle={en ? `Month ${SIM_TODAY.slice(0, 7)}` : `Tháng ${SIM_TODAY.slice(5, 7)}/${SIM_TODAY.slice(0, 4)}`}
-            slices={monthCategorySlices}
-            actionHref="/analytics"
-            actionLabel={en ? "Details ›" : "Phân tích ›"}
-          />
-        ) : null}
 
         {/* Recent transactions */}
         {widgets.recentTransactions ? <RecentTransactions state={txs} /> : null}
