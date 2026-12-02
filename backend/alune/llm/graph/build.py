@@ -43,7 +43,7 @@ from langgraph.types import Send
 
 from alune.errors import AluneError
 from alune.llm.agents.base import LLM, run_agent
-from alune.llm.agents.composer import compose, recommend, template_blocks
+from alune.llm.agents.composer import attach_plan, compose, recommend, template_blocks
 from alune.llm.agents.router import route, rules_route
 from alune.llm.agents.subagents import AGENTS, SINGLE, AgentSpec, agent_task
 from alune.llm.graph.state import Finding, Route, TurnState
@@ -213,6 +213,7 @@ class Orchestrator:
             logger.exception("agent_graph_recursion_limit")
             turn.route = turn.route or rules_route(message)
             recommendation = recommend(turn.results)
+            attach_plan(turn, recommendation)
             composed = self._template(turn, recommendation)
             return self._outcome(turn, recommendation, composed, conversation_id)
         return final["outcome"]
@@ -289,6 +290,7 @@ class Orchestrator:
         turn = state["turn"]
         turn.findings = list(state.get("findings", []))
         recommendation = recommend(turn.results)
+        attach_plan(turn, recommendation)
         if (
             turn.route is not None
             and not turn.route.agents
@@ -405,6 +407,7 @@ class Orchestrator:
             answer_blocks=blocks,
             recommendation=recommendation,
             alternatives=turn.results.options,
+            plan=turn.results.plan,
             cards=_cards(turn),
             evidence=turn.results.evidence,
             meta=ChatMeta(

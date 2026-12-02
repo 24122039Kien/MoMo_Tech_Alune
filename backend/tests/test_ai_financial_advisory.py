@@ -248,3 +248,30 @@ def test_spending_with_missing_income_does_not_judge_as_overspending() -> None:
     assert ans is not None
     full_text = " ".join(b.text for b in ans.blocks)
     assert "Chưa có dữ liệu thu nhập" in full_text
+
+
+def test_demo_persona_an_can_take_the_headphones_in_three_instalments() -> None:
+    """flows.md E2E-AN: 1,8 triệu in 3 kỳ is the demo's main path; it must stay affordable."""
+    from alune.ml.toolbox import MLToolbox
+
+    plan = MLToolbox().plan_purchase("u_an", 1_800_000, "tai nghe")
+    inst = next(o for o in plan.data if o.option_id == "inst_3")
+    assert inst.monthly_payment == 600_000
+    assert inst.affordable is True
+
+
+def test_a_category_question_is_not_compared_with_total_income() -> None:
+    """Food spend against all income would call the rest "còn dư" and ignore other spending."""
+    view = WalletView(data=by_user_id("u_an"), events=[])
+    ans = answer(view, "Tháng này mình chi cho ăn uống bao nhiêu?", date(2026, 11, 30))
+    assert ans is not None
+    text = " ".join(b.text for b in ans.blocks)
+    assert "thu nhập" not in text and "còn dư" not in text
+
+
+def test_a_one_day_answer_has_no_daily_average_share_or_income_line() -> None:
+    view = WalletView(data=by_user_id("u_an"), events=[])
+    ans = answer(view, "Hôm nay mình chi bao nhiêu?", date(2026, 11, 30))
+    assert ans is not None
+    text = " ".join(b.text for b in ans.blocks)
+    assert "/ngày" not in text and "(100%)" not in text and "thu nhập" not in text
