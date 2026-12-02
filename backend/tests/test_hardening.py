@@ -59,3 +59,21 @@ def test_prod_with_postgres_and_the_real_model_has_no_problem(monkeypatch) -> No
     monkeypatch.setenv("ML_IMPL", "real")
     get_settings.cache_clear()
     assert get_settings().production_problems() == []
+
+
+def test_keepalive_pings_the_public_address_render_gives(monkeypatch) -> None:
+    # A ping to 127.0.0.1 never reaches Render's edge, so it does not keep the service awake
+    from alune import keepalive  # noqa: PLC0415
+    from alune.config import get_settings  # noqa: PLC0415
+
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://alune-api.onrender.com/")
+    monkeypatch.setenv("KEEPALIVE_URLS", "https://alune-web.onrender.com, ")
+    get_settings.cache_clear()
+    assert keepalive.targets() == [
+        "https://alune-api.onrender.com/api/health",
+        "https://alune-web.onrender.com",
+    ]
+    monkeypatch.delenv("RENDER_EXTERNAL_URL")
+    monkeypatch.delenv("KEEPALIVE_URLS")
+    get_settings.cache_clear()
+    assert keepalive.targets(9000) == ["http://127.0.0.1:9000/api/health"]

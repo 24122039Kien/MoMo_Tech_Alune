@@ -69,6 +69,10 @@ class Settings(BaseSettings):
     # None = bật khi APP_ENV=prod; true/false để ép bật hoặc tắt.
     keepalive_enabled: bool | None = None
     keepalive_interval_s: float = 600.0
+    # Thêm URL cần ping, cách nhau bởi dấu phẩy (vd. https://alune-web.onrender.com)
+    keepalive_urls: str = ""
+    # Render tự đặt biến này cho mỗi web service: keepalive ping qua địa chỉ công khai
+    render_external_url: str = ""
     # Cổng uvicorn nghe; Render và Docker đặt PORT
     port: int = 8000
 

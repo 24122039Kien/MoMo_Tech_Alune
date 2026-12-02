@@ -1,17 +1,14 @@
 """
-Keepalive: giải quyết vấn đề Render Free bị sleep sau 15 phút không có request.
+Keepalive: Render Free puts a service to sleep after 15 minutes without a request from the
+internet, and the first visitor then waits 30-50 s.
 
-Giải pháp: một background task trong chính process FastAPI tự ping /api/health
-mỗi N phút. Không cần external service, không tốn thêm RAM đáng kể.
+A background task pings the service's PUBLIC address every KEEPALIVE_INTERVAL_S. It must go
+through Render's edge: a ping to 127.0.0.1 never leaves the container and Render does not
+count it. Render sets RENDER_EXTERNAL_URL for each web service; KEEPALIVE_URLS adds others
+(the web front end sleeps too). Without a public address it falls back to the local one,
+which only proves the process is alive.
 
-Hạn chế & lộ trình:
-  - Render Free: self-ping hoạt động nhưng không đáng tin 100% (Render vẫn có thể
-    sleep nếu không có traffic thật từ người dùng bên ngoài trong 30 phút).
-  - Render Starter trở lên: tắt keepalive (KEEPALIVE_ENABLED=0), dùng Render's
-    "Always On" hoặc UptimeRobot ping từ bên ngoài.
-  - Production: load balancer health check từ hosting platform thay thế hoàn toàn.
-
-Xem thêm: docs/SCALING.md — mục "Cold Start & Keepalive".
+Render Starter and up, or a VM: turn it off (KEEPALIVE_ENABLED=0).
 """
 
 from __future__ import annotations
@@ -27,8 +24,8 @@ logger = logging.getLogger("alune.keepalive")
 _PING_TIMEOUT_S = 5.0
 
 
-async def _ping_loop(url: str, interval_s: float) -> None:
-    """Vòng lặp vô hạn: ngủ → ping → lặp lại."""
+async def _ping_loop(urls: list[str], interval_s: float) -> None:
+    """Forever: sleep, then ping each URL. A failed ping is logged, never raised."""
     try:
         import httpx  # lazy import: httpx có sẵn trong venv/Docker, bỏ qua khi test local
     except ModuleNotFoundError:
@@ -38,12 +35,21 @@ async def _ping_loop(url: str, interval_s: float) -> None:
     async with httpx.AsyncClient(timeout=_PING_TIMEOUT_S) as client:
         while True:
             await asyncio.sleep(interval_s)
-            try:
-                resp = await client.get(url)
-                logger.debug("keepalive ping=%s status=%d", url, resp.status_code)
-            except Exception as exc:
-                # Ping thất bại không ảnh hưởng app — chỉ log warning
-                logger.warning("keepalive ping_failed url=%s error=%r", url, exc)
+            for url in urls:
+                try:
+                    resp = await client.get(url)
+                    logger.debug("keepalive ping=%s status=%d", url, resp.status_code)
+                except Exception as exc:
+                    logger.warning("keepalive ping_failed url=%s error=%r", url, exc)
+
+
+def targets(port: int | None = None) -> list[str]:
+    """The public health URL when the platform gives one, plus KEEPALIVE_URLS."""
+    settings = get_settings()
+    own = settings.render_external_url.rstrip("/")
+    urls = [f"{own}/api/health" if own else f"http://127.0.0.1:{port or settings.port}/api/health"]
+    extra = [u.strip() for u in settings.keepalive_urls.split(",") if u.strip()]
+    return list(dict.fromkeys([*urls, *extra]))
 
 
 def start_keepalive(port: int | None = None) -> asyncio.Task[None] | None:
@@ -62,8 +68,7 @@ def start_keepalive(port: int | None = None) -> asyncio.Task[None] | None:
         logger.debug("keepalive disabled app_env=%s", settings.app_env)
         return None
 
-    url = f"http://127.0.0.1:{port or settings.port}/api/health"
+    urls = targets(port)
     interval_s = settings.keepalive_interval_s
-
-    logger.info("keepalive starting url=%s interval_s=%s", url, interval_s)
-    return asyncio.create_task(_ping_loop(url, interval_s), name="alune-keepalive")
+    logger.info("keepalive starting urls=%s interval_s=%s", urls, interval_s)
+    return asyncio.create_task(_ping_loop(urls, interval_s), name="alune-keepalive")
