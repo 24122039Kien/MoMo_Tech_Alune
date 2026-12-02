@@ -50,6 +50,81 @@ class Borrower:
     tier: Tier
     pd: float
     points: int
+    # Ngữ cảnh tài chính mở rộng (giá trị mặc định giữ tương thích ngược 100%)
+    piggy_total: Money = 0
+    upcoming_bills: Money = 0
+    monthly_expense_avg: Money = 0
+    monthly_income_avg: Money = 0
+    existing_installments: Money = 0
+    active_goals: tuple[tuple[str, Money, Money], ...] = ()  # (goal_name, saved, target)
+    fee_rate: float | None = None  # None = chưa có dữ liệu lãi suất/phí
+
+
+def financial_snapshot(u: Borrower) -> dict:
+    """Tóm tắt tài chính chuẩn hóa để tách biệt tính toán khỏi LLM."""
+    spendable_cash = max(0, u.balance - u.upcoming_bills)
+    total_assets = u.balance + u.piggy_total
+    has_cashflow = u.monthly_income_avg > 0 and u.monthly_expense_avg > 0
+    monthly_surplus = (
+        u.monthly_income_avg - u.monthly_expense_avg - u.existing_installments
+        if has_cashflow
+        else None
+    )
+    remaining_limit = max(0, TIER_LIMIT[u.tier] - u.existing_installments * 3)
+    return {
+        "available_balance": u.balance,
+        "piggy_total": u.piggy_total,
+        "total_assets": total_assets,
+        "upcoming_bills": u.upcoming_bills,
+        "spendable_cash": spendable_cash,
+        "monthly_income_avg": u.monthly_income_avg,
+        "monthly_expense_avg": u.monthly_expense_avg,
+        "existing_installments": u.existing_installments,
+        "monthly_surplus": monthly_surplus,
+        "credit_limit": TIER_LIMIT[u.tier],
+        "remaining_limit": remaining_limit,
+        "active_goals": [
+            {
+                "name": name,
+                "saved": saved,
+                "target": target,
+                "remaining": max(0, target - saved),
+            }
+            for name, saved, target in u.active_goals
+        ],
+        "fee_rate_known": u.fee_rate is not None,
+    }
+
+
+def financial_context_evidence(u: Borrower) -> Evidence:
+    """Bằng chứng tổng hợp số dư khả dụng, heo đất, hóa đơn và dòng tiền để verifier kiểm chứng."""
+    snap = financial_snapshot(u)
+    parts = [f"Số dư khả dụng {format_vnd(snap['available_balance'])}"]
+    if snap["piggy_total"] > 0:
+        parts.append(
+            f"heo đất {format_vnd(snap['piggy_total'])} "
+            f"(tổng tài sản {format_vnd(snap['total_assets'])}, không tự rút heo đất)"
+        )
+    if snap["upcoming_bills"] > 0:
+        parts.append(
+            f"hóa đơn sắp đến hạn {format_vnd(snap['upcoming_bills'])}, "
+            f"còn {format_vnd(snap['spendable_cash'])} có thể dùng"
+        )
+    if snap["existing_installments"] > 0:
+        parts.append(f"nghĩa vụ trả góp hiện có {format_vnd(snap['existing_installments'])}/tháng")
+    if snap["monthly_surplus"] is not None:
+        parts.append(
+            f"thu nhập TB {format_vnd(snap['monthly_income_avg'])}/tháng, "
+            f"chi TB {format_vnd(snap['monthly_expense_avg'])}/tháng"
+        )
+    return Evidence(
+        evidence_id="ev_financial_context",
+        kind="calculation",
+        label_vi="; ".join(parts),
+        value=snap["spendable_cash"],
+        unit="VND",
+        detail=snap,
+    )
 
 
 class PlanningToolbox(ABC):
@@ -72,8 +147,13 @@ class PlanningToolbox(ABC):
 
     def decide(self, user_id: str, amount: Money) -> ToolOutput:
         u = self._user(user_id)
-        limit = TIER_LIMIT[u.tier]
+        snap = financial_snapshot(u)
+        limit = snap["remaining_limit"]
+        spendable_cash = snap["spendable_cash"]
+        monthly_surplus = snap["monthly_surplus"]
         reasons: list[Reason] = []
+        ctx_ev = financial_context_evidence(u)
+
         if u.tier == "T0":
             status, down = "save_first", 0
             reasons.append(Reason(text_vi="Bạn đang ở bậc T0, vì vậy nên tích lũy trước rồi mới "
@@ -83,18 +163,59 @@ class PlanningToolbox(ABC):
                     text_vi=f"{u.negative_months}/6 tháng gần đây bạn chi nhiều hơn thu.",
                     evidence_id="ev_feat_negative_cashflow_months",
                 ))  # fmt: skip
+        elif monthly_surplus is not None and monthly_surplus <= 0:
+            status, down = "save_first", 0
+            reasons.append(
+                Reason(
+                    text_vi=(
+                        "Dòng tiền hàng tháng hiện không còn dư sau chi phí sinh hoạt và nghĩa vụ "
+                        "trả góp hiện có, chưa nên phát sinh trả góp mới."
+                    ),
+                    evidence_id=ctx_ev.evidence_id,
+                )
+            )
         elif amount <= limit:
             status, down = "approve", 0
-            reasons.append(Reason(text_vi=f"Bạn có thu nhập đều {u.income_months}/6 tháng.",
-                                  evidence_id="ev_feat_income_months_active"))  # fmt: skip
-            reasons.append(Reason(text_vi=f"Hạn mức bậc {u.tier} là {format_vnd(limit)}.",
-                                  evidence_id=f"ev_decide_{amount}"))  # fmt: skip
+            reasons.append(
+                Reason(
+                    text_vi=f"Bạn có thu nhập đều {u.income_months}/6 tháng.",
+                    evidence_id="ev_feat_income_months_active",
+                )
+            )
+            reasons.append(
+                Reason(
+                    text_vi=(
+                        f"Món hàng nằm trong hạn mức dự kiến {format_vnd(limit)} (lưu ý: hạn mức "
+                        "dự kiến không đồng nghĩa chắc chắn được đơn vị tín dụng duyệt)."
+                    ),
+                    evidence_id=f"ev_decide_{amount}",
+                )
+            )
         else:
             status, down = "counter_offer", amount - limit
-            reasons.append(Reason(
-                text_vi=f"Món này vượt hạn mức {format_vnd(limit)} của bậc {u.tier}.",
-                evidence_id=f"ev_decide_{amount}",
-            ))  # fmt: skip
+            if spendable_cash >= down:
+                reasons.append(
+                    Reason(
+                        text_vi=(
+                            f"Món này vượt hạn mức dự kiến {format_vnd(limit)}; phần trả trước "
+                            f"tối thiểu {format_vnd(down)} hiện nằm trong số dư khả dụng sau hóa "
+                            f"đơn ({format_vnd(spendable_cash)})."
+                        ),
+                        evidence_id=f"ev_decide_{amount}",
+                    )
+                )
+            else:
+                reasons.append(
+                    Reason(
+                        text_vi=(
+                            f"Món này vượt hạn mức dự kiến {format_vnd(limit)}; phần chênh "
+                            f"{format_vnd(down)} vượt số dư khả dụng sau hóa đơn "
+                            f"({format_vnd(spendable_cash)}), chưa đủ để trả trước nếu không ảnh "
+                            "hưởng chi phí thiết yếu hay heo đất."
+                        ),
+                        evidence_id=f"ev_decide_{amount}",
+                    )
+                )
         decision = Decision(
             status=status, tier=u.tier, max_limit=limit,
             allowed_tenors=[] if status == "save_first" else TIER_TENORS[u.tier],
@@ -103,73 +224,150 @@ class PlanningToolbox(ABC):
         evidence = Evidence(
             evidence_id=f"ev_decide_{amount}",
             kind="calculation",
-            label_vi=f"Hạn mức bậc {u.tier}: {format_vnd(limit)}; món hàng {format_vnd(amount)}",
+            label_vi=(
+                f"Hạn mức dự kiến: {format_vnd(limit)}; giá món hàng {format_vnd(amount)}; "
+                f"số dư khả dụng sau hóa đơn {format_vnd(spendable_cash)}"
+            ),
             value=limit,
             unit="VND",
-            detail={"amount": amount, "status": status, "min_down_payment": down},
+            detail={
+                "amount": amount,
+                "status": status,
+                "min_down_payment": down,
+                "spendable_cash": spendable_cash,
+                "down_payment_affordable": spendable_cash >= down,
+            },
         )
-        return ToolOutput(decision, [evidence])
+        return ToolOutput(decision, [evidence, ctx_ev])
 
     def plan_purchase(self, user_id: str, amount: Money, item: str) -> ToolOutput:
         u = self._user(user_id)
+        snap = financial_snapshot(u)
+        spendable_cash = snap["spendable_cash"]
+        monthly_surplus = snap["monthly_surplus"]
         decision: Decision = self.decide(user_id, amount).data
         income_ev = feature_evidence(
             next(f for f in self._features(user_id) if f.name == "income_min_6m")
         )
+        ctx_ev = financial_context_evidence(u)
         options: list[PlanOption] = []
-        evidence: list[Evidence] = [income_ev]
+        evidence: list[Evidence] = [income_ev, ctx_ev]
 
         def add(option: PlanOption, label: str, value: Money, detail: dict) -> None:
             ev_id = f"ev_opt_{option.option_id}_{amount}"
-            option.evidence_ids = [ev_id, income_ev.evidence_id]
+            option.evidence_ids = [ev_id, income_ev.evidence_id, ctx_ev.evidence_id]
             options.append(option)
             evidence.append(Evidence(evidence_id=ev_id, kind="calculation", label_vi=label,
                                      value=value, unit="VND", detail=detail))  # fmt: skip
 
-        ratio = amount / u.income_min
+        ratio = (amount / u.income_min) if u.income_min > 0 else 99.0
+        # Chỉ tính tiền khả dụng sau hóa đơn — KHÔNG mặc định rút tiền trong heo đất
         add(
-            PlanOption(option_id="pay_now", type="pay_now", title_vi=f"Trả thẳng {item}",
-                       monthly_payment=amount, months=1, total_cost=amount,
-                       affordable=u.balance >= amount, payment_to_min_income=round(ratio, 3)),
-            f"Số dư hiện tại {format_vnd(u.balance)}; giá {format_vnd(amount)}",
-            u.balance, {"price": amount, "balance": u.balance},
-        )  # fmt: skip
+            PlanOption(
+                option_id="pay_now",
+                type="pay_now",
+                title_vi=f"Trả thẳng {item}",
+                monthly_payment=amount,
+                months=1,
+                total_cost=amount,
+                affordable=spendable_cash >= amount,
+                payment_to_min_income=round(ratio, 3),
+            ),
+            f"Số dư khả dụng sau hóa đơn {format_vnd(spendable_cash)} "
+            f"(không tính heo đất {format_vnd(u.piggy_total)}); giá {format_vnd(amount)}",
+            spendable_cash,
+            {
+                "price": amount,
+                "balance": u.balance,
+                "spendable_cash": spendable_cash,
+                "piggy_total": u.piggy_total,
+            },
+        )
 
         if decision.status != "save_first":
             principal = amount - decision.min_down_payment
+            down_ok = spendable_cash >= decision.min_down_payment
             for months in decision.allowed_tenors:
-                monthly = ceil_to(principal / months)
-                ratio = monthly / u.income_min
+                fee = ceil_to(principal * u.fee_rate) if u.fee_rate is not None else 0
+                monthly = ceil_to((principal + fee) / months)
+                total_monthly_debt = monthly + u.existing_installments
+                ratio = (total_monthly_debt / u.income_min) if u.income_min > 0 else 99.0
                 pct = round(ratio * 100)
+                cashflow_ok = (u.negative_months == 0) and (
+                    monthly_surplus >= monthly if monthly_surplus is not None else True
+                )
+                is_affordable = down_ok and (ratio <= MAX_PAYMENT_TO_MIN_INCOME) and cashflow_ok
+                total_cost = monthly * months + decision.min_down_payment
+                fee_note = (
+                    f"đã gồm phí dự kiến {format_vnd(fee)} ({round(u.fee_rate * 100, 1)}%)"
+                    if u.fee_rate is not None
+                    else "chỉ tính tiền gốc dự kiến, chưa gồm lãi suất/phí chuyển đổi"
+                )
+                down_status = (
+                    "đủ số dư khả dụng"
+                    if down_ok
+                    else f"VƯỢT số dư khả dụng {format_vnd(spendable_cash)}"
+                )
+                down_note = (
+                    f"trả trước {format_vnd(decision.min_down_payment)} ({down_status}), "
+                    if decision.min_down_payment > 0
+                    else ""
+                )
                 add(
                     PlanOption(
-                        option_id=f"inst_{months}", type="installment",
-                        title_vi=f"Trả góp {months} kỳ", monthly_payment=monthly,
-                        months=months, total_cost=monthly * months + decision.min_down_payment,
+                        option_id=f"inst_{months}",
+                        type="installment",
+                        title_vi=f"Trả góp {months} kỳ",
+                        monthly_payment=monthly,
+                        months=months,
+                        fee=fee,
+                        total_cost=total_cost,
                         down_payment=decision.min_down_payment,
-                        affordable=ratio <= MAX_PAYMENT_TO_MIN_INCOME,
+                        affordable=is_affordable,
                         payment_to_min_income=round(ratio, 3),
                     ),
-                    f"Trả góp {months} kỳ: {format_vnd(monthly)}/tháng, bằng {pct}% thu nhập "
-                    f"tháng thấp nhất",
+                    f"Trả góp {months} kỳ: {down_note}gốc còn lại {format_vnd(principal)}, "
+                    f"mỗi kỳ {format_vnd(monthly)} ({fee_note}), "
+                    f"tổng dự kiến {format_vnd(total_cost)}, "
+                    f"chiếm {pct}% thu nhập tháng thấp nhất",
                     monthly,
-                    {"months": months, "down_payment": decision.min_down_payment,
-                     "payment_pct": pct, "max_pct": round(MAX_PAYMENT_TO_MIN_INCOME * 100)},
-                )  # fmt: skip
+                    {
+                        "months": months,
+                        "principal": principal,
+                        "down_payment": decision.min_down_payment,
+                        "down_payment_affordable": down_ok,
+                        "fee": fee,
+                        "fee_rate_known": u.fee_rate is not None,
+                        "total_cost": total_cost,
+                        "existing_installments": u.existing_installments,
+                        "payment_pct": pct,
+                        "max_pct": round(MAX_PAYMENT_TO_MIN_INCOME * 100),
+                    },
+                )
 
         target = ceil_to(amount * SNPL_DEPOSIT_SHARE)
-        weekly = max(floor_to(u.income_min * SNPL_SAVE_SHARE / 4), 10_000)
+        weekly_cap = floor_to(u.income_min * SNPL_SAVE_SHARE / 4) if u.income_min > 0 else 10_000
+        if monthly_surplus is not None and monthly_surplus > 0:
+            weekly_cap = min(weekly_cap, floor_to(monthly_surplus / 4))
+        weekly = max(weekly_cap, 10_000)
         weeks = math.ceil(target / weekly)
+        snpl_ratio = round((weekly * 4 / u.income_min) if u.income_min > 0 else 0.0, 3)
         add(
-            PlanOption(option_id="snpl", type="snpl", title_vi="Tích lũy trước rồi mới mua",
-                       monthly_payment=weekly * 4, months=math.ceil(weeks / 4),
-                       total_cost=amount, affordable=True,
-                       payment_to_min_income=round(weekly * 4 / u.income_min, 3)),
+            PlanOption(
+                option_id="snpl",
+                type="snpl",
+                title_vi="Tích lũy trước rồi mới mua",
+                monthly_payment=weekly * 4,
+                months=math.ceil(weeks / 4),
+                total_cost=amount,
+                affordable=True,
+                payment_to_min_income=snpl_ratio,
+            ),
             f"Tích lũy {format_vnd(target)} (30% giá) trong {weeks} tuần, mỗi tuần "
             f"{format_vnd(weekly)}",
             weekly,
             {"target": target, "weeks": weeks, "weekly": weekly, "deposit_pct": 30},
-        )  # fmt: skip
+        )
         add(
             PlanOption(option_id="wait", type="wait", title_vi="Hoãn mua, giữ quỹ dự phòng",
                        monthly_payment=0, months=0, total_cost=0, affordable=True,

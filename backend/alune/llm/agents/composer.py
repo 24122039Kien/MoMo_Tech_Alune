@@ -89,6 +89,8 @@ def facts(state: TurnState, recommendation: Recommendation | None) -> dict:
         data["what_if"] = [p.model_dump(mode="json") for p in r.what_if]
     if r.scam:
         data["scam"] = r.scam.model_dump(mode="json")
+    if "ev_financial_context" in r.evidence:
+        data["financial_context"] = r.evidence["ev_financial_context"].detail
     data["evidence"] = [
         {"evidence_id": e.evidence_id, "label_vi": e.label_vi, "value": e.value, "unit": e.unit}
         for e in r.evidence.values()
@@ -383,6 +385,26 @@ def template_blocks(state: TurnState, recommendation: Recommendation | None) -> 
             else f"Phương án mình đề xuất: {label}.",
             evidence_ids=option.evidence_ids[:1],
         ))  # fmt: skip
+        # Nếu đang có mục tiêu tiết kiệm trong heo đất, nhắc ngắn gọn tác động đến mục tiêu đó
+        ctx_ev = r.evidence.get("ev_financial_context")
+        goals = (
+            ctx_ev.detail.get("active_goals")
+            if ctx_ev and isinstance(ctx_ev.detail, dict)
+            else None
+        ) or []
+        if goals and r.decision is not None:
+            g0 = goals[0]
+            goal_note = (
+                "Note: you have an active savings goal (piggy bank funds are not auto-withdrawn); "
+                "consider how this purchase affects that goal before deciding."
+                if is_en
+                else (
+                    f"Lưu ý: bạn đang tích lũy cho mục tiêu “{g0['name']}” "
+                    "(tiền heo đất không tự rút để chi), nên cân nhắc tác động tới tiến độ "
+                    "mục tiêu này trước khi quyết định."
+                )
+            )
+            blocks.append(AnswerBlock(text=goal_note, evidence_ids=["ev_financial_context"]))
     elif r.credit is not None:
         factors = r.credit.factors[:2]
         text = (

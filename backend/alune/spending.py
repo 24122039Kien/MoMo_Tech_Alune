@@ -225,6 +225,9 @@ def _spent(view: WalletView, text: str, today: date, en: bool = False) -> Spendi
         )
         return SpendingAnswer([AnswerBlock(text=empty)], [])
     total = -sum(t.amount for t in spent)
+    days_elapsed = max(1, (min(end, today) - start).days + 1)
+    avg_per_day = round(total / days_elapsed)
+    avg_per_tx = round(total / len(spent))
     period_id = f"{start.isoformat()}_{end.isoformat()}"
     evidence = [
         _money_evidence(
@@ -234,15 +237,22 @@ def _spent(view: WalletView, text: str, today: date, en: bool = False) -> Spendi
             else f"{label}: {len(spent)} khoản chi{name}",
             total,
             spent,
-            {"count": len(spent)},
+            {
+                "count": len(spent),
+                "days_elapsed": days_elapsed,
+                "avg_per_day": avg_per_day,
+                "avg_per_tx": avg_per_tx,
+            },
         )
     ]
     blocks = [
         AnswerBlock(
             text=(
-                f"{label}, you spent {format_vnd(total)}{name} across {len(spent)} expense(s)."
+                f"{label}, you spent {format_vnd(total)}{name} across {len(spent)} expense(s) "
+                f"(averaging {format_vnd(avg_per_day)}/day, {format_vnd(avg_per_tx)}/transaction)."
                 if en
-                else f"{label} bạn đã chi {format_vnd(total)}{name}, gồm {len(spent)} khoản."
+                else f"{label} bạn đã chi {format_vnd(total)}{name} qua {len(spent)} khoản "
+                f"(trung bình {format_vnd(avg_per_day)}/ngày, {format_vnd(avg_per_tx)}/giao dịch)."
             ),
             evidence_ids=[evidence[0].evidence_id],
         )
@@ -251,21 +261,105 @@ def _spent(view: WalletView, text: str, today: date, en: bool = False) -> Spendi
         groups: dict[str, list[Transaction]] = defaultdict(list)
         for t in spent:
             groups[t.category].append(t)
-        top = sorted(groups.items(), key=lambda g: sum(t.amount for t in g[1]))[:3]
+        ranked = sorted(groups.items(), key=lambda g: sum(t.amount for t in g[1]))
+        top = ranked[:4]
         parts, ids = [], []
         for category, txs in top:
             amount = -sum(t.amount for t in txs)
+            share_pct = round(amount / total * 100) if total > 0 else 0
             label_vi = _cat(category, en)
             item = _money_evidence(
-                f"ev_spend_{category}_{period_id}", f"{label}: {label_vi}", amount, txs
+                f"ev_spend_{category}_{period_id}",
+                f"{label}: {label_vi} ({share_pct}%)",
+                amount,
+                txs,
+                {"share_pct": share_pct, "count": len(txs)},
             )
             evidence.append(item)
             ids.append(item.evidence_id)
-            parts.append(f"{label_vi.lower()} {format_vnd(amount)}")
+            parts.append(f"{label_vi} {format_vnd(amount)} ({share_pct}%)")
+        if len(ranked) > 4:
+            other_txs = [t for _, txs in ranked[4:] for t in txs]
+            other_amt = -sum(t.amount for t in other_txs)
+            other_pct = max(
+                0, 100 - sum(round((-sum(t.amount for t in txs)) / total * 100) for _, txs in top)
+            )
+            other_ev = _money_evidence(
+                f"ev_spend_rest_{period_id}",
+                f"{label}: Other categories ({other_pct}%)"
+                if en
+                else f"{label}: Các danh mục khác ({other_pct}%)",
+                other_amt,
+                other_txs,
+                {"share_pct": other_pct, "count": len(other_txs)},
+            )
+            evidence.append(other_ev)
+            ids.append(other_ev.evidence_id)
+            parts.append(
+                f"Other {format_vnd(other_amt)} ({other_pct}%)"
+                if en
+                else f"Các mục khác {format_vnd(other_amt)} ({other_pct}%)"
+            )
         most = (
-            f"The most went to {', '.join(parts)}." if en else f"Nhiều nhất là {', '.join(parts)}."
+            f"Breakdown from highest to lowest: {', '.join(parts)}."
+            if en
+            else f"Tỷ trọng chi tiêu giảm dần: {', '.join(parts)}."
         )
         blocks.append(AnswerBlock(text=most, evidence_ids=ids))
+
+    # Nhận xét dựa trên thu nhập thực tế cùng kỳ (không kết luận thiếu căn cứ)
+    got = [
+        t
+        for t in view.transactions()
+        if t.amount > 0 and start <= _day(t) <= end and t.category not in NOT_SPENDING
+    ]
+    if got:
+        income_total = sum(t.amount for t in got)
+        spend_ratio = round(total / income_total * 100) if income_total > 0 else 0
+        diff = income_total - total
+        inc_ev = _money_evidence(
+            f"ev_income_{period_id}",
+            f"{label}: {len(got)} income item(s)" if en else f"{label}: {len(got)} khoản thu",
+            income_total,
+            got,
+            {"count": len(got), "spend_ratio_pct": spend_ratio, "diff": abs(diff)},
+        )
+        evidence.append(inc_ev)
+        if en:
+            ctx_line = (
+                f"Compared to your {format_vnd(income_total)} income in this period, "
+                f"spending equals {spend_ratio}% "
+                + (
+                    f"(leaving {format_vnd(diff)})."
+                    if diff >= 0
+                    else f"(exceeding income by {format_vnd(-diff)})."
+                )
+            )
+        else:
+            ctx_line = (
+                f"So với thu nhập {format_vnd(income_total)} kỳ này, "
+                f"mức chi chiếm khoảng {spend_ratio}% "
+                + (
+                    f"(còn dư {format_vnd(diff)})."
+                    if diff >= 0
+                    else f"(vượt thu nhập {format_vnd(-diff)})."
+                )
+            )
+        blocks.append(
+            AnswerBlock(text=ctx_line, evidence_ids=[evidence[0].evidence_id, inc_ev.evidence_id])
+        )
+    else:
+        no_inc = (
+            "No income was recorded in this period yet, so I cannot judge whether "
+            "this spending is high or low relative to your income."
+            if en
+            else (
+                "Chưa có dữ liệu thu nhập trong kỳ này nên mình chưa kết luận "
+                "mức chi này cao hay thấp so với thu nhập của bạn."
+            )
+        )
+        blocks.append(AnswerBlock(text=no_inc))
+
     return SpendingAnswer(blocks, evidence)
 
 
