@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { HomeBackButton } from "@/components/HomeBackButton";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import { loadTransactions } from "@/lib/data";
@@ -308,12 +309,7 @@ function AnalyticsContent() {
       {/* Header */}
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <Link
-            href="/wallet"
-            className="no-print inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3 text-[13px] font-medium text-ink"
-          >
-            {en ? "← Wallet" : "← Ví"}
-          </Link>
+          <HomeBackButton className="no-print" />
           <h1 className="font-display text-[20px] font-bold text-ink">
             {en ? "Analytics & Trends" : "Thống kê & Xu hướng"}
           </h1>

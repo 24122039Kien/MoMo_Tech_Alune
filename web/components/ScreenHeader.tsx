@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { HomeBackButton } from "@/components/HomeBackButton";
 import { IconChevronRight } from "@/components/icons";
 
 export function ScreenHeader({
@@ -15,7 +16,11 @@ export function ScreenHeader({
 }) {
   return (
     <header className="mb-5">
-      {backHref ? (
+      {backHref === "/wallet" ? (
+        <div className="mb-2.5">
+          <HomeBackButton />
+        </div>
+      ) : backHref ? (
         <Link
           href={backHref}
           className="mb-3 inline-flex items-center gap-1 text-sm font-medium text-rose-deep"

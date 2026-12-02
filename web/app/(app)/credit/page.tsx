@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { HomeBackButton } from "@/components/HomeBackButton";
 import { Badge, ErrorNote, SkeletonBlock } from "@/components/ui";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import {
@@ -219,12 +220,7 @@ export default function CreditPage() {
   return (
     <div className="flex-1 overflow-y-auto bg-canvas px-4 pb-8 pt-6">
       <div className="mb-4 flex items-center gap-3">
-        <Link
-          href="/wallet"
-          className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3.5 text-[13px] font-medium text-ink"
-        >
-          {en ? "← Overview" : "← Tổng quan"}
-        </Link>
+        <HomeBackButton />
         <h1 className="font-display text-[20px] font-bold text-ink">
           {en ? "Credit Readiness" : "Sẵn sàng tín dụng"}
         </h1>

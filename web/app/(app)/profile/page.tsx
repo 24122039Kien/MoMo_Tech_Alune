@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { HomeBackButton } from "@/components/HomeBackButton";
 import { PinPad } from "@/components/PinPad";
 import { SettingsAccordion } from "@/components/profile/SettingsAccordion";
 import { resetOverlay } from "@/lib/actions";
@@ -183,12 +183,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
       {/* Header */}
       <div className="mb-4 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <Link
-            href="/wallet"
-            className="inline-flex h-9 items-center rounded-full border border-hairline bg-white px-3 text-[13px] font-medium text-ink"
-          >
-            {settings.general.language === "en" ? "← Wallet" : "← Ví"}
-          </Link>
+          <HomeBackButton />
           <h1 className="font-display text-[20px] font-bold text-ink">
             {settings.general.language === "en"
               ? "Account & Settings"
