@@ -2252,6 +2252,16 @@
             "type": "array",
             "title": "Alternatives"
           },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchasePlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "cards": {
             "items": {
               "$ref": "#/components/schemas/Card"
@@ -2286,6 +2296,7 @@
           "answer_blocks",
           "recommendation",
           "alternatives",
+          "plan",
           "cards",
           "evidence",
           "meta",
@@ -3336,6 +3347,125 @@
           "recommended_option_id"
         ],
         "title": "PlanResponse"
+      },
+      "PurchaseAlternative": {
+        "properties": {
+          "option_id": {
+            "type": "string",
+            "title": "Option Id"
+          },
+          "title_vi": {
+            "type": "string",
+            "title": "Title Vi"
+          },
+          "title_en": {
+            "type": "string",
+            "title": "Title En"
+          },
+          "description_vi": {
+            "type": "string",
+            "title": "Description Vi"
+          },
+          "description_en": {
+            "type": "string",
+            "title": "Description En"
+          },
+          "affordable": {
+            "type": "boolean",
+            "title": "Affordable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "option_id",
+          "title_vi",
+          "title_en",
+          "description_vi",
+          "description_en",
+          "affordable"
+        ],
+        "title": "PurchaseAlternative",
+        "description": "Một phương án khác, hiện sau nút \"Xem phương án khác\"."
+      },
+      "PurchasePlan": {
+        "properties": {
+          "option_id": {
+            "type": "string",
+            "title": "Option Id"
+          },
+          "summary_vi": {
+            "type": "string",
+            "title": "Summary Vi"
+          },
+          "summary_en": {
+            "type": "string",
+            "title": "Summary En"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/PurchasePlanStep"
+            },
+            "type": "array",
+            "title": "Steps"
+          },
+          "alternatives": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseAlternative"
+            },
+            "type": "array",
+            "title": "Alternatives"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "option_id",
+          "summary_vi",
+          "summary_en",
+          "steps",
+          "alternatives",
+          "evidence_ids"
+        ],
+        "title": "PurchasePlan",
+        "description": "Kế hoạch mua do code tính: một kết luận, các bước có mốc ngày, các phương án khác.\n\nWeb chỉ hiển thị, không tự tính số (chia_viec_02_12.md mục 3, K1)."
+      },
+      "PurchasePlanStep": {
+        "properties": {
+          "text_vi": {
+            "type": "string",
+            "title": "Text Vi"
+          },
+          "text_en": {
+            "type": "string",
+            "title": "Text En"
+          },
+          "when": {
+            "type": "string",
+            "format": "date",
+            "title": "When"
+          },
+          "evidence_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text_vi",
+          "text_en",
+          "when",
+          "evidence_ids"
+        ],
+        "title": "PurchasePlanStep"
       },
       "Reason": {
         "properties": {

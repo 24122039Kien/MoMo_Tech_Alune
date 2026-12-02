@@ -164,6 +164,38 @@ class PlanResponse(Model):
     recommended_option_id: str | None = None
 
 
+class PurchasePlanStep(Model):
+    text_vi: str
+    text_en: str
+    when: Day
+    evidence_ids: list[str] = Field(default_factory=list)
+
+
+class PurchaseAlternative(Model):
+    """Một phương án khác, hiện sau nút "Xem phương án khác"."""
+
+    option_id: str  # trỏ tới PlanOption cùng option_id trong `alternatives` của câu trả lời
+    title_vi: str
+    title_en: str
+    description_vi: str
+    description_en: str
+    affordable: bool
+
+
+class PurchasePlan(Model):
+    """Kế hoạch mua do code tính: một kết luận, các bước có mốc ngày, các phương án khác.
+
+    Web chỉ hiển thị, không tự tính số (chia_viec_02_12.md mục 3, K1).
+    """
+
+    option_id: str  # phương án được chọn, trùng recommendation.option_id
+    summary_vi: str
+    summary_en: str
+    steps: list[PurchasePlanStep]
+    alternatives: list[PurchaseAlternative]
+    evidence_ids: list[str] = Field(default_factory=list)
+
+
 # ---------- Session, ví (mục 3.6, flows.md mục 11) ----------
 class SessionCreate(Model):
     persona_id: str = Field(min_length=1, max_length=40)
@@ -440,6 +472,8 @@ class ChatResponse(Model):
     answer_blocks: list[AnswerBlock]
     recommendation: Recommendation | None = None
     alternatives: list[PlanOption] = Field(default_factory=list)
+    # Kế hoạch cho câu hỏi mua sắm; None khi không có món nào để tính
+    plan: PurchasePlan | None = None
     cards: list[Card] = Field(default_factory=list)
     evidence: dict[str, Evidence] = Field(default_factory=dict)
     meta: ChatMeta = Field(default_factory=ChatMeta)
