@@ -575,7 +575,14 @@ function PlanContent() {
         </div>
       ) : mode === "optimize" ? (
         <div className="mt-4 flex flex-col gap-4">
-          {!optSummary ? (
+          {txs.status === "error" ? (
+            <ErrorNote
+              message={t(
+                "Không tải được dữ liệu giao dịch từ máy chủ. Hãy kiểm tra backend đang chạy (và đặt APP_ENV=dev nếu chạy SQLite trên máy local).",
+                "Could not load transactions from the server. Please check that the backend is running.",
+              )}
+            />
+          ) : !optSummary ? (
             <SkeletonBlock className="h-48" />
           ) : (
             <>
