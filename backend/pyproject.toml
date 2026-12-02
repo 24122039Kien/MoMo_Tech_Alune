@@ -42,7 +42,8 @@ include = ["alune*"]
 [tool.setuptools.package-data]
 # llm_providers.yaml, the prompts and the scam rules must ship with the package (Docker
 # installs it non-editable)
-alune = ["llm/*.yaml", "llm/prompts/*.md", "scam/*.yaml", "ml/artifacts/*/*", "scam/artifacts/*", "policy.yaml",
+alune = ["llm/*.yaml", "llm/prompts/*.md", "scam/*.yaml", "ml/artifacts/*/*", "scam/artifacts/*",
+         "ml/category/artifacts/*", "policy.yaml",
          "migrations/script.py.mako"]
 
 [tool.ruff]
