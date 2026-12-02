@@ -36,10 +36,11 @@ services:
         value: "1"
       - key: MAX_CONCURRENT_CHATS
         value: "1"
+      # Theo IP: giám khảo dùng chung wifi là chung IP. Tiền LLM có DAILY_BUDGET_USD chặn.
       - key: RATE_LIMIT_GLOBAL
-        value: "30"
+        value: "120"
       - key: RATE_LIMIT_CHAT
-        value: "5"
+        value: "20"
       - key: KEEPALIVE_ENABLED
         value: "1"
       # Ping thêm web (Render Free ngủ sau 15 phút không có khách). API tự ping chính nó

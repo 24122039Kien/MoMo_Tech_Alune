@@ -28,7 +28,7 @@ from alune.concurrency import (
     with_llm_slot,
 )
 from alune.main import app
-from alune.middleware import _IPStore, _store
+from alune.middleware import RateLimitMiddleware, _IPStore, _store
 
 
 # ---------------------------------------------------------------------------
@@ -279,9 +279,14 @@ class TestRunInThread:
 client = TestClient(app)
 
 
+def configured(name: str) -> int:
+    """The limit the app runs with (alune/config.py, or the env)."""
+    return next(m.kwargs[name] for m in app.user_middleware if m.cls is RateLimitMiddleware)
+
+
 class TestRateLimitMiddleware:
     def test_allows_requests_under_global_limit(self):
-        """5 request liên tiếp đến /api/health phải qua hết (global_limit=60)."""
+        """5 request liên tiếp đến /api/health phải qua hết (global_limit mặc định 120)."""
         for _ in range(5):
             res = client.get("/api/health")
             assert res.status_code != 429, "Request dưới limit bị block!"
@@ -309,19 +314,19 @@ class TestRateLimitMiddleware:
             # Điền store đầy cho IP "testclient" (default của TestClient)
             _store._data.clear()
             tc_ip = "testclient"
-            for _ in range(60):
+            for _ in range(configured("global_limit")):
                 _store.record(tc_ip)
             res = tc.get("/api/health")
             assert res.status_code == 429, f"Expected 429, got {res.status_code}"
 
     def test_chat_stricter_limit(self):
         """
-        /api/chat có limit thấp hơn (chat_limit=10).
-        Điền 10 hit rồi gửi tiếp → 429.
+        /api/chat có limit riêng (chat_limit, mặc định 20).
+        Điền đủ hit rồi gửi tiếp → 429.
         """
         _store._data.clear()
         tc_ip = "testclient"
-        for _ in range(10):
+        for _ in range(configured("chat_limit")):
             _store.record(f"{tc_ip}|chat")
         # Gửi request đến /api/chat (endpoint có thể không tồn tại → 404 cũng ok,
         # nhưng rate limit phải chặn trước khi routing)
@@ -337,7 +342,7 @@ class TestRateLimitMiddleware:
     def test_blocked_response_is_readable_by_the_web(self):
         """429 phải có header CORS, và preflight không bị tính hay chặn."""
         _store._data.clear()
-        for _ in range(60):
+        for _ in range(configured("global_limit")):
             _store.record("testclient")
         origin = {"Origin": "http://localhost:3000"}
         res = client.get("/api/health", headers=origin)
@@ -351,7 +356,7 @@ class TestRateLimitMiddleware:
         """Response 429 phải có header Retry-After: 60."""
         _store._data.clear()
         tc_ip = "testclient"
-        for _ in range(60):
+        for _ in range(configured("global_limit")):
             _store.record(tc_ip)
         res = client.get("/api/health")
         assert res.status_code == 429

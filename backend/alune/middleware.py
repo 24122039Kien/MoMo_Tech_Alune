@@ -108,15 +108,17 @@ class _IPStore:
 
 _store = _IPStore()
 
-# Giới hạn mặc định: 60 request / phút / IP cho mọi endpoint,
-# và 10 request / phút / IP cho endpoint /api/chat (LLM-heavy).
-_GLOBAL_LIMIT = 60
-_CHAT_LIMIT = 10
+# Giới hạn mặc định: 120 request / phút / IP cho mọi endpoint,
+# và 20 request / phút / IP cho các đường gọi LLM (/api/chat, quét hóa đơn, quét chuyển khoản).
+# Giám khảo hay khán giả demo thường dùng chung một IP (wifi hội trường, NAT): 10 lần/phút
+# chặn họ sau vài câu hỏi. Tiền LLM vẫn bị chặn bởi DAILY_BUDGET_USD và MAX_CONCURRENT_CHATS.
+_GLOBAL_LIMIT = 120
+_CHAT_LIMIT = 20
 _WINDOW_S = 60.0
 # Mỗi chừng ấy request thì xóa IP đã im lặng hết một cửa sổ: không thì mỗi IP từng ghé
 # (một lần quét từ nhiều IP) nằm trong RAM tới khi server khởi động lại
 _CLEANUP_EVERY = 256
-_LLM_PATHS = ("/api/chat", "/api/receipt/scan")
+_LLM_PATHS = ("/api/chat", "/api/receipt/scan", "/api/transfer/scan")
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
@@ -128,8 +130,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     Production:   kết hợp với Cloudflare WAF hoặc Nginx rate_limit phía trước.
 
     Env vars:
-      RATE_LIMIT_GLOBAL (default 60): request/min toàn app per IP
-      RATE_LIMIT_CHAT   (default 10): request/min riêng /api/chat per IP
+      RATE_LIMIT_GLOBAL (default 120): request/min toàn app per IP
+      RATE_LIMIT_CHAT   (default 20): request/min riêng các đường gọi LLM per IP
       RATE_LIMIT_WINDOW (default 60): cửa sổ tính theo giây
     """
 

@@ -145,7 +145,8 @@ def test_silent_ips_are_forgotten(client, monkeypatch) -> None:
     assert len(store) == 1  # only the test client, still active
 
 
-def test_receipt_scans_share_the_llm_limit(client, monkeypatch) -> None:
+@pytest.mark.parametrize("path", ["/api/receipt/scan", "/api/transfer/scan"])
+def test_photo_scans_share_the_llm_limit(client, monkeypatch, path: str) -> None:
     store = middleware._IPStore()
     monkeypatch.setattr(middleware, "_store", store)
     limit = next(
@@ -154,8 +155,17 @@ def test_receipt_scans_share_the_llm_limit(client, monkeypatch) -> None:
     )  # fmt: skip
     for _ in range(limit):
         store.record("testclient|chat")
-    res = client.post("/api/receipt/scan", json={"image_base64": "x" * 40})
+    res = client.post(path, json={"image_base64": "x" * 40})
     assert res.status_code == 429
+
+
+def test_a_shared_wifi_is_not_blocked_after_a_few_questions() -> None:
+    """Judges in one hall share an IP: the defaults leave room for a whole panel."""
+    from alune.config import Settings
+
+    defaults = Settings.model_fields
+    assert defaults["rate_limit_chat"].default >= 20
+    assert defaults["rate_limit_global"].default >= 120
 
 
 # ----- input that is not what it looks like ----- #
