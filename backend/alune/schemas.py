@@ -35,6 +35,8 @@ class HealthResponse(Model):
     ok: bool
     version: str
     ml_impl: Literal["stub", "real"]
+    # "Hôm nay" của ví demo (DEMO_TODAY): web so với NEXT_PUBLIC_DEMO_TODAY của nó
+    demo_today: Day
 
 
 # ---------- Persona, ví, giao dịch ----------

@@ -744,6 +744,11 @@ export interface components {
              * @enum {string}
              */
             ml_impl: "stub" | "real";
+            /**
+             * Demo Today
+             * Format: date
+             */
+            demo_today: string;
         };
         /** OkResponse */
         OkResponse: {

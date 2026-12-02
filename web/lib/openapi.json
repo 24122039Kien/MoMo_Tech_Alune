@@ -2393,13 +2393,19 @@
               "real"
             ],
             "title": "Ml Impl"
+          },
+          "demo_today": {
+            "type": "string",
+            "format": "date",
+            "title": "Demo Today"
           }
         },
         "type": "object",
         "required": [
           "ok",
           "version",
-          "ml_impl"
+          "ml_impl",
+          "demo_today"
         ],
         "title": "HealthResponse"
       },

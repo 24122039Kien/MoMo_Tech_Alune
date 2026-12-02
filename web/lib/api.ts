@@ -33,6 +33,26 @@ export function getApiUrl(): string {
 /** Để hiển thị (HealthBadge): chuỗi rỗng nghĩa là cùng domain với web. */
 export const API_URL = ENV_API_URL || "/api (cùng domain)";
 
+let demoTodayChecked = false;
+
+/** Một lần mỗi lần mở app: ngày demo của web phải trùng của backend, nếu không "tháng này",
+ * "hôm nay" và hóa đơn đến hạn hiện khác nhau giữa các màn hình. */
+export function checkDemoToday(simToday: string): void {
+  if (demoTodayChecked || typeof window === "undefined") return;
+  demoTodayChecked = true;
+  getHealth()
+    .then((health) => {
+      if (health.demo_today !== simToday) {
+        console.warn(
+          `Ngày demo lệch: web NEXT_PUBLIC_DEMO_TODAY=${simToday}, backend DEMO_TODAY=${health.demo_today}`,
+        );
+      }
+    })
+    .catch(() => {
+      // Backend chưa chạy: các màn hình tự báo lỗi kết nối
+    });
+}
+
 /** Lỗi API có mã của backend (errors.py), ví dụ "wrong_pin", để giao diện xử lý theo mã. */
 export class ApiError extends Error {
   constructor(
