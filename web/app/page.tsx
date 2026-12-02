@@ -130,7 +130,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex flex-1 flex-col overflow-y-auto bg-canvas">
+    <div className="flex flex-1 flex-col overflow-y-auto bg-canvas md:max-w-[460px] md:m-auto md:max-h-[calc(100dvh-3rem)] md:w-full md:flex-none md:rounded-[32px] md:border md:border-hairline-strong md:shadow-lg">
       {/* Header */}
       <div className="flex flex-col items-center px-6 pb-5 pt-9">
         <div className="mb-2 flex items-center gap-2 text-rose-deep">

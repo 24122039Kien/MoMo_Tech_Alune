@@ -18,7 +18,7 @@ from alune import clock
 from alune.errors import AluneError
 from alune.models import SessionEvent
 from alune.schemas import Transaction, TransactionCreate, TransactionUpdate
-from alune.sessions import SessionContext
+from alune.sessions import SessionContext, lock_session
 from alune.wallet import WalletView, load_view
 
 MAX_RECORDS = 300  # per session: enough for any demo, not enough to fill the database
@@ -53,7 +53,7 @@ def _counterparty_type(kind: str, category: str) -> str:
 
 
 def _timestamp(day: date | None) -> datetime:
-    now = clock.now()
+    now = clock.wallet_now()
     if day is None or day == now.date():
         return now
     if day > now.date():
@@ -72,9 +72,7 @@ def _check_bill(view: WalletView, body: TransactionCreate) -> None:
     """A bill is paid from the wallet, once, for its full amount."""
     if body.bill_id in view.paid_bills():
         raise AluneError("Hóa đơn này đã được ghi trả rồi.", code="already_used", status_code=409)
-    bill = next(
-        (b for b in view.upcoming_bills(clock.now().date()) if b.bill_id == body.bill_id), None
-    )
+    bill = next((b for b in view.upcoming_bills(clock.today()) if b.bill_id == body.bill_id), None)
     if bill is None:
         raise AluneError("Không tìm thấy hóa đơn này.", code="not_found", status_code=404)
     if body.source != "wallet" or body.kind != "expense" or body.amount != bill.amount:
@@ -98,6 +96,7 @@ def _add_event(db: Session, ctx: SessionContext, kind: str, payload: dict) -> No
 
 
 def create(db: Session, ctx: SessionContext, body: TransactionCreate) -> Transaction:
+    lock_session(db, ctx)
     view = load_view(db, ctx)
     if sum(e.kind == "record" for e in view.events) >= MAX_RECORDS:
         raise AluneError(
@@ -151,6 +150,7 @@ def _find(view: WalletView, tx_id: str) -> tuple[Transaction, SessionEvent | Non
 
 
 def update(db: Session, ctx: SessionContext, tx_id: str, body: TransactionUpdate) -> Transaction:
+    lock_session(db, ctx)
     view = load_view(db, ctx)
     current, event = _find(view, tx_id)
     amount = _signed(body.kind, body.amount, body.category)
@@ -175,6 +175,7 @@ def update(db: Session, ctx: SessionContext, tx_id: str, body: TransactionUpdate
 
 
 def delete(db: Session, ctx: SessionContext, tx_id: str) -> None:
+    lock_session(db, ctx)
     view = load_view(db, ctx)
     current, event = _find(view, tx_id)
     if event is None:

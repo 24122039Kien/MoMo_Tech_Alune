@@ -10,6 +10,7 @@ distracted cannot leave the user without a decision.
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
+from alune.llm import untrusted
 from alune.llm.graph.state import Route
 from alune.llm.tools import ToolResults, ToolRunner
 
@@ -69,11 +70,11 @@ SINGLE = AgentSpec(
 
 def agent_task(route: Route, message: str) -> str:
     """What the orchestrator tells a sub-agent: the message and what code already read."""
-    lines = [f"Tin nhắn của người dùng: {message}"]
+    lines = ["Tin nhắn của người dùng:", untrusted.wrap(message, "message")]
     if route.amount is not None:
         lines.append(f"Số tiền người dùng nói (code đã đọc): {route.amount} VND")
     if route.item:
         lines.append(f"Món hàng: {route.item}")
     if route.scam_text and route.scam_text != message:
-        lines.append(f"Đoạn tin nhắn cần kiểm tra: {route.scam_text}")
+        lines += ["Đoạn tin nhắn cần kiểm tra:", untrusted.wrap(route.scam_text, "pasted")]
     return "\n".join(lines)

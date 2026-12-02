@@ -6,6 +6,8 @@ Actions with money (decisions_2811.md 2.2, flows.md 9): propose, confirm, cancel
 - Confirming classifies the action AGAIN from the stored request and the current state;
   the level the client shows or sends is never trusted.
 - An action id works once: the switch to "done" is a conditional UPDATE on the status.
+- Requests of one session that touch money run one at a time (sessions.lock_session),
+  so nothing commits between checking the balance and spending it.
 - Every effect is a session event (the session's overlay); demo data is never written.
 """
 
@@ -31,7 +33,7 @@ from alune.schemas import (
     PlanOption,
     Transaction,
 )
-from alune.sessions import SessionContext
+from alune.sessions import SessionContext, lock_session
 from alune.wallet import WalletView, load_view
 
 
@@ -139,6 +141,7 @@ def propose(
     toolbox: Toolbox,
     origin: str = "user",
 ) -> PendingAction:
+    lock_session(db, ctx)
     view = load_view(db, ctx)
     _check_feasible(request, view)
     policy = load_policy()
@@ -214,7 +217,7 @@ def _mark_done(db: Session, row: ActionRow, now, reason: str | None) -> None:  #
 def _execute(
     db: Session, ctx: SessionContext, row: ActionRow, view: WalletView
 ) -> Transaction | None:
-    now = clock.now()
+    now = clock.wallet_now()  # the transaction's time on the wallet, not the action's
     request = ActionRequest.model_validate(row.request)
     transaction = None
     if request.type == "transfer":
@@ -263,7 +266,11 @@ def _execute(
     if transaction is not None:
         payload["transaction"] = transaction.model_dump(mode="json")
     event = SessionEvent(
-        token_hash=ctx.token_hash, kind=request.type, payload=payload, created_at=now, undone=False
+        token_hash=ctx.token_hash,
+        kind=request.type,
+        payload=payload,
+        created_at=clock.now(),
+        undone=False,
     )
     db.add(event)
     db.flush()
@@ -274,6 +281,7 @@ def _execute(
 def confirm(
     db: Session, ctx: SessionContext, action_id: str, body: ActionConfirm, toolbox: Toolbox
 ) -> ActionResult:
+    lock_session(db, ctx)
     row = _owned(db, ctx, action_id)
     now = clock.now()
     if row.status == "blocked":
@@ -342,6 +350,7 @@ def confirm(
 
 
 def cancel(db: Session, ctx: SessionContext, action_id: str) -> PendingAction:
+    lock_session(db, ctx)
     row = _owned(db, ctx, action_id)
     if row.status != "pending":
         raise AluneError("Hành động này đã được xử lý rồi.", code="already_used", status_code=409)
@@ -351,6 +360,7 @@ def cancel(db: Session, ctx: SessionContext, action_id: str) -> PendingAction:
 
 
 def undo(db: Session, ctx: SessionContext, action_id: str) -> PendingAction:
+    lock_session(db, ctx)
     row = _owned(db, ctx, action_id)
     if row.status != "done" or row.level != "A" or row.undo_until is None:
         raise AluneError("Hành động này không hoàn tác được.", code="not_undoable", status_code=409)
@@ -358,6 +368,13 @@ def undo(db: Session, ctx: SessionContext, action_id: str) -> PendingAction:
         raise AluneError("Đã quá thời gian hoàn tác.", code="undo_expired", status_code=410)
     event = db.get(SessionEvent, row.event_id) if row.event_id else None
     if event is not None:
+        saved = load_view(db, ctx).piggy().saved_amount
+        if event.kind == "piggy_deposit" and saved < row.amount:
+            raise AluneError(
+                "Khoản này đã được rút khỏi heo đất nên không hoàn tác được nữa.",
+                code="insufficient_piggy",
+                status_code=422,
+            )
         event.undone = True
     row.status = "undone"
     db.commit()

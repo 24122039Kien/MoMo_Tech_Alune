@@ -63,7 +63,8 @@ def portable_features(transactions: Iterable[Transaction], scored_on: date) -> P
     db_min, db_max = min(db), max(db)
     span = db_max - db_min
     count = {w: sum(d <= w for d in db) for w in (30, 90, 180, 365)}
-    weeks = {t.ts.isocalendar()[:2] for t in txs}
+    # week numbers, not (year, week): the notebook counts distinct `weekofyear` values
+    weeks = {t.ts.isocalendar()[1] for t in txs}
     amnt_mean = sum(amounts) / n
     total = sum(amounts)
     v = {
