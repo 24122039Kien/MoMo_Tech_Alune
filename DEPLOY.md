@@ -196,7 +196,8 @@ curl -s -o /dev/null -w "%{http_code}\n" $API/docs
 # 3. Header bảo mật có mặt
 curl -s -D - -o /dev/null $API/api/health | grep -iE "x-content-type-options|x-frame-options|strict-transport"
 
-# 4. Toàn bộ luồng demo (phiên, ví, chat, Scam Guard), chạy từ máy bạn
+# 4. Toàn bộ luồng demo (phiên, ví, chat có kế hoạch mua, Scam Guard, chuyển tiền từ tin nhắn),
+#    chạy từ máy bạn
 cd backend && python scripts/smoke_test.py --url $API
 ```
 
@@ -207,10 +208,22 @@ Sau đó mở web trên **cả điện thoại và máy tính**:
 - [ ] Đăng nhập tài khoản demo An (mật khẩu demo hiện trên màn hình đăng nhập)
 - [ ] Tổng quan có số dư, hóa đơn sắp đến hạn
 - [ ] Chat: "Mua tai nghe 1,8 triệu trả góp được không?" có câu trả lời kèm chip bằng chứng
+- [ ] Chat: "Mua laptop 50 triệu được không?" mở đầu bằng một câu kết luận, có các bước kèm ngày
+- [ ] Chuyển tiền từ ảnh: tải ảnh chụp thông tin chuyển khoản, các trường được điền, lệnh chờ xác nhận (key LLM phải còn quota, role `vision`)
 - [ ] Đặt PIN ở Cá nhân, rồi xác nhận một hành động bằng PIN
 - [ ] Chuyển tiền theo kịch bản Chi bị chặn ở mức D
 - [ ] Đổi sang tiếng Anh, giao diện đổi theo
 - [ ] Tab *Console* của trình duyệt không có lỗi đỏ, không có cảnh báo "Ngày demo lệch"
+
+### File nén mã nguồn để nộp
+
+Sau lần merge cuối (trước 18:00 03/12), trên đúng commit đang deploy:
+
+```bash
+cd backend && python scripts/make_source_zip.py --ref origin/main
+```
+
+Script đóng gói bằng `git archive` (chỉ file git theo dõi, nên `.env`, `kaggle.json`, dữ liệu thô, `*.db`, video không lọt vào), rồi mở file zip ra kiểm tra lần nữa: thấy đường dẫn cấm hoặc chuỗi giống API key thì xóa file và báo lỗi. Kết quả ở `submission/alune_source_<sha>.zip` (không commit).
 
 ---
 
