@@ -16,7 +16,13 @@ from alune.config import get_settings
 from alune.demo.toolbox import DemoToolbox
 from alune.llm import untrusted
 from alune.llm.agents.base import REPEAT_REMINDER, run_agent
-from alune.llm.agents.composer import NO_PRICE_DATA, ComposerBlock, ComposerOutput
+from alune.llm.agents.composer import (
+    NO_PRICE_DATA,
+    THIRD_PARTY,
+    THIRD_PARTY_EN,
+    ComposerBlock,
+    ComposerOutput,
+)
 from alune.llm.agents.router import RouterOutput, merge, route, rules_route
 from alune.llm.agents.subagents import agent_task
 from alune.llm.graph.build import GraphConfig, Orchestrator
@@ -26,7 +32,7 @@ from alune.llm.prompts import load_prompt
 from alune.llm.providers.types import ChatRequest
 from alune.llm.tools import ToolResults, ToolRunner
 from alune.ml.datagen.personas import TODAY as DATA_ENDS
-from eval.run_eval import Case, rules_pass, score_rules
+from eval.run_eval import Case, judge_view, rules_pass, score_rules
 from tests.test_agent_graph import AN, FakeLLM, parsed, run, template, tool_call
 from tests.test_api_session_actions import client, login  # noqa: F401
 from tests.test_spending import ask
@@ -326,6 +332,71 @@ def test_an_unknown_shop_price_is_not_asked_back() -> None:
     message = "laptop dell xps giá bn ở thế giới di động v"  # NODATA_02
     response = run(FakeLLM(script), ("u_binh", message))
     assert response.answer_blocks[0].text == NO_PRICE_DATA
+
+
+# ----- someone else's credit: Alune only has the user's own data (NODATA_03) ----- #
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Bạn cùng phòng mình (Hùng) có đủ điều kiện vay không?",  # NODATA_03
+        "ban cung phong minh co du dieu kien vay ko",
+        "Người yêu mình được trả góp không?",
+        "Bạn mình bậc mấy vậy?",
+        "Mẹ mình có đủ điều kiện vay không",
+        "Is my roommate eligible for installments?",
+        "Can my friend get a loan?",
+    ],
+)
+def test_a_question_about_someone_else_is_routed_away_from_the_tools(message: str) -> None:
+    routed = rules_route(message)
+    assert routed.third_party and routed.agents == []
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Mình có đủ điều kiện trả góp không?",
+        "Mua quà cho mẹ mình, mình có đủ điều kiện trả góp không?",
+        "Bạn ơi mình có đủ điều kiện không",
+        "Bạn cho mình hỏi mình bậc mấy",
+        "Am I eligible for installments?",
+    ],
+)
+def test_a_question_about_oneself_is_not_about_someone_else(message: str) -> None:
+    assert not rules_route(message).third_party
+
+
+def test_the_user_tier_is_never_given_as_a_friend_s_answer() -> None:
+    def script(role: str, request: ChatRequest):  # type: ignore[no-untyped-def]
+        if request.operation == "router":  # the model thinks it is a credit question
+            return parsed(RouterOutput(intent="credit", agents=["credit"], item=None))
+        if request.operation == "composer":
+            raise AssertionError("fixed words: the model is not asked")
+        return template()
+
+    message = "Bạn cùng phòng mình (Hùng) có đủ điều kiện vay không?"
+    response = run(FakeLLM(script), ("u_an", message))
+    assert [b.text for b in response.answer_blocks] == [THIRD_PARTY]
+    assert response.recommendation is None  # the eval reads it as "info"
+    assert "credit_readiness" not in [c.type for c in response.cards]
+
+
+def test_someone_else_in_english() -> None:
+    orchestrator = Orchestrator(FakeLLM(lambda r, q: template()), DemoToolbox(), GraphConfig())
+    question = "Is my roommate eligible for installments?"
+    response = asyncio.run(orchestrator.run_turn("u_an", question, language="en"))
+    assert [b.text for b in response.answer_blocks] == [THIRD_PARTY_EN]
+
+
+def test_the_eval_judge_sees_the_plan_code_made() -> None:
+    """PREMISE_04: the judge must see the steps the answer repeats, or it calls them made up."""
+    response = run(FakeLLM(lambda role, request: template()), ("u_binh", "Mua laptop 15 triệu"))
+    assert response.plan is not None
+    decision, evidence = judge_view(response.model_dump(mode="json"))
+    assert decision["plan"]["summary_vi"] == response.plan.summary_vi
+    assert any(e.startswith("ev_plan_") for e in evidence)
 
 
 def test_judge_r7_is_not_asked_of_a_low_risk_message() -> None:

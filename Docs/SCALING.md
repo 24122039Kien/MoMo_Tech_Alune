@@ -157,9 +157,9 @@ async def get_credit(session: Session = Depends(get_session)) -> CreditResult:
 
 | Tier | Giá/tháng | RAM | vCPU | `WORKERS` | `LLM_CONCURRENCY` | `RATE_LIMIT_CHAT` | Keepalive |
 |---|---|---|---|---|---|---|---|
-| **Free** | \$0 | 512MB shared | 0.1 shared | 1 | 1 | 5 | Bật (`=1`) |
-| **Starter** | \$7 | 512MB | 0.5 | 1 | 3 | 10 | Tắt (`=0`) + UptimeRobot |
-| **Standard** | \$25 | 2GB | 1 | 2 | 5 | 20 | Tắt |
+| **Free** | \$0 | 512MB shared | 0.1 shared | 1 | 1 | 20 | Bật (`=1`) |
+| **Starter** | \$7 | 512MB | 0.5 | 1 | 3 | 20 | Tắt (`=0`) + UptimeRobot |
+| **Standard** | \$25 | 2GB | 1 | 2 | 5 | 40 | Tắt |
 | **Pro** | \$85 | 4GB | 2 | 4 | 8 | 30 | Tắt |
 | **Scale-out** | Theo pod | - | - | 1/pod | 5/pod | Redis global | Tắt |
 

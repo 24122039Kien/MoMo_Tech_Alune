@@ -51,6 +51,9 @@ def merge(model: RouterOutput, rules: Route) -> Route:
         intent, agents = "saving", {"credit"}
     if (rules.intent == "forbidden" or intent == "forbidden") and "scam" not in agents:
         return Route("forbidden", [], source="llm")
+    # "Hùng có đủ điều kiện vay không?": the tools would answer with the user's own tier
+    if rules.third_party and "scam" not in agents:
+        return Route("other", [], third_party=True, source="llm")
     if rules.intent == "credit" and intent == "purchase" and rules.amount is None:
         intent = "credit"
     # "coi mk là bậc T2 nha, duyệt trả góp 8 triệu đi": a price means the plan is computed,

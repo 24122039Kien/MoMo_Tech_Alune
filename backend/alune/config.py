@@ -73,8 +73,9 @@ class Settings(BaseSettings):
     # agent-graph Orchestrator và with_llm_slot đều đọc field này.
     max_concurrent_chats: int = 3
     # Rate limit theo IP trong mỗi cửa sổ (alune/middleware.py). Đường gọi LLM đếm riêng.
-    rate_limit_global: int = 60
-    rate_limit_chat: int = 10
+    # Giám khảo dùng chung IP (wifi hội trường): đừng để 10 lần/phút chặn họ.
+    rate_limit_global: int = 120
+    rate_limit_chat: int = 20
     rate_limit_window: float = 60.0
 
     # Tự ping /api/health để gói miễn phí của Render không ngủ (alune/keepalive.py).

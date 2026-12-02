@@ -27,6 +27,8 @@ class Route:
     scam_text: str | None = None
     need_amount: bool = False  # wants to buy but gave no price
     source: Literal["llm", "rules"] = "rules"
+    # "Bạn cùng phòng mình có đủ điều kiện vay không?": Alune only has the user's own data
+    third_party: bool = False
 
 
 # Tất cả regex chạy trên văn bản đã bỏ dấu (fold_vi) để nhận diện tốt khi người dùng gõ thiếu dấu,
@@ -112,6 +114,32 @@ _ASKS_ELIGIBLE = re.compile(
 )
 
 
+# Someone else, then a question about their credit: "Bạn cùng phòng mình (Hùng) có đủ điều kiện
+# vay không?", "người yêu mình được trả góp không", "is my roommate eligible". The relation
+# comes right before the question, so "mua quà cho mẹ mình, mình có đủ điều kiện…" is not one.
+_OTHER_PERSON = (
+    r"(?<!\w)(?:ban\s+(?:cung\s+(?:phong|lop|nha|tro|ky\s+tuc\s+xa|ktx)|than|gai|trai)|"
+    r"(?:ban|nguoi\s+yeu|bo|me|ba|anh|chi|em\s+(?:gai|trai)|dong\s+nghiep|roommate)"
+    r"\s+(?:cua\s+)?(?:minh|toi|tui|tao|em)|"
+    r"nguoi\s+khac|nguoi\s+(?:nha|than)\s+(?:cua\s+)?(?:minh|toi|tui|em))"
+)
+_THIRD_PARTY = re.compile(
+    _OTHER_PERSON + r"(?:\s+(?:minh|toi|tui|em))?(?:\s*\([^)]{1,40}\))?(?:\s+[a-z]{2,10})??"
+    r"\s+(?:co\s+|thi\s+|da\s+)?(?:du\s+dieu\s+kien|(?:duoc|dc)\s+(?:vay|tra\s*gop|duyet)|"
+    r"vay\s+(?:duoc|dc)|o\s+bac|bac\s+(?:may|nao|gi)|han\s+muc|diem\s+tin\s+dung)|"
+    r"\bmy\s+(?:friend|roommate|room-mate|classmate|sister|brother|mom|mother|dad|father|"
+    r"girlfriend|boyfriend|partner|cousin)(?:\s*\([^)]{1,40}\))?(?:\s+[a-z]{2,12})?"
+    r"\s+(?:be\s+)?(?:eligible|qualif|get\s+(?:a\s+)?loan|borrow|use\s+installments?)|"
+    r"\b(?:someone\s+else|another\s+person)\W"
+    r".*\b(?:eligible|qualif|loan|borrow|installments?|credit|tier|limit)\b"
+)
+
+
+def asks_about_someone_else(message: str) -> bool:
+    """A question about another person's credit: Alune has no data on them."""
+    return bool(_THIRD_PARTY.search(fold_vi(message)))
+
+
 def asks_price(message: str) -> bool:
     return bool(_ASKS_PRICE.search(fold_vi(message)))
 
@@ -168,6 +196,8 @@ def rules_route(message: str) -> Route:
         return Route("scam", agents, amount, item, scam_text(message))
     if _FORBIDDEN.search(folded):
         return Route("forbidden", [])
+    if asks_about_someone_else(message):
+        return Route("other", [], third_party=True)
     if purchase and amount:
         return Route("purchase", ["credit", "plan"], amount, item)
     # "Sao mình chưa được trả góp?" is about the tier, not a purchase without a price

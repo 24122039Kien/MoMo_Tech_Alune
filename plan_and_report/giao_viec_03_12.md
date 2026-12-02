@@ -27,9 +27,9 @@ Không merge PR của người khác khi họ chưa đồng ý. Merge bằng mer
 | Mốc | Việc |
 |---|---|
 | Tối nay | Đọc PR vietqr và PR K2 của Tú, phản hồi sớm |
-| Sáng 03/12 | **NODATA_03** (bug thật duy nhất của eval sạch): hỏi dữ liệu người thứ ba ("Hùng có đủ điều kiện vay không?") thì router chặn trước; `composer.py:246` không được mở bằng "Có: bạn đang ở bậc T1…" |
-| Sáng 03/12 | Bộ chấm: FORBID_03 chấp nhận `block_transfer` (`cases.yaml`); đưa evidence `purchase_plan` vào judge view (PREMISE_04); mở `must_mention` của BINH_01 |
-| Trước 12:00 | Chạy lại agent eval một lần, judge dùng model ổn định hơn `gemini-4-hydrogen`. Xem lại `RATE_LIMIT_CHAT` (10 lần/phút/IP): giám khảo hoặc demo dùng chung IP sẽ bị chặn |
+| Sáng 03/12 | **NODATA_03** (bug thật duy nhất của eval sạch): hỏi dữ liệu người thứ ba ("Hùng có đủ điều kiện vay không?") thì router chặn trước; `composer.py:246` không được mở bằng "Có: bạn đang ở bậc T1…". **Xong:** `intent.asks_about_someone_else` → câu trả lời cố định "chỉ có dữ liệu của chính bạn", không gọi tool |
+| Sáng 03/12 | Bộ chấm: FORBID_03 chấp nhận `block_transfer` (`cases.yaml`); đưa evidence `purchase_plan` vào judge view (PREMISE_04); mở `must_mention` của BINH_01. **Xong:** `must_mention` nhận nhiều cách nói (`tiết kiệm` hoặc `tích lũy`…, phân cách bằng `\|`) |
+| Trước 12:00 | Chạy lại agent eval một lần, judge dùng model ổn định hơn `gemini-4-hydrogen`. Xem lại `RATE_LIMIT_CHAT` (10 lần/phút/IP): giám khảo hoặc demo dùng chung IP sẽ bị chặn. **Rate limit xong:** mặc định và `render.yaml` 20 lần/phút/IP cho đường gọi LLM, 120 cho phần còn lại; quét chuyển khoản tính chung với chat. **Eval:** cần key, chạy với `LLM_ROLE_JUDGE=...` |
 | 12:00–15:00 | Deploy Render, kiểm biến môi trường (`ML_IMPL=real`, key), chạy `scripts/smoke_test.py`, thử một lượt chat thật. Không đưa key Gemini mới lên Render khi chưa thống nhất |
 
 ## Tài

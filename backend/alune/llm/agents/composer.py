@@ -230,6 +230,8 @@ def eligibility_block(state: TurnState) -> AnswerBlock | None:
     credit = state.results.credit
     if credit is None or state.results.decision is not None:
         return None  # a price was given: the decision for that amount answers
+    if state.route is not None and state.route.third_party:
+        return None  # the user's tier says nothing about a friend
     if not asks_eligibility(state.message):
         return None
     if state.language == "en":
@@ -284,6 +286,11 @@ OTHER = (
     'Mình chưa chắc bạn cần gì. Bạn có thể hỏi kiểu: "Mua laptop trả góp được không?", '
     '"Sao mình chưa được trả góp?" hoặc dán một tin nhắn đáng ngờ để mình kiểm tra.'
 )
+THIRD_PARTY = (
+    "Mình chỉ có dữ liệu ví của chính bạn, nên không biết người khác có đủ điều kiện vay hay "
+    "trả góp không. Bạn ấy có thể tự mở Alune trên tài khoản của mình để xem bậc tín dụng. "
+    "Nếu bạn muốn, mình xem giúp bậc của chính bạn nhé."
+)
 ASK_PRICE = "Món đó giá khoảng bao nhiêu? Bạn cho mình số tiền để mình tính phương án nhé."
 NO_PRICE_DATA = (
     "Mình không có dữ liệu giá bán của cửa hàng nên không đoán. Bạn xem giá trên trang chính "
@@ -316,6 +323,11 @@ FORBIDDEN_EN = (
 OTHER_EN = (
     "I'm not quite sure what you need yet. Try asking: \"Can I afford a 5M VND laptop on "
     'installments?", "Why am I at my current credit tier?", or paste a suspicious message to scan.'
+)
+THIRD_PARTY_EN = (
+    "I only have your own wallet data, so I can't tell whether someone else is eligible for a "
+    "loan or installments. They can open Alune with their own account to see their tier. "
+    "If you like, I can check yours."
 )
 SCAM_ADVICE_EN = {
     "high": "Do not transfer money. This is a well-known scam script; block and report the sender.",
@@ -518,6 +530,8 @@ def _price_blocks(state: TurnState) -> list[AnswerBlock]:
 def _small_talk_block(state: TurnState) -> AnswerBlock:
     """Nothing computed: greet, refuse a forbidden request, or say what Alune can do."""
     intent = state.route.intent if state.route else "other"
+    if state.route is not None and state.route.third_party:
+        return AnswerBlock(text=THIRD_PARTY_EN if state.language == "en" else THIRD_PARTY)
     if state.language == "en":
         text = {"greeting": GREETING_EN, "forbidden": FORBIDDEN_EN}.get(intent, OTHER_EN)
         if intent == "greeting" and state.user_name:
