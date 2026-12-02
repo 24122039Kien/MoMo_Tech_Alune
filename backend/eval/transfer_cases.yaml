@@ -1,0 +1,309 @@
+# Ground truth for K2 message reading (alune/transfer_read.py read_rules).
+# Names and account numbers are invented. Expected values are what a careful reader
+# would take from the message, not what the rules return.
+#   bank     display name, as BANKS in transfer_read.py writes it (null if not stated)
+#   account  digits only (null if none, or if the message gives two and it is unclear)
+#   name     recipient name as written in the message (null if none)
+#   amount   VND integer (null if none, or if the message is ambiguous)
+#   note     text after an explicit label (Nội dung, ND, Lời nhắn); null for free text
+#   ambiguous true when a careful reader would not pick one value
+
+- id: t01
+  style: normal
+  text: "Ck giúp mình 500k tiền phòng tháng này nha"
+  bank: null
+  account: null
+  name: null
+  amount: 500000
+  note: null
+  ambiguous: false
+
+- id: t02
+  style: normal
+  text: "Chuyển giúp mình 300k tiền điện tháng 11 nhé"
+  bank: null
+  account: null
+  name: null
+  amount: 300000
+  note: null
+  ambiguous: false
+
+- id: t03
+  style: teencode
+  text: "ck m 1tr2 tien sach nha ban"
+  bank: null
+  account: null
+  name: null
+  amount: 1200000
+  note: null
+  ambiguous: false
+
+- id: t04
+  style: normal
+  text: "STK 1031234567 Vietcombank NGUYEN VAN A, ck giúp 500k tiền phòng"
+  bank: "Vietcombank"
+  account: "1031234567"
+  name: "NGUYEN VAN A"
+  amount: 500000
+  note: null
+  ambiguous: false
+
+- id: t05
+  style: normal
+  text: "Bạn ơi chuyển mình 200k vào tk mb 0987654321 nhé, LE MINH KHOA"
+  bank: "MB Bank"
+  account: "0987654321"
+  name: "LE MINH KHOA"
+  amount: 200000
+  note: null
+  ambiguous: false
+
+- id: t06
+  style: no_diacritics
+  text: "stk 0912345678 techcombank TRAN THI MAI, ck 350k tien an"
+  bank: "Techcombank"
+  account: "0912345678"
+  name: "TRAN THI MAI"
+  amount: 350000
+  note: null
+  ambiguous: false
+
+- id: t07
+  style: normal
+  text: "Chủ TK: Phạm Gia Huy\nSố TK: 0021 3344 5566\nNgân hàng: VietinBank\nSố tiền: 750.000đ\nNội dung: tra tien dien"
+  bank: "VietinBank"
+  account: "002133445566"
+  name: "Phạm Gia Huy"
+  amount: 750000
+  note: "tra tien dien"
+  ambiguous: false
+
+- id: t08
+  style: no_diacritics
+  text: "Chu TK: NGUYEN HOANG LAM\nSo TK: 107000123456\nNH: Vietinbank\nSo tien: 2000000\nND: hoc phi"
+  bank: "VietinBank"
+  account: "107000123456"
+  name: "NGUYEN HOANG LAM"
+  amount: 2000000
+  note: "hoc phi"
+  ambiguous: false
+
+- id: t09
+  style: normal
+  text: "Số TK: 1234 5678 9012 (ACB)\nTên TK: NGUYEN THI HOA\nSố tiền: 3.500.000 VND\nNội dung: tra no"
+  bank: "ACB"
+  account: "123456789012"
+  name: "NGUYEN THI HOA"
+  amount: 3500000
+  note: "tra no"
+  ambiguous: false
+
+- id: t10
+  style: normal
+  text: "chuyển 500k cho Nguyễn Văn Hùng, STK 0123 456 789"
+  bank: null
+  account: "0123456789"
+  name: "Nguyễn Văn Hùng"
+  amount: 500000
+  note: null
+  ambiguous: false
+
+- id: t11
+  style: normal
+  text: "STK 0345678901 BIDV DO THANH TUNG chuyen 1tr2 nha"
+  bank: "BIDV"
+  account: "0345678901"
+  name: "DO THANH TUNG"
+  amount: 1200000
+  note: null
+  ambiguous: false
+
+- id: t12
+  style: normal
+  text: "Ck 2 triệu rưỡi, STK 0988776655 Agribank DANG THI LAN"
+  bank: "Agribank"
+  account: "0988776655"
+  name: "DANG THI LAN"
+  amount: 2500000
+  note: null
+  ambiguous: false
+
+- id: t13
+  style: normal
+  text: "chuyển 150000 cho anh nha, STK 1122334455 VPBank VU MINH DUC"
+  bank: "VPBank"
+  account: "1122334455"
+  name: "VU MINH DUC"
+  amount: 150000
+  note: null
+  ambiguous: false
+
+- id: t14
+  style: normal
+  text: "STK 1234 5678 9012 3 Vietcombank NGUYEN HUU PHUC, 300k"
+  bank: "Vietcombank"
+  account: "1234567890123"
+  name: "NGUYEN HUU PHUC"
+  amount: 300000
+  note: null
+  ambiguous: false
+
+- id: t15
+  style: normal
+  text: "NGUYEN QUANG VINH 0977112233 TPBank, ck 1.250.000đ tien hoc phi"
+  bank: "TPBank"
+  account: "0977112233"
+  name: "NGUYEN QUANG VINH"
+  amount: 1250000
+  note: null
+  ambiguous: false
+
+- id: t16
+  style: teencode
+  text: "ck mk 500k nha, stk 0366778899 mbbank DINH VAN NAM"
+  bank: "MB Bank"
+  account: "0366778899"
+  name: "DINH VAN NAM"
+  amount: 500000
+  note: null
+  ambiguous: false
+
+- id: t17
+  style: teencode
+  text: "ib m 2tr5 vao tk 9704123456 vcb LY THI HANH"
+  bank: "Vietcombank"
+  account: "9704123456"
+  name: "LY THI HANH"
+  amount: 2500000
+  note: null
+  ambiguous: false
+
+- id: t18
+  style: teencode
+  text: "bạn ck t 300k tiền ăn nha stk 0799001122 MB LE HOANG"
+  bank: "MB Bank"
+  account: "0799001122"
+  name: "LE HOANG"
+  amount: 300000
+  note: null
+  ambiguous: false
+
+- id: t19
+  style: no_diacritics
+  text: "chuyen giup minh 800k tien phong, stk 1019283746 vietinbank"
+  bank: "VietinBank"
+  account: "1019283746"
+  name: null
+  amount: 800000
+  note: null
+  ambiguous: false
+
+- id: t20
+  style: no_diacritics
+  text: "ck 1.200.000 cho PHAN VAN KHOI stk 0588990011 tpbank"
+  bank: "TPBank"
+  account: "0588990011"
+  name: "PHAN VAN KHOI"
+  amount: 1200000
+  note: null
+  ambiguous: false
+
+- id: t21
+  style: screenshot_text
+  text: "Chuyển khoản thành công\nNGUYEN MINH TUAN\nVietcombank 0011223344\nSố tiền 1,500,000 VND\nNội dung: CK TUAN"
+  bank: "Vietcombank"
+  account: "0011223344"
+  name: "NGUYEN MINH TUAN"
+  amount: 1500000
+  note: "CK TUAN"
+  ambiguous: false
+
+- id: t22
+  style: screenshot_text
+  text: "MB BANK\nTK nguoi nhan: 0355667788\nTEN: VU THI NGA\nSo tien: 250,000 VND\nLoi nhan: tra no"
+  bank: "MB Bank"
+  account: "0355667788"
+  name: "VU THI NGA"
+  amount: 250000
+  note: "tra no"
+  ambiguous: false
+
+- id: t23
+  style: screenshot_text
+  text: "Ngân hàng Techcombank\nSố tài khoản 19036677889\nTên tài khoản NGUYEN DUC HIEU\nSố tiền 4,000,000 VND"
+  bank: "Techcombank"
+  account: "19036677889"
+  name: "NGUYEN DUC HIEU"
+  amount: 4000000
+  note: null
+  ambiguous: false
+
+- id: t24
+  style: normal
+  text: "Vay online duyệt 5 phút, chuyển phí hồ sơ 500k vào STK 5556667778 để giải ngân ngay"
+  bank: null
+  account: "5556667778"
+  name: null
+  amount: 500000
+  note: null
+  ambiguous: false
+
+- id: t25
+  style: normal
+  text: "Bạn trúng thưởng 20 triệu! Đóng phí nhận thưởng 1tr5 vào stk 0233445566 VCB NGUYEN VAN TIEN gấp trong hôm nay"
+  bank: "Vietcombank"
+  account: "0233445566"
+  name: "NGUYEN VAN TIEN"
+  amount: null
+  note: null
+  ambiguous: true
+
+- id: t26
+  style: normal
+  text: "ck 500k hoặc 5tr gì cũng được, STK 0944112233 Vietcombank"
+  bank: "Vietcombank"
+  account: "0944112233"
+  name: null
+  amount: null
+  note: null
+  ambiguous: true
+
+- id: t27
+  style: normal
+  text: "Chuyển 300k vào 0912 111 222 hoặc 0912 333 444 nhé, NGUYEN VAN BINH"
+  bank: null
+  account: null
+  name: "NGUYEN VAN BINH"
+  amount: 300000
+  note: null
+  ambiguous: true
+
+- id: t28
+  style: normal
+  text: "Shop xác nhận đơn hàng, vui lòng chuyển cọc 400k qua STK 7778889990 Techcombank NGUYEN THANH DAT để nhận hàng"
+  bank: "Techcombank"
+  account: "7778889990"
+  name: "NGUYEN THANH DAT"
+  amount: 400000
+  note: null
+  ambiguous: false
+
+- id: t29
+  style: normal
+  text: "Con bị tai nạn cấp cứu, mẹ chuyển gấp 5tr vào tk 0866554433 MB NGUYEN THI LAN đi mẹ"
+  bank: "MB Bank"
+  account: "0866554433"
+  name: "NGUYEN THI LAN"
+  amount: 5000000
+  note: null
+  ambiguous: false
+
+- id: t30
+  style: normal
+  text: "Chuyển 2 triệu rưỡi cho chị Hạnh, STK 0399887766 Agribank LE THI HANH"
+  bank: "Agribank"
+  account: "0399887766"
+  name: "LE THI HANH"
+  amount: 2500000
+  note: null
+  ambiguous: false
