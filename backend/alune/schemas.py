@@ -379,6 +379,31 @@ ScamType = Literal[
 ]
 
 
+# ---- Quét hóa đơn (alune/receipts.py) ----
+
+
+class ReceiptScanRequest(BaseModel):
+    """A photo of a receipt or a banking screenshot, as base64 (a data URL is accepted)."""
+
+    image_base64: str = Field(min_length=20, max_length=8_000_000)
+    mime_type: str = Field(default="image/jpeg", max_length=64)
+    filename: str | None = Field(default=None, max_length=200)
+
+
+class ReceiptScanResponse(BaseModel):
+    """A draft the user checks before saving. `demo_ocr` is no longer produced (kept so old
+    clients still parse); an unreadable image is a 422 `receipt_unreadable` instead."""
+
+    kind: Literal["expense", "income"] = "expense"
+    amount: int = 0
+    counterparty: str
+    category: str = "other"
+    note: str = ""
+    items: list[str] = Field(default_factory=list)
+    confidence: float = Field(default=0.85, ge=0, le=1)
+    source: Literal["gemini_vision", "demo_ocr"] = "demo_ocr"
+
+
 class ScamCheckRequest(BaseModel):
     text: CleanNote | None = Field(default=None, max_length=5000)
     recipient_account: CleanNote | None = Field(default=None, max_length=32)

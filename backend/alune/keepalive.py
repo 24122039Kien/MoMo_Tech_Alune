@@ -18,11 +18,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
+
+from alune.config import get_settings
 
 logger = logging.getLogger("alune.keepalive")
 
-_DEFAULT_INTERVAL_S = 10 * 60  # 10 phút
+
 _PING_TIMEOUT_S = 5.0
 
 
@@ -54,17 +55,15 @@ def start_keepalive(port: int | None = None) -> asyncio.Task[None] | None:
 
     Trả về asyncio.Task để app có thể cancel khi shutdown, hoặc None nếu không bật.
     """
-    enabled = os.environ.get("KEEPALIVE_ENABLED", "").lower()
-    app_env = os.environ.get("APP_ENV", "dev")
-
+    settings = get_settings()
+    enabled = settings.keepalive_enabled
     # Mặc định: bật trên prod, tắt trên dev/test
-    if enabled == "0" or (enabled != "1" and app_env != "prod"):
-        logger.debug("keepalive disabled app_env=%s", app_env)
+    if enabled is False or (enabled is None and settings.app_env != "prod"):
+        logger.debug("keepalive disabled app_env=%s", settings.app_env)
         return None
 
-    _port = port or int(os.environ.get("PORT", "8000"))
-    url = f"http://127.0.0.1:{_port}/api/health"
-    interval_s = float(os.environ.get("KEEPALIVE_INTERVAL_S", str(_DEFAULT_INTERVAL_S)))
+    url = f"http://127.0.0.1:{port or settings.port}/api/health"
+    interval_s = settings.keepalive_interval_s
 
     logger.info("keepalive starting url=%s interval_s=%s", url, interval_s)
     return asyncio.create_task(_ping_loop(url, interval_s), name="alune-keepalive")

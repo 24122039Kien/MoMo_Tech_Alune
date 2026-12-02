@@ -946,6 +946,7 @@
           "assistant"
         ],
         "summary": "Scan Receipt",
+        "description": "A draft from a photo; the user checks it and saves it with POST /api/records.",
         "operationId": "scan_receipt_api_receipt_scan_post",
         "parameters": [
           {
@@ -2817,7 +2818,8 @@
         "required": [
           "image_base64"
         ],
-        "title": "ReceiptScanRequest"
+        "title": "ReceiptScanRequest",
+        "description": "A photo of a receipt or a banking screenshot, as base64 (a data URL is accepted)."
       },
       "ReceiptScanResponse": {
         "properties": {
@@ -2877,7 +2879,8 @@
         "required": [
           "counterparty"
         ],
-        "title": "ReceiptScanResponse"
+        "title": "ReceiptScanResponse",
+        "description": "A draft the user checks before saving. `demo_ocr` is no longer produced (kept so old\nclients still parse); an unreadable image is a 422 `receipt_unreadable` instead."
       },
       "Recommendation": {
         "properties": {

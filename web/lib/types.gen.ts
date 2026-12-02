@@ -263,7 +263,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Scan Receipt */
+        /**
+         * Scan Receipt
+         * @description A draft from a photo; the user checks it and saves it with POST /api/records.
+         */
         post: operations["scan_receipt_api_receipt_scan_post"];
         delete?: never;
         options?: never;
@@ -902,7 +905,10 @@ export interface components {
             /** Evidence Id */
             evidence_id?: string | null;
         };
-        /** ReceiptScanRequest */
+        /**
+         * ReceiptScanRequest
+         * @description A photo of a receipt or a banking screenshot, as base64 (a data URL is accepted).
+         */
         ReceiptScanRequest: {
             /** Image Base64 */
             image_base64: string;
@@ -914,7 +920,11 @@ export interface components {
             /** Filename */
             filename?: string | null;
         };
-        /** ReceiptScanResponse */
+        /**
+         * ReceiptScanResponse
+         * @description A draft the user checks before saving. `demo_ocr` is no longer produced (kept so old
+         *     clients still parse); an unreadable image is a 422 `receipt_unreadable` instead.
+         */
         ReceiptScanResponse: {
             /**
              * Kind

@@ -60,6 +60,17 @@ class Settings(BaseSettings):
     # Giới hạn số chat turn đồng thời — dùng chung giữa scaling branch và agent-graph.
     # agent-graph Orchestrator và with_llm_slot đều đọc field này.
     max_concurrent_chats: int = 3
+    # Rate limit theo IP trong mỗi cửa sổ (alune/middleware.py). Đường gọi LLM đếm riêng.
+    rate_limit_global: int = 60
+    rate_limit_chat: int = 10
+    rate_limit_window: float = 60.0
+
+    # Tự ping /api/health để gói miễn phí của Render không ngủ (alune/keepalive.py).
+    # None = bật khi APP_ENV=prod; true/false để ép bật hoặc tắt.
+    keepalive_enabled: bool | None = None
+    keepalive_interval_s: float = 600.0
+    # Cổng uvicorn nghe; Render và Docker đặt PORT
+    port: int = 8000
 
     # Render Free: 1 worker (uvicorn). Render Standard+: set qua CLI --workers.
     # Env var này chỉ dùng để log / health response — uvicorn đọc --workers từ CLI.
@@ -73,6 +84,11 @@ class Settings(BaseSettings):
     @field_validator("demo_today", mode="before")
     @classmethod
     def _empty_is_real_date(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("keepalive_enabled", mode="before")
+    @classmethod
+    def _empty_is_auto(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
 
     @field_validator("database_url")

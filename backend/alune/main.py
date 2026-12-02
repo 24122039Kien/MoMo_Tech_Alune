@@ -20,7 +20,6 @@ Kiến trúc chịu tải — xem docs/SCALING.md:
 
 from __future__ import annotations
 
-import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -83,12 +82,12 @@ def create_app() -> FastAPI:
     )
 
     # ── Middleware: cái thêm SAU nằm NGOÀI cùng ──────────────────────────────
-    # 1. Rate Limit — đọc từ env để dễ điều chỉnh theo Render tier
+    # 1. Rate Limit — RATE_LIMIT_* để chỉnh theo gói Render (alune/config.py)
     app.add_middleware(
         RateLimitMiddleware,
-        global_limit=int(os.environ.get("RATE_LIMIT_GLOBAL", "60")),
-        chat_limit=int(os.environ.get("RATE_LIMIT_CHAT", "10")),
-        window_s=float(os.environ.get("RATE_LIMIT_WINDOW", "60")),
+        global_limit=settings.rate_limit_global,
+        chat_limit=settings.rate_limit_chat,
+        window_s=settings.rate_limit_window,
     )
     # 2. Request ID — gán X-Request-ID cho mọi request (trace log)
     app.add_middleware(RequestIDMiddleware)
