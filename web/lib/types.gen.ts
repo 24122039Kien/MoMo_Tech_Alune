@@ -691,6 +691,7 @@ export interface components {
             recommendation: components["schemas"]["Recommendation"] | null;
             /** Alternatives */
             alternatives: components["schemas"]["PlanOption"][];
+            plan: components["schemas"]["PurchasePlan"] | null;
             /** Cards */
             cards: components["schemas"]["Card"][];
             /** Evidence */
@@ -1080,6 +1081,58 @@ export interface components {
             options: components["schemas"]["PlanOption"][];
             /** Recommended Option Id */
             recommended_option_id: string | null;
+        };
+        /**
+         * PurchaseAlternative
+         * @description Một phương án khác, hiện sau nút "Xem phương án khác".
+         */
+        PurchaseAlternative: {
+            /** Option Id */
+            option_id: string;
+            /** Title Vi */
+            title_vi: string;
+            /** Title En */
+            title_en: string;
+            /** Description Vi */
+            description_vi: string;
+            /** Description En */
+            description_en: string;
+            /** Affordable */
+            affordable: boolean;
+        };
+        /**
+         * PurchasePlan
+         * @description Kế hoạch mua do code tính: một kết luận, các bước có mốc ngày, các phương án khác.
+         *
+         *     Web chỉ hiển thị, không tự tính số (chia_viec_02_12.md mục 3, K1).
+         */
+        PurchasePlan: {
+            /** Option Id */
+            option_id: string;
+            /** Summary Vi */
+            summary_vi: string;
+            /** Summary En */
+            summary_en: string;
+            /** Steps */
+            steps: components["schemas"]["PurchasePlanStep"][];
+            /** Alternatives */
+            alternatives: components["schemas"]["PurchaseAlternative"][];
+            /** Evidence Ids */
+            evidence_ids: string[];
+        };
+        /** PurchasePlanStep */
+        PurchasePlanStep: {
+            /** Text Vi */
+            text_vi: string;
+            /** Text En */
+            text_en: string;
+            /**
+             * When
+             * Format: date
+             */
+            when: string;
+            /** Evidence Ids */
+            evidence_ids: string[];
         };
         /** Reason */
         Reason: {

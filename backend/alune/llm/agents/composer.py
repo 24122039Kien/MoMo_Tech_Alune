@@ -13,6 +13,7 @@ import time
 
 from pydantic import BaseModel, Field
 
+from alune import clock
 from alune.llm import untrusted
 from alune.llm.agents.base import LLM
 from alune.llm.agents.router import (
@@ -25,6 +26,7 @@ from alune.llm.graph.state import TurnState
 from alune.llm.prompts import load_prompt
 from alune.llm.providers.types import ChatRequest
 from alune.llm.tools import ToolResults
+from alune.purchase_plan import build_plan
 from alune.schemas import AnswerBlock, Decision, PlanOption, Recommendation, WhatIfChange
 
 
@@ -72,6 +74,22 @@ def recommend(results: ToolResults) -> Recommendation | None:
     return None
 
 
+def attach_plan(state: TurnState, recommendation: Recommendation | None) -> None:
+    """The purchase plan of the turn (alune/purchase_plan.py), with its evidence."""
+    r = state.results
+    r.plan = None
+    if r.decision is None or recommendation is None or recommendation.option_id is None:
+        return
+    item = state.route.item if state.route else None
+    built = build_plan(
+        r.decision, r.options, r.evidence, recommendation.option_id, item, clock.today(),
+        r.what_if,
+    )  # fmt: skip
+    if built is not None:
+        r.plan, evidence = built
+        r.evidence[evidence.evidence_id] = evidence
+
+
 # ----- the model's answer ----- #
 
 
@@ -82,7 +100,21 @@ def facts(state: TurnState, recommendation: Recommendation | None) -> dict:
     if r.decision:
         data["decision"] = r.decision.model_dump(mode="json")
     if r.options:
-        data["options"] = [o.model_dump(mode="json", exclude={"cashflow"}) for o in r.options]
+        # no raw ratio: "1563% thu nhập" of paying 50 triệu at once means nothing to a student
+        data["options"] = [
+            o.model_dump(mode="json", exclude={"cashflow", "payment_to_min_income"})
+            for o in r.options
+        ]
+    if r.plan:
+        en = state.language == "en"
+        data["ke_hoach"] = {
+            "evidence_id": r.plan.evidence_ids[0],
+            "ket_luan": r.plan.summary_en if en else r.plan.summary_vi,
+            "cac_buoc": [
+                {"ngay": s.when.isoformat(), "viec": s.text_en if en else s.text_vi}
+                for s in r.plan.steps
+            ],
+        }
     if r.credit:
         data["credit"] = r.credit.model_dump(mode="json")
     if r.what_if:
@@ -318,6 +350,27 @@ def _step_en(change: WhatIfChange) -> str:
     return change.label_vi
 
 
+def _plan_blocks(state: TurnState) -> list[AnswerBlock]:
+    """The conclusion, the main reason and the first step of the purchase plan."""
+    r, is_en = state.results, state.language == "en"
+    assert r.plan is not None and r.decision is not None
+    plan_ev = r.plan.evidence_ids[:1]
+    blocks = [AnswerBlock(text=r.plan.summary_en if is_en else r.plan.summary_vi,
+                          evidence_ids=plan_ev)]  # fmt: skip
+    reason = next((x for x in r.decision.reasons if x.evidence_id), None)
+    if reason is not None and not is_en:
+        blocks.append(AnswerBlock(text=reason.text_vi, evidence_ids=[reason.evidence_id]))
+    if r.plan.steps:
+        first = r.plan.steps[0]
+        step = first.text_en if is_en else first.text_vi
+        step = step[:1].lower() + step[1:]
+        blocks.append(AnswerBlock(
+            text=f"First step: {step}" if is_en else f"Bước đầu tiên: {step}",
+            evidence_ids=first.evidence_ids,
+        ))  # fmt: skip
+    return blocks
+
+
 def template_blocks(state: TurnState, recommendation: Recommendation | None) -> list[AnswerBlock]:
     r = state.results
     route = state.route
@@ -353,7 +406,9 @@ def template_blocks(state: TurnState, recommendation: Recommendation | None) -> 
             )
         )
 
-    if r.decision is not None:
+    if r.decision is not None and r.plan is not None:
+        blocks.extend(_plan_blocks(state))
+    elif r.decision is not None:
         verdict = (
             {
                 "approve": "You are eligible for this purchase plan.",
@@ -378,13 +433,14 @@ def template_blocks(state: TurnState, recommendation: Recommendation | None) -> 
         None,
     )
     if option is not None:
-        label = r.evidence[option.evidence_ids[0]].label_vi
-        blocks.append(AnswerBlock(
-            text=f"Recommended option: {option.type} ({option.months} months)."
-            if is_en
-            else f"Phương án mình đề xuất: {label}.",
-            evidence_ids=option.evidence_ids[:1],
-        ))  # fmt: skip
+        if r.plan is None:
+            label = r.evidence[option.evidence_ids[0]].label_vi
+            blocks.append(AnswerBlock(
+                text=f"Recommended option: {option.type} ({option.months} months)."
+                if is_en
+                else f"Phương án mình đề xuất: {label}.",
+                evidence_ids=option.evidence_ids[:1],
+            ))  # fmt: skip
         # Nếu đang có mục tiêu tiết kiệm trong heo đất, nhắc ngắn gọn tác động đến mục tiêu đó
         ctx_ev = r.evidence.get("ev_financial_context")
         goals = (

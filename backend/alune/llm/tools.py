@@ -27,6 +27,7 @@ from alune.schemas import (
     FeatureValue,
     Money,
     PlanOption,
+    PurchasePlan,
     ScamResult,
     Tier,
     WhatIfPath,
@@ -115,6 +116,7 @@ class ToolResults:
     options: list[PlanOption] = field(default_factory=list)
     what_if: list[WhatIfPath] = field(default_factory=list)
     scam: ScamResult | None = None
+    plan: PurchasePlan | None = None  # set by composer.attach_plan, from the above
 
 
 class ToolRunner:
