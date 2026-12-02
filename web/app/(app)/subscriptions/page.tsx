@@ -492,7 +492,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
                 key={sub.id}
                 className={`rounded-[18px] border p-4 shadow-sm ${
                   sub.status === "cancelled"
-                    ? "border-hairline bg-white/70 opacity-75"
+                    ? "border-hairline bg-white opacity-75"
                     : isSoon
                       ? "border-warning/40 bg-white"
                       : "border-hairline bg-white"

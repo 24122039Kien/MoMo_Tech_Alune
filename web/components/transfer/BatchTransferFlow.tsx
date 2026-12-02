@@ -455,7 +455,7 @@ export function BatchTransferFlow({
                   s.status === "confirmed"
                     ? "border-success/35 bg-success-soft/40"
                     : s.status === "blocked" || s.status === "error"
-                      ? "border-danger/35 bg-[#fff0f2]"
+                      ? "border-danger/35 bg-danger-bg"
                       : "border-hairline bg-canvas"
                 }`}
               >

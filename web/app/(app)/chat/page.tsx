@@ -503,7 +503,7 @@ function ChatContent({ persona }: { persona: Persona }) {
           role={isLow ? "status" : "alert"}
           className={`mt-3 rounded-[14px] border p-3.5 ${
             isHigh
-              ? "border-danger/40 bg-[#fff0f2]"
+              ? "border-danger/40 bg-danger-bg"
               : isLow
                 ? "border-success/30 bg-success-soft/40"
                 : "border-warning/30 bg-warning-soft/50"
@@ -531,7 +531,7 @@ function ChatContent({ persona }: { persona: Persona }) {
           </p>
 
           {userSourceText && quotes.length > 0 ? (
-            <div className="mt-2 rounded-[10px] border border-danger/20 bg-white/90 px-2.5 py-2">
+            <div className="mt-2 rounded-[10px] border border-danger/20 bg-white px-2.5 py-2">
               <p className="mb-1 text-[10px] font-semibold text-muted">
                 {en
                   ? "Highlighted in original message:"
@@ -560,7 +560,7 @@ function ChatContent({ persona }: { persona: Persona }) {
           ) : null}
 
           {isHigh ? (
-            <div className="mt-2.5 rounded-[10px] bg-white/80 px-2.5 py-2 text-[11px] font-medium text-danger">
+            <div className="mt-2.5 rounded-[10px] bg-white px-2.5 py-2 text-[11px] font-medium text-danger">
               {t(
                 "Không có nút tiếp tục chuyển tiền vì phát hiện dấu hiệu lừa đảo nghiêm trọng.",
                 "There is no button to continue the transfer: serious scam signs were found.",

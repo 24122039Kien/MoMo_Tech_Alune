@@ -339,7 +339,7 @@ function SpendingProgress({
       {isOver ? (
         <div
           role="alert"
-          className="mt-3 flex items-center justify-between gap-2 rounded-[12px] border border-danger/30 bg-[#fff0f2] px-3 py-2 text-[12px] text-danger"
+          className="mt-3 flex items-center justify-between gap-2 rounded-[12px] border border-danger/30 bg-danger-bg px-3 py-2 text-[12px] text-danger"
         >
           <span>
             {en
@@ -664,7 +664,7 @@ export function WalletScreen() {
               {wallet.data.balance <= 0 ? (
                 <div
                   role="alert"
-                  className="rounded-[16px] border border-danger/40 bg-[#fff0f2] px-4 py-3 text-[12px] text-danger"
+                  className="rounded-[16px] border border-danger/40 bg-danger-bg px-4 py-3 text-[12px] text-danger"
                 >
                   <p className="font-bold">
                     {t("🚨 Số dư ví khả dụng đã hết (0đ)", "🚨 Your wallet balance is empty (0đ)")}

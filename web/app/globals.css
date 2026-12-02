@@ -81,9 +81,14 @@ html.dark {
   --color-plum-elevated: #2b222d;
   --color-success: #5cd491;
   --color-success-soft: #1a3327;
+  --color-positive: #5cd491;
+  --color-positive-bg: #1a3327;
   --color-warning: #f5c451;
   --color-warning-soft: #362815;
+  --color-warning-bg: #362815;
+  --color-info-bg: #1c2740;
   --color-danger: #ff7a8f;
+  --color-danger-bg: #361923;
   --color-brand: #d94b83;
   --color-brand-strong: #f08cb4;
   --color-brand-pale: #71334f;
