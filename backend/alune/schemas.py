@@ -204,6 +204,67 @@ class TransactionPage(BaseModel):
     next_cursor: str | None = None
 
 
+# ---------- Phân tích chi tiêu (alune/insights) ----------
+class Band(BaseModel):
+    """Một con số dự báo: giữa là khả năng nhất, 7 trên 10 khả năng nằm trong [low, high]."""
+
+    low: Money
+    mid: Money
+    high: Money
+
+
+class MonthForecast(BaseModel):
+    month: str  # "2026-11"
+    as_of: Day  # tính tới hết ngày này
+    days_passed: int
+    days_in_month: int
+    spent_so_far: Money
+    bills_left: Money  # hóa đơn còn đến hạn trong tháng, cộng đúng số tiền
+    end_of_month: Band | None  # None khi chưa đủ 4 tuần lịch sử
+    usual_month: Money | None  # trung vị tổng chi các tháng trọn trước đó
+    explain_vi: str
+    method_vi: str
+
+
+class CategorySpend(BaseModel):
+    category: str
+    label_vi: str
+    spent: Money  # tháng này, tới as_of
+    usual_by_now: Money | None  # các tháng trước, tới cùng ngày (trung vị)
+    share: float  # phần của tổng chi tháng này, 0..1
+
+
+class DailyPoint(BaseModel):
+    """Chi lũy kế tới hết ngày `day` của tháng. actual có tới as_of, band có từ as_of."""
+
+    day: int
+    actual: Money | None = None
+    band: Band | None = None
+    usual: Money | None = None
+
+
+class Anomaly(BaseModel):
+    anomaly_id: str
+    kind: Literal["transaction", "category_month"]
+    category: str
+    label_vi: str
+    amount: Money
+    usual: Money  # một khoản thường (transaction) hoặc mức thường tới cùng ngày (category_month)
+    ratio: float  # amount / usual
+    day: Day
+    tx_ids: list[str] = Field(default_factory=list)
+    explain_vi: str
+
+
+class InsightsResponse(BaseModel):
+    forecast: MonthForecast
+    by_category: list[CategorySpend]
+    daily: list[DailyPoint]
+    anomalies: list[Anomaly]
+    advice_vi: list[str]
+    simulated: bool = True
+
+
 # ---------- Ghi chép thu chi (alune/records.py) ----------
 RecordKind = Literal["expense", "income"]
 RecordCategory = Literal[

@@ -20,7 +20,8 @@ LAYERS = [
     ("llm gateway", "llm.providers"),
     (
         "business",
-        "spending policy wallet records sessions pin personas scam ml demo voice_amount tts",
+        "spending policy wallet records sessions pin personas scam ml demo voice_amount tts "
+        "insights",
     ),
     ("agents", "llm"),
     ("use case", "chat actions voice voice_records keepalive"),
