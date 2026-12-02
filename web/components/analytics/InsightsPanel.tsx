@@ -82,7 +82,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
                     y1={tick.y}
                     x2={geo.width - geo.padR}
                     y2={tick.y}
-                    stroke="#f0d9e1"
+                    stroke="var(--color-hairline)"
                     strokeDasharray="3 3"
                     strokeWidth="1"
                   />

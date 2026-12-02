@@ -107,7 +107,7 @@ function LineChart({
               y1={t.y}
               x2={width - padR}
               y2={t.y}
-              stroke="#f0d9e1"
+              stroke="var(--color-hairline)"
               strokeDasharray="3 3"
               strokeWidth="1"
             />

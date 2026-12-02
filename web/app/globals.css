@@ -13,25 +13,25 @@
   --color-rose-deep: #6858bf;
   --color-savings: #a99bef;
 
-  /* Chữ — tăng tương phản để đọc rõ ràng trên nền sáng */
-  --color-ink: #211d38;
-  --color-body: #3c3759;
-  --color-muted: #6e6887;
+  /* Chữ */
+  --color-ink: #29263d;
+  --color-body: #474363;
+  --color-muted: #89849e;
 
   /* Đường kẻ */
   --color-hairline: #e9e5f5;
-  --color-hairline-strong: #d7cef0;
+  --color-hairline-strong: #e9e5f5;
 
   /* Mặt tối cho toast / bề mặt tương phản */
   --color-plum: #29263d;
   --color-plum-elevated: #393456;
 
-  /* Dữ liệu tài chính & Trạng thái (tối ưu độ tương phản chữ) */
-  --color-success: #2e8f6b;
-  --color-success-soft: #e6f6ef;
-  --color-warning: #a67417;
-  --color-warning-soft: #fdf4e1;
-  --color-danger: #cf5689;
+  /* Dữ liệu tài chính & Trạng thái */
+  --color-success: #65b995;
+  --color-success-soft: #ebf7f2;
+  --color-warning: #e6bd70;
+  --color-warning-soft: #fdf6e7;
+  --color-danger: #e58baf;
 
   /* Bí danh cho tên token của web/DESIGN.md */
   --color-brand: #8172d5;
@@ -40,15 +40,15 @@
   --color-on-brand: #ffffff;
   --color-canvas-soft: #faf9ff;
   --color-line: #e9e5f5;
-  --color-mute: #6e6887;
-  --color-info: #4b5fd6;
-  --color-info-bg: #eef0ff;
-  --color-warning-bg: #fdf4e1;
+  --color-mute: #89849e;
+  --color-info: #8172d5;
+  --color-info-bg: #f0edff;
+  --color-warning-bg: #fdf6e7;
   --color-warning-line: #e6bd70;
   --color-danger-bg: #fdf0f5;
   --color-on-danger: #ffffff;
-  --color-positive: #2e8f6b;
-  --color-positive-bg: #e6f6ef;
+  --color-positive: #65b995;
+  --color-positive-bg: #ebf7f2;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -76,39 +76,39 @@ html.dark {
   --color-blush-50: #29314d;
   --color-blush-100: #171b30;
   --color-blush-200: #c5b8ff;
-  --color-rose: #8b7ae2;
-  --color-rose-deep: #d6cbff;
+  --color-rose: #a99bef;
+  --color-rose-deep: #c5b8ff;
   --color-savings: #a99bef;
-  --color-ink: #f4f6ff;
-  --color-body: #e2e7fa;
-  --color-muted: #b2bcd8;
+  --color-ink: #dce3f5;
+  --color-body: #dce3f5;
+  --color-muted: #929bb8;
   --color-hairline: #343b59;
-  --color-hairline-strong: #4a557d;
+  --color-hairline-strong: #343b59;
   --color-plum: #171b30;
   --color-plum-elevated: #29314d;
-  --color-success: #72e0ad;
+  --color-success: #65b995;
   --color-success-soft: #15312c;
-  --color-positive: #72e0ad;
+  --color-positive: #65b995;
   --color-positive-bg: #15312c;
-  --color-warning: #f5cd79;
+  --color-warning: #e6bd70;
   --color-warning-soft: #332a1d;
   --color-warning-bg: #332a1d;
   --color-warning-line: #e6bd70;
-  --color-info: #a5c4ff;
-  --color-info-bg: #1c2645;
-  --color-danger: #f09bc4;
+  --color-info: #c5b8ff;
+  --color-info-bg: #29314d;
+  --color-danger: #df8fb7;
   --color-danger-bg: #362034;
-  --color-brand: #8b7ae2;
-  --color-brand-strong: #d6cbff;
+  --color-brand: #a99bef;
+  --color-brand-strong: #c5b8ff;
   --color-brand-pale: #29314d;
   --color-canvas-soft: #101322;
   --color-line: #343b59;
-  --color-mute: #b2bcd8;
+  --color-mute: #929bb8;
 }
 
 html.dark body {
   background: #101322;
-  color: #f4f6ff;
+  color: #dce3f5;
 }
 
 html.dark .bg-white {
@@ -123,13 +123,13 @@ html.dark input,
 html.dark select,
 html.dark textarea {
   background-color: #29314d;
-  border-color: #3e476b;
-  color: #f4f6ff;
+  border-color: #343b59;
+  color: #dce3f5;
 }
 
 html.dark input::placeholder,
 html.dark textarea::placeholder {
-  color: #b2bcd8;
+  color: #929bb8;
 }
 
 /* Thẻ số dư nổi bật (Light Lavender #FFFFFF -> #F0EDFF & Dark Moonlit Surface -> Soft Lavender/Dusty Pink) */
