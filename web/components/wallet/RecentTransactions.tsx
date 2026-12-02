@@ -1,7 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
+import { TransactionDetailModal } from "@/components/wallet/TransactionDetailModal";
 import { TransactionRow } from "@/components/wallet/TransactionRow";
 import { ErrorNote, SectionHeading, SkeletonBlock } from "@/components/ui";
 import { sortTransactionsNewestFirst } from "@/lib/data";
@@ -11,6 +13,7 @@ import type { Resource } from "@/lib/useResource";
 
 export function RecentTransactions({ state }: { state: Resource<Transaction[]> }) {
   const en = useLanguage() === "en";
+  const [selectedTx, setSelectedTx] = useState<Transaction | null>(null);
   const recent = state.status === "ready" ? sortTransactionsNewestFirst(state.data).slice(0, 5) : [];
   return (
     <section aria-label={en ? "Recent transactions" : "Giao dịch gần đây"}>
@@ -34,11 +37,13 @@ export function RecentTransactions({ state }: { state: Resource<Transaction[]> }
         ) : (
           <ul>
             {recent.map((tx) => (
-              <TransactionRow key={tx.tx_id} tx={tx} showDate />
+              <TransactionRow key={tx.tx_id} tx={tx} showDate onSelect={setSelectedTx} />
             ))}
           </ul>
         )
       ) : null}
+
+      <TransactionDetailModal tx={selectedTx} onClose={() => setSelectedTx(null)} />
     </section>
   );
 }
