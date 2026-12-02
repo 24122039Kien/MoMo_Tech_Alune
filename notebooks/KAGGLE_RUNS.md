@@ -13,6 +13,7 @@
 | 3 | `taiwan_credit/taiwan_credit.ipynb` | Logistic regression, LightGBM + kiểm tra công bằng (giới tính, tuổi, hôn nhân) | UCI Default of Credit Card Clients (CC BY 4.0), 5 MB | None (CPU) | 3–5 phút | `alune_taiwan_output.zip` | tài khoản chuyenhocielts | https://www.kaggle.com/code/chuyenhocielts/taiwan-credit | Lần 2 xong (28/11): **dùng được**, model đã vào `backend/alune/ml/artifacts/taiwan/` |
 | 4 | `scam_sms/scam_sms_classic.ipynb` | Rule, Naive Bayes, Logistic regression, Linear SVM (n-gram ký tự + từ) | Vietnamese SMS scam dataset (CC BY 4.0), 2.991 tin | None (CPU) | 2–5 phút | `alune_scam_classic_output.zip` | tài khoản chuyenhocielts | https://www.kaggle.com/code/chuyenhocielts/scam-sms-classic | Lần 3 xong (28/11): đã xuất bản bỏ dấu vào `backend/alune/scam/artifacts/` |
 | 5 | `scam_sms/scam_sms_phobert.ipynb` | PhoBERT fine-tune, so sánh fp32 và int8 | Vietnamese SMS scam dataset (CC BY 4.0) | **GPU T4 x2** (1 GPU cũng được) | 15–25 phút | `alune_scam_phobert_output.zip` | tài khoản quinmeei | https://www.kaggle.com/code/quinmeei/scam-sms-phobert | Lần 1 xong (29/11): kém model nhỏ, không đưa vào app |
+| 6 | `alfa_forecast/alfa_forecast.ipynb` | LightGBM quantile (q15/q50/q85) dự báo chi tiêu N ngày tới, so với 3 cách ngây thơ | Alfa Card Transactions (CC BY 4.0) | None (CPU) | SMOKE ~5 phút; full ước tính 30–60 phút | `alune_forecast_output.zip` | Tu | (chưa chạy) | Chưa chạy. Hướng dẫn: `alfa_forecast/README.md` |
 
 **Chạy song song được:** notebook 1, 3, 4 dùng CPU, chạy cùng lúc không ảnh hưởng nhau. Notebook 2 và 5 dùng GPU và **chia chung quota GPU khoảng 30 giờ/tuần của mỗi tài khoản**. Nhờ **người khác chạy notebook 5 trên tài khoản của họ**, để không tốn quota của tài khoản chạy notebook 2.
 
@@ -45,6 +46,7 @@
 |---|---|---|
 | `lgbm_portable.txt`, `_calibrator.json`, `_features.json` (notebook 1 hoặc 3) | `backend/alune/ml/artifacts/` | `MLToolbox`: chấm điểm trong app |
 | `scam_classifier.joblib`, `scam_classifier_config.json` (notebook 4) | `backend/alune/scam/artifacts/` | Scam Guard tầng 2 |
+| `spend_q15.txt`, `spend_q50.txt`, `spend_q85.txt`, `spend_forecast.json` (notebook 6) | `backend/alune/ml/artifacts/forecast/` | `LGBMForecaster` khi `FORECAST_IMPL=lgbm`; so trước bằng `python scripts/eval_forecast.py --impl lgbm` |
 | `REPORT.md`, ảnh `.png` | `plan_and_report/model_results/` | Slide, model card |
 | Model PhoBERT (notebook 5) | **Không đưa vào repo** (khoảng 540 MB) | Chỉ lên slide, trừ khi bản int8 đủ nhanh |
 
