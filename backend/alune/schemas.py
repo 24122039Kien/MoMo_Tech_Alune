@@ -253,6 +253,12 @@ class ActionRequest(BaseModel):
     item: CleanNote | None = Field(default=None, max_length=80)
 
 
+class ActionBatchRequest(BaseModel):
+    """Vài khoản chuyển trong một câu nói: mỗi người một hành động, hạn mức xét theo tổng."""
+
+    transfers: list[ActionRequest] = Field(min_length=2, max_length=5)
+
+
 class PendingAction(BaseModel):
     action_id: str
     type: ActionType
@@ -474,3 +480,14 @@ class VoiceDraft(BaseModel):
     missing: list[Literal["amount", "recipient", "account"]] = Field(default_factory=list)
     readback_vi: str  # hiển thị trên thẻ
     spoken_vi: str  # để trình duyệt đọc lại
+
+
+class VoiceBatchDraft(BaseModel):
+    """Một câu nói cho một hay nhiều người: mỗi người một bản nháp. Không bao giờ tự chuyển."""
+
+    transcript: str
+    transfers: list[VoiceDraft] = Field(default_factory=list)  # rỗng khi chưa hiểu
+    total: Money | None = None  # tổng các khoản; None khi còn khoản thiếu số tiền
+    issue_vi: str | None = None  # vì sao không điền gì
+    readback_vi: str
+    spoken_vi: str

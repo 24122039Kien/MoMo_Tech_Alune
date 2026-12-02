@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from alune.domain.money import format_vnd
 from alune.llm.text import normalise
-from alune.schemas import VoiceContact, VoiceDraft
+from alune.schemas import VoiceBatchDraft, VoiceContact, VoiceDraft
 from alune.voice_amount import read_amounts
 from alune.wallet import WalletView
 
@@ -267,6 +267,98 @@ def parse(text: str, book: list[Contact]) -> VoiceDraft:
         readback_vi=_readback(amount, name, account, note, missing),
         spoken_vi=_spoken(amount, name, note, missing),
     )
+
+
+MAX_PEOPLE = 5
+_SEPARATOR = re.compile(r"\s*(?:[,;]|(?<!\w)(?:và|rồi|sau đó|với|cùng|lẫn)(?!\w))\s*")
+_EACH = re.compile(r"(?<!\w)mỗi\s+(?:người|bạn|đứa)(?!\w)")
+_HAS_TRIGGER = re.compile(rf"(?<!\w)(?:{'|'.join(_TRIGGERS)})(?!\w)")
+
+
+def parse_many(text: str, book: list[Contact]) -> VoiceBatchDraft:
+    """One sentence for one or more people: a draft for each, never a transfer.
+
+    "chuyển cho Khoa 100 nghìn và Lan 200 nghìn", "chuyển Khoa 100k, Lan 200k",
+    "chuyển cho Khoa và Lan mỗi người 150 nghìn". A piece that has neither an amount nor a
+    saved contact is part of the note ("tiền lẩu và nước"), not another person.
+    """
+    said = normalise(text)
+    marker = _NOTE_RE.search(said)
+    command = said[: marker.start()] if marker else said
+    note = _note(said)
+    if REFUSAL_RE.search(command):
+        return _no_batch(text, "Mình nghe là bạn chưa muốn chuyển, nên không điền gì cả.")
+
+    each = _EACH.search(command)
+    if each:
+        amounts = read_amounts(command)
+        names = [p for p in _SEPARATOR.split(command[: each.start()]) if p.strip()]
+        if len(amounts) == 1 and amounts[0] is not None and len(names) > 1:
+            pieces = [f"{name} {spoken_vnd(amounts[0])}" for name in names]
+        else:
+            pieces = [command]
+    else:
+        pieces = _pieces(command, book)
+
+    if len(pieces) > MAX_PEOPLE:
+        return _no_batch(
+            text, f"Mình chỉ chuyển được tối đa {MAX_PEOPLE} người một lần. Bạn tách ra nói nhé."
+        )
+    if len(pieces) == 1:
+        return _batch([parse(text, book)], text)
+    suffix = f" nội dung {note}" if note else ""
+    drafts = [
+        parse((p if _HAS_TRIGGER.search(p) else f"chuyển cho {p}") + suffix, book) for p in pieces
+    ]
+    return _batch(drafts, text)
+
+
+def _pieces(command: str, book: list[Contact]) -> list[str]:
+    """The sentence cut at "và", "," ...: one piece per person."""
+    pieces: list[str] = []
+    for part in (p for p in _SEPARATOR.split(command) if p.strip()):
+        name = _name(part if _HAS_TRIGGER.search(part) else f"chuyển cho {part}")
+        is_person = bool(read_amounts(part)) or bool(name and _match(name, book))
+        if pieces and not is_person:
+            pieces[-1] += f" {part}"  # "tiền lẩu và nước": still the note of the one before
+        else:
+            pieces.append(part)
+    return pieces or [command]
+
+
+def _batch(drafts: list[VoiceDraft], text: str) -> VoiceBatchDraft:
+    if len(drafts) == 1 and drafts[0].missing == ["amount", "recipient"]:
+        return _no_batch(text, drafts[0].readback_vi)  # nothing was understood
+    complete = all(not d.missing for d in drafts)
+    total = sum(d.amount or 0 for d in drafts) if all(d.amount for d in drafts) else None
+    if len(drafts) == 1:
+        readback, spoken = drafts[0].readback_vi, drafts[0].spoken_vi
+    elif complete:
+        parts = [
+            f"{format_vnd(d.amount)} cho {d.recipient_name or d.recipient_account}" for d in drafts
+        ]
+        spoken_parts = [
+            f"{spoken_vnd(d.amount)} cho {d.recipient_name or 'số tài khoản'}" for d in drafts
+        ]
+        readback = f"Chuyển {', '.join(parts)}. Tổng {format_vnd(total)}."
+        spoken = (
+            f"Chuyển {', '.join(spoken_parts)}. Tổng {spoken_vnd(total)}. "
+            "Bạn kiểm tra lại rồi xác nhận từng người nhé."
+        )
+    else:
+        first = next(d for d in drafts if d.missing)
+        readback = spoken = first.readback_vi
+    return VoiceBatchDraft(
+        transcript=text.strip(),
+        transfers=drafts,
+        total=total,
+        readback_vi=readback,
+        spoken_vi=spoken,
+    )
+
+
+def _no_batch(text: str, why: str) -> VoiceBatchDraft:
+    return VoiceBatchDraft(transcript=text.strip(), issue_vi=why, readback_vi=why, spoken_vi=why)
 
 
 def _nothing(text: str, why: str) -> VoiceDraft:

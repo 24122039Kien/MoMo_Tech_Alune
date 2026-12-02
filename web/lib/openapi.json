@@ -1059,6 +1059,70 @@
         }
       }
     },
+    "/api/actions/batch": {
+      "post": {
+        "tags": [
+          "actions"
+        ],
+        "summary": "Create Batch",
+        "description": "Two to five transfers said in one sentence: one action each, limits judged on the total.",
+        "operationId": "create_batch_api_actions_batch_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActionBatchRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PendingAction"
+                  },
+                  "title": "Response Create Batch Api Actions Batch Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/actions/{action_id}/confirm": {
       "post": {
         "tags": [
@@ -1303,6 +1367,66 @@
         }
       }
     },
+    "/api/voice/parse-many": {
+      "post": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "Parse Many",
+        "description": "One sentence, one or more people: a draft each. Send them with POST /api/actions/batch.",
+        "operationId": "parse_many_api_voice_parse_many_post",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceParseRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceBatchDraft"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/voice/record": {
       "post": {
         "tags": [
@@ -1524,6 +1648,25 @@
   },
   "components": {
     "schemas": {
+      "ActionBatchRequest": {
+        "properties": {
+          "transfers": {
+            "items": {
+              "$ref": "#/components/schemas/ActionRequest"
+            },
+            "type": "array",
+            "maxItems": 5,
+            "minItems": 2,
+            "title": "Transfers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "transfers"
+        ],
+        "title": "ActionBatchRequest",
+        "description": "Vài khoản chuyển trong một câu nói: mỗi người một hành động, hạn mức xét theo tổng."
+      },
       "ActionConfirm": {
         "properties": {
           "reason_vi": {
@@ -3489,6 +3632,59 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VoiceBatchDraft": {
+        "properties": {
+          "transcript": {
+            "type": "string",
+            "title": "Transcript"
+          },
+          "transfers": {
+            "items": {
+              "$ref": "#/components/schemas/VoiceDraft"
+            },
+            "type": "array",
+            "title": "Transfers"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total"
+          },
+          "issue_vi": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issue Vi"
+          },
+          "readback_vi": {
+            "type": "string",
+            "title": "Readback Vi"
+          },
+          "spoken_vi": {
+            "type": "string",
+            "title": "Spoken Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "transcript",
+          "readback_vi",
+          "spoken_vi"
+        ],
+        "title": "VoiceBatchDraft",
+        "description": "Một câu nói cho một hay nhiều người: mỗi người một bản nháp. Không bao giờ tự chuyển."
       },
       "VoiceContact": {
         "properties": {
