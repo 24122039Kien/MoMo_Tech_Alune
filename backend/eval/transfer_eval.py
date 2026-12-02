@@ -41,12 +41,7 @@ def gate(reading: TransferReading) -> str | None:
         missing.append("amount")
     if not (reading.recipient_account or reading.recipient_name):
         missing.append("recipient")
-    unsure = [
-        name
-        for name, value in reading.confidence.items()
-        if value < transfer_scan.SURE and getattr(reading, name) is not None
-    ]
-    return transfer_scan._issue(reading, missing, unsure)
+    return transfer_scan._issue(reading, missing, transfer_scan.unsure_fields(reading))
 
 
 def score(cases: list[dict]) -> dict:
@@ -62,7 +57,9 @@ def score(cases: list[dict]) -> dict:
             stats = per_field[key]
             stats["total"] += 1
             per_style[case["style"]]["total"] += 1
-            if got == want:
+            # a value the message gives two answers for is handed to the user: right to leave open
+            asked = attr in reading.conflicts and want is None
+            if got == want or asked:
                 stats["ok"] += 1
                 per_style[case["style"]]["ok"] += 1
                 continue

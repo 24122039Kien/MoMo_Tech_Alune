@@ -72,11 +72,7 @@ async def scan(
         missing.append("amount")
     if not (reading.recipient_account or reading.recipient_name):
         missing.append("recipient")
-    unsure = [
-        name
-        for name, value in reading.confidence.items()
-        if value < SURE and getattr(reading, name) is not None
-    ]
+    unsure = unsure_fields(reading)
     action, issue = None, _issue(reading, missing, unsure)
     if issue is None:
         try:
@@ -111,7 +107,22 @@ async def _scam(llm: LLM, reading: TransferReading) -> ScamResult:
     return (await guard.review(llm, time.monotonic() + SCAM_DEADLINE_S, text, found)).data
 
 
+def unsure_fields(reading: TransferReading) -> list[str]:
+    """Fields the web asks the user to check: low confidence, or two answers in the message."""
+    return [
+        name
+        for name, value in reading.confidence.items()
+        if value < SURE and (getattr(reading, name) is not None or name in reading.conflicts)
+    ]
+
+
 def _issue(reading: TransferReading, missing: list[str], unsure: list[str]) -> str | None:
+    if reading.conflicts:
+        what = {"amount": "số tiền", "recipient_account": "số tài khoản"}
+        return (
+            f"Trong tin nhắn có nhiều {' và '.join(what[c] for c in reading.conflicts)} khác "
+            "nhau. Bạn chọn đúng cái cần chuyển rồi bấm Chuyển nhé."
+        )
     if missing:
         what = {"amount": "số tiền", "recipient": "người nhận"}
         return f"Chưa thấy {' và '.join(what[m] for m in missing)}. Bạn điền giúp mình nhé."
