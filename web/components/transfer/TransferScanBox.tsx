@@ -48,12 +48,13 @@ async function compressImageFile(
 }
 
 const SAMPLE_MSG_VI =
-  "Nhờ bạn chuyển 250k tiền sách cho Nguyễn Minh Khoa, Vietcombank 0123456789 nhé";
+  "Nhờ bạn chuyển 250k tiền sách cho Nguyễn Minh Khoa, Vietcombank 0987654320 nhé";
 const SAMPLE_MSG_EN =
-  "Please transfer 250k for books to Nguyen Minh Khoa, Vietcombank 0123456789";
-// Chuỗi VietQR mẫu hợp lệ (Vietcombank · 0123456789 · 250.000đ · tien sach, đúng CRC-16)
+  "Please transfer 250k for books to Nguyen Minh Khoa, Vietcombank 0987654320";
+// Chuỗi VietQR mẫu hợp lệ (Vietcombank · 0987654320 · 250.000đ · tien sach, đúng CRC-16).
+// Không dùng 0123456789: số đó nằm trong danh sách tài khoản bị báo cáo, ca mẫu sẽ luôn bị chặn.
 const SAMPLE_VIETQR =
-  "00020101021238540010A00000072701240006970436011001234567890208QRIBFTTA530370454062500005802VN62130809tien sach630426ED";
+  "00020101021238540010A00000072701240006970436011009876543200208QRIBFTTA530370454062500005802VN62130809tien sach630462F8";
 
 interface BrowserBarcodeDetector {
   detect(source: ImageBitmapSource): Promise<Array<{ rawValue?: string }>>;
@@ -79,6 +80,10 @@ async function decodeQrFromImage(file: File): Promise<string | null> {
 interface Props {
   userId: string;
   onScanned: (result: TransferScanResponse) => void;
+  /** Called when a new scan starts: the page cancels the transfer waiting from the last scan. */
+  onScanStart?: () => void;
+  /** The transfer the page is waiting on now; the "pending" note only shows while it is this scan's. */
+  pendingActionId?: string | null;
 }
 
 /**
@@ -86,7 +91,7 @@ interface Props {
  * AI/VietQR điền ngân hàng, số tài khoản, tên, số tiền, nội dung kèm độ tin cậy từng trường;
  * luôn qua Scam Guard, mức B–D và PIN — không bao giờ tự chuyển tiền.
  */
-export function TransferScanBox({ userId, onScanned }: Props) {
+export function TransferScanBox({ userId, onScanned, onScanStart, pendingActionId }: Props) {
   const en = useLanguage() === "en";
   const [mode, setMode] = useState<"image" | "text" | "qr">("image");
   const [pastedText, setPastedText] = useState("");
@@ -107,6 +112,7 @@ export function TransferScanBox({ userId, onScanned }: Props) {
 
     setError(null);
     setResult(null);
+    onScanStart?.(); // a scan that fails must not leave the previous pending transfer behind
     setBusy(true);
     try {
       const { dataUrl, mimeType } = await compressImageFile(file);
@@ -135,6 +141,7 @@ export function TransferScanBox({ userId, onScanned }: Props) {
 
     setError(null);
     setResult(null);
+    onScanStart?.(); // a scan that fails must not leave the previous pending transfer behind
     setPreview(null);
     setBusy(true);
     try {
@@ -162,6 +169,7 @@ export function TransferScanBox({ userId, onScanned }: Props) {
 
     setError(null);
     setResult(null);
+    onScanStart?.(); // a scan that fails must not leave the previous pending transfer behind
     setPreview(null);
     setBusy(true);
     try {
@@ -189,6 +197,7 @@ export function TransferScanBox({ userId, onScanned }: Props) {
 
     setError(null);
     setResult(null);
+    onScanStart?.(); // a scan that fails must not leave the previous pending transfer behind
     setBusy(true);
     try {
       const decoded = await decodeQrFromImage(file);
@@ -505,11 +514,37 @@ export function TransferScanBox({ userId, onScanned }: Props) {
             </p>
           ) : null}
 
+          {/* Scam Guard on the message, shown even when no transfer was proposed (the page's
+              own card only exists when there is an action) */}
+          {!result.action && result.scam.risk !== "low" ? (
+            <div
+              role="alert"
+              className="mt-2.5 rounded-[10px] border border-danger/40 bg-danger-bg px-2.5 py-2 text-[11.5px] text-danger"
+            >
+              <p className="font-bold">
+                {result.scam.risk === "high"
+                  ? t("⛔ Tin nhắn có dấu hiệu lừa đảo", "⛔ This message looks like a scam")
+                  : t("⚠️ Nội dung cần cảnh giác", "⚠️ Be careful with this message")}
+              </p>
+              <p className="mt-0.5 text-body">{serverText(result.scam.advice_vi)}</p>
+              {result.scam.signals.length > 0 ? (
+                <ul className="mt-1 flex flex-col gap-0.5">
+                  {result.scam.signals.map((sig, i) => (
+                    <li key={`${sig.code}_${i}`}>
+                      <span className="font-semibold">“{sig.quote}”</span>{" "}
+                      <span className="text-body">{serverText(sig.reason_vi)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+
           {result.issue_vi ? (
             <p className="mt-2.5 rounded-[10px] border border-warning-line/45 bg-warning-soft px-2.5 py-1.5 text-[11.5px] font-medium text-warning">
               ⚠️ {serverText(result.issue_vi)}
             </p>
-          ) : (
+          ) : result.action && result.action.action_id === pendingActionId ? (
             <p className="mt-2 text-[11.5px] font-medium text-success">
               ✓{" "}
               {t(
@@ -517,7 +552,7 @@ export function TransferScanBox({ userId, onScanned }: Props) {
                 "Form filled and pending review created below. If you edit any field, tap “Check & Transfer” again.",
               )}
             </p>
-          )}
+          ) : null}
         </div>
       ) : null}
     </section>
