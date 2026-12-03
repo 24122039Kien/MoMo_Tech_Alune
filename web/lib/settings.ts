@@ -253,6 +253,20 @@ export function applyThemeAndLang(settings: AppSettings): void {
   document.documentElement.classList.toggle("dark", settings.general.theme === "dark");
 }
 
+/** Đổi giao diện Sáng/Tối ở màn hình đăng nhập (khi chưa có userId) và lưu vào active_display. */
+export function setActiveTheme(theme: AppTheme): void {
+  if (typeof window === "undefined") return;
+  try {
+    const current = getActiveDisplayPrefs();
+    const next: ActiveDisplayPrefs = { ...current, theme };
+    window.localStorage.setItem(ACTIVE_DISPLAY_KEY, JSON.stringify(next));
+    document.documentElement.classList.toggle("dark", theme === "dark");
+    window.dispatchEvent(new Event(SETTINGS_EVENT));
+  } catch {
+    // Ignore
+  }
+}
+
 export function triggerAppLock(): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new Event(APP_LOCK_EVENT));

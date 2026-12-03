@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { loadFestiveSettings, saveFestiveSettings } from "@/lib/festive";
 import {
   CURRENCY_OPTIONS,
   EXPENSE_CATEGORY_OPTIONS,
@@ -78,6 +79,13 @@ function OnboardingContent({ persona }: { persona: Persona }) {
       ...profile,
       onboarded: true,
     });
+    if (profile.birthday) {
+      const currentFestive = loadFestiveSettings();
+      saveFestiveSettings({
+        ...currentFestive,
+        birthday: profile.birthday,
+      });
+    }
     router.push("/wallet");
   }
 
@@ -144,6 +152,21 @@ function OnboardingContent({ persona }: { persona: Persona }) {
                 value={profile.age}
                 onChange={(e) => setProfile({ ...profile, age: e.target.value })}
                 placeholder={t("Ví dụ: 20", "e.g. 20")}
+                className="h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas px-4 text-[14px] text-ink outline-none focus:border-rose"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-[13px] font-medium text-ink">
+                🎂 {t("Ngày sinh", "Birthday")}{" "}
+                <span className="font-normal text-muted">
+                  {t("(có thể bỏ qua)", "(optional)")}
+                </span>
+              </label>
+              <input
+                type="date"
+                value={profile.birthday ?? ""}
+                onChange={(e) => setProfile({ ...profile, birthday: e.target.value })}
                 className="h-11 w-full rounded-[14px] border border-hairline-strong bg-canvas px-4 text-[14px] text-ink outline-none focus:border-rose"
               />
             </div>
