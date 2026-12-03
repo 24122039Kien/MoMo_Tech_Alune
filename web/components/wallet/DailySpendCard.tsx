@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import {
   DEFAULT_DAILY_SPEND_CONFIG,
@@ -307,13 +307,29 @@ export function DailySpendCard({
   const [draft, setDraft] = useState<DailySpendConfig>(savedConfig);
   const [open, setOpen] = useState(false);
 
-  const daysLeftInMonth = useMemo(() => remainingDaysInCurrentMonth(), []);
-  const [dailySnapshot] = useState<DailySpendSnapshot>(() =>
-    getOrCreateDailySnapshot(userId, safe.balance, safe.bills_total, daysLeftInMonth),
+  const [daysLeftInMonth, setDaysLeftInMonth] = useState<number>(() =>
+    Math.max(safe.days, 14),
   );
-  const [dismissedToday, setDismissedToday] = useState<boolean>(() =>
-    isAlertDismissedToday(userId),
-  );
+  const [dailySnapshot, setDailySnapshot] = useState<DailySpendSnapshot>(() => ({
+    date: "",
+    perDay: safe.per_day,
+    balance: safe.balance,
+    billsTotal: safe.bills_total,
+    daysLeft: Math.max(safe.days, 14),
+  }));
+  const [dismissedToday, setDismissedToday] = useState<boolean>(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const daysLeft = remainingDaysInCurrentMonth();
+      setDaysLeftInMonth(daysLeft);
+      setDailySnapshot(
+        getOrCreateDailySnapshot(userId, safe.balance, safe.bills_total, daysLeft),
+      );
+      setDismissedToday(isAlertDismissedToday(userId));
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [userId, safe.balance, safe.bills_total]);
   const activeConfig = open ? draft : savedConfig;
   const activePiggies = useMemo(
     () => piggybanks.filter((p) => p.saved_amount < p.goal_amount),

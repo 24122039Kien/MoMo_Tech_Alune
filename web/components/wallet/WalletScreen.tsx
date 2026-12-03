@@ -477,6 +477,17 @@ export function WalletScreen() {
   const [refreshTick, setRefreshTick] = useState(0);
   const [pendingBill, setPendingBill] = useState<BillItem | null>(null);
   const [billNotice, setBillNotice] = useState<string | null>(null);
+  const [realToday, setRealToday] = useState<string | null>(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const now = new Date();
+      setRealToday(
+        `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
+      );
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (session.status === "none") router.replace("/");
@@ -519,10 +530,6 @@ export function WalletScreen() {
 
   const todaySpent = useMemo(() => {
     if (txs.status !== "ready") return 0;
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = now.getMonth();
-    const d = now.getDate();
     let total = 0;
     for (const tx of txs.data) {
       if (!isExpense(tx)) continue;
@@ -530,18 +537,17 @@ export function WalletScreen() {
         total += Math.abs(tx.amount);
         continue;
       }
+      if (!realToday) continue;
       const dt = new Date(tx.ts);
-      if (
-        !Number.isNaN(dt.getTime()) &&
-        dt.getFullYear() === y &&
-        dt.getMonth() === m &&
-        dt.getDate() === d
-      ) {
-        total += Math.abs(tx.amount);
+      if (!Number.isNaN(dt.getTime())) {
+        const key = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+        if (key === realToday) {
+          total += Math.abs(tx.amount);
+        }
       }
     }
     return total;
-  }, [txs]);
+  }, [txs, realToday]);
 
   const monthCategorySlices = useMemo(() => {
     if (txs.status !== "ready") return [];
