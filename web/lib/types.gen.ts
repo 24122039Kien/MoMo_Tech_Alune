@@ -513,6 +513,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ml/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spend Forecast
+         * @description Spending of the next `horizon` days (bills left out). `impl` picks a method to compare
+         *     them live; without it, the one FORECAST_IMPL asks for.
+         */
+        get: operations["spend_forecast_api_ml_forecast_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ml/forecast/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Forecast Card
+         * @description The model card: what it was trained on, how well it did, and where it falls short.
+         */
+        get: operations["forecast_card_api_ml_forecast_card_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ml/instalment-odds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Instalment Odds
+         * @description How likely each month still has the instalment left. An advice: the 30% cap on income
+         *     (credit_plan.py) is the rule that decides.
+         */
+        get: operations["instalment_odds_api_ml_instalment_odds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -888,6 +950,36 @@ export interface components {
             /** Evidence Id */
             evidence_id: string;
         };
+        /**
+         * ForecastCard
+         * @description Thẻ model dự báo: dữ liệu huấn luyện, số đo, giới hạn.
+         */
+        ForecastCard: {
+            /** Active Impl */
+            active_impl: string;
+            /** Artifact Ok */
+            artifact_ok: boolean;
+            /** Version */
+            version: string | null;
+            /** Trained On Vi */
+            trained_on_vi: string;
+            /** Target Vi */
+            target_vi: string;
+            /** Features */
+            features: string[];
+            /** Horizons */
+            horizons: number[];
+            /** Metrics */
+            metrics: {
+                [key: string]: {
+                    [key: string]: {
+                        [key: string]: number;
+                    };
+                };
+            };
+            /** Limits Vi */
+            limits_vi: string[];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -926,6 +1018,31 @@ export interface components {
              * @default true
              */
             simulated: boolean;
+        };
+        /**
+         * InstalmentOdds
+         * @description Lời khuyên, không phải cổng chặn: khả năng tháng nào cũng còn đủ tiền trả một kỳ.
+         */
+        InstalmentOdds: {
+            /** Amount */
+            amount: number;
+            /** Months */
+            months: number;
+            /** Instalment */
+            instalment: number;
+            /** Monthly Income */
+            monthly_income: number | null;
+            /** Bills Next 30D */
+            bills_next_30d: number;
+            spend: components["schemas"]["Band"] | null;
+            /** Probability */
+            probability: number | null;
+            /** Suggested Months */
+            suggested_months: number | null;
+            /** Model */
+            model: string | null;
+            /** Explain Vi */
+            explain_vi: string;
         };
         /** MonthForecast */
         MonthForecast: {
@@ -1333,6 +1450,26 @@ export interface components {
              */
             expires_at: string;
             persona: components["schemas"]["Persona"];
+        };
+        /**
+         * SpendForecastResponse
+         * @description Chi tiêu N ngày tới (không gồm hóa đơn): 7 trên 10 khả năng nằm trong [low, high].
+         */
+        SpendForecastResponse: {
+            /** Horizon */
+            horizon: number;
+            /** Low */
+            low: number;
+            /** Median */
+            median: number;
+            /** High */
+            high: number;
+            /** Model */
+            model: string;
+            /** Fallback From */
+            fallback_from: string | null;
+            /** Explain Vi */
+            explain_vi: string;
         };
         /** Transaction */
         Transaction: {
@@ -2706,6 +2843,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InsightsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    spend_forecast_api_ml_forecast_get: {
+        parameters: {
+            query?: {
+                horizon?: number;
+                impl?: ("stats" | "lgbm") | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendForecastResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecast_card_api_ml_forecast_card_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastCard"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    instalment_odds_api_ml_instalment_odds_get: {
+        parameters: {
+            query: {
+                amount: number;
+                months?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstalmentOdds"];
                 };
             };
             /** @description Validation Error */

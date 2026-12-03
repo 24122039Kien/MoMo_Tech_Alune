@@ -199,6 +199,56 @@ def get_forecaster() -> SpendForecaster:
     return _make(s.forecast_impl, s.forecast_url, s.forecast_timeout_s)
 
 
+def forecaster_for(impl: str) -> SpendForecaster:
+    """A named forecaster, to compare methods side by side (never `remote`: no URL here)."""
+    s = get_settings()
+    return _make("lgbm" if impl == "lgbm" else "stats", s.forecast_url, s.forecast_timeout_s)
+
+
+CARD_LIMITS_VI = [
+    "Học từ lịch sử thẻ của khách hàng ngân hàng Alfa, không phải sinh viên.",
+    "Số tiền trong dữ liệu Alfa đã được chuẩn hóa: model học 'chi nhiều hay ít hơn mức "
+    "bình thường của chính bạn', không học số đồng.",
+    "Trên 3 persona demo, sai số số giữa (10,2%) cao hơn cách thống kê (8,3%), nên app mặc "
+    "định dùng thống kê; model chạy khi đặt FORECAST_IMPL=lgbm.",
+    "Chi tiêu từng ngày của một người rất nhiễu: sai số tuyệt đối vẫn lớn (MAPE khoảng 61% "
+    "ở 30 ngày trên dữ liệu Alfa).",
+]
+
+
+def card(active_impl: str, folder: Path = ARTIFACTS) -> dict:
+    """What the model card shows, read from the artifact's own metadata."""
+    base = {
+        "active_impl": active_impl,
+        "trained_on_vi": "LightGBM phân vị (q15, q50, q85) huấn luyện trên lịch sử chi tiêu "
+        "thẻ Alfa-Bank (CC BY 4.0), tách train/valid/test theo người dùng.",
+        "target_vi": "Chi tiêu N ngày tới, chia cho mức tiêu trung bình mỗi ngày của chính "
+        "người đó.",
+        "limits_vi": CARD_LIMITS_VI,
+    }
+    try:
+        meta = json.loads((folder / META_FILE).read_text(encoding="utf-8"))
+        metrics = {
+            horizon: {
+                method: {k: float(v) for k, v in numbers.items() if isinstance(v, int | float)}
+                for method, numbers in methods.items()
+            }
+            for horizon, methods in meta["metrics_test"].items()
+        }
+        return {
+            **base,
+            "artifact_ok": True,
+            "version": str(meta["version"]),
+            "features": list(meta["features"]),
+            "horizons": [int(h) for h in meta["horizons"]],
+            "metrics": metrics,
+        }
+    except Exception as error:  # noqa: BLE001 - no artifact: the card still answers
+        log.warning("forecast card without artifact: %s", error)
+        return {**base, "artifact_ok": False, "version": None, "features": [], "horizons": [],
+                "metrics": {}}  # fmt: skip
+
+
 def rebase(
     simulation: stats.Simulation,
     ahead: SpendForecast,
