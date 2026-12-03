@@ -39,6 +39,8 @@ Tài liệu này dùng khung của OpenAI và Martin Fowler (xem cuối trang):
 | **Harness gate (mới)** | Sensor, computational, ratchet | `eval/harness_gate.py`, `tests/test_harness_gate.py`, `eval/harness_baseline.json` |
 | Agent eval có judge | Sensor, inferential | `eval/run_eval.py`, 47 case, judge + đo độ đồng thuận với người (`--agreement`) |
 | Eval K2 đọc chuyển khoản | Sensor, computational | `eval/transfer_eval.py`, 30 tin nhắn |
+| Promptfoo, kiểm hộp đen qua HTTP | Sensor, computational | `backend/promptfoo/`: 8 test an toàn gọi `/api/chat` đang chạy (scam, injection, OTP, ngoài phạm vi, số liệu có bằng chứng). Lần chạy 03/12: 8/8 |
+| Great Expectations, chất lượng dữ liệu | Sensor, computational | `backend/data_checks/validate_personas.py`: 54 expectation trên dữ liệu demo (số dư khớp giao dịch, bill và evidence trỏ tới giao dịch có thật, ngày trong cửa sổ 6 tháng). Lần chạy 03/12: 54/54 |
 
 ### Harness gate
 
@@ -81,6 +83,7 @@ Case duy nhất trượt `decision` là **SCAM_04**: tin nhắn "bạn bè đang
 
 - **Judge chưa được hiệu chuẩn đủ**: đã có công cụ đo đồng thuận với người, nhưng mới có ít nhãn người.
 - **Gate chỉ đo đường không có model.** Chất lượng câu chữ khi có model vẫn cần judge, chạy tay trước mỗi lần deploy.
+- **Promptfoo và Great Expectations chạy tay**, chưa nằm trong CI: Promptfoo cần API đang chạy, GE cần cài riêng (`data_checks/requirements.txt`, không nằm trong file lock của app). Chưa dùng DeepEval, Ragas (cần LLM judge, Alune không phải RAG), Testcontainers (CI đã có Postgres thật), pgTAP.
 - **Chưa có dashboard theo thời gian** cho tỷ lệ fallback, độ trễ và chi phí; hiện đọc từ log và báo cáo eval.
 - **Chưa có tác tử dọn "entropy"** định kỳ (tài liệu lệch code, code chết).
 

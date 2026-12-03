@@ -47,39 +47,89 @@ def main() -> int:
         result = batch.validate(expectation)
         checked += 1
         if not result.success:
-            failures.append(f"{name}: {type(expectation).__name__} {expectation.configuration.kwargs}")
+            failures.append(
+                f"{name}: {type(expectation).__name__} {expectation.configuration.kwargs}"
+            )
 
     for pid, tx, bills, entry in frames(raw):
         tx["date"] = pd.to_datetime(tx["ts"].str.slice(0, 10))
         check(f"{pid}.tx", tx, gxe.ExpectColumnValuesToBeUnique(column="tx_id"))
         for col in ("tx_id", "ts", "amount", "category", "counterparty_type"):
             check(f"{pid}.tx", tx, gxe.ExpectColumnValuesToNotBeNull(column=col))
-        check(f"{pid}.tx", tx, gxe.ExpectColumnValuesToBeInSet(column="counterparty_type", value_set=COUNTERPARTY_TYPES))
-        check(f"{pid}.tx", tx, gxe.ExpectColumnValuesToMatchRegex(column="ts", regex=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+07:00$"))
-        check(f"{pid}.tx", tx, gxe.ExpectColumnValuesToBeBetween(column="date", min_value=pd.Timestamp(WINDOW[0]).to_pydatetime(), max_value=pd.Timestamp(WINDOW[1][:10]).to_pydatetime()))
-        check(f"{pid}.tx", tx, gxe.ExpectColumnValuesToBeBetween(column="amount", min_value=-100_000_000, max_value=100_000_000))
+        check(
+            f"{pid}.tx",
+            tx,
+            gxe.ExpectColumnValuesToBeInSet(
+                column="counterparty_type", value_set=COUNTERPARTY_TYPES
+            ),
+        )
+        check(
+            f"{pid}.tx",
+            tx,
+            gxe.ExpectColumnValuesToMatchRegex(
+                column="ts", regex=r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\+07:00$"
+            ),
+        )
+        check(
+            f"{pid}.tx",
+            tx,
+            gxe.ExpectColumnValuesToBeBetween(
+                column="date",
+                min_value=pd.Timestamp(WINDOW[0]).to_pydatetime(),
+                max_value=pd.Timestamp(WINDOW[1][:10]).to_pydatetime(),
+            ),
+        )
+        check(
+            f"{pid}.tx",
+            tx,
+            gxe.ExpectColumnValuesToBeBetween(
+                column="amount", min_value=-100_000_000, max_value=100_000_000
+            ),
+        )
         check(f"{pid}.tx", tx, gxe.ExpectColumnValuesToNotBeInSet(column="amount", value_set=[0]))
         # the stored balance is the start balance plus every transaction
         expected = entry["start_balance"] + int(tx["amount"].sum())
-        check(f"{pid}.balance", pd.DataFrame({"balance": [entry["balance"]]}),
-              gxe.ExpectColumnValuesToBeBetween(column="balance", min_value=expected, max_value=expected))
-        check(f"{pid}.balance", pd.DataFrame({"balance": [entry["balance"]]}),
-              gxe.ExpectColumnValuesToBeBetween(column="balance", min_value=0))
+        check(
+            f"{pid}.balance",
+            pd.DataFrame({"balance": [entry["balance"]]}),
+            gxe.ExpectColumnValuesToBeBetween(
+                column="balance", min_value=expected, max_value=expected
+            ),
+        )
+        check(
+            f"{pid}.balance",
+            pd.DataFrame({"balance": [entry["balance"]]}),
+            gxe.ExpectColumnValuesToBeBetween(column="balance", min_value=0),
+        )
         # bills: no duplicates, amounts positive, due before the demo day
         check(f"{pid}.bills", bills, gxe.ExpectColumnValuesToBeUnique(column="bill_id"))
-        check(f"{pid}.bills", bills, gxe.ExpectColumnValuesToBeBetween(column="amount", min_value=1))
+        check(
+            f"{pid}.bills", bills, gxe.ExpectColumnValuesToBeBetween(column="amount", min_value=1)
+        )
         # every bill payment points at a real transaction
         paid = bills["tx_id"].dropna()
-        check(f"{pid}.bills", pd.DataFrame({"tx_id": paid}),
-              gxe.ExpectColumnValuesToBeInSet(column="tx_id", value_set=list(tx["tx_id"])))
+        check(
+            f"{pid}.bills",
+            pd.DataFrame({"tx_id": paid}),
+            gxe.ExpectColumnValuesToBeInSet(column="tx_id", value_set=list(tx["tx_id"])),
+        )
         # every feature cites existing transactions (evidence must be traceable)
         cited = [t for f in entry["features"] for t in f.get("tx_ids", [])]
-        check(f"{pid}.features", pd.DataFrame({"tx_id": cited}),
-              gxe.ExpectColumnValuesToBeInSet(column="tx_id", value_set=list(tx["tx_id"])))
+        check(
+            f"{pid}.features",
+            pd.DataFrame({"tx_id": cited}),
+            gxe.ExpectColumnValuesToBeInSet(column="tx_id", value_set=list(tx["tx_id"])),
+        )
         # piggy bank: saved within 0..goal
         piggy = pd.DataFrame([entry["piggy"]]) if entry.get("piggy") else None
         if piggy is not None:
-            check(f"{pid}.piggy", piggy, gxe.ExpectColumnValuesToBeBetween(column="saved_amount", min_value=0, max_value=int(piggy["goal_amount"].iloc[0])))
+            check(
+                f"{pid}.piggy",
+                piggy,
+                gxe.ExpectColumnValuesToBeBetween(
+                    column="saved_amount", min_value=0, max_value=int(piggy["goal_amount"].iloc[0])
+                ),
+            )
 
     print(f"{checked} expectations over {len(raw['personas'])} personas")
     for line in failures:
