@@ -1772,6 +1772,211 @@
           }
         }
       }
+    },
+    "/api/ml/forecast": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Spend Forecast",
+        "description": "Spending of the next `horizon` days (bills left out). `impl` picks a method to compare\nthem live; without it, the one FORECAST_IMPL asks for.",
+        "operationId": "spend_forecast_api_ml_forecast_get",
+        "parameters": [
+          {
+            "name": "horizon",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 30,
+              "minimum": 3,
+              "default": 30,
+              "title": "Horizon"
+            }
+          },
+          {
+            "name": "impl",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "stats",
+                    "lgbm"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Impl"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendForecastResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ml/forecast/card": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Forecast Card",
+        "description": "The model card: what it was trained on, how well it did, and where it falls short.",
+        "operationId": "forecast_card_api_ml_forecast_card_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastCard"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ml/instalment-odds": {
+      "get": {
+        "tags": [
+          "insights"
+        ],
+        "summary": "Instalment Odds",
+        "description": "How likely each month still has the instalment left. An advice: the 30% cap on income\n(credit_plan.py) is the rule that decides.",
+        "operationId": "instalment_odds_api_ml_instalment_odds_get",
+        "parameters": [
+          {
+            "name": "amount",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 2000000000,
+              "exclusiveMinimum": 0,
+              "title": "Amount"
+            }
+          },
+          {
+            "name": "months",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 36,
+              "minimum": 1,
+              "default": 3,
+              "title": "Months"
+            }
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstalmentOdds"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -2823,6 +3028,85 @@
         ],
         "title": "Factor"
       },
+      "ForecastCard": {
+        "properties": {
+          "active_impl": {
+            "type": "string",
+            "title": "Active Impl"
+          },
+          "artifact_ok": {
+            "type": "boolean",
+            "title": "Artifact Ok"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "trained_on_vi": {
+            "type": "string",
+            "title": "Trained On Vi"
+          },
+          "target_vi": {
+            "type": "string",
+            "title": "Target Vi"
+          },
+          "features": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Features"
+          },
+          "horizons": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Horizons"
+          },
+          "metrics": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              "type": "object"
+            },
+            "type": "object",
+            "title": "Metrics"
+          },
+          "limits_vi": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Limits Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "active_impl",
+          "artifact_ok",
+          "version",
+          "trained_on_vi",
+          "target_vi",
+          "features",
+          "horizons",
+          "metrics",
+          "limits_vi"
+        ],
+        "title": "ForecastCard",
+        "description": "Thẻ model dự báo: dữ liệu huấn luyện, số đo, giới hạn."
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2918,6 +3202,101 @@
           "simulated"
         ],
         "title": "InsightsResponse"
+      },
+      "InstalmentOdds": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "months": {
+            "type": "integer",
+            "title": "Months"
+          },
+          "instalment": {
+            "type": "integer",
+            "title": "Instalment"
+          },
+          "monthly_income": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Income"
+          },
+          "bills_next_30d": {
+            "type": "integer",
+            "title": "Bills Next 30D"
+          },
+          "spend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Band"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "probability": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Probability"
+          },
+          "suggested_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Months"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "explain_vi": {
+            "type": "string",
+            "title": "Explain Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "months",
+          "instalment",
+          "monthly_income",
+          "bills_next_30d",
+          "spend",
+          "probability",
+          "suggested_months",
+          "model",
+          "explain_vi"
+        ],
+        "title": "InstalmentOdds",
+        "description": "Lời khuyên, không phải cổng chặn: khả năng tháng nào cũng còn đủ tiền trả một kỳ."
       },
       "MonthForecast": {
         "properties": {
@@ -3951,6 +4330,57 @@
           "persona"
         ],
         "title": "SessionResponse"
+      },
+      "SpendForecastResponse": {
+        "properties": {
+          "horizon": {
+            "type": "integer",
+            "title": "Horizon"
+          },
+          "low": {
+            "type": "integer",
+            "title": "Low"
+          },
+          "median": {
+            "type": "integer",
+            "title": "Median"
+          },
+          "high": {
+            "type": "integer",
+            "title": "High"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "fallback_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback From"
+          },
+          "explain_vi": {
+            "type": "string",
+            "title": "Explain Vi"
+          }
+        },
+        "type": "object",
+        "required": [
+          "horizon",
+          "low",
+          "median",
+          "high",
+          "model",
+          "fallback_from",
+          "explain_vi"
+        ],
+        "title": "SpendForecastResponse",
+        "description": "Chi tiêu N ngày tới (không gồm hóa đơn): 7 trên 10 khả năng nằm trong [low, high]."
       },
       "Transaction": {
         "properties": {

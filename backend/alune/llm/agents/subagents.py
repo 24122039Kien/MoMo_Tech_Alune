@@ -35,6 +35,8 @@ async def ensure_plan(runner: ToolRunner, results: ToolResults, route: Route) ->
         await runner.call("decide", {})
     if not results.options:
         await runner.call("plan_purchase", {"item": route.item})
+    if not results.odds:  # an advice next to the plan; empty when the history is too short
+        await runner.call("instalment_odds", {})
 
 
 async def ensure_scam(runner: ToolRunner, results: ToolResults, route: Route) -> None:

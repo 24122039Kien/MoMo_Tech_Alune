@@ -312,6 +312,47 @@ class InsightsResponse(Model):
     simulated: bool = True
 
 
+class SpendForecastResponse(Model):
+    """Chi tiêu N ngày tới (không gồm hóa đơn): 7 trên 10 khả năng nằm trong [low, high]."""
+
+    horizon: int
+    low: Money
+    median: Money
+    high: Money
+    model: str  # "stats/1", "lgbm/20261202", hoặc "stats/1 (thay lgbm: ...)"
+    fallback_from: str | None = None
+    explain_vi: str
+
+
+class ForecastCard(Model):
+    """Thẻ model dự báo: dữ liệu huấn luyện, số đo, giới hạn."""
+
+    active_impl: str
+    artifact_ok: bool
+    version: str | None = None
+    trained_on_vi: str
+    target_vi: str
+    features: list[str]
+    horizons: list[int]
+    metrics: dict[str, dict[str, dict[str, float]]]  # "h30" -> phương pháp -> chỉ số
+    limits_vi: list[str]
+
+
+class InstalmentOdds(Model):
+    """Lời khuyên, không phải cổng chặn: khả năng tháng nào cũng còn đủ tiền trả một kỳ."""
+
+    amount: Money
+    months: int
+    instalment: Money
+    monthly_income: Money | None  # trung vị thu nhập các tháng trước
+    bills_next_30d: Money
+    spend: Band | None  # chi tiêu 30 ngày tới (không gồm hóa đơn)
+    probability: float | None = Field(default=None, ge=0, le=1)
+    suggested_months: int | None = None  # số kỳ ít nhất mà khả năng từ 8 trên 10
+    model: str | None = None
+    explain_vi: str
+
+
 # ---------- Ghi chép thu chi (alune/records.py) ----------
 RecordKind = Literal["expense", "income"]
 RecordCategory = Literal[
