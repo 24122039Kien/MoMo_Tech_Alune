@@ -85,6 +85,9 @@ async def scan(
             issue = e.message_vi
         if issue is None and source == "qr":
             issue = await run_in_threadpool(_check_name, db, ctx, reading)
+    if scam.risk == "high" and action is None:  # nothing to confirm, but the user must be told
+        # Only the warning: "check the amount and press Transfer" would invite the user on
+        issue = "Tin nhắn này có dấu hiệu lừa đảo rõ ràng, đừng chuyển tiền."
     return TransferScanResponse(
         source=source,
         reader=reading.reader,

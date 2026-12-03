@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 
 import { HomeBackButton } from "@/components/HomeBackButton";
@@ -71,6 +71,8 @@ export default function TransferPage() {
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [batchDraft, setBatchDraft] = useState<VoiceBatchDraft | null>(null);
+  const [scanKey, setScanKey] = useState(0); // đổi key để ô quét xóa kết quả cũ
+  const doneRef = useRef<HTMLParagraphElement | null>(null);
 
   const userId = session.status === "ready" ? session.persona.user_id : null;
   const wallet = useResource(
@@ -121,6 +123,8 @@ export default function TransferPage() {
 
     setError(null);
     setDoneMsg(null);
+    // Bấm lại khi đang có lệnh chờ: hủy lệnh cũ, kẻo nó mồ côi mà vẫn xác nhận được
+    if (review) handleCancel();
     setChecking(true);
     try {
       // Quét trước: chỉ gửi nội dung người dùng nhập (không tự gắn "chuyển vào STK"), rồi mới tạo lệnh
@@ -215,6 +219,13 @@ export default function TransferPage() {
       setDoneMsg(`${serverText(result.message_vi)} ${t("Người nhận", "Recipient")}: ${review.recipientName}.`);
       setReview(null);
       closePin();
+      // Xong một lệnh: xóa form và ô quét cũ, kéo lên đầu để thấy thông báo thành công
+      setRecipientName("");
+      setRecipientAccount("");
+      setAmount("");
+      setNote("");
+      setScanKey((k) => k + 1);
+      setTimeout(() => doneRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : undefined;
       const message = err instanceof Error ? err.message : "Không kết nối được máy chủ.";
@@ -263,10 +274,8 @@ export default function TransferPage() {
     const name = scan.recipient_name ?? "";
     const account = scan.recipient_account ?? "";
     const amt = scan.amount ?? 0;
-    const bankPrefix =
-      scan.bank && !(scan.note ?? "").toLowerCase().includes(scan.bank.toLowerCase())
-        ? `${scan.bank}${scan.note ? ` · ${scan.note}` : ""}`
-        : (scan.note ?? "");
+    // Nội dung chuyển khoản giữ nguyên như lệnh trên server; ngân hàng đã hiện trong ô quét
+    const bankPrefix = scan.note ?? "";
 
     setRecipientName(name);
     setRecipientAccount(account);
@@ -279,7 +288,7 @@ export default function TransferPage() {
         level,
         action: scan.action,
         scam: scan.scam,
-        recipientName: name || scan.action.recipient || "",
+        recipientName: name || scan.action.recipient || account,
         recipientAccount: account,
         amount: scan.action.amount,
         note: bankPrefix,
@@ -320,7 +329,7 @@ export default function TransferPage() {
       </p>
 
       {doneMsg ? (
-        <p className="mb-4 rounded-[14px] bg-success-soft px-4 py-3 text-[13px] font-medium text-success">
+        <p ref={doneRef} className="mb-4 rounded-[14px] bg-success-soft px-4 py-3 text-[13px] font-medium text-success">
           ✓ {doneMsg}
         </p>
       ) : null}
@@ -332,8 +341,11 @@ export default function TransferPage() {
       />
 
       <TransferScanBox
+        key={scanKey}
         userId={persona.user_id}
         onScanned={handleScannedTransfer}
+        onScanStart={handleCancel}
+        pendingActionId={review?.action.action_id ?? null}
       />
 
       {batchDraft ? (

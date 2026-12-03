@@ -27,6 +27,7 @@ export function PinPad({ mode, summary, busy, error, onSubmit, onCancel }: PinPa
   const [pin, setPin] = useState("");
   const [first, setFirst] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [dismissedError, setDismissedError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -70,7 +71,7 @@ export function PinPad({ mode, summary, busy, error, onSubmit, onCancel }: PinPa
     setPin(""); // sai thì nhập lại từ đầu
   }
 
-  const shownError = localError ?? error;
+  const shownError = localError ?? (error && error !== dismissedError ? error : null);
 
   return (
     <div
@@ -103,7 +104,11 @@ export function PinPad({ mode, summary, busy, error, onSubmit, onCancel }: PinPa
           maxLength={PIN_LENGTH}
           value={pin}
           disabled={busy}
-          onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, PIN_LENGTH))}
+          onChange={(e) => {
+            setPin(e.target.value.replace(/\D/g, "").slice(0, PIN_LENGTH));
+            setLocalError(null);
+            setDismissedError(error ?? null); // gõ lại là lỗi lần trước hết hiệu lực
+          }}
           aria-invalid={Boolean(shownError)}
           aria-describedby={shownError ? "pin-error" : undefined}
           className="mt-4 h-12 w-full rounded-[14px] border border-hairline-strong bg-canvas text-center font-mono text-[22px] tracking-[0.6em] text-ink outline-none focus:border-rose"
