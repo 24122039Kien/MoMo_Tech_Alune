@@ -225,7 +225,7 @@ export default function TransferPage() {
       setAmount("");
       setNote("");
       setScanKey((k) => k + 1);
-      setTimeout(() => doneRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 0);
+      setTimeout(() => doneRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 150);
     } catch (err) {
       const code = err instanceof ApiError ? err.code : undefined;
       const message = err instanceof Error ? err.message : "Không kết nối được máy chủ.";
