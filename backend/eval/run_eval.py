@@ -174,6 +174,14 @@ def judge_view(response: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]
             for card in response.get("cards", [])
         ],
     }
+    # The plan's summary and steps are text the user reads (e.g. the chance that each month
+    # covers an instalment), so the judge must see them to check them against the evidence.
+    plan = response.get("plan")
+    if plan:
+        decision["plan"] = {
+            "summary": plan.get("summary_vi"),
+            "steps": [step.get("text_vi") for step in plan.get("steps") or []],
+        }
     evidence = {
         evidence_id: {k: item.get(k) for k in ("label_vi", "value", "unit", "kind")}
         for evidence_id, item in (response.get("evidence") or {}).items()
