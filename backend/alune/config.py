@@ -51,8 +51,9 @@ class Settings(BaseSettings):
     llm_max_retry_wait_s: float = 8.0  # tổng thời gian chờ giữa các lần thử, mỗi request
 
     # Giọng đọc lại khi chuyển tiền bằng giọng nói (alune/tts.py). "browser" = giọng có sẵn
-    # của trình duyệt. "vieneu" cần ~1 GB RAM và `pip install vieneu`: chỉ dùng khi chạy local.
-    tts_engine: Literal["browser", "vieneu"] = "browser"
+    # của trình duyệt. "vieneu" cần ~1 GB RAM và `pip install vieneu`; chưa cài hoặc lỗi thì tự
+    # quay về giọng trình duyệt.
+    tts_engine: Literal["browser", "vieneu"] = "vieneu"
     tts_voice: str = "Ái Hân"
     tts_steps: int = 8  # 8 nhanh gần gấp đôi 16, nghe vẫn rõ
 

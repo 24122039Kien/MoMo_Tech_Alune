@@ -99,7 +99,7 @@ Mỗi luật có một nơi giữ bằng code. Sửa nơi đó cần cả nhóm 
 | Orchestration | LangGraph `StateGraph` | `llm/graph/build.py` |
 | Mô hình tín dụng | Model Taiwan: LightGBM (5 fold) + calibrator + scorecard | File trong `ml/artifacts/taiwan/` |
 | Phân loại tin lừa đảo | scikit-learn 1.6.1 (ghim phiên bản) | `scam/artifacts/` |
-| Giọng nói | Mặc định giọng của trình duyệt; tùy chọn VieNeu (`TTS_ENGINE=vieneu`) | `tts.py` |
+| Giọng nói | Mặc định VieNeu (`TTS_ENGINE=vieneu`, cần ~700 MB RAM); chưa cài hoặc lỗi thì dùng giọng trình duyệt | `tts.py` |
 
 **Image Docker** (`backend/Dockerfile`): build 2 tầng, cài bằng `requirements-lock.txt`, chạy bằng user không phải root (uid 10001), có `HEALTHCHECK` gọi `/api/health`, đặt sẵn `APP_ENV=prod` và `ML_IMPL=real`. File không phải Python phải khai báo trong `[tool.setuptools.package-data]` của `pyproject.toml`, nếu không image sẽ thiếu.
 

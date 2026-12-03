@@ -22,7 +22,10 @@ ENV PATH="/opt/venv/bin:$PATH"
 WORKDIR /build
 COPY pyproject.toml requirements-lock.txt ./
 COPY alune ./alune
+# vieneu: the Vietnamese voice (TTS_ENGINE=vieneu, ~700 MB RAM, fine on a 2 GB instance).
+# Installed under the same pins, so a conflict fails the build instead of changing a version.
 RUN pip install -c requirements-lock.txt . \
+    && pip install -c requirements-lock.txt vieneu==3.8.5 \
     && python -m pip uninstall -y pip
 
 # ---- runtime ----
