@@ -1,9 +1,18 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 
 import { LogoMark } from "@/components/icons";
 import { PERSONAS } from "@/lib/data";
+import {
+  DEFAULT_FESTIVE_SETTINGS,
+  FESTIVE_CONFIGS,
+  FESTIVE_EVENT,
+  loadFestiveSettings,
+  resolveActiveFestival,
+  saveFestiveSettings,
+  type FestiveSettings,
+} from "@/lib/festive";
 import {
   ALLOW_SIGN_UP,
   authenticateAccount,
@@ -14,6 +23,13 @@ import {
   resetAccountPassword,
 } from "@/lib/profile";
 import { setPersonaId } from "@/lib/session";
+import {
+  getActiveDisplayPrefs,
+  loadAppSettings,
+  saveAppSettings,
+  setActiveTheme,
+  type AppTheme,
+} from "@/lib/settings";
 import type { Persona } from "@/lib/types";
 
 import { t } from "@/lib/i18n";
@@ -46,6 +62,48 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [theme, setTheme] = useState<AppTheme>("light");
+  const [festive, setFestive] = useState<FestiveSettings>(DEFAULT_FESTIVE_SETTINGS);
+
+  useEffect(() => {
+    const syncPrefs = () => {
+      const prefs = getActiveDisplayPrefs();
+      setTheme(prefs.theme);
+      document.documentElement.classList.toggle("dark", prefs.theme === "dark");
+      setFestive(loadFestiveSettings());
+    };
+    const timer = setTimeout(syncPrefs, 0);
+    window.addEventListener(FESTIVE_EVENT, syncPrefs);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener(FESTIVE_EVENT, syncPrefs);
+    };
+  }, []);
+
+  function toggleTheme() {
+    const next: AppTheme = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    setActiveTheme(next);
+  }
+
+  function toggleFestive() {
+    const nextMode = festive.mode === "off" ? "auto" : "off";
+    const next: FestiveSettings = { ...festive, mode: nextMode };
+    setFestive(next);
+    saveFestiveSettings(next);
+  }
+
+  function toggleFalling() {
+    const next: FestiveSettings = {
+      ...festive,
+      fallingParticles: !festive.fallingParticles,
+    };
+    setFestive(next);
+    saveFestiveSettings(next);
+  }
+
+  const activeFestivalId = resolveActiveFestival(festive);
+  const activeFestival = activeFestivalId ? FESTIVE_CONFIGS[activeFestivalId] : null;
 
   function switchMode(next: Mode) {
     setError(null);
@@ -65,6 +123,14 @@ export default function LoginPage() {
     }
 
     setLoading(true);
+    const userId = res.personaId.replace(/^p_/, "u_");
+    const userSettings = loadAppSettings(userId);
+    if (userSettings.general.theme !== theme) {
+      saveAppSettings(userId, {
+        ...userSettings,
+        general: { ...userSettings.general, theme },
+      });
+    }
     setPersonaId(res.personaId);
     const nextPath = needsOnboarding(res.personaId) ? "/onboarding" : "/wallet";
     window.location.assign(nextPath);
@@ -132,7 +198,59 @@ export default function LoginPage() {
   return (
     <div className="flex flex-1 flex-col overflow-y-auto bg-canvas md:max-w-[460px] md:m-auto md:max-h-[calc(100dvh-3rem)] md:w-full md:flex-none md:rounded-[32px] md:border md:border-hairline-strong md:shadow-lg">
       {/* Header */}
-      <div className="flex flex-col items-center px-6 pb-5 pt-9">
+      <div className="flex flex-col items-center px-5 pb-5 pt-4">
+        <div className="mb-3 flex w-full flex-wrap items-center justify-end gap-1.5">
+          <button
+            type="button"
+            onClick={toggleFestive}
+            aria-pressed={activeFestival !== null}
+            className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-semibold shadow-sm transition-colors ${
+              activeFestival
+                ? "border-rose/60 bg-white text-ink"
+                : "border-hairline-strong bg-white text-muted"
+            }`}
+          >
+            <span aria-hidden>{activeFestival ? activeFestival.icon : "✨"}</span>
+            <span>
+              {activeFestival
+                ? t("Lễ hội: Bật", "Festive: ON")
+                : t("Lễ hội: Tắt", "Festive: OFF")}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleFalling}
+            disabled={!activeFestival}
+            aria-pressed={festive.fallingParticles}
+            className={`inline-flex h-7 items-center gap-1 rounded-full border px-2.5 text-[11.5px] font-semibold shadow-sm transition-colors disabled:opacity-45 ${
+              festive.fallingParticles && activeFestival
+                ? "border-rose/60 bg-white text-ink"
+                : "border-hairline-strong bg-white text-muted"
+            }`}
+          >
+            <span aria-hidden>{festive.fallingParticles ? "❄️" : "⏸️"}</span>
+            <span>
+              {festive.fallingParticles
+                ? t("Rơi: Bật", "Fall: ON")
+                : t("Rơi: Tắt", "Fall: OFF")}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={
+              theme === "dark"
+                ? t("Chuyển sang giao diện sáng", "Switch to light mode")
+                : t("Chuyển sang giao diện tối", "Switch to dark mode")
+            }
+            className="inline-flex h-7 items-center gap-1 rounded-full border border-hairline-strong bg-white px-2.5 text-[11.5px] font-semibold text-ink shadow-sm transition-colors hover:border-rose/60"
+          >
+            <span aria-hidden>{theme === "dark" ? "☀️" : "🌙"}</span>
+            <span>{theme === "dark" ? t("Sáng", "Light") : t("Tối", "Dark")}</span>
+          </button>
+        </div>
         <div className="mb-2 flex items-center gap-2 text-rose-deep">
           <LogoMark className="h-8 w-8 text-rose" />
           <span className="font-display text-[32px] font-bold tracking-tight text-ink">
