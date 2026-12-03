@@ -1,0 +1,192 @@
+{
+ "version": "20261202",
+ "features": [
+  "horizon",
+  "history_share",
+  "rate_7",
+  "rate_14",
+  "rate_28",
+  "trend_28",
+  "active_28",
+  "max_day_28",
+  "median_day",
+  "week_cv",
+  "cycle_ahead",
+  "since_income",
+  "income_ahead",
+  "top_category_28"
+ ],
+ "horizons": [
+  3,
+  7,
+  14,
+  30
+ ],
+ "target": "spend over horizon / (mean daily spend of the last <=91 days * horizon)",
+ "models": {
+  "q15": {
+   "file": "spend_q15.txt",
+   "sha256": "15a8943ed0925d080304b41bfbdc268959727e63dc42cd499990e1bb77cd6e44",
+   "best_iteration": 1256
+  },
+  "q50": {
+   "file": "spend_q50.txt",
+   "sha256": "9bae2b99fd3924ff4632d81686d257e1e75f058b59039632a89396d77f0ae749",
+   "best_iteration": 1833
+  },
+  "q85": {
+   "file": "spend_q85.txt",
+   "sha256": "cf596ce07c98c8af40ae7d0c17c4d1e946ef7c0cf395b2fbe7ec793dce83a2e6",
+   "best_iteration": 444
+  }
+ },
+ "metrics_test": {
+  "h3": {
+   "lgbm": {
+    "n": 86908,
+    "pinball_mean": 0.40900683110704,
+    "coverage": 0.755223914944539,
+    "mape": 69.4229746522667,
+    "wape": 83.08765403709072
+   },
+   "boot_weeks": {
+    "n": 86908,
+    "pinball_mean": 0.44417588530131397,
+    "coverage": 0.7679500161089888,
+    "mape": 72.65450214935696,
+    "wape": 87.59529563697845
+   },
+   "naive_usual": {
+    "mape": 71.72097953104128,
+    "wape": 86.60967947308963,
+    "pinball_q50": 0.5383261009327815
+   },
+   "naive_pace": {
+    "mape": 94.76995904804515,
+    "wape": 101.59578291987918,
+    "pinball_q50": 0.6314728564197609
+   }
+  },
+  "h7": {
+   "lgbm": {
+    "n": 86908,
+    "pinball_mean": 0.36350113819363594,
+    "coverage": 0.707794449302711,
+    "mape": 68.40370078285231,
+    "wape": 73.71362482821715
+   },
+   "boot_weeks": {
+    "n": 86908,
+    "pinball_mean": 0.3967580028700442,
+    "coverage": 0.6946886362590325,
+    "mape": 72.28644561616471,
+    "wape": 78.10458826294558
+   },
+   "naive_usual": {
+    "mape": 71.79502921179352,
+    "wape": 77.71013115480783,
+    "pinball_q50": 0.495968850874195
+   },
+   "naive_pace": {
+    "mape": 92.96549250987019,
+    "wape": 87.18668342072296,
+    "pinball_q50": 0.5564509870864228
+   }
+  },
+  "h14": {
+   "lgbm": {
+    "n": 86908,
+    "pinball_mean": 0.32661250044666534,
+    "coverage": 0.7086229115846643,
+    "mape": 65.30193411270598,
+    "wape": 65.24435695369819
+   },
+   "boot_weeks": {
+    "n": 86908,
+    "pinball_mean": 0.35983622809449806,
+    "coverage": 0.6067565701661527,
+    "mape": 68.43872009205936,
+    "wape": 68.96928649892412
+   },
+   "naive_usual": {
+    "mape": 68.25142623087201,
+    "wape": 68.93245292491792,
+    "pinball_q50": 0.4505536598860153
+   },
+   "naive_pace": {
+    "mape": 83.15896905044305,
+    "wape": 73.53060274030723,
+    "pinball_q50": 0.4806079106796785
+   }
+  },
+  "h30": {
+   "lgbm": {
+    "n": 86908,
+    "pinball_mean": 0.30132895155273287,
+    "coverage": 0.7123279790122888,
+    "mape": 61.13202474532839,
+    "wape": 57.76125190596902
+   },
+   "boot_weeks": {
+    "n": 86908,
+    "pinball_mean": 0.34429015787173833,
+    "coverage": 0.4910134855249229,
+    "mape": 63.30235198613604,
+    "wape": 61.292301480659845
+   },
+   "naive_usual": {
+    "mape": 63.85128002117323,
+    "wape": 61.51021741519471,
+    "pinball_q50": 0.4199585684793998
+   },
+   "naive_pace": {
+    "mape": 69.70456543800621,
+    "wape": 62.00150379375906,
+    "pinball_q50": 0.4233128067332277
+   }
+  }
+ },
+ "paired_gain_h30": {
+  "vs_usual": [
+   -4.02,
+   -3.75,
+   -3.49
+  ],
+  "vs_pace": [
+   -4.46,
+   -4.24,
+   -4.03
+  ]
+ },
+ "data": {
+  "shards": 50,
+  "users": 197911,
+  "samples": 2328396,
+  "parts": {
+   "train": 1628924,
+   "valid": 351840,
+   "test": 347632
+  },
+  "spend_code": 1,
+  "income_code": 2,
+  "amnt_quantiles": [
+   0.0,
+   0.1783,
+   0.3031,
+   0.3591,
+   0.4319,
+   0.6401,
+   0.9652
+  ]
+ },
+ "env": {
+  "python": "3.13.18",
+  "platform": "Linux-6.18.55+-x86_64-with-glibc2.39",
+  "cpus": 4,
+  "numpy": "2.1.3",
+  "pandas": "2.3.3",
+  "pyarrow": "23.0.1",
+  "lightgbm": "4.6.0",
+  "huggingface_hub": "1.33.0"
+ }
+}

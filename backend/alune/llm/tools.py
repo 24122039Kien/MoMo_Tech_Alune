@@ -25,6 +25,7 @@ from alune.schemas import (
     Decision,
     Evidence,
     FeatureValue,
+    InstalmentOdds,
     Money,
     PlanOption,
     PurchasePlan,
@@ -50,6 +51,9 @@ class Toolbox(Protocol):
     def what_if(self, user_id: str, target_tier: Tier) -> ToolOutput: ...  # list[WhatIfPath]
 
     def scam_check(self, user_id: str, text: str) -> ToolOutput: ...  # ScamResult
+
+    # list[InstalmentOdds]: an advice next to the plan, empty when the history is too short
+    def instalment_odds(self, user_id: str, amount: Money) -> ToolOutput: ...
 
 
 def _tool(name: str, description: str, properties: dict[str, Any] | None = None) -> dict:
@@ -87,6 +91,12 @@ TOOL_SPECS: dict[str, dict[str, Any]] = {
         "Các phương án thanh toán hợp lệ cho món hàng, với số tiền mỗi kỳ do code tính.",
         {"amount": _AMOUNT, "item": {"type": "string", "description": "Tên món hàng"}},
     ),
+    # Run by code for every purchase plan (subagents.ensure_plan); no agent is offered it
+    "instalment_odds": _tool(
+        "instalment_odds",
+        "Khả năng tháng nào cũng còn đủ tiền trả một kỳ góp, theo dự báo chi tiêu.",
+        {"amount": _AMOUNT},
+    ),
     "what_if": _tool(
         "what_if",
         "Lộ trình nhỏ nhất để lên bậc mong muốn.",
@@ -114,6 +124,7 @@ class ToolResults:
     credit: CreditResult | None = None
     decision: Decision | None = None
     options: list[PlanOption] = field(default_factory=list)
+    odds: list[InstalmentOdds] = field(default_factory=list)
     what_if: list[WhatIfPath] = field(default_factory=list)
     scam: ScamResult | None = None
     plan: PurchasePlan | None = None  # set by composer.attach_plan, from the above
@@ -176,13 +187,13 @@ class ToolRunner:
     def _arguments(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         if name not in TOOL_SPECS:
             raise ToolError(f"unknown tool {name!r}")
-        if name in ("decide", "plan_purchase"):
+        if name in ("decide", "plan_purchase", "instalment_odds"):
             amount = self.amount if self.amount is not None else arguments.get("amount")
             if not isinstance(amount, int) or amount <= 0:
                 raise ToolError("amount must be a positive integer of VND")
             if self.amount is not None and arguments.get("amount") not in (None, self.amount):
                 logger.info("tool_amount_overridden tool=%s by=user_message", name)
-            if name == "decide":
+            if name in ("decide", "instalment_odds"):
                 return {"amount": amount}
             item = str(arguments.get("item") or self.item or "món hàng")
             return {"amount": amount, "item": item[:80]}
@@ -214,6 +225,8 @@ class ToolRunner:
             results.decision = data
         elif name == "plan_purchase":
             results.options = list(data)
+        elif name == "instalment_odds":
+            results.odds = list(data)
         elif name == "what_if":
             results.what_if = list(data)
         elif name == "scam_check":
