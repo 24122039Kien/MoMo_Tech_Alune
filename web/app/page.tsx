@@ -64,6 +64,7 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [theme, setTheme] = useState<AppTheme>("light");
   const [festive, setFestive] = useState<FestiveSettings>(DEFAULT_FESTIVE_SETTINGS);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
     const syncPrefs = () => {
@@ -71,6 +72,7 @@ export default function LoginPage() {
       setTheme(prefs.theme);
       document.documentElement.classList.toggle("dark", prefs.theme === "dark");
       setFestive(loadFestiveSettings());
+      setHydrated(true);
     };
     const timer = setTimeout(syncPrefs, 0);
     window.addEventListener(FESTIVE_EVENT, syncPrefs);
@@ -102,7 +104,7 @@ export default function LoginPage() {
     saveFestiveSettings(next);
   }
 
-  const activeFestivalId = resolveActiveFestival(festive);
+  const activeFestivalId = hydrated ? resolveActiveFestival(festive) : null;
   const activeFestival = activeFestivalId ? FESTIVE_CONFIGS[activeFestivalId] : null;
 
   function switchMode(next: Mode) {
