@@ -20,7 +20,8 @@ LAYERS = [
     ("llm gateway", "llm.providers"),
     (
         "business",
-        "intent receipts transfer_read vietqr credit_plan purchase_plan spending piggy_goal policy wallet "
+        "intent receipts transfer_read vietqr credit_plan purchase_plan spending piggy_goal "
+        "policy wallet "
         "records sessions pin personas scam ml demo voice_amount tts insights",
     ),
     ("agents", "llm"),
