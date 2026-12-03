@@ -50,6 +50,7 @@ npm run dev                           # http://localhost:3000
 
 - **Gateway** (`backend/alune/llm/providers/`): mọi agent gọi LLM qua `await get_gateway().chat(role, ChatRequest(...))`. Provider và chuỗi fallback theo role nằm trong `backend/alune/llm/llm_providers.yaml`, key nằm trong `.env` (`*_API_KEY_1`, `*_API_KEY_2`…). Chuỗi nào cũng kết thúc bằng `template`: khi mọi provider lỗi, hết ngân sách ngày (`DAILY_BUDGET_USD`) hoặc `LLM_DISABLED=1`, kết quả có `is_template = True` và code tự dựng câu trả lời.
 - **Eval** (`backend/eval/`): `python -m eval.run_eval --url http://localhost:8000 --label <cấu-hình>` chạy `cases.yaml` qua `/api/chat` thật, chấm bằng code + LLM judge, ghi `eval/reports/<label>.md`. `--compare` ra bảng so sánh các lần chạy; `--review-sample 30` và `--agreement` đo độ đồng thuận judge với người chấm.
+- **Harness gate** (`backend/eval/harness_gate.py`): cả bộ case chạy qua graph thật không có model, chấm bằng code, chạy trong CI ở mọi PR. Sensor nào đã qua thì không được trượt lại (ratchet). Xem [HARNESS.md](HARNESS.md).
 - **Smoke test**: `python scripts/smoke_test.py --url https://<backend>` chạy luồng demo trên bản đã deploy. Có workflow chạy tay "Smoke test (deployed API)" trên GitHub.
 - **Docker**: `docker build -t alune-api backend` rồi `docker run --env-file backend/.env -p 8000:8000 alune-api`.
 
