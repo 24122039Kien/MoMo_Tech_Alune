@@ -244,6 +244,13 @@ def test_a_name_in_capitals_of_each_word_after_cho() -> None:
     assert r.recipient_name == "Nguyễn Văn Hùng" and r.recipient_account == "0123456789"
 
 
+def test_a_one_letter_last_word_is_kept_in_the_name() -> None:
+    r = read_rules("chuyển 500k cho Lê Văn B, STK 0123 456 789")
+    assert r.recipient_name == "Lê Văn B"
+    # a lone capital right after "cho" is not a name
+    assert read_rules("chuyển 500k cho A STK 0123456789").recipient_name is None
+
+
 @pytest.mark.parametrize(
     ("text", "field"),
     [
