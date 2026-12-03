@@ -42,7 +42,7 @@ def test_forbidden_files_are_refused(name) -> None:
         "AIza" + "x" * 35,
         "sk-ant-" + "a" * 30,
         "gsk_" + "b" * 44,
-        "-----BEGIN RSA PRIVATE KEY-----",
+        "-----BEGIN RSA " + "PRIVATE KEY-----",
     ],
 )
 def test_a_key_inside_a_text_file_is_refused(secret) -> None:
