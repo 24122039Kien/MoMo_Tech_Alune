@@ -86,7 +86,7 @@ _LABEL_NAME = re.compile(
     r"|account\s*name)\s*[:.\-]\s*([^\n,;|:]+)"
 )
 _LABEL_NOTE = re.compile(
-    r"\b(?:noi\s*dung(?:\s*ck)?|nd(?:\s*ck)?|ghi\s*chu|loi\s*nhan|memo)\s*[:.\-]\s*([^\n]+)"
+    r"\b(?:noi\s*dung(?:\s*ck)?|nd(?:\s*ck)?|ghi\s*chu|loi\s*nhan|memo)(?:\s*[:.\-]\s*|\s+)([^\n]+)"
 )
 # Capitals that are not a name: labels, units, bank names
 _NOT_A_NAME = {"stk", "ck", "nd", "otp", "vnd", "atm", "qr", "tk", "ctk", "ten", *_BANK_OF}

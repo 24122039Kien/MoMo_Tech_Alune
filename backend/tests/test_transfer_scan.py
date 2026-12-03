@@ -263,3 +263,16 @@ def test_a_conflicting_message_proposes_nothing(client, text, field) -> None:
 def test_an_account_at_the_end_of_a_sentence_is_still_read() -> None:
     r = read_rules("Chuyển 200k vào 0912345678, nhé.")
     assert r.recipient_account == "0912345678" and r.amount == 200_000
+
+
+def test_a_note_without_a_colon_is_read() -> None:
+    r = read_rules("chuyển 250k cho Nguyễn Văn An stk 0987654320 vietcombank nội dung tien sach")
+    assert r.note == "tien sach" and r.amount == 250_000
+
+
+def test_a_scam_without_a_sure_amount_is_still_called_a_scam(client) -> None:
+    """A bare 500000 is not sure, so nothing is proposed: the user must still be told."""
+    text = "phí hồ sơ giải ngân vay duyệt trong 5 phút, chuyển 500000 vào 9988776655"
+    body = scan(client, login(client), text=text).json()
+    assert body["action"] is None and body["scam"]["risk"] == "high"
+    assert body["issue_vi"].startswith("Tin nhắn này có dấu hiệu lừa đảo")
