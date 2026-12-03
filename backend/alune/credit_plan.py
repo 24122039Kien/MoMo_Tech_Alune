@@ -7,12 +7,18 @@ the wallet histories and the credit model). Each supplies the borrower and the f
 this module turns them into a decision, payment options and their evidence.
 """
 
+import logging
 import math
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
+from alune import clock
 from alune.domain.money import ceil_to, floor_to, format_vnd
 from alune.domain.tool_output import ToolOutput
+from alune.insights import affordability
+from alune.insights.forecast import get_forecaster
+from alune.insights.stats import day_of
+from alune.personas import by_user_id
 from alune.scam import guard
 from alune.schemas import (
     Decision,
@@ -23,6 +29,8 @@ from alune.schemas import (
     Reason,
     Tier,
 )
+
+log = logging.getLogger(__name__)
 
 TIER_LIMIT: dict[str, Money] = {"T0": 0, "T1": 3_000_000, "T2": 8_000_000}
 TIER_TENORS: dict[str, list[int]] = {"T0": [], "T1": [3], "T2": [3, 6]}
@@ -142,6 +150,43 @@ class PlanningToolbox(ABC):
     def get_features(self, user_id: str) -> ToolOutput:
         features = self._features(user_id)
         return ToolOutput(features, [feature_evidence(f) for f in features])
+
+    # ----- an advice from the spending forecast ----- #
+
+    def instalment_odds(self, user_id: str, amount: Money) -> ToolOutput:
+        """How likely each month still has the instalment left, for each number of instalments
+        the app offers. An advice next to the plan: the 30% cap above still decides. Empty when
+        the history is too short; it never fails a turn."""
+        try:
+            data = by_user_id(user_id)
+            today = clock.today()
+            txs = [t for t in data.transactions if day_of(t) <= today]
+            found = affordability.for_tenors(
+                txs, today, self._user(user_id).upcoming_bills, amount, get_forecaster()
+            )
+        except Exception:  # noqa: BLE001 - optional advice: the plan stands without it
+            log.warning("instalment_odds unavailable for the plan", exc_info=True)
+            return ToolOutput([], [])
+        found = [o for o in found if o.probability is not None]
+        evidence = [
+            Evidence(
+                evidence_id=f"ev_odds_{amount}_{o.months}",
+                kind="calculation",
+                label_vi=o.explain_vi,
+                value=round((o.probability or 0) * 100),
+                unit="%",
+                detail={
+                    "months": o.months,
+                    "instalment": o.instalment,
+                    "monthly_income": o.monthly_income,
+                    "bills_next_30d": o.bills_next_30d,
+                    "suggested_months": o.suggested_months,
+                    "model": o.model,
+                },
+            )
+            for o in found
+        ]
+        return ToolOutput(found, evidence)
 
     # ----- decision and plan ----- #
 

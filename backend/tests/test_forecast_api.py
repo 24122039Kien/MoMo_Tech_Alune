@@ -62,7 +62,7 @@ def test_a_comfortable_month_is_sure(usual_income) -> None:
     usual_income(6_000_000)
     got = affordability.odds([], TODAY, 500_000, 3_000_000, 3, FakeForecaster())
     assert got.instalment == 1_000_000 and got.probability == 1.0
-    assert got.suggested_months == 3 and "10 trên 10" in got.explain_vi
+    assert got.suggested_months == 3 and "hơn 9 trên 10" in got.explain_vi
 
 
 def test_a_tight_month_suggests_more_instalments(usual_income) -> None:

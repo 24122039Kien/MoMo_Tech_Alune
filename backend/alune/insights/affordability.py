@@ -24,7 +24,7 @@ from alune.schemas import Band, InstalmentOdds, Transaction
 
 HORIZON = 30
 SURE_ENOUGH = 0.8  # "8 in 10" is the bar for a suggested number of instalments
-TENORS = (3, 6, 9, 12)
+TENORS = (3, 6)  # the numbers of instalments the app offers (credit_plan.TIER_TENORS)
 MIN_INCOME_MONTHS = 3
 # Quantiles are at 0.15, 0.5 and 0.85: past the outer two the line keeps the same slope
 _TAIL = 0.15 / 0.35
@@ -76,10 +76,28 @@ def odds(
     months: int,
     forecaster: SpendForecaster,
 ) -> InstalmentOdds:
+    return for_tenors(txs, as_of, bills_next_30d, amount, forecaster, (months,))[0]
+
+
+def for_tenors(
+    txs: list[Transaction],
+    as_of: date,
+    bills_next_30d: int,
+    amount: int,
+    forecaster: SpendForecaster,
+    tenors: tuple[int, ...] = TENORS,
+) -> list[InstalmentOdds]:
+    """The odds for several numbers of instalments, forecasting the spending once."""
     txs = stats.net_of_refunds(txs)
-    instalment = ceil_to(amount / months)
     income = monthly_income(txs, as_of)
     ahead = forecaster.forecast(txs, as_of, HORIZON)
+    return [_odds(amount, m, bills_next_30d, income, ahead) for m in tenors]
+
+
+def _odds(
+    amount: int, months: int, bills_next_30d: int, income: int | None, ahead: SpendForecast | None
+) -> InstalmentOdds:
+    instalment = ceil_to(amount / months)
     base = {
         "amount": amount,
         "months": months,
@@ -100,10 +118,11 @@ def odds(
 
     p = chance(instalment)
     suggested = next((m for m in TENORS if chance(ceil_to(amount / m)) >= SURE_ENOUGH), None)
-    n = round(p * 10)
+    # The curve is rough: never claim 10 in 10
+    chance = "hơn 9 trên 10" if p >= 0.95 else f"khoảng {max(1, round(p * 10))} trên 10"
     text = (
         f"Mỗi kỳ {money_vi(instalment)}. Với thu nhập thường {money_vi(income)}, hóa đơn "
-        f"{money_vi(bills_next_30d)} và mức bạn hay tiêu, khoảng {n} trên 10 khả năng tháng "
+        f"{money_vi(bills_next_30d)} và mức bạn hay tiêu, {chance} khả năng tháng "
         "nào cũng còn đủ tiền trả kỳ này."
     )
     if p < SURE_ENOUGH:

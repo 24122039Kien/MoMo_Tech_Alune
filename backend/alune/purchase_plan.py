@@ -91,7 +91,8 @@ def build_plan(
     b.numbers["spendable_cash"] = spendable
 
     if chosen.type == "installment":
-        summary_vi, summary_en = _installment(b, chosen, _detail(evidence, chosen))
+        odds = evidence.get(f"ev_odds_{amount}_{chosen.months}")
+        summary_vi, summary_en = _installment(b, chosen, _detail(evidence, chosen), odds)
     elif chosen.type == "pay_now":
         summary_vi, summary_en = _pay_now(b, chosen, spendable)
     elif chosen.type == "snpl":
@@ -136,7 +137,31 @@ def _detail(evidence: dict[str, Evidence], option: PlanOption) -> dict:
 # ----- the recommended option ----- #
 
 
-def _installment(b: _Builder, o: PlanOption, d: dict) -> tuple[str, str]:
+def _odds_text(odds: Evidence | None) -> tuple[str, str]:
+    """How likely each month still has the instalment left (alune/insights/affordability.py),
+    said after the first installment so the user sees the risk before choosing. An advice: the
+    cap on income is the rule that approves the plan."""
+    if odds is None or not isinstance(odds.value, int | float):
+        return "", ""
+    # The curve is rough: never claim 10 in 10
+    if odds.value >= 95:
+        chance_vi, chance_en = "hơn 9 trên 10", "more than 9 in 10"
+    else:
+        n = max(1, round(odds.value / 10))
+        chance_vi, chance_en = f"khoảng {n} trên 10", f"about {n} in 10"
+    detail = odds.detail if isinstance(odds.detail, dict) else {}
+    safer = detail.get("suggested_months") if odds.value < 80 else None
+    vi = f" Theo mức bạn hay thu và chi, {chance_vi} khả năng tháng nào cũng đủ tiền trả kỳ này."
+    en = f" Given your usual income and spending, {chance_en} chances every month covers it."
+    if safer:
+        vi += f" Chia {safer} kỳ thì chắc hơn."
+        en += f" Splitting into {safer} installments is safer."
+    return vi, en
+
+
+def _installment(
+    b: _Builder, o: PlanOption, d: dict, odds: Evidence | None = None
+) -> tuple[str, str]:
     ev = o.evidence_ids[:1]
     m, n, down = o.monthly_payment, o.months, o.down_payment
     no_fee = not d.get("fee_rate_known", False)
@@ -160,11 +185,13 @@ def _installment(b: _Builder, o: PlanOption, d: dict) -> tuple[str, str]:
             f"Choose {n} installments and confirm with your PIN.",
             ev,
         )
+    odds_vi, odds_en = _odds_text(odds)
     b.step(
         add_months(b.today, 1),
-        f"Trả kỳ đầu {format_vnd(m)}: giữ sẵn khoản này trong ví trước ngày đến hạn.",
-        f"First installment of {format_vnd(m)}: keep it in your wallet before the due date.",
-        ev,
+        f"Trả kỳ đầu {format_vnd(m)}: giữ sẵn khoản này trong ví trước ngày đến hạn.{odds_vi}",
+        f"First installment of {format_vnd(m)}: keep it in your wallet before the due "
+        f"date.{odds_en}",
+        [*ev, odds.evidence_id] if odds_vi and odds else ev,
     )
     if n > 1:
         b.step(
