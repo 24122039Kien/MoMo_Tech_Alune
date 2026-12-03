@@ -517,6 +517,32 @@ export function WalletScreen() {
     [txs],
   );
 
+  const todaySpent = useMemo(() => {
+    if (txs.status !== "ready") return 0;
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth();
+    const d = now.getDate();
+    let total = 0;
+    for (const tx of txs.data) {
+      if (!isExpense(tx)) continue;
+      if (tx.ts.slice(0, 10) === SIM_TODAY) {
+        total += Math.abs(tx.amount);
+        continue;
+      }
+      const dt = new Date(tx.ts);
+      if (
+        !Number.isNaN(dt.getTime()) &&
+        dt.getFullYear() === y &&
+        dt.getMonth() === m &&
+        dt.getDate() === d
+      ) {
+        total += Math.abs(tx.amount);
+      }
+    }
+    return total;
+  }, [txs]);
+
   const monthCategorySlices = useMemo(() => {
     if (txs.status !== "ready") return [];
     const curMonth = SIM_TODAY.slice(0, 7);
@@ -772,6 +798,7 @@ export function WalletScreen() {
                   safe={wallet.data.safe_to_spend}
                   piggybanks={wallet.data.piggybanks}
                   hidden={hideBalance}
+                  todaySpent={todaySpent}
                 />
               ) : null}
 

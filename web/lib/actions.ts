@@ -357,6 +357,8 @@ export function resetOverlay(userId: string): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.removeItem(keyOf(userId));
+    window.localStorage.removeItem(`alune.daily_spend_snapshot.${userId}`);
+    window.localStorage.removeItem(`alune.daily_spend_alert_dismissed.${userId}`);
   } catch {
     // ignore
   }

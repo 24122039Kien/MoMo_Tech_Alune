@@ -20,6 +20,7 @@ interface DailySpendCardProps {
   safe: NonNullable<Wallet["safe_to_spend"]>;
   piggybanks: Piggybank[];
   hidden: boolean;
+  todaySpent?: number;
 }
 
 const MODE_OPTIONS: { id: DailySpendMode; label: string; labelEn: string }[] = [
@@ -45,14 +46,108 @@ interface ComputedDailySpend {
   };
 }
 
+interface DailySpendSnapshot {
+  date: string; // YYYY-MM-DD theo ngày hiện tại
+  perDay: number;
+  balance: number;
+  billsTotal: number;
+  daysLeft: number;
+}
+
+function todayLocalKey(now: Date = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function isAlertDismissedToday(userId: string): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return (
+      window.localStorage.getItem(`alune.daily_spend_alert_dismissed.${userId}`) ===
+      todayLocalKey()
+    );
+  } catch {
+    return false;
+  }
+}
+
+function dismissAlertForToday(userId: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      `alune.daily_spend_alert_dismissed.${userId}`,
+      todayLocalKey(),
+    );
+  } catch {
+    // Bỏ qua lỗi quota
+  }
+}
+
+/** Số ngày còn lại từ hôm nay đến hết tháng hiện tại (tính cả hôm nay). */
+function remainingDaysInCurrentMonth(now: Date = new Date()): number {
+  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  return Math.max(1, lastDay - now.getDate() + 1);
+}
+
+/**
+ * Lưu cố định hạn mức mặc định 1 lần mỗi ngày cho từng tài khoản;
+ * chỉ tính lại khi sang ngày mới dựa theo số dư hiện tại.
+ */
+function getOrCreateDailySnapshot(
+  userId: string,
+  balance: number,
+  billsTotal: number,
+  daysLeft: number,
+): DailySpendSnapshot {
+  const today = todayLocalKey();
+  const storageKey = `alune.daily_spend_snapshot.${userId}`;
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<DailySpendSnapshot>;
+        if (
+          parsed.date === today &&
+          typeof parsed.perDay === "number" &&
+          typeof parsed.balance === "number" &&
+          typeof parsed.billsTotal === "number" &&
+          typeof parsed.daysLeft === "number"
+        ) {
+          return parsed as DailySpendSnapshot;
+        }
+      }
+    } catch {
+      // Bỏ qua nếu dữ liệu lưu bị lỗi
+    }
+  }
+  const net = Math.max(0, balance - billsTotal);
+  const perDay = Math.floor((net * 0.8) / Math.max(1, daysLeft) / 1000) * 1000;
+  const fresh: DailySpendSnapshot = {
+    date: today,
+    perDay,
+    balance,
+    billsTotal,
+    daysLeft,
+  };
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(fresh));
+    } catch {
+      // Bỏ qua lỗi quota
+    }
+  }
+  return fresh;
+}
+
 function computeDailySpend(
   config: DailySpendConfig,
   safe: NonNullable<Wallet["safe_to_spend"]>,
   piggybanks: Piggybank[],
   en: boolean,
+  dailySnapshot: DailySpendSnapshot,
 ): ComputedDailySpend {
   const net = Math.max(0, safe.balance - safe.bills_total);
-  const defaultDays = Math.max(safe.days, 14);
+  const defaultDays = dailySnapshot.daysLeft;
+  const defaultPerDay = dailySnapshot.perDay;
 
   if (config.mode === "save_pct") {
     const keepPct = Math.min(80, Math.max(0, Math.round(config.savePct)));
@@ -136,14 +231,14 @@ function computeDailySpend(
 
     if (!chosen) {
       return {
-        perDay: safe.per_day,
+        perDay: defaultPerDay,
         badge: en ? "By Goal" : "Theo mục tiêu",
         formula: en
-          ? `80% × (Available ${formatVND(safe.balance)} − bills ${formatVND(safe.bills_total)}) ÷ ${safe.days} days (20% buffer).`
-          : `80% × (Ví khả dụng ${formatVND(safe.balance)} − hóa đơn ${formatVND(safe.bills_total)}) ÷ ${safe.days} ngày (giữ lại 20% dự phòng).`,
+          ? `80% × (Available ${formatVND(safe.balance)} − bills ${formatVND(safe.bills_total)}) ÷ ${defaultDays} days left this month (20% buffer).`
+          : `80% × (Ví khả dụng ${formatVND(safe.balance)} − hóa đơn ${formatVND(safe.bills_total)}) ÷ ${defaultDays} ngày còn lại trong tháng (giữ lại 20% dự phòng).`,
         hiddenFormula: en
-          ? `Over the next ${safe.days} days (20% buffer).`
-          : `Trong ${safe.days} ngày tới (giữ lại 20% dự phòng).`,
+          ? `Over the ${defaultDays} days left this month (20% buffer).`
+          : `Trong ${defaultDays} ngày còn lại của tháng này (giữ lại 20% dự phòng).`,
         note: {
           tone: "ok",
           text: en
@@ -186,14 +281,14 @@ function computeDailySpend(
   }
 
   return {
-    perDay: safe.per_day,
+    perDay: defaultPerDay,
     badge: null,
     formula: en
-      ? `80% × (Available ${formatVND(safe.balance)} − bills ${formatVND(safe.bills_total)}) ÷ ${safe.days} days (20% safety buffer).`
-      : `80% × (Ví khả dụng ${formatVND(safe.balance)} − hóa đơn ${formatVND(safe.bills_total)}) ÷ ${safe.days} ngày (giữ lại 20% dự phòng).`,
+      ? `80% × (Available ${formatVND(dailySnapshot.balance)} − bills ${formatVND(dailySnapshot.billsTotal)}) ÷ ${defaultDays} days left this month (locked for today, refreshes tomorrow).`
+      : `80% × (Ví đầu ngày ${formatVND(dailySnapshot.balance)} − hóa đơn ${formatVND(dailySnapshot.billsTotal)}) ÷ ${defaultDays} ngày còn lại trong tháng (cố định trong ngày hôm nay, tự cập nhật vào ngày mai).`,
     hiddenFormula: en
-      ? `Over the next ${safe.days} days (20% safety buffer).`
-      : `Trong ${safe.days} ngày tới (giữ lại 20% dự phòng).`,
+      ? `Locked for today across ${defaultDays} days left this month (20% safety buffer).`
+      : `Cố định cho hôm nay trong ${defaultDays} ngày còn lại của tháng (giữ lại 20% dự phòng).`,
   };
 }
 
@@ -202,6 +297,7 @@ export function DailySpendCard({
   safe,
   piggybanks,
   hidden,
+  todaySpent = 0,
 }: DailySpendCardProps) {
   const lang = useLanguage();
   const en = lang === "en";
@@ -211,6 +307,13 @@ export function DailySpendCard({
   const [draft, setDraft] = useState<DailySpendConfig>(savedConfig);
   const [open, setOpen] = useState(false);
 
+  const daysLeftInMonth = useMemo(() => remainingDaysInCurrentMonth(), []);
+  const [dailySnapshot] = useState<DailySpendSnapshot>(() =>
+    getOrCreateDailySnapshot(userId, safe.balance, safe.bills_total, daysLeftInMonth),
+  );
+  const [dismissedToday, setDismissedToday] = useState<boolean>(() =>
+    isAlertDismissedToday(userId),
+  );
   const activeConfig = open ? draft : savedConfig;
   const activePiggies = useMemo(
     () => piggybanks.filter((p) => p.saved_amount < p.goal_amount),
@@ -218,8 +321,8 @@ export function DailySpendCard({
   );
 
   const computed = useMemo(
-    () => computeDailySpend(activeConfig, safe, piggybanks, en),
-    [activeConfig, safe, piggybanks, en],
+    () => computeDailySpend(activeConfig, safe, piggybanks, en, dailySnapshot),
+    [activeConfig, safe, piggybanks, en, dailySnapshot],
   );
 
   function handleToggle() {
@@ -275,29 +378,69 @@ export function DailySpendCard({
         </button>
       </div>
 
-      <p className="mt-0.5 font-display text-[24px] font-bold text-ink tabular-nums">
-        {hidden ? "••••••" : formatVND(computed.perDay)}
-      </p>
+      {hidden ? (
+        <p className="mt-0.5 font-display text-[24px] font-bold text-ink tabular-nums">
+          ••••••
+        </p>
+      ) : (
+        <p className="mt-0.5 flex flex-wrap items-baseline gap-1 font-display tabular-nums">
+          <span
+            className={`text-[24px] font-bold ${
+              todaySpent > 0 && todaySpent > computed.perDay
+                ? "text-danger"
+                : "text-ink"
+            }`}
+          >
+            {formatVND(todaySpent)}
+          </span>
+          <span className="text-[14px] font-semibold text-muted">
+            / {formatVND(computed.perDay)}
+          </span>
+        </p>
+      )}
 
-      <p className="mt-1 text-[11px] leading-relaxed text-muted">
-        {hidden ? computed.hiddenFormula : computed.formula}
-      </p>
-
-      {computed.note && !hidden ? (
-        <p
-          className={
-            computed.note.tone === "warn"
-              ? "mt-2 rounded-[10px] border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] leading-snug text-amber-800"
-              : "mt-2 rounded-[10px] border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] leading-snug text-emerald-700"
-          }
+      {/* Cảnh báo khi chi tiêu hôm nay vượt hạn mức mỗi ngày (có nút tắt cho riêng hôm nay) */}
+      {todaySpent > 0 && todaySpent > computed.perDay && !dismissedToday && !hidden ? (
+        <div
+          role="alert"
+          className="mt-2 flex flex-col gap-1.5 rounded-[10px] border border-danger/35 bg-danger-bg px-2.5 py-2 text-[11px] leading-snug text-danger"
         >
-          {computed.note.tone === "warn" ? "⚠️ " : "✅ "}
-          {computed.note.text}
+          <p className="font-medium">
+            🚨{" "}
+            {en
+              ? `You've spent ${formatVND(todaySpent)} today, exceeding today's limit of ${formatVND(computed.perDay)} (over by ${formatVND(todaySpent - computed.perDay)}).`
+              : `Hôm nay bạn đã chi ${formatVND(todaySpent)}, vượt quá số tiền nên tiêu của ngày hôm nay (${formatVND(computed.perDay)}, vượt ${formatVND(todaySpent - computed.perDay)}).`}
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              dismissAlertForToday(userId);
+              setDismissedToday(true);
+            }}
+            className="self-end rounded-full border border-danger/35 bg-white px-2.5 py-0.5 text-[10.5px] font-semibold text-danger transition-opacity hover:opacity-85"
+          >
+            {en ? "Dismiss for today" : "Tắt cảnh báo hôm nay"}
+          </button>
+        </div>
+      ) : null}
+
+      {/* Chỉ hiện thông báo khi có cảnh báo rủi ro; nếu đang ổn thì giữ giao diện gọn */}
+      {computed.note?.tone === "warn" && !hidden ? (
+        <p className="mt-2 rounded-[10px] border border-warning/40 bg-warning-soft px-2.5 py-1.5 text-[11px] leading-snug text-warning">
+          ⚠️ {computed.note.text}
         </p>
       ) : null}
 
       {open ? (
         <div className="mt-3 border-t border-hairline pt-3">
+          {/* Công thức tính toán chỉ hiện khi bấm Tùy chỉnh */}
+          <p className="mb-2.5 rounded-[10px] bg-canvas px-3 py-2 text-[11px] leading-relaxed text-muted">
+            <span className="font-semibold text-ink">
+              {en ? "Formula: " : "Công thức: "}
+            </span>
+            {hidden ? computed.hiddenFormula : computed.formula}
+          </p>
+
           <p className="mb-2 text-[11px] font-semibold text-ink">
             {en ? "Choose daily limit formula" : "Chọn cách tính hạn mức mỗi ngày"}
           </p>
@@ -335,8 +478,8 @@ export function DailySpendCard({
             <p className="mt-2.5 rounded-[10px] bg-canvas px-3 py-2 text-[11px] leading-relaxed text-muted">
               {t("Công thức mặc định giữ lại", "The default formula keeps")} <strong>20%</strong>{" "}
               {t(
-                "số dư khả dụng (sau khi trừ hóa đơn sắp đến hạn) làm quỹ dự phòng và chia đều 80% còn lại cho ít nhất 14 ngày.",
-                "of your available balance (after upcoming bills) as a buffer and spreads the other 80% over at least 14 days.",
+                `số dư khả dụng (sau khi trừ hóa đơn sắp đến hạn) làm quỹ dự phòng và chia đều 80% còn lại cho ${daysLeftInMonth} ngày còn lại từ hôm nay đến hết tháng này.`,
+                `of your available balance (after upcoming bills) as a buffer and spreads the other 80% over the ${daysLeftInMonth} days left until the end of this month.`,
               )}
             </p>
           ) : null}
