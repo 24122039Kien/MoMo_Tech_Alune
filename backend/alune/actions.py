@@ -107,10 +107,38 @@ def _context(
     return policy_ctx, option
 
 
+MAX_PIGGIES = 8
+MAX_PIGGY_GOAL = 1_000_000_000
+
+
+def _check_new_piggy(request: ActionRequest, view: WalletView) -> None:
+    name = " ".join((request.item or "").split())
+    if len(name) < 2:
+        raise AluneError("Bạn đặt tên cho heo đất nhé.", code="missing_piggy_name", status_code=422)
+    if request.amount > MAX_PIGGY_GOAL:
+        raise AluneError(
+            f"Mục tiêu tối đa {format_vnd(MAX_PIGGY_GOAL)}.", code="goal_too_big", status_code=422
+        )
+    piggies = view.piggies()
+    if len(piggies) >= MAX_PIGGIES:
+        raise AluneError(
+            f"Bạn đã có {MAX_PIGGIES} heo đất, tối đa là {MAX_PIGGIES}.",
+            code="too_many_piggies",
+            status_code=422,
+        )
+    if any(p.goal_name.casefold() == name.casefold() for p in piggies):
+        raise AluneError(
+            f"Bạn đã có heo đất tên “{name}” rồi.", code="duplicate_piggy", status_code=409
+        )
+
+
 def _check_feasible(request: ActionRequest, view: WalletView) -> None:
+    if request.type == "piggy_create":
+        _check_new_piggy(request, view)
+        return
     if request.type in ("piggy_deposit", "piggy_withdraw") and request.piggy_id not in (
         None,
-        view.data.piggy["piggy_id"],
+        *view.piggy_ids(),
     ):
         raise AluneError(
             "Chỉ nạp được vào heo đất của chính bạn.", code="not_own_piggy", status_code=403
@@ -121,9 +149,11 @@ def _check_feasible(request: ActionRequest, view: WalletView) -> None:
             code="insufficient_balance",
             status_code=422,
         )
-    if request.type == "piggy_withdraw" and request.amount > view.piggy().saved_amount:
+    if request.type == "piggy_withdraw" and request.amount > (
+        saved := view.piggy(request.piggy_id).saved_amount
+    ):
         raise AluneError(
-            f"Heo đất chỉ còn {format_vnd(view.piggy().saved_amount)}, không rút quá số này được.",
+            f"Heo đất chỉ còn {format_vnd(saved)}, không rút quá số này được.",
             code="insufficient_piggy",
             status_code=422,
         )
@@ -133,7 +163,9 @@ def _check_feasible(request: ActionRequest, view: WalletView) -> None:
 
 def _recipient(request: ActionRequest, view: WalletView) -> str | None:
     if request.type in ("piggy_deposit", "piggy_withdraw"):
-        return f"Heo đất: {view.data.piggy['goal_name']}"
+        return f"Heo đất: {view.piggy(request.piggy_id).goal_name}"
+    if request.type == "piggy_create":
+        return f"Heo đất mới: {' '.join((request.item or '').split())}"
     if request.type == "installment":
         return request.item
     name = request.recipient_name or ""
@@ -223,7 +255,9 @@ def _propose(
     if source_risk is not None and source_risk != "low":
         params["source_risk"] = source_risk  # kept for the classification at confirm
     if request.type in ("piggy_deposit", "piggy_withdraw"):
-        params["piggy_id"] = view.data.piggy["piggy_id"]
+        params["piggy_id"] = view.piggy(request.piggy_id).piggy_id
+    if request.type == "piggy_create":
+        params["goal_name"] = " ".join((request.item or "").split())
     if option is not None:
         params |= {
             "option_id": option.option_id,
@@ -325,6 +359,13 @@ def _execute(
             note=None,
         )
         payload = {"amount": row.amount, "piggy_id": row.params["piggy_id"]}
+    elif request.type == "piggy_create":
+        # No money moves: the event only adds an empty piggy bank to the session's wallet
+        payload = {
+            "piggy_id": f"piggy_{row.action_id}",
+            "goal_name": row.params["goal_name"],
+            "goal_amount": row.amount,
+        }
     else:
         payload = {
             "amount": row.amount,
@@ -412,6 +453,8 @@ def confirm(
         "piggy_deposit": f"Đã nạp {format_vnd(row.amount)} vào heo đất (mô phỏng).",
         "piggy_withdraw": f"Đã rút {format_vnd(row.amount)} từ heo đất về ví (mô phỏng).",
         "installment": "Đã ghi nhận đăng ký trả góp (mô phỏng).",
+        "piggy_create": f"Đã tạo heo đất “{row.params.get('goal_name')}”, mục tiêu "
+        f"{format_vnd(row.amount)}.",
     }[row.type]
     return ActionResult(action=to_schema(row), message_vi=message, transaction=transaction)
 
@@ -435,11 +478,18 @@ def undo(db: Session, ctx: SessionContext, action_id: str) -> PendingAction:
         raise AluneError("Đã quá thời gian hoàn tác.", code="undo_expired", status_code=410)
     event = db.get(SessionEvent, row.event_id) if row.event_id else None
     if event is not None:
-        saved = load_view(db, ctx).piggy().saved_amount
-        if event.kind == "piggy_deposit" and saved < row.amount:
+        view = load_view(db, ctx)
+        piggy_id = event.payload.get("piggy_id")
+        if event.kind == "piggy_deposit" and view.piggy(piggy_id).saved_amount < row.amount:
             raise AluneError(
                 "Khoản này đã được rút khỏi heo đất nên không hoàn tác được nữa.",
                 code="insufficient_piggy",
+                status_code=422,
+            )
+        if event.kind == "piggy_create" and view.piggy(piggy_id).saved_amount != 0:
+            raise AluneError(
+                "Heo đất này đã có tiền nên không hoàn tác được nữa.",
+                code="piggy_not_empty",
                 status_code=422,
             )
         event.undone = True

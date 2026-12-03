@@ -385,7 +385,7 @@ class CreditResponse(CreditResult):
 
 
 # ---------- Hành động có tiền, mức A–D (decisions_2811.md 2.2, flows.md mục 9) ----------
-ActionType = Literal["transfer", "installment", "piggy_deposit", "piggy_withdraw"]
+ActionType = Literal["transfer", "installment", "piggy_deposit", "piggy_withdraw", "piggy_create"]
 ActionLevel = Literal["A", "B", "C", "D"]
 ActionStatus = Literal["pending", "done", "cancelled", "expired", "blocked", "undone"]
 
@@ -399,6 +399,7 @@ class ActionRequest(Model):
     piggy_id: str | None = Field(default=None, max_length=80)
     # trả góp: phương án do /plan hoặc /chat đưa ra
     option_id: str | None = Field(default=None, max_length=80)
+    # trả góp: tên món hàng; piggy_create: tên quỹ (amount là số tiền mục tiêu)
     item: CleanNote | None = Field(default=None, max_length=80)
 
 

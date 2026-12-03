@@ -353,6 +353,24 @@ function ChatContent({ persona }: { persona: Persona }) {
       label: t(`Đã tạo heo đất "${created.goal_name}"`, `Created piggy bank "${created.goal_name}"`),
       secondsLeft: 10,
     });
+    return created;
+  }
+
+  /**
+   * "Tạo quỹ du lịch 5 triệu": server đọc tên và mục tiêu, trả thẻ đề xuất (piggy_create).
+   * Heo đất tạo thêm trên web nằm trong trình duyệt (lib/actions.ts), nên khi bấm Tạo, web tạo
+   * heo ở đó như nút "Tạo heo đất" sẵn có, và hủy đề xuất trên server để không có hai bản.
+   */
+  function handleCreatePiggyFromChat(turnId: string, action: PendingAction) {
+    const name = String(action.params?.goal_name ?? "").trim();
+    if (!name) return;
+    const created = handleCreatePiggyLevelA(name, action.amount);
+    cancelAction(persona.user_id, action.action_id).catch(() => undefined);
+    if (activeSessionId) {
+      updateSessionTurns(activeSessionId, (prev) =>
+        prev.map((m) => (m.id === turnId ? { ...m, createdPiggyId: created.piggy_id } : m)),
+      );
+    }
   }
 
   async function handleRecordQuickTx(turnId: string, draft: QuickExpenseDraft) {
@@ -963,6 +981,7 @@ function ChatContent({ persona }: { persona: Persona }) {
 
                         {/* Quick-add transaction card — chỉ hiện khi thực sự là ghi chép thu/chi, không hiện khi đang hỏi mua / lừa đảo */}
                         {turn.quickDraft &&
+                        turn.response?.pending_action?.type !== "piggy_create" &&
                         !(turn.response?.cards ?? []).some(
                           (c) =>
                             c.type === "plan_compare" ||
@@ -1013,6 +1032,42 @@ function ChatContent({ persona }: { persona: Persona }) {
                             <p className="whitespace-pre-line">{humanizeChatText(turn.text)}</p>
                           )}
                         </div>
+
+                        {/* Thẻ đề xuất tạo heo đất mới ("Tạo quỹ du lịch 5 triệu"), mức A */}
+                        {turn.response?.pending_action?.type === "piggy_create" ? (
+                          <div className="mt-3 rounded-[14px] border border-rose/30 bg-blush-50/70 p-3.5 text-[12px]">
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-rose-deep">
+                                🐷 {String(turn.response.pending_action.params?.goal_name ?? "")}
+                              </span>
+                              <span className="font-bold text-ink tabular-nums">
+                                {t("Mục tiêu", "Goal")}{" "}
+                                {formatVND(turn.response.pending_action.amount)}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-body">
+                              {t(
+                                "Heo đất mới, chưa có tiền nào di chuyển. Mức A: tạo ngay, hoàn tác được trong 10 giây.",
+                                "A new empty piggy bank; no money moves. Level A: created at once, undo within 10 seconds.",
+                              )}
+                            </p>
+                            {turn.createdPiggyId ? (
+                              <p className="mt-2 font-semibold text-success">
+                                {t("✓ Đã tạo, xem ở Mục tiêu & Heo đất", "✓ Created, see Goals & Piggy banks")}
+                              </p>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleCreatePiggyFromChat(turn.id, turn.response!.pending_action!)
+                                }
+                                className="mt-2 inline-flex h-8 items-center rounded-full bg-rose px-3.5 text-[11px] font-semibold text-white"
+                              >
+                                {t("Tạo heo đất", "Create piggy bank")}
+                              </button>
+                            )}
+                          </div>
+                        ) : null}
 
                         {/* K1 PurchasePlan card: 1 kết luận + các bước có mốc ngày + nút Xem phương án khác */}
                         {turn.response?.plan ? (

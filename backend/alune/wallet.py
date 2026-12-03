@@ -73,19 +73,42 @@ class WalletView:
                     items[edited.tx_id] = edited
         return sorted(items.values(), key=lambda t: clock.aware(t.ts), reverse=True)
 
-    def piggy(self) -> Piggybank:
-        piggy = self.data.piggy
-        added = sum(
-            e.payload["amount"] for e in self.events if e.kind == "piggy_deposit" and not e.undone
-        ) - sum(
-            e.payload["amount"] for e in self.events if e.kind == "piggy_withdraw" and not e.undone
-        )
-        return Piggybank(
-            piggy_id=piggy["piggy_id"],
-            goal_name=piggy["goal_name"],
-            goal_amount=piggy["goal_amount"],
-            saved_amount=piggy["saved_amount"] + added,
-        )
+    def piggies(self) -> list[Piggybank]:
+        """The persona's piggy bank first, then the ones made in this session (piggy_create)."""
+        base = self.data.piggy
+        found = [(base["piggy_id"], base["goal_name"], base["goal_amount"], base["saved_amount"])]
+        found += [
+            (e.payload["piggy_id"], e.payload["goal_name"], e.payload["goal_amount"], 0)
+            for e in self.events
+            if e.kind == "piggy_create" and not e.undone
+        ]
+        moved: dict[str, Money] = {}
+        for e in self.events:
+            if e.undone or e.kind not in ("piggy_deposit", "piggy_withdraw"):
+                continue
+            # Events written before there were several piggy banks have the persona's one
+            key = e.payload.get("piggy_id") or base["piggy_id"]
+            sign = 1 if e.kind == "piggy_deposit" else -1
+            moved[key] = moved.get(key, 0) + sign * e.payload["amount"]
+        return [
+            Piggybank(
+                piggy_id=pid,
+                goal_name=name,
+                goal_amount=goal,
+                saved_amount=saved + moved.get(pid, 0),
+            )
+            for pid, name, goal, saved in found
+        ]
+
+    def piggy(self, piggy_id: str | None = None) -> Piggybank:
+        """One piggy bank of this user; the persona's own one by default."""
+        piggies = self.piggies()
+        if piggy_id is None:
+            return piggies[0]
+        return next(p for p in piggies if p.piggy_id == piggy_id)
+
+    def piggy_ids(self) -> set[str]:
+        return {p.piggy_id for p in self.piggies()}
 
     def upcoming_bills(self, today: date) -> list[UpcomingBill]:
         """The next bill of each biller: one month after its latest one."""
@@ -173,7 +196,7 @@ def wallet(db: Session, ctx: SessionContext) -> WalletResponse:
     return WalletResponse(
         safe_to_spend=safe_to_spend(view, today),
         balance=view.balance,
-        piggybanks=[view.piggy()],
+        piggybanks=view.piggies(),
         upcoming_bills=view.upcoming_bills(today),
     )
 

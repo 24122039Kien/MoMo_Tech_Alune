@@ -18,6 +18,8 @@ export interface ChatTurn {
   time?: string;
   response?: ChatResponse;
   quickDraft?: QuickExpenseDraft;
+  /** Heo đất đã tạo từ thẻ đề xuất "tạo quỹ" của lượt này (để thẻ hiện "Đã tạo") */
+  createdPiggyId?: string;
   error?: string;
 }
 
