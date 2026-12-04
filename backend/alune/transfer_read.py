@@ -86,7 +86,7 @@ _LABEL_NAME = re.compile(
     r"|account\s*name)\s*[:.\-]\s*([^\n,;|:]+)"
 )
 _LABEL_NOTE = re.compile(
-    r"\b(?:noi\s*dung(?:\s*ck)?|nd(?:\s*ck)?|ghi\s*chu|loi\s*nhan|memo)\s*[:.\-]\s*([^\n]+)"
+    r"\b(?:noi\s*dung(?:\s*ck)?|nd(?:\s*ck)?|ghi\s*chu|loi\s*nhan|memo)(?:\s*[:.\-]\s*|\s+)([^\n]+)"
 )
 # Capitals that are not a name: labels, units, bank names
 _NOT_A_NAME = {"stk", "ck", "nd", "otp", "vnd", "atm", "qr", "tk", "ctk", "ten", *_BANK_OF}
@@ -204,7 +204,10 @@ def _title_name(text: str, folded: str) -> str | None:
         return None
     words: list[str] = []
     for word in re.findall(r"[^\W\d_]+", text[m.end() :]):
-        if not (word[0].isupper() and not word.isupper()) or fold_vi(word) in _NOT_A_NAME:
+        initial = len(word) == 1 and word.isupper() and bool(words)  # "Lê Văn B": B is part of it
+        if not (initial or (word[0].isupper() and not word.isupper())) or (
+            fold_vi(word) in _NOT_A_NAME
+        ):
             break
         words.append(word)
         if len(words) == 5:

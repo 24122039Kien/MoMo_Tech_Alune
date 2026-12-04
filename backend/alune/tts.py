@@ -1,9 +1,9 @@
 """
 Read-back sentences spoken by VieNeu-TTS (github.com/pnnbao97/VieNeu-TTS), when enabled.
 
-Off by default. VieNeu v3 Nano needs about 600 MB of RAM on its own, more than a 512 MB
-free instance, so the deployed app keeps the browser's own voice. Set TTS_ENGINE=vieneu
-on a machine with about 1 GB free (local demo, demo video) and `pip install vieneu`.
+On by default. VieNeu v3 Nano needs about 600 MB of RAM on its own: the Docker image installs
+it for a 2 GB instance. Without the package (a plain local install) or on any error the app
+uses the browser's own voice; `pip install vieneu` locally, or TTS_ENGINE=browser to turn off.
 Any failure here falls back to the browser voice; it never blocks a transfer.
 """
 

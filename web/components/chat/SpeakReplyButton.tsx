@@ -11,6 +11,17 @@ interface Props {
 }
 
 /** Nút nhỏ dưới mỗi câu trả lời của Alune để nghe đọc bằng tiếng Việt (VieNeu-TTS hoặc giọng trình duyệt). */
+// Server chỉ nhận tối đa 300 ký tự mỗi lần: lấy các câu đầu cho vừa, đừng cắt giữa câu
+const SERVER_MAX = 300;
+function forServer(text: string): string {
+  if (text.length <= SERVER_MAX) return text;
+  const head = text.slice(0, SERVER_MAX);
+  const end = Math.max(head.lastIndexOf(". "), head.lastIndexOf("! "), head.lastIndexOf("? "));
+  if (end > 60) return head.slice(0, end + 1);
+  const space = head.lastIndexOf(" ");
+  return space > 0 ? head.slice(0, space) : head;
+}
+
 export function SpeakReplyButton({ userId, text }: Props) {
   const [playing, setPlaying] = useState(false);
   const audioRef = useRef<{ el: HTMLAudioElement; url: string } | null>(null);
@@ -45,7 +56,7 @@ export function SpeakReplyButton({ userId, text }: Props) {
     const controller = new AbortController();
     abortRef.current = controller;
     try {
-      const blob = await fetchSpeech(userId, clean.slice(0, 600), controller.signal);
+      const blob = await fetchSpeech(userId, forServer(clean), controller.signal);
       if (controller.signal.aborted) return;
       const url = URL.createObjectURL(blob);
       const el = new Audio(url);
@@ -63,12 +74,17 @@ export function SpeakReplyButton({ userId, text }: Props) {
       return;
     }
     window.speechSynthesis.cancel();
-    const utt = new SpeechSynthesisUtterance(clean);
-    utt.lang = "vi-VN";
     const viVoice = window.speechSynthesis
       .getVoices()
       .find((v) => v.lang.toLowerCase().replace("_", "-").startsWith("vi"));
-    if (viVoice) utt.voice = viVoice;
+    if (!viVoice) {
+      // Không có giọng tiếng Việt thì không đọc: giọng tiếng Anh đọc tiếng Việt sẽ sai hết
+      setPlaying(false);
+      return;
+    }
+    const utt = new SpeechSynthesisUtterance(clean);
+    utt.voice = viVoice;
+    utt.lang = viVoice.lang;
     utt.onend = () => setPlaying(false);
     utt.onerror = () => setPlaying(false);
     window.speechSynthesis.speak(utt);

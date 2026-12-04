@@ -2050,7 +2050,8 @@
               "transfer",
               "installment",
               "piggy_deposit",
-              "piggy_withdraw"
+              "piggy_withdraw",
+              "piggy_create"
             ],
             "title": "Type"
           },
@@ -3402,7 +3403,8 @@
               "transfer",
               "installment",
               "piggy_deposit",
-              "piggy_withdraw"
+              "piggy_withdraw",
+              "piggy_create"
             ],
             "title": "Type"
           },

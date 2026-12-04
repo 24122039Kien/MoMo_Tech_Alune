@@ -56,6 +56,14 @@ async def chat(
     )
     history = await run_in_threadpool(chat_service.load_history, db, conversation_id)
     own_money = await run_in_threadpool(
+        chat_service.answer_new_piggy,
+        db,
+        ctx,
+        conversation_id,
+        message,
+        orchestrator.toolbox,
+        body.language,
+    ) or await run_in_threadpool(
         chat_service.answer_spending, db, ctx, conversation_id, message, body.language
     )
     if own_money is not None:

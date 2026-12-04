@@ -602,7 +602,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "transfer" | "installment" | "piggy_deposit" | "piggy_withdraw";
+            type: "transfer" | "installment" | "piggy_deposit" | "piggy_withdraw" | "piggy_create";
             /** Amount */
             amount: number;
             /** Recipient Account */
@@ -1090,7 +1090,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "transfer" | "installment" | "piggy_deposit" | "piggy_withdraw";
+            type: "transfer" | "installment" | "piggy_deposit" | "piggy_withdraw" | "piggy_create";
             /** Amount */
             amount: number;
             /** Recipient */

@@ -1,0 +1,3 @@
+# Data-quality tooling, kept out of the app's lock file on purpose
+great-expectations>=1.0
+pandas>=2.0

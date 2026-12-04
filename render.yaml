@@ -12,7 +12,7 @@ services:
   - type: web
     name: alune-api
     runtime: docker
-    plan: free
+    plan: standard
     rootDir: backend
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
@@ -31,7 +31,7 @@ services:
       - key: FORWARDED_ALLOW_IPS
         value: "*"
       - key: TTS_ENGINE
-        value: browser
+        value: vieneu
       - key: WORKERS
         value: "1"
       - key: MAX_CONCURRENT_CHATS

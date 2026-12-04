@@ -99,7 +99,7 @@ Mỗi luật có một nơi giữ bằng code. Sửa nơi đó cần cả nhóm 
 | Orchestration | LangGraph `StateGraph` | `llm/graph/build.py` |
 | Mô hình tín dụng | Model Taiwan: LightGBM (5 fold) + calibrator + scorecard | File trong `ml/artifacts/taiwan/` |
 | Phân loại tin lừa đảo | scikit-learn 1.6.1 (ghim phiên bản) | `scam/artifacts/` |
-| Giọng nói | Mặc định giọng của trình duyệt; tùy chọn VieNeu (`TTS_ENGINE=vieneu`) | `tts.py` |
+| Giọng nói | Mặc định VieNeu (`TTS_ENGINE=vieneu`, cần ~700 MB RAM); chưa cài hoặc lỗi thì dùng giọng trình duyệt | `tts.py` |
 
 **Image Docker** (`backend/Dockerfile`): build 2 tầng, cài bằng `requirements-lock.txt`, chạy bằng user không phải root (uid 10001), có `HEALTHCHECK` gọi `/api/health`, đặt sẵn `APP_ENV=prod` và `ML_IMPL=real`. File không phải Python phải khai báo trong `[tool.setuptools.package-data]` của `pyproject.toml`, nếu không image sẽ thiếu.
 
@@ -116,7 +116,7 @@ Mỗi luật có một nơi giữ bằng code. Sửa nơi đó cần cả nhóm 
 | 5 | HTTP | `main`, `middleware`, `routers/` |
 | 4 | Use case | `chat`, `actions`, `transfer_scan`, `voice`, `voice_records`, `keepalive` |
 | 3 | Agent | `llm/` trừ `llm/providers/` |
-| 2 | Nghiệp vụ | `intent`, `receipts`, `transfer_read`, `vietqr`, `credit_plan`, `purchase_plan`, `spending`, `policy`, `wallet`, `records`, `sessions`, `pin`, `personas`, `scam/`, `ml/`, `demo/`, `voice_amount`, `tts` |
+| 2 | Nghiệp vụ | `intent`, `receipts`, `transfer_read`, `vietqr`, `credit_plan`, `purchase_plan`, `spending`, `piggy_goal`, `policy`, `wallet`, `records`, `sessions`, `pin`, `personas`, `scam/`, `ml/`, `demo/`, `voice_amount`, `tts` |
 | 1 | Cổng LLM | `llm/providers/` |
 | 0 | Nền | `config`, `clock`, `db`, `models`, `migrations/`, `schemas`, `domain/`, `errors`, `sanitize`, `observability`, `concurrency` |
 
@@ -154,6 +154,7 @@ Cổng LLM nằm **dưới** lớp nghiệp vụ vì Scam Guard và quét hóa �
 | `transfer_read.py` | Đọc ngân hàng, số tài khoản, tên, số tiền, nội dung từ tin nhắn (luật, không cần model; model chỉ điền phần thiếu và không thấy số tài khoản) hoặc từ ảnh (role `vision`), kèm độ tin cậy từng trường |
 | `vietqr.py` | Đọc chuỗi VietQR (EMVCo/NAPAS) đã giải mã ở trình duyệt: kiểm CRC-16, lấy BIN → ngân hàng, số tài khoản, số tiền, nội dung; sai CRC, sai định dạng hay không phải VND thì báo lỗi, không đoán. Không có tên người nhận |
 | `spending.py` | Trả lời bằng code các câu hỏi về tiền của chính mình: tiêu vào đâu, còn tiêu được bao nhiêu, hóa đơn sắp tới, để dành |
+| `piggy_goal.py` | Đọc câu chat kiểu "Tạo quỹ du lịch 5 triệu" thành tên và mục tiêu heo đất (bằng code, không gọi model) |
 | `policy.py` + `policy.yaml` | Xếp hành động có tiền vào mức xác nhận A–D; ngưỡng nằm trong YAML |
 | `wallet.py` | Ví của một phiên = dữ liệu persona + overlay của phiên |
 | `records.py` | Ghi, sửa, xóa giao dịch tự nhập (vào overlay) |

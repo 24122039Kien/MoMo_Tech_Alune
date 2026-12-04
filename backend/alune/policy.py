@@ -82,6 +82,10 @@ def _key(value: str | None) -> str:
 
 
 def classify(request: ActionRequest, ctx: PolicyContext, policy: Policy) -> Classification:
+    if request.type == "piggy_create":
+        # An empty piggy bank of one's own: no money moves, so it runs at once and can be undone
+        return Classification("A", ["Tạo heo đất mới của chính bạn, chưa có tiền nào di chuyển."])
+
     if request.type == "piggy_deposit":
         if request.amount <= policy.level_a.piggy_deposit_max:
             return Classification("A", ["Nạp vào heo đất của chính bạn, hoàn tác được."])

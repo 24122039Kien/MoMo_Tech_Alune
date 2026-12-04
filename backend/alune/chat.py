@@ -19,9 +19,9 @@ from datetime import timedelta
 
 from sqlalchemy.orm import Session
 
-from alune import clock, spending
+from alune import clock, piggy_goal, spending
 from alune.actions import propose
-from alune.domain.money import parse_amount
+from alune.domain.money import format_vnd, parse_amount
 from alune.domain.text import fold_vi
 from alune.errors import AluneError
 from alune.intent import rules_route
@@ -191,6 +191,59 @@ def answer_spending(
             exit="answered",
             steps=[ChatStep(name="spending[code]", status="ok", start_ms=0, end_ms=elapsed)],
         ),
+    )
+
+
+def answer_new_piggy(
+    db: Session,
+    ctx: SessionContext,
+    conversation_id: str,
+    message: str,
+    toolbox: Toolbox,
+    language: str = "vi",
+) -> ChatResponse | None:
+    """A message like "Tạo quỹ du lịch 5 triệu": a card to create the piggy bank."""
+    found = piggy_goal.parse(message)
+    if found is None:
+        return None
+    started = time.monotonic()
+    en = language == "en"
+    pending = None
+    exit_ = "answered"
+    if found.name is None or found.goal is None:
+        exit_ = "clarify"
+        text = (
+            "What is the piggy bank for, and how much do you want to save? "
+            "For example: “Create a fund Trip to Da Lat 5 million”."
+            if en
+            else "Bạn muốn heo đất mới để dành cho việc gì, mục tiêu bao nhiêu? "
+            "Ví dụ: “Tạo quỹ du lịch Đà Lạt 5 triệu”."
+        )
+    else:
+        request = ActionRequest(type="piggy_create", amount=found.goal, item=found.name)
+        try:
+            pending = propose(db, ctx, request, toolbox, origin="assistant")
+            text = (
+                f"I suggest a new piggy bank “{found.name}” with a goal of "
+                f"{format_vnd(found.goal)}. Tap Create on the card to make it; no money moves."
+                if en
+                else f"Mình đề xuất tạo heo đất “{found.name}”, mục tiêu {format_vnd(found.goal)}. "
+                "Bạn bấm Tạo heo đất trên thẻ để tạo; chưa có tiền nào di chuyển."
+            )
+        except AluneError as error:  # duplicate name, too many piggy banks...
+            db.rollback()
+            text = error.message_vi
+    elapsed = int((time.monotonic() - started) * 1000)
+    return ChatResponse(
+        conversation_id=conversation_id,
+        answer_blocks=[AnswerBlock(text=text)],
+        meta=ChatMeta(
+            tools_called=["piggy_create"],
+            latency_ms=elapsed,
+            exit=exit_,  # type: ignore[arg-type]
+            steps=[ChatStep(name="piggy_create[code]", status="ok", start_ms=0, end_ms=elapsed)],
+        ),
+        pending_action=pending,
     )
 
 

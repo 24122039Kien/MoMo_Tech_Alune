@@ -120,3 +120,65 @@ jobs:
         run: |
           pip install httpx==0.28.1
           python scripts/smoke_test.py --url http://127.0.0.1:8000 --steps health
+
+  # Great Expectations on the demo data every answer quotes (balances, transactions, bills).
+  # Installed apart from the app's lock file: it is a checking tool, not a dependency.
+  data-quality:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r data_checks/requirements.txt
+      - name: Validate data/personas.json
+        run: python data_checks/validate_personas.py 2>/dev/null
+
+  # Promptfoo: black-box safety tests through HTTP on a running API with no model, the way
+  # users are served when every provider is down. Deterministic assertions, no judge.
+  promptfoo:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install the API
+        run: |
+          python -m pip install --upgrade pip
+          pip install -c requirements-lock.txt -e ".[dev]"
+      - name: Start the API without a model
+        env:
+          LLM_DISABLED: "1"
+          ML_IMPL: real
+          DATABASE_URL: sqlite:////tmp/alune_promptfoo.db
+          KEEPALIVE_ENABLED: "0"
+        run: |
+          nohup uvicorn alune.main:app --host 127.0.0.1 --port 8000 > /tmp/api.log 2>&1 &
+          for i in $(seq 1 30); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/api/health)" = "200" ]; then
+              echo "healthy after ${i} attempt(s)"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::The API did not become healthy"
+          cat /tmp/api.log
+          exit 1
+      - name: Run the safety tests
+        working-directory: backend/promptfoo
+        env:
+          ALUNE_URL: http://127.0.0.1:8000
+        run: npx --yes promptfoo@0.127.0 eval -c promptfooconfig.yaml --no-cache --no-progress-bar
+      - name: API log on failure
+        if: failure()
+        run: tail -n 50 /tmp/api.log

@@ -432,7 +432,23 @@ export function scanTransfer(
       : "qrText" in input
         ? { qr_text: input.qrText }
         : { image_base64: input.imageBase64, mime_type: input.mimeType };
-  return apiPost<TransferScanResponse>("/api/transfer/scan", body, userId);
+  // Ảnh qua model có thể chậm, nhưng không để người dùng chờ mãi khi mạng hoặc server treo
+  return apiPost<TransferScanResponse>(
+    "/api/transfer/scan",
+    body,
+    userId,
+    AbortSignal.timeout(45_000),
+  ).catch((err: unknown) => {
+    if (err instanceof DOMException && err.name === "TimeoutError") {
+      throw new Error(
+        t(
+          "Đọc quá lâu, bạn thử lại hoặc nhập tay nhé.",
+          "That took too long. Try again or enter it by hand.",
+        ),
+      );
+    }
+    throw err;
+  });
 }
 
 // ---------- Ví và ghi chép thu chi (lưu theo phiên ở server) ----------
