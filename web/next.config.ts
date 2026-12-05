@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
-// Header bảo mật cho mọi trang web (API có header riêng ở backend/alune/middleware.py).
-// Micro được phép cho chính trang (nhập bằng giọng nói); camera và vị trí thì không.
-// HSTS do HTTPS phía trước đặt (Render, Caddy).
+// Security headers for all web pages (API has its own headers in backend/alune/middleware.py).
+// Microphone is allowed for same-origin (voice input); camera and geolocation are denied.
+// HSTS is set by the upstream HTTPS proxy (Render, Caddy).
 const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },

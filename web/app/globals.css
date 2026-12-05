@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 @theme {
-  /* Nền và vùng (Soft Eye-Comfort Lavender Light Palette — dịu mắt, giảm chói) */
+  /* Backgrounds and surfaces (Soft Eye-Comfort Lavender Light Palette — easy on the eyes, low glare) */
   --color-canvas: #f3f1fa;
   --color-surface: #faf8ff;
   --color-sidebar: #eae6f7;
@@ -9,32 +9,32 @@
   --color-blush-100: #ebe7f7;
   --color-blush-200: #a99bef;
 
-  /* Màu chủ đạo: nút chính (#8172D5), hover/active & tiết kiệm (#A99BEF) */
+  /* Primary colors: main button (#8172D5), hover/active & savings (#A99BEF) */
   --color-rose: #7c6dcf;
   --color-rose-deep: #6253b5;
   --color-savings: #a99bef;
 
-  /* Chữ */
+  /* Text */
   --color-ink: #2d2942;
   --color-body: #474363;
   --color-muted: #76708f;
 
-  /* Đường kẻ */
+  /* Borders / dividers */
   --color-hairline: #e1dcf2;
   --color-hairline-strong: #d4cde9;
 
-  /* Mặt tối cho toast / bề mặt tương phản */
+  /* Dark surfaces for toasts / high-contrast areas */
   --color-plum: #29263d;
   --color-plum-elevated: #393456;
 
-  /* Dữ liệu tài chính & Trạng thái */
+  /* Financial data & statuses */
   --color-success: #53a985;
   --color-success-soft: #e3f2ec;
   --color-warning: #c8973a;
   --color-warning-soft: #f8efd9;
   --color-danger: #bf5482;
 
-  /* Bí danh cho tên token của web/DESIGN.md */
+  /* Aliases for token names in web/DESIGN.md */
   --color-brand: #7c6dcf;
   --color-brand-strong: #a99bef;
   --color-brand-pale: #e9e4f9;
@@ -138,7 +138,7 @@ html.dark textarea::placeholder {
   color: #929bb8;
 }
 
-/* Thẻ số dư nổi bật (Soft Eye-Comfort Lavender & Dark Moonlit Surface) */
+/* Highlighted balance card (Soft Eye-Comfort Lavender & Dark Moonlit Surface) */
 .hero-card-rose {
   background: linear-gradient(135deg, #faf8ff 0%, #f1edfd 55%, #e7e1fa 100%);
   box-shadow: 0 6px 20px -10px rgba(124, 109, 207, 0.18);
@@ -150,7 +150,7 @@ html.dark .hero-card-rose {
   box-shadow: 0 10px 28px -10px rgba(169, 155, 239, 0.24), 0 4px 16px -8px rgba(223, 143, 183, 0.2);
 }
 
-/* Chuyển giao diện Sáng / Tối mượt mà */
+/* Smooth Light / Dark theme transition */
 body,
 section,
 header,
@@ -158,7 +158,7 @@ nav {
   transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
 }
 
-/* Thanh cuộn mảnh, đồng bộ tone */
+/* Thin, tone-matched scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -179,8 +179,8 @@ body {
   font-family: var(--font-sans);
 }
 
-/* App, không phải trang văn bản: không hiện con trỏ soạn thảo trên chữ thường (vd. khi trình
-   duyệt bật Caret Browsing bằng F7). Ô nhập liệu vẫn có con trỏ; chữ vẫn bôi đen/copy được. */
+/* App, not a document page: hide text caret on regular text (e.g. when browser
+   enables Caret Browsing via F7). Inputs keep their caret; text remains selectable/copyable. */
 @layer base {
   body {
     caret-color: transparent;
@@ -210,7 +210,7 @@ body {
   }
 }
 
-/* In / Lưu PDF: mở rộng toàn bộ trang báo cáo A4 thay vì cắt theo khung điện thoại */
+/* Print / Save PDF: expand full A4 report page instead of clipping to phone frame */
 @media print {
   @page {
     size: A4 portrait;
@@ -261,7 +261,7 @@ body {
   }
 }
 
-/* Hiệu ứng Giáng sinh nhẹ nhàng, đồng bộ bảng màu Lavender & Moonlight */
+/* Subtle Christmas effects, harmonized with Lavender & Moonlight palette */
 .christmas-flake {
   color: #8172d5;
   text-shadow: 0 0 6px rgba(169, 155, 239, 0.45);

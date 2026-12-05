@@ -1998,7 +1998,7 @@
           "transfers"
         ],
         "title": "ActionBatchRequest",
-        "description": "Vài khoản chuyển trong một câu nói: mỗi người một hành động, xét như chuyển riêng."
+        "description": "Multiple transfers in one utterance: one action per recipient, evaluated separately."
       },
       "ActionConfirm": {
         "properties": {
@@ -2277,7 +2277,7 @@
           "high"
         ],
         "title": "Band",
-        "description": "Một con số dự báo: giữa là khả năng nhất, 7 trên 10 khả năng nằm trong [low, high]."
+        "description": "A forecast figure: mid is most likely, 7 in 10 chance of falling within [low, high]."
       },
       "Card": {
         "properties": {
@@ -2597,7 +2597,7 @@
           "end_ms"
         ],
         "title": "ChatStep",
-        "description": "Một bước của graph, cho bảng \"Cách Alune hoạt động\" (decisions_2811.md 2.2)."
+        "description": "A single graph step, for the \"How Alune works\" panel (decisions_2811.md 2.2)."
       },
       "CreditReadinessResponse": {
         "properties": {
@@ -2774,7 +2774,7 @@
           "usual"
         ],
         "title": "DailyPoint",
-        "description": "Chi lũy kế tới hết ngày `day` của tháng. actual có tới as_of, band có từ as_of."
+        "description": "Cumulative spend through the end of `day`. actual up to as_of, band from as_of onward."
       },
       "Decision": {
         "properties": {
@@ -3106,7 +3106,7 @@
           "limits_vi"
         ],
         "title": "ForecastCard",
-        "description": "Thẻ model dự báo: dữ liệu huấn luyện, số đo, giới hạn."
+        "description": "Forecast model card: training data, metrics, and limitations."
       },
       "HTTPValidationError": {
         "properties": {
@@ -3297,7 +3297,7 @@
           "explain_vi"
         ],
         "title": "InstalmentOdds",
-        "description": "Lời khuyên, không phải cổng chặn: khả năng tháng nào cũng còn đủ tiền trả một kỳ."
+        "description": "Advice, not a hard gate: chance of having enough money each month for one installment."
       },
       "MonthForecast": {
         "properties": {
@@ -3832,7 +3832,7 @@
           "affordable"
         ],
         "title": "PurchaseAlternative",
-        "description": "Một phương án khác, hiện sau nút \"Xem phương án khác\"."
+        "description": "An alternative option, shown behind the \"See other options\" button."
       },
       "PurchasePlan": {
         "properties": {
@@ -3880,7 +3880,7 @@
           "evidence_ids"
         ],
         "title": "PurchasePlan",
-        "description": "Kế hoạch mua do code tính: một kết luận, các bước có mốc ngày, các phương án khác.\n\nWeb chỉ hiển thị, không tự tính số (chia_viec_02_12.md mục 3, K1)."
+        "description": "Code-computed purchase plan: one conclusion, dated steps, and alternatives.\n\nWeb only displays this and never calculates numbers itself (chia_viec_02_12.md section 3, K1)."
       },
       "PurchasePlanStep": {
         "properties": {
@@ -4135,7 +4135,7 @@
           "bills_total"
         ],
         "title": "SafeToSpend",
-        "description": "Còn được tiêu bao nhiêu mỗi ngày: (số dư - hóa đơn đến hạn) / số ngày."
+        "description": "How much is left to spend per day: (balance - upcoming bills) / days."
       },
       "ScamCheckRequest": {
         "properties": {
@@ -4382,7 +4382,7 @@
           "explain_vi"
         ],
         "title": "SpendForecastResponse",
-        "description": "Chi tiêu N ngày tới (không gồm hóa đơn): 7 trên 10 khả năng nằm trong [low, high]."
+        "description": "Spend over the next N days (ex-bills): 7 in 10 chance of falling within [low, high]."
       },
       "Transaction": {
         "properties": {
@@ -4683,7 +4683,7 @@
           "note"
         ],
         "title": "TransferConfidence",
-        "description": "Độ tin cậy 0–1 của từng trường; 0 khi không đọc được trường đó."
+        "description": "Confidence 0-1 per field; 0 when that field could not be read."
       },
       "TransferScanRequest": {
         "properties": {
@@ -4734,7 +4734,7 @@
         },
         "type": "object",
         "title": "TransferScanRequest",
-        "description": "Ảnh chụp, tin nhắn dán vào, hoặc chuỗi đã giải mã từ mã VietQR: đúng một trong ba."
+        "description": "Photo, pasted message, or decoded VietQR string: exactly one of the three."
       },
       "TransferScanResponse": {
         "properties": {
@@ -4881,7 +4881,7 @@
           "issue_vi"
         ],
         "title": "TransferScanResponse",
-        "description": "Các trường AI đọc được để người dùng kiểm tra và sửa. Không bao giờ tự chuyển.\n\n`action` là lệnh chuyển đang chờ xác nhận (mức B, C) hoặc bị chặn (D), xét y như lệnh\nchuyển người dùng tự tạo. Người dùng sửa một trường thì web hủy lệnh này và gọi\nPOST /api/actions với các trường đã sửa."
+        "description": "Fields read by AI for the user to review and edit. Never transfers automatically.\n\n`action` is a transfer waiting for confirmation (levels B, C) or blocked (D), evaluated\njust like a user-created transfer. If the user edits a field, the web cancels this action\nand calls POST /api/actions with the edited fields."
       },
       "UpcomingBill": {
         "properties": {
@@ -5011,7 +5011,7 @@
           "spoken_vi"
         ],
         "title": "VoiceBatchDraft",
-        "description": "Một câu nói cho một hay nhiều người: mỗi người một bản nháp. Không bao giờ tự chuyển."
+        "description": "One utterance for 1+ recipients: one draft per person. Never transfers automatically."
       },
       "VoiceContact": {
         "properties": {
@@ -5128,7 +5128,7 @@
           "spoken_vi"
         ],
         "title": "VoiceDraft",
-        "description": "Bản nháp điền vào form chuyển tiền. Không bao giờ tự chuyển."
+        "description": "Draft to pre-fill the transfer form. Never transfers automatically."
       },
       "VoiceEngine": {
         "properties": {

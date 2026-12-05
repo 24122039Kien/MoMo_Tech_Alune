@@ -13,7 +13,7 @@ import type {
   Wallet,
 } from "@/lib/types";
 
-// Danh sách nhân vật demo, và hàm tải ví cùng lịch sử giao dịch.
+// Demo personas list, plus loaders for wallet and transaction history.
 
 export const PERSONAS: Persona[] = [
   {
@@ -64,12 +64,12 @@ export function findPersona(personaId: string): Persona | undefined {
   return PERSONAS.find((p) => p.persona_id === personaId);
 }
 
-/** Nhân vật demo: ví và lịch sử nằm ở server. */
+/** Demo personas: wallet and history live on the server. */
 const SERVER_USERS = new Set(["u_an", "u_binh", "u_chi"]);
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Nhân vật demo có dữ liệu ở server; tài khoản tự tạo chỉ có trong trình duyệt. */
+/** Demo personas have server-side data; user-created accounts only exist in the browser. */
 export function isServerUser(userId: string): boolean {
   return SERVER_USERS.has(userId);
 }
@@ -85,7 +85,7 @@ export async function loadWallet(userId: string): Promise<Wallet> {
     });
   }
   await delay(250);
-  // Tài khoản tự tạo: khởi tạo số dư từ thu nhập tháng đã khai báo ở Onboarding (nếu có)
+  // User-created account: initialize balance from the monthly income entered during Onboarding (if any)
   const reg = getRegisteredUsers().find((u) => u.user_id === userId);
   const prof = reg ? getUserProfile(reg.persona_id) : null;
   const initBalance =
@@ -95,7 +95,7 @@ export async function loadWallet(userId: string): Promise<Wallet> {
   return applyOverlayToWallet(userId, { balance: initBalance, piggybanks: [], upcoming_bills: [] });
 }
 
-/** Sắp xếp giao dịch mới nhất trước theo thời gian (ISO timestamp). */
+/** Sort transactions newest first by timestamp (ISO timestamp). */
 export function sortTransactionsNewestFirst(items: Transaction[]): Transaction[] {
   return [...items].sort((a, b) => {
     const tb = Date.parse(b.ts);

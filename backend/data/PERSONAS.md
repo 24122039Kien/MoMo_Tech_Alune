@@ -1,40 +1,40 @@
-# Dữ liệu persona demo: nguồn và cách neo số liệu
+# Demo Persona Data: Sources and Anchoring Methodology
 
-> Dùng cho README (Điều 12.4: ghi rõ nguồn, phạm vi, căn cứ dữ liệu) và để trả lời giám khảo khi được hỏi "số này lấy từ đâu?".
+> Used for the README (Rule 12.4: clearly state sources, scope, and data basis) and for answering judges when asked "where do these numbers come from?".
 
-## 1. Đây là dữ liệu gì
+## 1. What This Data Is
 
-- `personas.json` là lịch sử ví **tự sinh (semi-synthetic)** của 3 sinh viên hư cấu An, Bình và Chi. Dữ liệu kéo dài 9 tháng (03–11/2026), mỗi người khoảng 330 giao dịch.
-- Dùng **chỉ để demo** (màn ví, chip bằng chứng, 3 kịch bản). **Không dùng để train model**: model train trên dữ liệu thật, công khai (Home Credit, Kaggle).
-- Không có dữ liệu của người thật. Tên quán và nơi làm việc là tên chung, không phải thương hiệu thật.
-- Sinh bằng `python scripts/build_personas.py` với seed cố định. Code nằm ở `alune/ml/datagen/personas.py`.
+- `personas.json` is a **semi-synthetic** wallet transaction history for 3 fictional students: An, Bình, and Chi. The data spans 9 months (03–11/2026), with about 330 transactions per person.
+- Used **for demo purposes only** (wallet screen, evidence chips, 3 scenarios). **Not used to train models**: models are trained on real, public datasets (Home Credit, Kaggle).
+- Contains no real personal data. Shop and workplace names are generic, not real brands.
+- Generated via `python scripts/build_personas.py` with a fixed seed. Code is in `alune/ml/datagen/personas.py`.
 
-## 2. Nguồn dùng để neo số liệu
+## 2. Sources Used to Anchor Figures
 
-| Nguồn | Mẫu | Thời gian | Số liệu dùng |
+| Source | Sample | Date | Figures Used |
 |---|---|---|---|
-| Khảo sát của Q&Me, theo bài [CafeBiz 25/06/2025](https://cafebiz.vn/sinh-vien-dai-hoc-viet-nam-tieu-trung-binh-64-trieu-vnd-thang-nhung-thuong-xuyen-an-mi-goi-176250625135320522.chn) | 200 sinh viên, Hà Nội và TP.HCM | 05/2025 | Chi tiêu trung bình 6,4 triệu/tháng chưa tính học phí (ở riêng 6,9 triệu, ở cùng bố mẹ 4,2 triệu); 50% có việc làm thêm, thu nhập phổ biến 3–4,9 triệu/tháng; gia đình hỗ trợ trung bình 4,6 triệu/tháng (ở riêng 5 triệu, ở cùng gia đình 3,6 triệu); mua sắm online trung bình 660.000đ/tháng |
-| [Q&Me, Vietnam university lifestyle](https://qandme.net/en/report/vietnam-university-lifestyle.html) | 1.000 sinh viên, Hà Nội và TP.HCM | 07/2017 | Khoảng một nửa chi tiêu dành cho ăn uống |
+| Q&Me survey, via [CafeBiz 25/06/2025](https://cafebiz.vn/sinh-vien-dai-hoc-viet-nam-tieu-trung-binh-64-trieu-vnd-thang-nhung-thuong-xuyen-an-mi-goi-176250625135320522.chn) | 200 students, Hanoi and Ho Chi Minh City | 05/2025 | Average spending 6.4M VND/month excluding tuition (living separately: 6.9M, living with parents: 4.2M); 50% have part-time jobs, common income 3–4.9M/month; average family support 4.6M/month (living separately: 5M, living with family: 3.6M); average online shopping 660,000 VND/month |
+| [Q&Me, Vietnam university lifestyle](https://qandme.net/en/report/vietnam-university-lifestyle.html) | 1,000 students, Hanoi and Ho Chi Minh City | 07/2017 | Roughly half of spending goes to food |
 
-**Giới hạn của nguồn:** mẫu nhỏ, chỉ 2 thành phố lớn, nên đây là **mốc tham chiếu, không phải thống kê đại diện cả nước**. Số liệu năm 2025 lấy qua bài báo, chưa đọc được báo cáo gốc. Hai nguồn khác năm và khác cách đo, nên không gộp với nhau.
+**Source limitations:** small sample size covering only 2 major cities, so these are **reference anchors, not nationally representative statistics**. The 2025 figures come from a news article; the original report was not accessed. The two sources are from different years and use different methodologies, so they are not combined.
 
-## 3. Cách neo từng persona
+## 3. How Each Persona Is Anchored
 
-Ví **không chứa toàn bộ chi tiêu** của sinh viên: tiền nhà gia đình trả thẳng cho chủ trọ hay bữa ăn ở nhà không đi qua ví. Vì vậy chi tiêu qua ví thấp hơn tổng chi tiêu trong khảo sát. Khảo sát được dùng để neo những phần **có** đi qua ví.
+A digital wallet **does not capture all** of a student's spending: rent paid directly by family to the landlord or meals eaten at home do not go through the wallet. Therefore, wallet spending is lower than total spending in the survey. The survey is used to anchor the portions that **do** go through the wallet.
 
-| Persona | Hoàn cảnh | Neo theo khảo sát | Chi tiêu qua ví/tháng |
+| Persona | Situation | Survey Anchor | Monthly Wallet Spending |
 |---|---|---|---|
-| **An**, năm 3 | Sống cùng gia đình, làm thêm ở quán cà phê | Thu nhập làm thêm 3,2–4,0 triệu, **nằm trong mức phổ biến 3–4,9 triệu**; mua sắm 390.000đ, dưới mức trung bình 660.000đ; ăn uống khoảng 63% chi tiêu qua ví | khoảng 3,2 triệu (tổng chi tiêu của người ở cùng bố mẹ là 4,2 triệu) |
-| **Bình**, năm 2 | Thuê trọ, gia đình trả tiền nhà trực tiếp và gửi 1,8 triệu tiêu vặt; làm thiết kế tự do | Mua sắm khoảng 1,38 triệu, **khoảng 2,1 lần mức trung bình** (nhân vật mua sắm bốc đồng); thu nhập tự do 0–2,6 triệu, thất thường | khoảng 3,6 triệu (tổng chi tiêu của người ở riêng là 6,9 triệu, phần chênh chủ yếu là tiền nhà) |
-| **Chi**, năm 1 | Nhà ở quê khó khăn, gia đình gửi 500.000đ; dạy kèm buổi tối | Thu nhập 1,0–1,1 triệu, **thấp hơn mức phổ biến** (có chủ ý: sinh viên năm 1, gia đình khó khăn là nhóm dễ bị lừa vay online); ăn uống khoảng 68% | khoảng 1,7 triệu |
+| **An**, Year 3 | Lives with family, works part-time at a coffee shop | Part-time income 3.2–4.0M, **within the common 3–4.9M range**; shopping 390,000 VND, below the 660,000 VND average; food ~63% of wallet spending | ~3.2M (total spending for students living with parents is 4.2M) |
+| **Bình**, Year 2 | Rents a room; family pays rent directly and sends 1.8M allowance; freelance designer | Shopping ~1.38M, **~2.1× the average** (impulsive shopper persona); freelance income 0–2.6M, irregular | ~3.6M (total spending for students living separately is 6.9M; the gap is mostly rent) |
+| **Chi**, Year 1 | Financially constrained family from the countryside; family sends 500,000 VND; evening tutoring | Income 1.0–1.1M, **below the common range** (intentional: first-year students from low-income families are a group vulnerable to online loan scams); food ~68% | ~1.7M |
 
-Các con số trong bảng được **kiểm tra tự động** trong `tests/test_personas.py`, nhóm test "anchored to the public survey". Sửa thông số persona mà vượt khỏi khoảng của khảo sát thì test báo lỗi.
+The figures in this table are **automatically verified** in `tests/test_personas.py`, test group "anchored to the public survey". If persona parameters are edited outside the survey bounds, the tests fail.
 
-## 4. Những gì tự đặt (không có nguồn)
+## 4. What Is Assumed (No External Source)
 
-- Hóa đơn điện thoại (80.000–120.000đ) và điện nước (150.000–280.000đ) mỗi tháng.
-- Số lần giao dịch mỗi tháng (khoảng 18 lần ăn uống, 6 lần đi lại, 3 lần giải trí, 3 lần mua sắm) và giờ giao dịch.
-- Thói quen nạp heo đất.
-- Các chỉ số của kịch bản demo (bảng 3.9 trong implementation_plan.md): An đủ điều kiện, Bình có 2/6 tháng chi nhiều hơn thu và 1 hóa đơn trễ, Chi không có hóa đơn trễ.
+- Monthly phone bills (80,000–120,000 VND) and utility bills (150,000–280,000 VND).
+- Monthly transaction counts (~18 food, 6 transport, 3 entertainment, 3 shopping) and transaction timestamps.
+- Piggy-bank deposit habits.
+- Demo scenario metrics (Table 3.9 in implementation_plan.md): An is eligible, Bình has 2/6 months where spending exceeds income and 1 late bill, Chi has no late bills.
 
-Nên nói thẳng điều này khi thuyết trình: *persona được dựng để minh họa kịch bản, mức tiền được neo theo khảo sát công khai; con số đánh giá model đến từ dữ liệu thật.*
+Be transparent about this when presenting: *personas are constructed to illustrate scenarios, with monetary amounts anchored to public surveys; model evaluation metrics come from real data.*

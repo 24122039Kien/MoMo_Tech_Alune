@@ -1,13 +1,13 @@
 """
-Concurrency utilities: semaphore cho LLM, threadpool cho CPU-bound ML, và
-TTL cache cho demo personas — đây là 3 cơ chế kiểm soát tải cốt lõi.
+Concurrency utilities: semaphore for LLM, threadpool for CPU-bound ML, and
+TTL cache for demo personas — these are the 3 core load-control mechanisms.
 
-Triết lý thiết kế (xem Docs/SCALING.md):
-  - Render Free (512MB, 0.1 vCPU shared): semaphore=1, workers=1 — app vẫn sống.
+Design philosophy (see Docs/SCALING.md):
+  - Render Free (512MB, 0.1 vCPU shared): semaphore=1, workers=1 — app stays alive.
   - Render Starter ($7, 512MB, 0.5 vCPU): semaphore=3, workers=1.
   - Render Standard ($25, 2GB, 1 vCPU): semaphore=5, workers=2.
-  - Render Pro/Scale-out: semaphore per-pod × N pods sau CDN/load balancer.
-Chỉ cần thay env MAX_CONCURRENT_CHATS và WORKERS — không sửa code.
+  - Render Pro/Scale-out: semaphore per-pod × N pods behind CDN/load balancer.
+Just change env MAX_CONCURRENT_CHATS and WORKERS — no code changes needed.
 """
 
 from __future__ import annotations
@@ -24,15 +24,15 @@ from typing import Any, TypeVar
 logger = logging.getLogger("alune.concurrency")
 
 # ---------------------------------------------------------------------------
-# 1. CPU-bound threadpool (cho LightGBM, TreeSHAP)
+# 1. CPU-bound threadpool (for LightGBM, TreeSHAP)
 # ---------------------------------------------------------------------------
-# Một ThreadPoolExecutor duy nhất, tái dùng toàn app.
-# max_workers=None → Python chọn min(32, os_cpu_count + 4) — an toàn trên mọi Render tier.
+# A single ThreadPoolExecutor, reused across the entire app.
+# max_workers=None → Python picks min(32, os_cpu_count + 4) — safe on every Render tier.
 _CPU_POOL: ThreadPoolExecutor | None = None
 
 
 def get_cpu_pool() -> ThreadPoolExecutor:
-    """Trả về thread pool dùng chung. Gọi sau khi app khởi động."""
+    """Return the shared thread pool. Call after app startup."""
     global _CPU_POOL
     if _CPU_POOL is None:
         _CPU_POOL = ThreadPoolExecutor(thread_name_prefix="alune-cpu")
@@ -40,7 +40,7 @@ def get_cpu_pool() -> ThreadPoolExecutor:
 
 
 def shutdown_cpu_pool() -> None:
-    """Gọi khi app tắt (lifespan)."""
+    """Call on app shutdown (lifespan)."""
     global _CPU_POOL
     if _CPU_POOL is not None:
         _CPU_POOL.shutdown(wait=False)
@@ -49,12 +49,12 @@ def shutdown_cpu_pool() -> None:
 
 async def run_in_thread(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
     """
-    Chạy hàm đồng bộ nặng CPU (scoring, SHAP, datagen) trong thread pool,
-    tránh chặn event loop của asyncio — điều bắt buộc trên single-worker Render Free.
+    Run a CPU-heavy synchronous function (scoring, SHAP, datagen) in the thread pool
+    to avoid blocking the asyncio event loop — essential on single-worker Render Free.
 
-    Dùng:
+    Usage:
         result = await run_in_thread(calculate_shap, user_id)
-        # thay vì: result = calculate_shap(user_id)  ← chặn event loop!
+        # instead of: result = calculate_shap(user_id)  ← blocks the event loop!
     """
     loop = asyncio.get_running_loop()
     fn_with_kwargs = functools.partial(fn, *args, **kwargs) if kwargs else None
@@ -66,7 +66,7 @@ async def run_in_thread(fn: Callable[..., Any], *args: Any, **kwargs: Any) -> An
 
 
 # ---------------------------------------------------------------------------
-# 2. LLM Semaphore — giới hạn số request LLM đồng thời
+# 2. LLM Semaphore — limits concurrent LLM requests
 # ---------------------------------------------------------------------------
 _LLM_SEM: asyncio.Semaphore | None = None
 
@@ -80,7 +80,7 @@ def _get_llm_semaphore(limit: int) -> asyncio.Semaphore:
 
 
 def reset_llm_semaphore() -> None:
-    """Reset semaphore toàn cục — dùng trong tests để tránh state leak giữa các test case."""
+    """Reset the global semaphore — used in tests to avoid state leaks between test cases."""
     global _LLM_SEM
     _LLM_SEM = None
 
@@ -95,13 +95,13 @@ async def with_llm_slot[T](
     timeout: float = 30.0,
 ) -> T:
     """
-    Chạy coroutine LLM dưới semaphore. Nếu tất cả slot đang bận, request mới xếp
-    hàng chờ (không reject) tối đa `timeout` giây.
+    Run an LLM coroutine under a semaphore. If all slots are busy, new requests
+    queue (without rejecting) for up to `timeout` seconds.
 
-    limit=None → đọc từ get_settings().max_concurrent_chats (mặc định 3).
-    Render Free (slot=1): request thứ 2 xếp hàng → không tốn thêm RAM, không sập.
-    Render Starter (slot=3): 3 chat đồng thời thoải mái.
-    Render Pro: tăng slot tương ứng số vCPU.
+    limit=None → read from get_settings().max_concurrent_chats (default 3).
+    Render Free (slot=1): 2nd request queues → no extra RAM, no crash.
+    Render Starter (slot=3): 3 concurrent chats comfortably.
+    Render Pro: increase slots in proportion to vCPU count.
     """
     if limit is None:
         from alune.config import get_settings
@@ -122,14 +122,14 @@ async def with_llm_slot[T](
 
 async def queue_chat_turn[T](coro: Coroutine[Any, Any, T], timeout_s: float | None = None) -> T:
     """
-    Soft-queue một chat turn dùng max_concurrent_chats từ Settings.
+    Soft-queue a chat turn using max_concurrent_chats from Settings.
 
-    Thay thế pattern hard-503 của Orchestrator (self._active >= limit → raise AluneError).
-    Request sẽ xếp hàng chờ tối đa timeout_s (mặc định = turn_deadline_s) thay vì reject ngay.
+    Replaces the hard-503 pattern of Orchestrator (self._active >= limit → raise AluneError).
+    Requests queue for up to timeout_s (default = turn_deadline_s) instead of rejecting immediately.
 
-    Dùng:
+    Usage:
         result = await queue_chat_turn(orchestrator.run(messages))
-        # thay vì: raise AluneError("busy", status_code=503)
+        # instead of: raise AluneError("busy", status_code=503)
     """
     from alune.config import get_settings
 
@@ -139,7 +139,7 @@ async def queue_chat_turn[T](coro: Coroutine[Any, Any, T], timeout_s: float | No
 
 
 # ---------------------------------------------------------------------------
-# 3. TTL In-Memory Cache — dành cho câu trả lời demo (Render Free safe)
+# 3. TTL In-Memory Cache — for demo responses (Render Free safe)
 # ---------------------------------------------------------------------------
 @dataclass
 class _CacheEntry:
@@ -150,16 +150,16 @@ class _CacheEntry:
 @dataclass
 class TTLCache:
     """
-    Thread-safe (asyncio) TTL cache đơn giản, không phụ thuộc Redis.
-    Render Free: đây là cách duy nhất cache hoạt động (không có external service).
-    Render trả phí: có thể hoán đổi sang Redis bằng cách thay thế class này
-    (interface giống nhau: get / set / delete / clear).
+    Simple thread-safe (asyncio) TTL cache with no Redis dependency.
+    Render Free: this is the only way caching works (no external service).
+    Paid Render: can be swapped for Redis by replacing this class
+    (same interface: get / set / delete / clear).
 
-    max_size: giới hạn số entry để tránh memory leak trên Free tier (512MB RAM).
+    max_size: caps entry count to prevent memory leaks on the Free tier (512MB RAM).
     """
 
-    ttl_s: float = 300.0  # 5 phút mặc định
-    max_size: int = 200  # tối đa 200 key — mỗi chat response ~5–20KB
+    ttl_s: float = 300.0  # 5 minutes default
+    max_size: int = 200  # max 200 keys — each chat response is ~5–20KB
 
     _store: dict[str, _CacheEntry] = field(default_factory=dict, init=False, repr=False)
 
@@ -177,7 +177,7 @@ class TTLCache:
 
     def set(self, key: str, value: Any, ttl_s: float | None = None) -> None:
         self._evict_expired()
-        # LRU-lite: nếu đầy, xóa entry cũ nhất
+        # LRU-lite: if full, evict the oldest entry
         if key not in self._store and len(self._store) >= self.max_size:
             oldest = min(self._store, key=lambda k: self._store[k].expires_at)
             del self._store[oldest]
@@ -199,16 +199,16 @@ class TTLCache:
         return len(self._store)
 
 
-# Singleton cache dùng toàn app
-_DEMO_CACHE = TTLCache(ttl_s=600.0, max_size=100)  # demo câu hỏi cache 10 phút
-_CREDIT_CACHE = TTLCache(ttl_s=120.0, max_size=200)  # credit result cache 2 phút
+# App-wide singleton caches
+_DEMO_CACHE = TTLCache(ttl_s=600.0, max_size=100)  # demo questions cached 10 minutes
+_CREDIT_CACHE = TTLCache(ttl_s=120.0, max_size=200)  # credit result cached 2 minutes
 
 
 def demo_cache() -> TTLCache:
-    """Cache cho câu trả lời demo (persona + câu hỏi mẫu → frozen response)."""
+    """Cache for demo answers (persona + sample question → frozen response)."""
     return _DEMO_CACHE
 
 
 def credit_cache() -> TTLCache:
-    """Cache cho kết quả chấm điểm per-user (invalidate khi session reset)."""
+    """Cache for per-user credit scoring results (invalidated on session reset)."""
     return _CREDIT_CACHE

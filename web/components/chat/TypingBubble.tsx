@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { t } from "@/lib/i18n";
-// Hàm, không phải hằng: câu chờ phải theo ngôn ngữ lúc hiển thị, không phải lúc tải module
+// Function, not a constant: waiting messages must match the active language at render time, not module load time
 const stepsByTopic = (): { test: RegExp; steps: string[] }[] => [
   {
     test: /lừa|stk|otp|phí hồ sơ|giải ngân|https?:\/\/|scam|fee|account/i,
@@ -37,13 +37,13 @@ const defaultSteps = () => [
   t("Alune đang gõ…", "Alune is typing…"),
 ];
 
-/** Bong bóng "Alune đang gõ" với 3 chấm nhảy và dòng trạng thái đổi theo thời gian chờ. */
+/** "Alune is typing" bubble with 3 bouncing dots and a status line that cycles while waiting. */
 export function TypingBubble({ question }: { question: string }) {
   const steps = stepsByTopic().find((topic) => topic.test.test(question))?.steps ?? defaultSteps();
   const [step, setStep] = useState(0);
 
   useEffect(() => {
-    // Mỗi ~2,2 giây sang dòng trạng thái kế tiếp, dừng ở dòng cuối ("Alune đang gõ…")
+    // Advance to the next status line every ~2.2s, stopping at the final line ("Alune is typing…")
     const timer = setInterval(() => {
       setStep((s) => Math.min(s + 1, steps.length - 1));
     }, 2200);

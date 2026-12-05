@@ -67,7 +67,7 @@ Alune is a wallet companion that **dares to say "yes", "not yet" or "don't", and
 - **Quiet surfaces.** White cards on `canvas-soft`; elevation comes from surface contrast, not heavy shadows.
 - **Numbers are the hero.** Money uses tabular figures, so columns of amounts line up, and every number in an answer can be tapped (evidence chip).
 - **Red is rare.** Three severity levels; `danger` appears only when Alune blocks something. If red were everywhere, users would learn to ignore it.
-- **Never pretend to be MoMo.** It is "ví demo của Alune": no MoMo logo, no MoMo pink (#a50064 family), and a visible "Mô phỏng" badge.
+- **Never pretend to be MoMo.** It is "ví demo của Alune" (Alune's demo wallet): no MoMo logo, no MoMo pink (#a50064 family), and a visible "Mô phỏng" (Simulation) badge.
 
 ## 2. Colours
 
@@ -84,7 +84,7 @@ Alune is a wallet companion that **dares to say "yes", "not yet" or "don't", and
 
 Money direction: income `+1.200.000đ` in `positive`, spending `−350.000đ` in `ink` (not red: spending is normal, not an error).
 
-All text/background pairs above meet WCAG AA (contrast ≥ 4.5:1; checked 28/11). Never convey meaning by colour alone: always add an icon and a word ("Nguy hiểm", "Cần xác nhận").
+All text/background pairs above meet WCAG AA (contrast ≥ 4.5:1; checked 28/11). Never convey meaning by colour alone: always add an icon and a word ("Nguy hiểm" / Danger, "Cần xác nhận" / Confirmation required).
 
 ## 3. Typography
 
@@ -96,7 +96,7 @@ All text/background pairs above meet WCAG AA (contrast ≥ 4.5:1; checked 28/11)
 ## 4. Layout
 
 - **Mobile first**, designed at 390 px. App column max width 430 px, side padding `lg` 16 px.
-- **Desktop (≥ 1024 px): two columns.** Left: the app column (phone width). Right: the "Cách Alune hoạt động" panel showing, for the current answer, the agents that ran, the tools called, the evidence and the verifier result (from `ChatResponse.meta` and `evidence`). Judges review on laptops, so this panel shows them what happens behind each answer.
+- **Desktop (≥ 1024 px): two columns.** Left: the app column (phone width). Right: the "Cách Alune hoạt động" (How Alune works) panel showing, for the current answer, the agents that ran, the tools called, the evidence and the verifier result (from `ChatResponse.meta` and `evidence`). Judges review on laptops, so this panel shows them what happens behind each answer.
 - Spacing scale 4/8/12/16/24/32. Card padding `lg`; gap between cards `md`.
 - Touch targets ≥ 44 × 44 px. Bottom tab bar + floating AI button (FAB) bottom right, above the tab bar.
 
@@ -121,23 +121,23 @@ All text/background pairs above meet WCAG AA (contrast ≥ 4.5:1; checked 28/11)
 ### 6.2 Wallet
 | Component | Spec |
 |---|---|
-| `BalanceCard` | Label "Số dư" in `mute`, amount in `money-xl`, tier badge, one primary action "Chuyển tiền" |
+| `BalanceCard` | Label "Số dư" (Balance) in `mute`, amount in `money-xl`, tier badge, one primary action "Chuyển tiền" (Transfer) |
 | `TxRow` | Icon of category, counterparty in `body-strong`, date in `caption` `mute`, amount right-aligned `money-row`. Tap opens the transaction; rows cited as evidence show a small 📎 |
-| `PiggyCard` | Goal name, progress bar in `brand`, "đã có X / mục tiêu Y" |
+| `PiggyCard` | Goal name, progress bar in `brand`, "đã có X / mục tiêu Y" ("saved X / target Y") |
 
 ### 6.3 Chat (the core)
 | Component | Spec |
 |---|---|
 | `ChatBubble` user | right, `bg-brand text-on-brand`, `rounded-lg` |
 | `AnswerBlock` assistant | left, `bg-canvas`, text `body-md`; each `answer_block` is its own paragraph followed by its evidence chips |
-| `EvidenceChip` | pill `bg-brand-pale text-brand-strong`, "📎 6/6 tháng có thu nhập" (`label_vi`). Tap opens `EvidenceDrawer` |
+| `EvidenceChip` | pill `bg-brand-pale text-brand-strong`, "📎 6/6 tháng có thu nhập" ("6/6 months with income", `label_vi`). Tap opens `EvidenceDrawer` |
 | `EvidenceDrawer` | Bottom sheet: what the number is, how it was computed, the list of source transactions (`TxRow`) |
-| `RecommendationCard` | Title = the decision in one line ("Trả góp 3 kỳ", "Chưa nên mua lúc này"), 2–3 key numbers, one primary button |
+| `RecommendationCard` | Title = the decision in one line ("Trả góp 3 kỳ" / "3-month installments", "Chưa nên mua lúc này" / "Better not buy right now"), 2–3 key numbers, one primary button |
 | `PlanCompare` | Options side by side (pay now / save first / installments), monthly amount and % of the lowest monthly income; options over the threshold are shown, greyed, with the reason |
 | `CreditReadinessCard` | Tier, top 3 positive and top 3 negative factors as rows with direction icons ▲▼ (not colour alone) |
 | `WhatIfCard` | Steps as a checklist: action, amount per week, number of weeks, resulting tier |
-| `ThinkingRow` | While waiting: "Đang kiểm tra lịch sử giao dịch…", "Đang tính phương án…" from the agents being run. Never a spinner alone for more than 2 s |
-| `FallbackNote` | If `meta.fallback`, a `caption` "Trả lời nhanh từ dữ liệu, không qua AI" — honest, not an error |
+| `ThinkingRow` | While waiting: "Đang kiểm tra lịch sử giao dịch…" ("Checking transaction history…"), "Đang tính phương án…" ("Calculating options…") from the agents being run. Never a spinner alone for more than 2 s |
+| `FallbackNote` | If `meta.fallback`, a `caption` "Trả lời nhanh từ dữ liệu, không qua AI" ("Quick answer from data, without AI") — honest, not an error |
 | `QuickReplies` | Persona's `suggested_questions` as chips under the input |
 
 ### 6.4 Actions with money: confirmation by level
@@ -145,29 +145,29 @@ The assistant never acts on its own. Each `pending_action` has a level (decided 
 
 | Level | Component | Content |
 |---|---|---|
-| A. Tự động | `Toast` with **Hoàn tác** (10 s) | "Đã bỏ 50.000đ vào heo Laptop. Hoàn tác" |
-| B. 1 chạm | `ConfirmCard` | Amount (`money-xl`), recipient, fee, term; buttons "Xác nhận" (primary) and "Huỷ" |
-| C. Tăng cường | `ConfirmCard` warning | `warning-bg` + `warning-line` border, ⚠️ "Cần xác nhận"; the reasons; a required question "Bạn chuyển khoản này để làm gì?"; the confirm button enables after a 10 s countdown shown on the button |
-| D. Chặn | `ScamAlert` | `danger-bg`, ⛔ "Nguy hiểm — Alune đã chặn"; warning signs quoted from the message; the safe options (block, report, call a relative or the bank hotline). **No button to continue** |
+| A. Automatic | `Toast` with **Hoàn tác** (Undo) (10 s) | "Đã bỏ 50.000đ vào heo Laptop. Hoàn tác" ("Added 50,000đ to the Laptop piggy bank. Undo") |
+| B. 1-tap | `ConfirmCard` | Amount (`money-xl`), recipient, fee, term; buttons "Xác nhận" (Confirm, primary) and "Huỷ" (Cancel) |
+| C. Enhanced | `ConfirmCard` warning | `warning-bg` + `warning-line` border, ⚠️ "Cần xác nhận"; the reasons; a required question "Bạn chuyển khoản này để làm gì?" ("What is this transfer for?"); the confirm button enables after a 10 s countdown shown on the button |
+| D. Block | `ScamAlert` | `danger-bg`, ⛔ "Nguy hiểm — Alune đã chặn" ("Danger — Alune blocked this"); warning signs quoted from the message; the safe options (block, report, call a relative or the bank hotline). **No button to continue** |
 
 Levels B and C end with `PinPad`: the session's 6-digit demo PIN (set on first use, entered twice), checked by the server, 5 wrong tries lock confirmation for 5 minutes. It always says it is a demo PIN, never a bank PIN.
 
 ### 6.5 Notifications: always 4 parts
-1. **Chuyện gì** — one sentence, decision first.
-2. **Vì sao** — 1–3 signs or numbers, with evidence chips.
-3. **Nên làm gì** — exactly one primary button.
-4. **Lối thoát** — the safe alternative, or Undo.
+1. **What happened** — one sentence, decision first.
+2. **Why** — 1–3 signs or numbers, with evidence chips.
+3. **What to do** — exactly one primary button.
+4. **Way out** — the safe alternative, or Undo.
 
 Three levels: info (`info`), warning (`warning`), danger (`danger`, Level D only). Alerts use `role="alert"` / `aria-live="assertive"`; normal updates `aria-live="polite"`.
 
 ## 7. Content and tone (Vietnamese)
 
 - Address the user as "bạn", the assistant says "mình". Friendly, short, no slang in the assistant's own text.
-- **Decision first, then why.** "Chưa nên trả góp lúc này. 2/6 tháng gần đây bạn chi nhiều hơn thu."
-- **Describe behaviour with numbers, never judge the person.** ✅ "Mua sắm bốc đồng chiếm 38% chi tiêu." ❌ "Bạn tiêu hoang quá."
-- Money: `1.800.000đ` in cards and tables; `1,8 triệu` allowed in sentences. Dates `dd/mm/yyyy`; relative ("hôm qua") only within 7 days.
-- Avoid jargon or explain it once: "PD" never appears; say "khả năng trả đúng hạn".
-- Always say it is a simulation where a decision could be mistaken for a real loan: "Kết quả mô phỏng, không phải khoản vay thật."
+- **Decision first, then why.** "Chưa nên trả góp lúc này. 2/6 tháng gần đây bạn chi nhiều hơn thu." ("Better not use installments right now. In 2 of the last 6 months, you spent more than you earned.")
+- **Describe behaviour with numbers, never judge the person.** ✅ "Mua sắm bốc đồng chiếm 38% chi tiêu." ("Impulse shopping accounts for 38% of spending.") ❌ "Bạn tiêu hoang quá." ("You spend too recklessly.")
+- Money: `1.800.000đ` in cards and tables; `1,8 triệu` ("1.8 million") allowed in sentences. Dates `dd/mm/yyyy`; relative ("hôm qua" / "yesterday") only within 7 days.
+- Avoid jargon or explain it once: "PD" never appears; say "khả năng trả đúng hạn" ("likelihood of paying on time").
+- Always say it is a simulation where a decision could be mistaken for a real loan: "Kết quả mô phỏng, không phải khoản vay thật." ("Simulated result, not a real loan.")
 
 ## 8. Motion and accessibility
 

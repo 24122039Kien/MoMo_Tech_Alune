@@ -366,15 +366,15 @@ function PlanContent() {
                 const hasAffordableDirectOrInst = planResult.options.some(
                   (o) => (o.type === "pay_now" || o.type === "installment") && o.affordable,
                 );
-                // Lọc bỏ phương án không phù hợp/lạc quẻ (vd: "Hoãn mua" khi bạn đã đủ khả năng mua an toàn)
-                // và sắp xếp phương án tốt nhất / phù hợp nhất lên đầu
+                // Filter out unsuitable options (e.g., "Wait" when you can already buy safely)
+                // and sort the best / most suitable option to the top
                 const filteredOptions = planResult.options
                   .filter((o) => {
                     if (o.type === "wait" && hasAffordableDirectOrInst) return false;
                     return true;
                   })
                   .sort((a, b) => {
-                    // Phương án do backend đề xuất (cùng quy tắc với AI Chat) luôn đứng đầu.
+                    // The backend-recommended option (same rules as AI Chat) always comes first.
                     const rank = (o: typeof a) => {
                       if (o.option_id === planResult.recommended_option_id) return 0;
                       if (o.type === "pay_now" && o.affordable) return 1;
@@ -382,7 +382,7 @@ function PlanContent() {
                       if (o.type === "snpl") return 3;
                       if (o.type === "installment") return 4;
                       if (o.type === "wait") return 5;
-                      return 6; // pay_now nhưng chưa đủ số dư -> đẩy xuống cuối
+                      return 6; // pay_now with insufficient balance -> push to bottom
                     };
                     return rank(a) - rank(b);
                   });
@@ -594,7 +594,7 @@ function PlanContent() {
                 </p>
               ) : null}
 
-              {/* 0. Tạo & Điều chỉnh ngân sách trực tiếp */}
+              {/* 0. Create & adjust budgets directly */}
               <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
                 <div className="mb-2.5 flex items-center justify-between gap-2">
                   <h2 className="text-[15px] font-bold text-ink">
@@ -621,7 +621,7 @@ function PlanContent() {
                   ) : null}
                 </div>
 
-                {/* Rào cảnh báo Tổng ngân sách danh mục vs Thu nhập tháng */}
+                {/* Guardrail warning: Total category budgets vs Monthly income */}
                 {optSummary.plannedBudgetTotal > 0 ? (
                   <div className="mb-3 rounded-[14px] border border-hairline bg-canvas p-3">
                     <div className="flex items-center justify-between gap-2 text-[12px]">
@@ -801,7 +801,7 @@ function PlanContent() {
                 )}
               </section>
 
-              {/* 1. Đánh giá khả năng tiết kiệm */}
+              {/* 1. Savings capacity assessment */}
               <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-[15px] font-bold text-ink">
@@ -841,7 +841,7 @@ function PlanContent() {
                 </div>
               </section>
 
-              {/* 2. Gợi ý phân bổ thu nhập 50/30/20 */}
+              {/* 2. Suggested 50/30/20 income allocation */}
               <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
                 <h2 className="text-[15px] font-bold text-ink">
                   {t("Gợi ý phân bổ thu nhập (50 / 30 / 20)", "Suggested income split (50 / 30 / 20)")}
@@ -888,7 +888,7 @@ function PlanContent() {
                 </div>
               </section>
 
-              {/* 3. Đề xuất điều chỉnh ngân sách */}
+              {/* 3. Suggested budget adjustments */}
               {optSummary.isBudgetOptimal || optSummary.adjustments.length === 0 ? (
                 <section className="rounded-[20px] border border-success/30 bg-success-soft/40 p-4 shadow-sm">
                   <div className="flex items-center justify-between gap-2">
@@ -945,7 +945,7 @@ function PlanContent() {
                 </section>
               )}
 
-              {/* 4. Gợi ý cắt giảm các khoản chi */}
+              {/* 4. Spending cut suggestions */}
               {optSummary.cutSuggestions.length > 0 ? (
                 <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
                   <h2 className="mb-2.5 text-[15px] font-bold text-ink">
@@ -970,7 +970,7 @@ function PlanContent() {
                 </section>
               ) : null}
 
-              {/* 5. Gợi ý thay đổi thói quen chi tiêu */}
+              {/* 5. Spending habit tips */}
               <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
                 <h2 className="mb-2 text-[15px] font-bold text-ink">
                   {t("Gợi ý thay đổi thói quen chi tiêu", "Spending habit tips")}

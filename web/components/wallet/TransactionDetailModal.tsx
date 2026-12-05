@@ -54,7 +54,7 @@ export function TransactionDetailModal({
           </button>
         </div>
 
-        {/* Số tiền nổi bật + trạng thái */}
+        {/* Highlighted amount + status */}
         <div className="rounded-[16px] border border-hairline bg-canvas p-4 text-center">
           <Badge tone={incoming ? "success" : "neutral"}>
             {incoming
@@ -73,7 +73,7 @@ export function TransactionDetailModal({
           </p>
         </div>
 
-        {/* Thông tin chi tiết chỉ đọc */}
+        {/* Read-only transaction details */}
         <dl className="mt-4 flex flex-col gap-2.5 rounded-[16px] border border-hairline bg-white p-4 text-[13px]">
           <div className="flex items-center justify-between gap-3">
             <dt className="text-muted">{t("Thời gian", "Time")}</dt>

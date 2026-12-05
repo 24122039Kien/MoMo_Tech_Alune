@@ -47,7 +47,7 @@ export const GOAL_OPTIONS = [
   "Xây dựng quỹ khẩn cấp",
 ] as const;
 
-/** Mật khẩu đã băm (PBKDF2-SHA256), không bao giờ lưu nguyên văn. */
+/** Hashed password (PBKDF2-SHA256), never stored in plaintext. */
 export interface PasswordHash {
   salt: string; // base64
   hash: string; // base64
@@ -58,14 +58,14 @@ export interface RegisteredUser {
   user_id: string;
   username: string;
   password_hash?: PasswordHash;
-  /** Bản cũ lưu nguyên văn: tự chuyển sang `password_hash` ở lần đăng nhập đúng kế tiếp. */
+  /** Legacy plaintext field: automatically migrated to `password_hash` on the next successful sign-in. */
   password?: string;
   created_at: string;
 }
 
 /**
- * Cho phép người dùng tạo tài khoản mới (lưu cục bộ + băm mật khẩu PBKDF2-SHA256)
- * song song với 3 tài khoản demo có sẵn (An, Bình, Chi).
+ * Allow users to create new accounts (stored locally with PBKDF2-SHA256 password hashing)
+ * alongside the 3 built-in demo accounts (An, Bình, Chi).
  */
 export const ALLOW_SIGN_UP = true;
 export const DEMO_PASSWORD = "123456";
@@ -75,8 +75,8 @@ const SIGN_UP_CLOSED = () =>
     "The demo only uses the 3 sample accounts (An, Bình, Chi). Please pick one below.",
   );
 
-// ── Mật khẩu: chỉ là mật khẩu mô phỏng chạy trên trình duyệt, nhưng vẫn không lưu nguyên
-// văn, vì người dùng có thể gõ mật khẩu thật họ hay dùng.
+// ── Passwords: only simulated client-side passwords, yet still never stored in
+// plaintext because users may type real passwords they reuse.
 const PBKDF2_ITERATIONS = 100_000;
 
 function toBase64(bytes: Uint8Array): string {
@@ -88,7 +88,7 @@ function fromBase64(text: string): Uint8Array {
 }
 
 function subtleCrypto(): SubtleCrypto | null {
-  // WebCrypto chỉ có trên HTTPS hoặc localhost
+  // WebCrypto is only available over HTTPS or localhost
   return typeof window !== "undefined" && window.crypto?.subtle ? window.crypto.subtle : null;
 }
 
@@ -117,7 +117,7 @@ async function passwordMatches(
   fallback?: string,
 ): Promise<boolean> {
   if (stored === undefined) return fallback !== undefined && password === fallback;
-  if (typeof stored === "string") return password === stored; // bản cũ, sẽ được băm lại
+  if (typeof stored === "string") return password === stored; // legacy plaintext, will be re-hashed
   return (await derive(password, fromBase64(stored.salt))) === stored.hash;
 }
 
@@ -129,22 +129,22 @@ const NO_WEBCRYPTO = () =>
 
 export interface UserProfile {
   onboarded: boolean;
-  // Bước 1: Thông tin cơ bản
+  // Step 1: Basic info
   nickname: string;
   age: string;
-  /** Ngày sinh nhật định dạng YYYY-MM-DD (dùng cho hồ sơ & hiệu ứng sinh nhật) */
+  /** Birthday in YYYY-MM-DD format (used for profile & birthday effects) */
   birthday?: string;
   occupation: string;
   occupationCustom: string;
   currency: string;
-  // Bước 2: Thu nhập
+  // Step 2: Income
   monthlyIncome: string;
   incomeSources: string[];
   incomeCycle: string;
-  // Bước 3: Chi tiêu
+  // Step 3: Spending
   expenseCategories: string[];
   categoryBudgets: Record<string, string>;
-  // Bước 4: Mục tiêu tài chính
+  // Step 4: Financial goals
   goals: string[];
   goalAmount: string;
   goalDeadline: string;
@@ -153,8 +153,8 @@ export interface UserProfile {
 const USERS_KEY = "alune.users";
 const PROFILES_KEY = "alune.profiles";
 const PASSWORDS_KEY = "alune.passwords";
-// PIN xác nhận giao dịch nằm ở server (/api/session/pin, băm scrypt, khóa khi sai nhiều lần),
-// không lưu trên trình duyệt.
+// Transaction confirmation PIN lives on the server (/api/session/pin, scrypt-hashed, locked after repeated failures),
+// never stored in the browser.
 
 const DEMO_ACCOUNT_MAP: Record<string, string> = {
   an: "p_an",
@@ -269,7 +269,7 @@ function writeJson(key: string, value: unknown): void {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Trình duyệt chặn storage: bỏ qua.
+    // Storage blocked by browser: ignore.
   }
 }
 
@@ -281,7 +281,7 @@ function getDemoPasswords(): Record<string, PasswordHash | string> {
   return readJson<Record<string, PasswordHash | string>>(PASSWORDS_KEY, {});
 }
 
-/** Tài khoản demo còn dùng mật khẩu mặc định (để điền sẵn ở màn đăng nhập). */
+/** Whether a demo account still uses the default password (for pre-filling the sign-in screen). */
 export function isDefaultDemoPassword(personaId: string): boolean {
   return getDemoPasswords()[personaId] === undefined;
 }
@@ -352,7 +352,7 @@ export async function authenticateAccount(
   }
 
   try {
-    // 1. Tài khoản demo: mật khẩu mặc định DEMO_PASSWORD cho tới khi được đặt lại
+    // 1. Demo accounts: default to DEMO_PASSWORD until reset
     const demoId = DEMO_ACCOUNT_MAP[key];
     if (demoId) {
       const saved = getDemoPasswords();
@@ -360,13 +360,13 @@ export async function authenticateAccount(
         return { ok: false, error: WRONG_PASSWORD() };
       }
       if (typeof saved[demoId] === "string") {
-        saved[demoId] = await hashPassword(password); // bản cũ nguyên văn: băm lại
+        saved[demoId] = await hashPassword(password); // legacy plaintext: re-hash
         writeJson(PASSWORDS_KEY, saved);
       }
       return { ok: true, personaId: demoId };
     }
 
-    // 2. Tài khoản tự tạo (chỉ khi bật đăng ký)
+    // 2. Self-registered accounts (only when sign-up is enabled)
     if (!ALLOW_SIGN_UP) {
       return { ok: false, error: SIGN_UP_CLOSED() };
     }
@@ -385,7 +385,7 @@ export async function authenticateAccount(
       return { ok: false, error: WRONG_PASSWORD() };
     }
     if (found.password !== undefined) {
-      const { password: _plain, ...rest } = found; // bỏ bản nguyên văn cũ
+      const { password: _plain, ...rest } = found; // drop legacy plaintext field
       void _plain;
       users[idx] = { ...rest, password_hash: await hashPassword(password) };
       writeJson(USERS_KEY, users);
@@ -457,7 +457,7 @@ export function getUserProfile(personaId: string): UserProfile {
   const profiles = readJson<Record<string, UserProfile>>(PROFILES_KEY, {});
   const stored = profiles[personaId];
   if (stored) {
-    // Tự động làm sạch dữ liệu ngân sách bị cộng dồn nhiều tháng từ bản cũ ở 3 tài khoản demo
+    // Auto-heal multi-month accumulated budget data from older versions on the 3 demo accounts
     const demoBase = DEMO_PROFILES[personaId];
     if (demoBase) {
       const income = Number(stored.monthlyIncome || demoBase.monthlyIncome) || 3_000_000;

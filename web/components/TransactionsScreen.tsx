@@ -37,7 +37,7 @@ const INCOME_CATS: Category[] = [
   "p2p_in",
 ];
 
-/** Nén nhẹ ảnh trước khi gửi lên backend (tối đa 1280px, JPEG 0.82) để quét nhanh trên mobile. */
+/** Lightly compress image before sending to backend (max 1280px, JPEG 0.82) for fast mobile scanning. */
 async function compressImageFile(
   file: File,
 ): Promise<{ dataUrl: string; mimeType: string }> {
@@ -137,7 +137,7 @@ export function TransactionsScreen() {
       const res = await scanReceipt(dataUrl, mimeType, file.name);
       setScanResult(res);
 
-      // Điền sẵn kết quả AI đọc được vào form tạo giao dịch để người dùng kiểm tra/sửa rồi lưu
+      // Pre-fill the AI-extracted result into the add-transaction form so the user can review/edit before saving
       setKind(res.kind);
       setAmount(res.amount > 0 ? String(res.amount) : "");
       setCounterparty(res.counterparty);
@@ -240,7 +240,7 @@ export function TransactionsScreen() {
         </p>
       ) : null}
 
-      {/* Khu vực AI Scan hóa đơn / ảnh giao dịch */}
+      {/* AI receipt / transaction screenshot scanner section */}
       {showScanner ? (
         <section className="mx-5 mb-4 rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
           <div className="mb-2 flex items-center justify-between gap-2">
@@ -375,7 +375,7 @@ export function TransactionsScreen() {
         </p>
       ) : null}
 
-      {/* Form ghi nhận thu / chi mới */}
+      {/* New income / expense entry form */}
       {showAdd ? (
         <form
           onSubmit={handleAddSubmit}
@@ -468,7 +468,7 @@ export function TransactionsScreen() {
         </form>
       ) : null}
 
-      {/* Thanh tìm kiếm nhanh */}
+      {/* Quick search bar */}
       <div className="mb-3 px-5">
         <input
           type="search"
@@ -483,7 +483,7 @@ export function TransactionsScreen() {
         />
       </div>
 
-      {/* Bộ lọc danh mục */}
+      {/* Category filter bar */}
       <div
         role="group"
         aria-label={en ? "Filter transactions" : "Lọc giao dịch"}

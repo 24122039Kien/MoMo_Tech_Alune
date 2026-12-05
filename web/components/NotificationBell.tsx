@@ -30,8 +30,8 @@ function formatTime(iso: string): string {
 }
 
 /**
- * Nút chuông thông báo 🔔: nhấp nháy & hiện chấm đỏ khi có thông báo chưa đọc;
- * bấm vào mở danh sách thông báo và xem chi tiết từng thông báo.
+ * Notification bell button 🔔: pulses and shows a red badge when there are unread notifications;
+ * clicking opens the notification list and lets you inspect each item.
  */
 export function NotificationBell() {
   const session = usePersona();
@@ -85,7 +85,7 @@ export function NotificationBell() {
         onClick={() => setOpen(true)}
         className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-hairline bg-white text-ink shadow-sm transition-transform active:scale-95"
       >
-        {/* Hiệu ứng vòng sóng nhấp nháy khi có thông báo mới */}
+        {/* Pulsing ring animation when there are unread notifications */}
         {unreadCount > 0 ? (
           <span
             aria-hidden="true"
@@ -116,7 +116,7 @@ export function NotificationBell() {
         ) : null}
       </button>
 
-      {/* Drawer danh sách & chi tiết thông báo */}
+      {/* Notification list & detail drawer */}
       {open ? (
         <div
           role="dialog"
@@ -269,9 +269,9 @@ export function NotificationBell() {
 }
 
 /**
- * Bộ theo dõi chạy ngầm trong AppLayout:
- * - Cứ 5 giây kiểm tra lịch nhắc nhở đến đúng giờ HH:mm → tự bắn thông báo.
- * - Hiện banner toast nổi trên cùng màn hình mỗi khi có thông báo mới (mất tiền hoặc đến giờ nhắc).
+ * Background watcher mounted in AppLayout:
+ * - Checks due reminders every 5 seconds at exact HH:mm → triggers a notification.
+ * - Shows a floating toast banner at the top of the screen on each new notification (spending or due reminder).
  */
 export function NotificationWatcher() {
   const session = usePersona();
@@ -281,7 +281,7 @@ export function NotificationWatcher() {
 
   useEffect(() => {
     if (!userId) return;
-    // Kiểm tra ngay lúc mount và mỗi 5 giây
+    // Check immediately on mount and every 5 seconds
     checkDueReminders(userId);
     const interval = setInterval(() => {
       checkDueReminders(userId);

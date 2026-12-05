@@ -49,7 +49,8 @@ _ACCOUNT = re.compile(r"(?<!\d)\d{8,16}(?!\d)")
 
 HISTORY_TURNS = 6  # question + answer pairs kept per conversation
 _TEXT_MAX = 400
-# A short question that leans on the one before it ("Thế còn trả 6 kỳ thì sao?", không dấu vẫn hiểu)
+# A short question that leans on the one before it
+# ("Thế còn trả 6 kỳ thì sao?", also works without diacritics)
 _FOLLOW_UP = re.compile(
     r"^(?:the|vay|con|neu|nhung|hay la|sao|tai sao|vi sao)\b|"
     r"\b(?:cai do|mon do|khoan do|phuong an do|the thi|vay thi|the con|vay con)\b|"

@@ -86,7 +86,8 @@ def test_below_limit_installment_includes_principal_only_disclaimer() -> None:
 
 
 def test_equal_to_limit_rejected_when_exceeds_30pct_income_or_surplus() -> None:
-    # Giá 3.000.000đ == hạn mức T1, nhưng 3 kỳ = 1.000.000đ/tháng > 30% của 3.200.000đ (960k)
+    # Price 3,000,000 VND == T1 limit, but 3 installments = 1,000,000 VND/month
+    # > 30% of 3,200,000 VND (960k)
     tb = _StubToolbox(_make_borrower())
     plan = tb.plan_purchase("u_an", 3_000_000, "tai nghe")
     inst = next(o for o in plan.data if o.option_id == "inst_3")
@@ -94,7 +95,7 @@ def test_equal_to_limit_rejected_when_exceeds_30pct_income_or_surplus() -> None:
 
 
 def test_over_limit_20m_never_recommends_impossible_17m_down_payment() -> None:
-    # Case (3): Tai nghe 20 triệu, hạn mức 3 triệu, số dư khả dụng 2,2tr (sau hóa đơn 1,82tr)
+    # Case (3): 20M VND headphones, 3M limit, 2.2M available balance (1.82M after bills)
     tb = _StubToolbox(_make_borrower())
     dec = tb.decide("u_an", 20_000_000)
     plan = tb.plan_purchase("u_an", 20_000_000, "tai nghe")
@@ -105,13 +106,13 @@ def test_over_limit_20m_never_recommends_impossible_17m_down_payment() -> None:
 
     inst = next(o for o in plan.data if o.option_id == "inst_3")
     assert inst.affordable is False
-    # Phương án được đề xuất phải là tích lũy trước (snpl), KHÔNG phải trả góp
+    # Recommended option must be save-first (snpl), NOT installment
     rec = recommended_option(dec.data, plan.data)
     assert rec is not None and rec.type == "snpl"
 
 
 def test_high_total_assets_but_low_available_balance_never_spends_piggy() -> None:
-    # Tổng tài sản 6,7tr nhưng 5,2tr nằm trong heo đất, chỉ có 1,5tr khả dụng (sau hóa đơn 1,12tr)
+    # Total assets 6.7M, but 5.2M is in piggy bank; only 1.5M available (1.12M after bills)
     b = _make_borrower(balance=1_500_000, piggy_total=5_200_000, upcoming_bills=380_000)
     snap = financial_snapshot(b)
     assert snap["total_assets"] == 6_700_000
@@ -124,13 +125,14 @@ def test_high_total_assets_but_low_available_balance_never_spends_piggy() -> Non
 
 
 def test_existing_installments_reduce_remaining_limit_and_affordability() -> None:
-    # Đang có nghĩa vụ trả góp 600k/tháng -> hạn mức còn lại 3tr - 1,8tr = 1,2tr
+    # Existing installment obligation of 600k/month -> remaining limit 3M - 1.8M = 1.2M
     b = _make_borrower(existing_installments=600_000)
     snap = financial_snapshot(b)
     assert snap["remaining_limit"] == 1_200_000
 
     tb = _StubToolbox(b)
-    # Món 1,8tr vượt hạn mức còn lại 1,2tr; tổng trả góp/tháng (400k + 600k) > 30% thu nhập min
+    # 1.8M item exceeds remaining limit 1.2M;
+    # total monthly installments (400k + 600k) > 30% of min income
     plan = tb.plan_purchase("u_an", 1_800_000, "tai nghe")
     inst = next(o for o in plan.data if o.option_id == "inst_3")
     assert inst.affordable is False
@@ -146,7 +148,7 @@ def test_negative_cashflow_forces_save_first() -> None:
 
 
 def test_known_installment_fee_is_calculated_transparently() -> None:
-    b = _make_borrower(fee_rate=0.05)  # Phí 5%
+    b = _make_borrower(fee_rate=0.05)  # 5% fee
     tb = _StubToolbox(b)
     plan = tb.plan_purchase("u_an", 1_800_000, "tai nghe")
     inst = next(o for o in plan.data if o.option_id == "inst_3")
@@ -201,7 +203,7 @@ def test_spending_analysis_includes_percentages_sorted_descending_and_averages()
     assert "trung bình" in full_text
     assert "%" in full_text
     assert "Tỷ trọng chi tiêu giảm dần" in full_text
-    # Kiểm tra các bằng chứng danh mục được sắp xếp giảm dần
+    # Verify category evidence items are sorted descending
     cat_evs = [
         e
         for e in ans.evidence
@@ -228,7 +230,7 @@ def test_spending_distinguishes_previous_month_from_current_month() -> None:
 def test_spending_with_missing_income_does_not_judge_as_overspending() -> None:
     data = by_user_id("u_an")
     assert data is not None
-    # Chỉ giữ giao dịch chi tiêu trong tháng 11, bỏ hết thu nhập
+    # Keep only November expense transactions, remove all income
     only_expenses = replace(
         data,
         transactions=[
@@ -251,7 +253,7 @@ def test_spending_with_missing_income_does_not_judge_as_overspending() -> None:
 
 
 def test_demo_persona_an_can_take_the_headphones_in_three_instalments() -> None:
-    """flows.md E2E-AN: 1,8 triệu in 3 kỳ is the demo's main path; it must stay affordable."""
+    """flows.md E2E-AN: 1.8M VND in 3 installments is the main demo path; must stay affordable."""
     from alune.ml.toolbox import MLToolbox
 
     plan = MLToolbox().plan_purchase("u_an", 1_800_000, "tai nghe")

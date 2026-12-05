@@ -20,7 +20,7 @@ interface ParticleSpec {
   opacity: number;
 }
 
-// Vị trí và tốc độ cố định (không dùng Math.random khi render để tránh lệch hydration)
+// Fixed positions and speeds (avoid Math.random during render to prevent hydration mismatch)
 const PARTICLES: ParticleSpec[] = [
   { id: 1, left: 3, size: 12, duration: 11, delay: -2, opacity: 0.58 },
   { id: 2, left: 8, size: 10, duration: 14, delay: -7, opacity: 0.45 },
@@ -47,7 +47,7 @@ const PARTICLES: ParticleSpec[] = [
   { id: 23, left: 75, size: 13, duration: 17.5, delay: -8.5, opacity: 0.44 },
 ];
 
-/** Hoa văn góc viền mảnh tinh tế bằng SVG, ôm sát 4 góc để không che nút bấm. */
+/** Delicate SVG corner flourish hugging the 4 corners so it doesn't cover buttons. */
 function CornerFlourish({
   color,
   className,
@@ -82,10 +82,10 @@ function CornerFlourish({
 }
 
 /**
- * Lớp phủ hiệu ứng lễ hội toàn ứng dụng (Giáng sinh, Tết, Valentine, 8/3, 20/10,
- * Trung thu, 30/4 & 2/9, Sinh nhật người dùng).
- * Tôn trọng prefers-reduced-motion, pointer-events-none để không cản thao tác,
- * bật/tắt hoàn toàn trong Cài đặt chung nên không đặt nút nổi đè lên giao diện.
+ * App-wide festive overlay (Christmas, Tet, Valentine's, Mar 8, Oct 20,
+ * Mid-Autumn, Apr 30 & Sep 2, User's Birthday).
+ * Respects prefers-reduced-motion, uses pointer-events-none so it never blocks clicks,
+ * and is toggled in General Settings so no floating button overlaps the UI.
  */
 export function ChristmasOverlay() {
   const [settings, setSettings] = useState<FestiveSettings>(DEFAULT_FESTIVE_SETTINGS);
@@ -116,7 +116,7 @@ export function ChristmasOverlay() {
       aria-hidden="true"
       className="christmas-layer no-print pointer-events-none fixed inset-0 z-30 overflow-hidden"
     >
-      {/* Khung viền mảnh ôm sát mép màn hình, không cắt qua nút bấm */}
+      {/* Thin border frame hugging screen edges, never crossing buttons */}
       <div
         className="fixed inset-0 border-2 md:inset-0.5 md:rounded-[12px] md:border-[1.5px]"
         style={{
@@ -132,7 +132,7 @@ export function ChristmasOverlay() {
         }}
       />
 
-      {/* 4 góc hoa văn SVG gọn sát mép góc */}
+      {/* 4 SVG corner flourishes tucked neatly into the corners */}
       <CornerFlourish color={theme.lightColors[0]} className="left-0.5 top-0.5" />
       <CornerFlourish
         color={theme.lightColors[1]}
@@ -147,7 +147,7 @@ export function ChristmasOverlay() {
         className="bottom-0.5 right-0.5 rotate-180 hidden md:block"
       />
 
-      {/* Dây đèn lễ hội mảnh sát mép trên (không che thanh tiêu đề/nút bấm) */}
+      {/* Thin festive string lights along the top edge (does not cover header/buttons) */}
       <div className="relative w-full">
         <svg
           viewBox="0 0 1200 18"
@@ -182,7 +182,7 @@ export function ChristmasOverlay() {
         </div>
       </div>
 
-      {/* Biểu tượng góc rất nhỏ chỉ hiện trên màn hình lớn, tránh đè nút trên mobile */}
+      {/* Tiny corner icons shown only on larger screens to avoid overlapping buttons on mobile */}
       <span className="fixed bottom-2.5 left-2.5 hidden select-none text-[12px] opacity-65 md:inline">
         {theme.corners[2]}
       </span>
@@ -190,7 +190,7 @@ export function ChristmasOverlay() {
         {theme.corners[3]}
       </span>
 
-      {/* Hạt hiệu ứng lễ hội rơi nhẹ (bật/tắt trong Cài đặt chung) */}
+      {/* Gently falling festive particles (toggled in General Settings) */}
       {settings.fallingParticles
         ? PARTICLES.map((p, idx) => (
             <span

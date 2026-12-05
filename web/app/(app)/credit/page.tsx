@@ -86,7 +86,7 @@ export default function CreditPage() {
                     ? t("Trung bình", "Fair")
                     : t("Cần cải thiện", "Needs work");
 
-            // Đếm số điều kiện T1 đã đạt từ dữ liệu thực tế backend trả về
+            // Count how many T1 conditions are met from actual backend data
             const factorMap = new Map(credit.factors.map((f) => [f.feature, f]));
             const t1Checks = [
               {
@@ -142,7 +142,7 @@ export default function CreditPage() {
                   </span>
                 </div>
 
-                {/* Thanh điểm scorecard 300 -> 850 */}
+                {/* Scorecard bar 300 -> 850 */}
                 <div className="mt-2">
                   <div className="h-2 w-full overflow-hidden rounded-full bg-blush-100">
                     <div
@@ -167,7 +167,7 @@ export default function CreditPage() {
                   </span>
                 </p>
 
-                {/* Thước đo bậc T0 -> T1 -> T2 */}
+                {/* Tier progress meter T0 -> T1 -> T2 */}
                 <div className="mt-3 border-t border-hairline pt-3">
                   <div className="mb-1 grid grid-cols-3 text-[10px] font-semibold text-muted">
                     <span className={credit.tier === "T0" ? "text-rose-deep" : ""}>{t("T0 · chưa mở", "T0 · not open")}</span>
@@ -190,7 +190,7 @@ export default function CreditPage() {
                     {nextTierMsg}
                   </p>
 
-                  {/* Checklist 4 tiêu chí lên T1 trực quan */}
+                  {/* Visual checklist of the 4 criteria to reach T1 */}
                   <div className="mt-2.5 grid grid-cols-2 gap-1.5">
                     {t1Checks.map((chk) => (
                       <div
@@ -211,7 +211,7 @@ export default function CreditPage() {
             );
           })()}
 
-          {/* Khi nào lên / xuống bậc T0, T1, T2 */}
+          {/* When moving up / down tiers T0, T1, T2 */}
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <h2 className="mb-2.5 text-[14px] font-bold text-ink">
               {t("Khi nào lên hoặc xuống bậc T0 · T1 · T2?", "When do you move between T0 · T1 · T2?")}
@@ -265,7 +265,7 @@ export default function CreditPage() {
             </details>
           </section>
 
-          {/* Interactive Factors (nhấn vào xem chi tiết vấn đề ở đâu + giao dịch minh chứng) */}
+          {/* Interactive Factors (tap to see where the issue is + evidence transactions) */}
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <div className="mb-3 flex items-center justify-between gap-2">
               <h2 className="text-[15px] font-bold text-ink">

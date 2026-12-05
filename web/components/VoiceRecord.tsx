@@ -17,7 +17,7 @@ interface Props {
   onSaved: (message: string) => void;
 }
 
-/** Nói để ghi thu chi hoặc chia tiền nhóm. Chỉ lưu sau khi người dùng bấm Lưu. */
+/** Speak to record income/expense or split a group bill. Only saves after the user clicks Save. */
 export function VoiceRecord({ userId, onSaved }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);

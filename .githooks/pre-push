@@ -1,14 +1,14 @@
 #!/bin/sh
-# Chặn push thẳng lên main, kiểm tra tên nhánh và commit message của mọi commit sắp push.
-# Cài một lần cho mỗi bản clone: git config core.hooksPath .githooks
+# Block direct pushes to main; validate branch name and commit messages of all outgoing commits.
+# Install once per clone: git config core.hooksPath .githooks
 hook_dir=$(dirname "$0")
 branch_re='^(feat|fix|docs|perf|test|refactor|chore)/(kien|tu|tai)/[a-z0-9][a-z0-9-]*$'
 status=0
 tmp=$(mktemp)
 
 while read -r local_ref local_sha remote_ref remote_sha; do
-  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac   # bỏ qua tag
-  case "$local_sha" in *[!0]*) ;; *) continue ;; esac          # đang xóa nhánh
+  case "$remote_ref" in refs/heads/*) ;; *) continue ;; esac   # skip tags
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac          # deleting branch
   branch=${remote_ref#refs/heads/}
 
   if [ "$branch" = "main" ]; then
@@ -26,7 +26,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
 
   case "$remote_sha" in
     *[!0]*) range="$local_sha --not $remote_sha --remotes=origin" ;;  # only commits new to GitHub
-    *) range="$local_sha --not --remotes=origin" ;;          # nhánh mới
+    *) range="$local_sha --not --remotes=origin" ;;          # new branch
   esac
   for c in $(git rev-list --no-merges $range); do
     git log -1 --format=%B "$c" > "$tmp"

@@ -1,98 +1,98 @@
-# REPORT 03 — Gộp toàn bộ nhánh vào `main` (30/11/2026)
+# REPORT 03 — Merging All Branches into `main` (30/11/2026)
 
-> Người viết: Kiên (làm cùng Claude Code).
-> Người đọc: Tu, Tài và Mentor.
-> Tiếp theo [report02.md](report02.md). Theo yêu cầu, đợt này **merge thẳng vào `main`, không qua PR**.
+> Author: Kiên (with Claude Code).
+> Audience: Tu, Tài, and Mentor.
+> Continuation of [report02.md](report02.md). As requested, this batch was **merged directly into `main`, without PRs**.
 
 ---
 
-## Tóm tắt
+## Summary
 
 | | |
 |---|---|
-| `main` trước khi gộp | `586187f` |
-| `main` sau khi gộp | **`aaca695`**, đã push |
-| Số nhánh đã gộp | 5 (+ 2 commit Tài đẩy thêm trong lúc gộp) |
-| Commit mới vào `main` | 30 commit không tính merge: Kiên 14, Tu 10, Tài 6 |
-| Thay đổi | 80 file, +13.136 / −1.618 dòng (khoảng một nửa là 2 file hợp đồng sinh tự động) |
-| Conflict | 10 đoạn trong 2 file code (`assistant.py`, `transfer/page.tsx`) + 2 file hợp đồng sinh tự động; đã xử lý hết |
-| Kiểm tra | Backend **460/460 test pass**, ruff sạch, hợp đồng không lệch; web ESLint, `tsc`, `next build` pass; không lọt secret |
-| Nhánh còn chưa merge | **Không còn** |
+| `main` before merge | `586187f` |
+| `main` after merge | **`aaca695`**, pushed |
+| Branches merged | 5 (+ 2 additional commits pushed by Tài during the merge) |
+| New commits on `main` | 30 non-merge commits: Kiên 14, Tu 10, Tài 6 |
+| Changes | 80 files, +13,136 / −1,618 lines (roughly half are 2 auto-generated contract files) |
+| Conflicts | 10 hunks across 2 code files (`assistant.py`, `transfer/page.tsx`) + 2 auto-generated contract files; all resolved |
+| Verification | Backend **460/460 tests passed**, ruff clean, contracts in sync; web ESLint, `tsc`, `next build` passed; no leaked secrets |
+| Remaining unmerged branches | **None** |
 
 ---
 
-## 1. Đã gộp những gì
+## 1. What Was Merged
 
-Thứ tự gộp theo quan hệ giữa các nhánh: 3 nhánh của Tu được xây nối tiếp trên nhánh của Kiên, nên nhánh của Kiên phải vào trước.
+Merge order followed branch dependencies: Tu's 3 branches were stacked sequentially on top of Kiên's branch, so Kiên's branch had to go in first.
 
 ```
 main ── session-chat-actions (Kiên) ── action-pin (Tu) ── voice-transfer (Tu) ── voice-records (Tu)
    └── frontend-ui (Tài)
 ```
 
-| Thứ tự | Nhánh | Người | Chức năng chính |
+| Order | Branch | Owner | Main Features |
 |---|---|---|---|
-| 1 | `feat/kien/session-chat-actions` | Kiên | Session theo persona (Bearer token), DB (SQLAlchemy + Alembic), ví có lớp phủ theo session, `/api/chat` có 6 lối ra và tự sửa 2 lần, mức A–D + `/api/actions`, đọc tiền viết tắt và viết bằng chữ. Chi tiết: [report02.md](report02.md) |
-| 2 | `feat/tu/action-pin` | Tu | **PIN demo** khi xác nhận mức B và C; trang chuyển tiền xác nhận trên server bằng bàn phím PIN |
-| 3 | `feat/tu/voice-transfer` | Tu | **Chuyển tiền bằng giọng nói**: đọc câu lệnh thành bản nháp, hỏi lại nếu chưa nghe đủ số tiền, đọc lại để xác nhận (VieNeu-TTS, dự phòng bằng giọng của trình duyệt) |
-| 4 | `feat/tu/voice-records` | Tu | **Ghi chi tiêu bằng giọng nói**, trả lời câu hỏi về tiền, lưu ghi chép trên server; tách bộ đếm rate limit của chat riêng và gửi CORS cả khi trả 429 |
-| 5 | `feat/tai/frontend-ui` | Tài | Nối trả góp, nạp heo, PIN hồ sơ vào `/api/actions`; Subscription Tracker; sửa hiển thị phương án, ngân sách; ẩn dòng `tools_called` và độ trễ trong chat |
+| 1 | `feat/kien/session-chat-actions` | Kiên | Per-persona sessions (Bearer token), DB (SQLAlchemy + Alembic), session-scoped wallet overlay, `/api/chat` with 6 exits and 2 self-correction retries, tiers A–D + `/api/actions`, parsing abbreviated and spelled-out currency amounts. Details: [report02.md](report02.md) |
+| 2 | `feat/tu/action-pin` | Tu | **Demo PIN** for confirming tiers B and C; transfer page confirms on the server via a PIN keypad |
+| 3 | `feat/tu/voice-transfer` | Tu | **Voice-based transfers**: parses voice commands into a draft, prompts again if the amount is incomplete, reads back for confirmation (VieNeu-TTS, with browser speech fallback) |
+| 4 | `feat/tu/voice-records` | Tu | **Voice expense logging**, answers financial questions, persists records on the server; separates the chat rate-limit counter and includes CORS headers on 429 responses |
+| 5 | `feat/tai/frontend-ui` | Tài | Connected installment payments, piggy bank deposits, and profile PIN to `/api/actions`; Subscription Tracker; fixed plan and budget display; hid `tools_called` and latency lines in chat |
 
-Trước đợt này, `main` đã có sẵn các commit Tài merge trực tiếp ngày 29/11: quét hóa đơn bằng Gemini Vision, nhắc nhở, ngân sách, xuất CSV/PDF, chuông thông báo.
+Prior to this batch, `main` already contained commits Tài merged directly on 29/11: receipt scanning with Gemini Vision, reminders, budgets, CSV/PDF export, and the notification bell.
 
 ---
 
-## 2. Conflict và cách xử lý
+## 2. Conflicts and Resolution
 
-| Nhánh | File | Vấn đề | Cách xử lý |
+| Branch | File | Issue | Resolution |
 |---|---|---|---|
-| session-chat-actions | `backend/alune/routers/assistant.py` | Trên `main`, Tài đã sửa router cũ (header `X-User-Id`) và thêm **quét hóa đơn** (`/api/receipt/scan`) vào cùng file | Giữ toàn bộ phần quét hóa đơn. Các endpoint chat, plan, credit, credit/readiness, scam dùng **session**. Giữ bản sửa của Tài: Scam Guard **chỉ quét nội dung tin nhắn**, không quét tên người nhận (trước đó gây báo nhầm) |
-| | | `/api/receipt/scan` không cần đăng nhập mà mỗi lần gọi tốn tiền Gemini | Thêm yêu cầu session. Web gọi qua `apiPost`, nên vẫn tự gửi token |
-| | `web/lib/types.gen.ts` | Hai bên cùng sinh lại | Sinh lại từ backend sau khi gộp |
-| action-pin | `assistant.py` | Ngắt dòng khác nhau | Lấy bản của Tu (đã ngắt dòng đúng chuẩn), giữ đủ import cho quét hóa đơn |
-| | `web/app/(app)/transfer/page.tsx` | **Tài** xếp mức A–D ngay trên trình duyệt; **Tu** để server xếp mức qua `/api/actions` nhưng lại quét chuỗi "chuyển vào STK …", mà chính chuỗi này khớp luật lừa đảo nên lần chuyển nào cũng bị báo nhầm | Lấy luồng **server xếp mức** của Tu (đúng decisions_2811 mục 2.2: backend xếp mức, không tin frontend) + cách quét **chỉ nội dung tin nhắn** của Tài |
-| voice-transfer | `assistant.py`, `transfer/page.tsx` | Tu cũng đã tự sửa đúng lỗi báo nhầm trên; hai bên chỉ khác chú thích, docstring | Lấy docstring của Tu, giữ chú thích hiện tại |
-| voice-records | `transfer/page.tsx` | Tu truyền thêm `user_id` vào kiểm tra lừa đảo | Lấy bản của Tu |
-| frontend-ui | (không có) | | Merge thẳng, kể cả 2 commit Tài đẩy thêm lúc 17:57 và 18:07 |
+| session-chat-actions | `backend/alune/routers/assistant.py` | On `main`, Tài had updated the old router (`X-User-Id` header) and added **receipt scanning** (`/api/receipt/scan`) to the same file | Kept the entire receipt scanning feature. Switched chat, plan, credit, credit/readiness, and scam endpoints to **session** auth. Kept Tài's fix: Scam Guard **only scans the message content**, not the recipient name (which previously caused false positives) |
+| | | `/api/receipt/scan` did not require login, yet every call incurs Gemini API cost | Added session requirement. The web app calls it via `apiPost`, so it automatically sends the token |
+| | `web/lib/types.gen.ts` | Regenerated on both sides | Regenerated from the backend after merging |
+| action-pin | `assistant.py` | Different line breaks | Took Tu's version (properly formatted line wraps) while keeping all imports for receipt scanning |
+| | `web/app/(app)/transfer/page.tsx` | **Tài** computed tiers A–D in the browser; **Tu** delegated tier classification to the server via `/api/actions`, but scanned the string `"chuyển vào STK …"` ("transfer to account number …"), which matched a scam rule and triggered a false positive on every transfer | Adopted Tu's **server-side tiering** flow (per `decisions_2811` section 2.2: the backend determines tiers, never trust the frontend) + Tài's **message-content-only** scam scanning |
+| voice-transfer | `assistant.py`, `transfer/page.tsx` | Tu had also fixed the same false-positive bug; the two sides differed only in comments and docstrings | Took Tu's docstrings, kept existing comments |
+| voice-records | `transfer/page.tsx` | Tu passed `user_id` into the scam check | Took Tu's version |
+| frontend-ui | (none) | | Clean merge, including 2 extra commits Tài pushed at 17:57 and 18:07 |
 
-**Nguyên tắc chung:** khi hai bên làm cùng một việc, chọn bản đúng với tài liệu chốt (`decisions_2811.md`, `flows.md`). Bản sửa lỗi của ai thì giữ lại, dù code xung quanh lấy từ bên kia. `openapi.json` và `types.gen.ts` luôn được sinh lại từ backend, không sửa tay.
+**General principle:** when both sides touched the same behavior, choose the version aligned with the finalized specs (`decisions_2811.md`, `flows.md`). Keep whoever's bug fix is valid, even if the surrounding code comes from the other side. `openapi.json` and `types.gen.ts` are always regenerated from the backend, never edited by hand.
 
 ---
 
-## 3. Kiểm tra sau khi gộp
+## 3. Post-Merge Verification
 
-| Kiểm tra | Kết quả |
+| Check | Result |
 |---|---|
-| Cài thư viện backend theo `requirements-lock.txt` | Đủ, không xung đột |
-| `ruff check`, `ruff format --check` | Sạch (123 file) |
-| `pytest` toàn bộ backend | **460 passed** |
-| Sinh lại `openapi.json` / `types.gen.ts` | Không lệch so với bản đã commit |
-| Web: ESLint, `tsc --noEmit`, `next build` | Đều pass |
-| Quét secret trong phần thay đổi | Không có `.env`, `kaggle.json`, `.db`, hay chuỗi giống API key |
+| Install backend dependencies from `requirements-lock.txt` | Complete, no conflicts |
+| `ruff check`, `ruff format --check` | Clean (123 files) |
+| Full backend `pytest` suite | **460 passed** |
+| Regenerate `openapi.json` / `types.gen.ts` | Matches committed files with no diff |
+| Web: ESLint, `tsc --noEmit`, `next build` | All passed |
+| Secret scan on diff | No `.env`, `kaggle.json`, `.db`, or API-key-like strings |
 
-**Đã sửa thêm:** trước đợt này, `assistant.py` trên `main` có **4 lỗi ruff** (dòng quá dài), nên job lint của CI trên `main` đang đỏ. Bản gộp đã sạch.
-
----
-
-## 4. Những điều nhóm cần biết
-
-1. **Đợt này bỏ qua PR và review.** `main` thay đổi không qua người duyệt, và hook `pre-push` được bỏ qua cho lần push này theo yêu cầu. Nên dành 30 phút ở buổi sync tối để mỗi người lướt phần conflict ở mục 2 liên quan tới mình.
-2. **Mọi lời gọi API từ web giờ đều đi qua session.** `web/lib/api.ts` tự xin token theo persona, gửi `Authorization: Bearer`, và xin lại token khi gặp 401. Ai viết hàm gọi API mới thì dùng `apiGet`/`apiPost`, đừng gọi `fetch` trực tiếp.
-3. **`/api/receipt/scan` giờ cần session.** Nếu có màn hình gọi bằng `fetch` trần thì sẽ bị 401.
-4. **Trang chuyển tiền: mức A–D do server quyết định.** Frontend chỉ hiển thị mức trả về trong `pending_action`, không tự tính lại.
-5. Dữ liệu persona chưa có khoản chuyển cho bạn bè nào, nên lần chuyển đầu tiên luôn ở mức C (xem report02 mục 6).
+**Additional fix:** prior to this batch, `assistant.py` on `main` had **4 ruff errors** (lines too long), leaving the CI lint job red on `main`. The merged result is clean.
 
 ---
 
-## 5. Việc tiếp theo (theo decisions_2811.md)
+## 4. What the Team Needs to Know
 
-| Hạn | Việc | Người |
+1. **PRs and reviews were skipped for this batch.** `main` was updated without review approvals, and the `pre-push` hook was bypassed for this push as requested. We should spend 30 minutes at tonight's sync so everyone can skim the conflict resolutions in section 2 relevant to their work.
+2. **All web API calls now go through sessions.** `web/lib/api.ts` automatically fetches a token per persona, attaches `Authorization: Bearer`, and refreshes the token on 401. When writing new API calls, use `apiGet`/`apiPost` rather than calling `fetch` directly.
+3. **`/api/receipt/scan` now requires a session.** Any screen calling it with a raw `fetch` will receive a 401.
+4. **Transfer page: tiers A–D are decided by the server.** The frontend only displays the tier returned in `pending_action` and does not recalculate it.
+5. The persona seed data has no prior transfers to friends, so the first transfer is always tier C (see `report02` section 6).
+
+---
+
+## 5. Next Steps (per `decisions_2811.md`)
+
+| Deadline | Task | Owner |
 |---|---|---|
-| **22:00 30/11** | **Feature freeze** | Cả nhóm |
-| **Tối 30/11** | **URL chạy thật** (AWS Free plan, không kịp thì Render Starter); hiện **chưa deploy** | Kiên, cần 1 người đăng ký AWS |
-| 01/12 | Chạy E2E 14.12 của flows.md trên link thật; thử API key thật cho từng provider (GW-10) | Kiên, Tu |
-| 01/12 | Chạy eval thật, kiểm định judge | Tu |
-| 02/12 | README kỹ thuật, khai báo công cụ AI; slide, video, guide | Kiên, Tài |
+| **22:00 30/11** | **Feature freeze** | Whole team |
+| **Evening 30/11** | **Live URL** (AWS Free plan, falling back to Render Starter if short on time); **not deployed yet** | Kiên, need 1 person to register AWS |
+| 01/12 | Run E2E 14.12 from `flows.md` on the live URL; test real API keys for each provider (GW-10) | Kiên, Tu |
+| 01/12 | Run live evals, calibrate judge | Tu |
+| 02/12 | Technical README, AI tool disclosure; slides, video, guide | Kiên, Tài |
 
-## Phụ lục: công cụ AI đã dùng
-- **Claude Code** (Anthropic): hỗ trợ gộp nhánh, xử lý conflict, chạy kiểm tra và viết báo cáo này. Kiên chịu trách nhiệm cho kết quả gộp.
+## Appendix: AI Tools Used
+- **Claude Code** (Anthropic): assisted with branch merging, conflict resolution, running verification checks, and writing this report. Kiên is responsible for the merge outcome.

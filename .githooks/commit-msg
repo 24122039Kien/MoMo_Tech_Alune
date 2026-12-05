@@ -1,6 +1,6 @@
 #!/bin/sh
-# Kiểm tra commit message theo plan_and_report/branch_git.md và rule.md.
-# Cài một lần cho mỗi bản clone: git config core.hooksPath .githooks
+# Validate commit messages per plan_and_report/branch_git.md and rule.md.
+# Install once per clone: git config core.hooksPath .githooks
 msg_file="$1"
 subject=$(grep -v '^#' "$msg_file" | sed -n '/[^[:space:]]/{p;q;}')
 
@@ -11,12 +11,12 @@ fail() {
   exit 1
 }
 
-# Không có dòng ghi công cho công cụ AI (quy tắc nhóm).
+# Disallow AI tool attribution lines (team rule).
 if grep -v '^#' "$msg_file" | grep -Eiq '^co-authored-by:.*(claude|anthropic|copilot|openai|chatgpt|gemini|cursor)|generated with .*(claude|copilot|chatgpt|cursor)'; then
   fail "có dòng Co-authored-by hoặc \"Generated with\" của công cụ AI. Xóa dòng đó rồi commit lại."
 fi
 
-# Commit merge và revert do git tự sinh thì bỏ qua kiểm tra định dạng.
+# Skip format checks for git-generated merge and revert commits.
 case "$subject" in
   "Merge "*|"Revert "*) exit 0 ;;
 esac

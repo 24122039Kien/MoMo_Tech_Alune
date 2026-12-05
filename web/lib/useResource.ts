@@ -10,8 +10,8 @@ export type Resource<T> =
 type Entry<T> = { key: string; data?: T; error?: boolean };
 
 /**
- * Tải dữ liệu theo `key` (ví dụ user_id). `key = null` nghĩa là chưa tải.
- * Chỉ tải lại khi `key` đổi: muốn làm mới thì đổi key (ví dụ thêm số lần refresh).
+ * Fetch data keyed by `key` (e.g. user_id). `key = null` skips fetching.
+ * Only refetches when `key` changes: to refresh, change the key (e.g. append a refresh counter).
  */
 export function useResource<T>(
   key: string | null,
@@ -19,8 +19,8 @@ export function useResource<T>(
 ): Resource<T> {
   const [entry, setEntry] = useState<Entry<T> | null>(null);
 
-  // `loader` thường được viết ngay trong component nên đổi sau mỗi lần render. Nếu để nó
-  // trong danh sách phụ thuộc thì mỗi lần tải xong lại tải tiếp, gọi server không ngừng.
+  // `loader` is usually defined inline in a component and changes on every render. Putting it
+  // in the dependency array would trigger an infinite refetch loop.
   const loaderRef = useRef(loader);
   useEffect(() => {
     loaderRef.current = loader;

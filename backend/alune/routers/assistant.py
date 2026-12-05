@@ -158,7 +158,7 @@ async def scam_check(
     return result
 
 
-# ---------- Quét hóa đơn (alune/receipts.py) ----------
+# ---------- Receipt scanning (alune/receipts.py) ----------
 
 
 @router.post("/receipt/scan", response_model=ReceiptScanResponse)

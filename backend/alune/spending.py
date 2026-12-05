@@ -26,7 +26,7 @@ DEFAULT_HORIZON_DAYS = 14
 # Money moved into the piggy bank is saved, not spent
 NOT_SPENDING = {"piggy_in", "piggy_out"}
 
-# Regex chạy trên văn bản đã bỏ dấu (fold_vi) để hiểu tốt khi gõ thiếu dấu hoặc viết tắt
+# Regexes run on accent-folded text (fold_vi) to handle missing diacritics and abbreviations
 # (dc, bn, ko)
 _SAVE = re.compile(r"de danh|tiet kiem|danh dum|gom|\bsave\b")
 _DURATION = re.compile(
@@ -176,8 +176,8 @@ def safe_to_spend(view: WalletView, today: date) -> SafeToSpend:
             month = (today.replace(day=1) + timedelta(days=32)).replace(day=usual)
         until = month
     raw_days = max(1, (until - today).days)
-    # Luôn chia tối thiểu trên 14 ngày và giữ lại 20% quỹ dự phòng,
-    # để tránh gợi ý tiêu quá cao khi sát ngày nhận tiền
+    # Always spread over at least 14 days and keep a 20% safety buffer,
+    # to avoid suggesting overly high daily spending right before payday
     days = max(raw_days, DEFAULT_HORIZON_DAYS)
     if days > raw_days:
         until = today + timedelta(days=days)
@@ -311,9 +311,9 @@ def _spent(view: WalletView, text: str, today: date, en: bool = False) -> Spendi
         )
         blocks.append(AnswerBlock(text=most, evidence_ids=ids))
 
-    # Nhận xét dựa trên thu nhập thực tế cùng kỳ (không kết luận thiếu căn cứ). Chỉ so tổng
-    # chi với tổng thu: một danh mục không so được ("còn dư" bỏ qua các khoản chi khác), và
-    # một ngày thì thu nhập của ngày đó không nói gì.
+    # Comment based on actual income in the same period (no unsupported conclusions). Only
+    # compare total spend against total income: a single category cannot be compared ("leftover"
+    # ignores other expenses), and a single day's income tells nothing.
     if wanted or one_day:
         return SpendingAnswer(blocks, evidence)
     got = [

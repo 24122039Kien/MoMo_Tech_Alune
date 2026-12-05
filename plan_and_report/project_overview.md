@@ -1,174 +1,173 @@
-# Giới thiệu dự án Alune
+# Alune Project Overview
 
-**Alune** là trợ lý tài chính cá nhân và thanh toán tích hợp AI dành cho sinh viên, chạy trên nền tảng một ví điện tử mô phỏng. Dự án được phát triển để dự thi **MoMo Tech Contest 2026**, kết hợp giữa hai chủ đề: **Trợ lý AI (Thanh toán & Tài chính)** và **Chống lừa đảo**.
+**Alune** is an AI-powered personal finance and payment assistant for students, running on top of a simulated e-wallet. The project is being developed for **MoMo Tech Contest 2026**, combining two themes: **AI Assistant (Payments & Finance)** and **Anti-Scam**.
 
-> **Lưu ý trạng thái hiện tại:** Mã nguồn trong repository hiện đang ở giai đoạn **baseline** (khung monorepo với `schemas.py` hợp đồng API đầy đủ, endpoint `/api/health` và giao diện Next.js cơ bản). Kiến trúc và các luồng hoạt động chi tiết dưới đây được tổng hợp từ tài liệu thiết kế của nhóm (`plan_and_report/plan.md` và `plan_and_report/implementation_plan.md`).
-
----
-
-## 1. Mục đích của dự án
-
-Sinh viên (18–23 tuổi) là nhóm người dùng có tần suất sử dụng ví điện tử cao nhưng thường chưa có thu nhập cố định và chưa có lịch sử tín dụng (hệ thống ngân hàng truyền thống thường trả về "N/A"). Điều này dẫn đến bốn vấn đề lớn:
-
-1. **Quyết định chi tiêu theo cảm tính:** Không biết chính xác sức chi trả của bản thân khi muốn mua sắm khoản lớn (laptop, điện thoại, học phí...), dễ dẫn đến mất cân đối dòng tiền.
-2. **Bị từ chối nhưng không biết cách cải thiện:** Các hệ thống chấm điểm truyền thống chỉ trả về "duyệt" hoặc "từ chối" như một hộp đen, không cho người dùng lộ trình cụ thể để đạt điều kiện.
-3. **Thiếu niềm tin vào chatbot tài chính:** Các trợ lý AI thông thường hay trả lời chung chung hoặc tự suy diễn/bịa số liệu, khiến người dùng không dám tin tưởng để ra quyết định tài chính.
-4. **Dễ trở thành mục tiêu lừa đảo khi thiếu tiền:** Khi cần tiền gấp, sinh viên dễ sập bẫy các app vay đòi "phí hồ sơ/giải ngân", việc nhẹ lương cao hoặc shop giả mạo.
-
-**Mục tiêu của Alune:**
-- Xây dựng một trợ lý tài chính **dám nói "có", "chưa" hoặc "đừng"** thay vì khuyến khích vay bằng mọi giá.
-- **Evidence-first (Mọi khẳng định đều có bằng chứng):** Mọi con số và khuyến nghị đều gắn với giao dịch hoặc chỉ số thực tế để người dùng tự kiểm chứng.
-- **Don't reject, negotiate:** Khi chưa đủ điều kiện, trợ lý không chỉ từ chối mà đề xuất phương án thay thế (ưu tiên tích lũy trước — *Save-Now-Pay-Later*) và lộ trình cải thiện cụ thể (*What-if*).
-- **Bảo vệ chủ động:** Tích hợp lá chắn chống lừa đảo (**Scam Guard**) ngay trong luồng chuyển tiền và tư vấn lối thoát tài chính an toàn.
+> **Current status note:** The source code in the repository is currently at the **baseline** stage (a monorepo skeleton with the full `schemas.py` API contract, the `/api/health` endpoint, and a basic Next.js UI). The architecture and detailed flows below are compiled from the team's design documents (`plan_and_report/plan.md` and `plan_and_report/implementation_plan.md`).
 
 ---
 
-## 2. Kiến trúc tổng quan
+## 1. Project Purpose
 
-Dự án tổ chức theo mô hình monorepo gồm 2 phần chính (giao tiếp qua REST API với hợp đồng dữ liệu đồng bộ từ `backend/alune/schemas.py` sang `web/lib/types.gen.ts`):
+Students (aged 18–23) are a user group with a high frequency of e-wallet usage, but they usually have no fixed income and no credit history (traditional banking systems typically return "N/A"). This leads to four major problems:
 
-- **Frontend (`web/`):** Next.js 16 + TypeScript + Tailwind CSS (hướng mobile-first PWA), hiển thị ví mô phỏng, khung chat với trợ lý, thẻ bằng chứng tương tác, bảng so sánh phương án thanh toán và cảnh báo lừa đảo.
-- **Backend (`backend/`):** FastAPI (Python 3.12) kết hợp:
-  - **ML & Scoring (`alune/ml/`):** Sinh dữ liệu tổng hợp (5.000 sinh viên ảo), trích xuất 25–35 đặc trưng hành vi kèm danh sách `tx_ids`, chấm điểm tín dụng (Rule Scorecard + LightGBM + TreeSHAP) và tìm lộ trình *What-if*.
-  - **Domain Logic (`alune/domain/plan.py`):** Tính toán các phương án thanh toán và dòng tiền bằng code thuần (LLM không tự tính toán).
-  - **LLM Orchestrator & Evidence Verifier (`alune/llm/`):** Điều phối tool calling và kiểm chứng lại toàn bộ con số, quyết định trong câu trả lời của LLM.
-  - **Scam Guard (`alune/scam/`):** Phát hiện dấu hiệu lừa đảo 2 tầng (Rules + LLM Classifier).
+1. **Spending decisions driven by emotion:** They do not know exactly how much they can afford when they want to make a large purchase (laptop, phone, tuition...), which easily leads to cash-flow imbalance.
+2. **Rejected without knowing how to improve:** Traditional scoring systems only return "approved" or "rejected" like a black box, giving users no concrete roadmap to meet the requirements.
+3. **Lack of trust in financial chatbots:** Typical AI assistants often answer vaguely or speculate/fabricate figures, so users do not dare to trust them for financial decisions.
+4. **Easily becoming scam targets when short of money:** When they urgently need money, students easily fall into the traps of loan apps demanding "application/disbursement fees", easy-high-paying jobs, or fake shops.
+
+**Alune's goals:**
+- Build a financial assistant that **dares to say "yes", "not yet", or "don't"** instead of encouraging borrowing at all costs.
+- **Evidence-first (every claim is backed by evidence):** Every figure and recommendation is tied to real transactions or metrics so users can verify them themselves.
+- **Don't reject, negotiate:** When a user is not yet eligible, the assistant does not simply refuse but proposes alternatives (saving first — *Save-Now-Pay-Later*) and a concrete improvement roadmap (*What-if*).
+- **Proactive protection:** Integrate an anti-scam shield (**Scam Guard**) directly into the money transfer flow and advise on safe financial exits.
 
 ---
 
-## 3. Luồng hoạt động chi tiết
+## 2. Architecture Overview
 
-### 3.1. Kiến trúc xử lý dữ liệu và phản hồi tổng thể
+The project is organized as a monorepo with 2 main parts (communicating via REST API, with the data contract synchronized from `backend/alune/schemas.py` to `web/lib/types.gen.ts`):
+
+- **Frontend (`web/`):** Next.js 16 + TypeScript + Tailwind CSS (mobile-first PWA approach), displaying the simulated wallet, the chat panel with the assistant, interactive evidence cards, a payment option comparison table, and scam alerts.
+- **Backend (`backend/`):** FastAPI (Python 3.12) combined with:
+  - **ML & Scoring (`alune/ml/`):** Generates synthetic data (5,000 virtual students), extracts 25–35 behavioral features along with lists of `tx_ids`, performs credit scoring (Rule Scorecard + LightGBM + TreeSHAP), and finds *What-if* roadmaps.
+  - **Domain Logic (`alune/domain/plan.py`):** Calculates payment options and cash flow in pure code (the LLM does not do any calculation itself).
+  - **LLM Orchestrator & Evidence Verifier (`alune/llm/`):** Coordinates tool calling and re-verifies all figures and decisions in the LLM's answers.
+  - **Scam Guard (`alune/scam/`):** Detects scam signals in 2 layers (Rules + LLM Classifier).
+
+---
+
+## 3. Detailed Flows
+
+### 3.1. Overall Data Processing and Response Architecture
 
 ```mermaid
 flowchart TD
-    U["Người dùng / BGK (Web UI)"] -->|"1. Chọn Persona hoặc gửi yêu cầu"| API["FastAPI Backend + Session Overlay"]
+    U["User / Judges (Web UI)"] -->|"1. Choose a Persona or send a request"| API["FastAPI Backend + Session Overlay"]
     
-    API -->|"Chat / Tư vấn mua sắm"| LLM["LLM Orchestrator (Tool Calling)"]
-    API -->|"Chuyển tiền / Kiểm tra tin nhắn"| SG["Scam Guard (Tầng 1: Rules + Tầng 2: LLM)"]
+    API -->|"Chat / Shopping advice"| LLM["LLM Orchestrator (Tool Calling)"]
+    API -->|"Transfer money / Check message"| SG["Scam Guard (Layer 1: Rules + Layer 2: LLM)"]
     
-    LLM -->|"Gọi tools"| ML["ML Service (Features, Scoring, SHAP, What-if)"]
-    LLM -->|"Gọi tools"| PLAN["Plan Calculator (Code thuần)"]
-    LLM -->|"Gọi tools"| SG
+    LLM -->|"Call tools"| ML["ML Service (Features, Scoring, SHAP, What-if)"]
+    LLM -->|"Call tools"| PLAN["Plan Calculator (Pure code)"]
+    LLM -->|"Call tools"| SG
     
-    ML -->|"Dữ liệu + evidence_id"| LLM
-    PLAN -->|"Phương án + dòng tiền + evidence_id"| LLM
+    ML -->|"Data + evidence_id"| LLM
+    PLAN -->|"Options + cash flow + evidence_id"| LLM
     
-    LLM -->|"JSON có cấu trúc (answer_blocks + evidence_ids)"| VER["Evidence Verifier (Kiểm chứng số liệu & quyết định)"]
-    VER -->|"Sai số / Thiếu bằng chứng"| LLM
-    VER -->|"Hợp lệ"| UI["Trả về UI: Câu trả lời + Thẻ bằng chứng + Biểu đồ"]
-    SG -->|"Rủi ro cao"| BLOCK["Chặn mềm + Cảnh báo trích dẫn + Gợi ý an toàn"]
+    LLM -->|"Structured JSON (answer_blocks + evidence_ids)"| VER["Evidence Verifier (Verify figures & decisions)"]
+    VER -->|"Mismatch / Missing evidence"| LLM
+    VER -->|"Valid"| UI["Return to UI: Answer + Evidence cards + Charts"]
+    SG -->|"High risk"| BLOCK["Soft block + Quoted warning + Safe suggestions"]
 ```
 
-### 3.2. Các luồng nghiệp vụ chính
+### 3.2. Main Business Flows
 
-#### Luồng 1: Khởi tạo phiên dùng thử (Persona & Session Overlay)
-1. Người dùng vào ứng dụng và chọn 1 trong các persona sinh viên mẫu (ví dụ: **An** — thu nhập làm thêm đều; **Bình** — thu nhập thất thường, chi tiêu biến động; **Chi** — đang cần tiền gấp và gặp tin nhắn vay lừa đảo).
-2. Backend cấp `session_token` thông qua `POST /api/session`.
-3. Mọi thao tác phát sinh trong lúc dùng thử (chuyển tiền, nạp heo đất) được lưu vào lớp phủ riêng theo từng session (`session_events`), không làm thay đổi dữ liệu gốc của persona. Nhờ đó nhiều người có thể thử nghiệm cùng một persona song song mà không ảnh hưởng lẫn nhau, và có thể đặt lại trạng thái bất kỳ lúc nào qua `/api/session/reset`.
+#### Flow 1: Initializing a Trial Session (Persona & Session Overlay)
+1. The user opens the app and chooses one of the sample student personas (for example: **An** — steady part-time income; **Bình** — irregular income, volatile spending; **Chi** — urgently needs money and receives a scam loan message).
+2. The backend issues a `session_token` via `POST /api/session`.
+3. Every action that occurs during the trial (money transfers, piggy bank top-ups) is stored in a separate per-session overlay (`session_events`) and does not change the persona's original data. As a result, multiple people can try the same persona in parallel without affecting one another, and the state can be reset at any time via `/api/session/reset`.
 
-#### Luồng 2: Chấm điểm Credit Readiness & Lộ trình What-if
-1. Hệ thống tổng hợp các đặc trưng từ lịch sử giao dịch ví (nhịp thu nhập, **tháng thu nhập thấp nhất**, tỷ lệ chi thiết yếu, độ biến động chi tiêu, lịch sử trả hóa đơn đúng hạn, nhịp nạp heo đất, giao dịch P2P...). Mỗi đặc trưng lưu kèm danh sách `tx_ids` đóng góp.
-2. Mô hình chấm điểm (Scorecard luật minh bạch + LightGBM đã hiệu chỉnh xác suất) xếp hạng người dùng vào các bậc **T0** (chỉ tích lũy), **T1** (hạn mức nhỏ 1–3 triệu) hoặc **T2** (3–8 triệu).
-3. **TreeSHAP** trích xuất top 3 yếu tố tích cực và top 3 yếu tố tiêu cực, chuyển thành giải thích tiếng Việt kèm `evidence_id`.
-4. Nếu người dùng ở bậc thấp, thuật toán **What-if** tìm thay đổi nhỏ nhất trên các yếu tố người dùng tự điều chỉnh được (ví dụ: tiết kiệm thêm mỗi tuần, trả hóa đơn đúng hạn trong N tháng) để đưa ra lộ trình lên bậc.
+#### Flow 2: Credit Readiness Scoring & What-if Roadmap
+1. The system aggregates features from the wallet transaction history (income rhythm, **lowest-income month**, essential spending ratio, spending volatility, on-time bill payment history, piggy bank top-up rhythm, P2P transactions...). Each feature is stored along with the list of contributing `tx_ids`.
+2. The scoring model (transparent rule Scorecard + probability-calibrated LightGBM) ranks the user into tiers **T0** (saving only), **T1** (small limit of 1–3 million) or **T2** (3–8 million).
+3. **TreeSHAP** extracts the top 3 positive factors and top 3 negative factors, and turns them into Vietnamese explanations accompanied by `evidence_id`.
+4. If the user is in a low tier, the **What-if** algorithm finds the smallest change in the factors the user can adjust on their own (for example: saving more each week, paying bills on time for N months) to produce a roadmap for moving up a tier.
 
-#### Luồng 3: Tư vấn mua sắm & Kiểm chứng bằng chứng (Chat + Evidence Verifier)
-1. Người dùng đặt câu hỏi tự nhiên (ví dụ: *"Mình muốn mua laptop 15 triệu, trả góp được không?"*).
-2. **LLM Orchestrator** gọi các tool nội bộ (`score_user`, `plan_purchase`, `what_if`, `get_transactions`...).
-3. **Plan Calculator** kiểm tra điều kiện từ kết quả chấm điểm và tính toán khả năng chi trả dựa trên nguyên tắc an toàn: *khoản trả hằng tháng không vượt quá ngưỡng % thu nhập của tháng thấp nhất trong 6 tháng gần nhất*. Từ đó sinh ra các phương án hợp lệ (`pay_now`, `snpl`, `installment`, `wait`) cùng bảng dòng tiền dự kiến.
-4. LLM tổng hợp câu trả lời dưới dạng JSON có cấu trúc, gắn `evidence_id` vào từng khối nội dung (`answer_blocks`).
-5. **Evidence Verifier** (chạy bằng code) kiểm tra:
-   - Mọi con số tiền, phần trăm, thời gian trong văn bản phải khớp với dữ liệu trong `evidence` tương ứng.
-   - Khuyến nghị (`recommendation.type`) phải khớp với quyết định do code tính (`decision.status`), ngăn LLM tự ý đổi quyết định.
-   - Nếu vi phạm, hệ thống yêu cầu LLM sinh lại; nếu vẫn sai sẽ loại bỏ block không có căn cứ hoặc chuyển sang fallback template.
-6. Giao diện hiển thị câu trả lời kèm các chip bằng chứng; người dùng bấm vào chip sẽ mở danh sách các giao dịch gốc đã tạo nên kết luận đó.
+#### Flow 3: Shopping Advice & Evidence Verification (Chat + Evidence Verifier)
+1. The user asks a natural question (for example: *"Mình muốn mua laptop 15 triệu, trả góp được không?"* (I want to buy a 15-million laptop, can I pay in installments?)).
+2. The **LLM Orchestrator** calls internal tools (`score_user`, `plan_purchase`, `what_if`, `get_transactions`...).
+3. The **Plan Calculator** checks eligibility from the scoring result and calculates affordability based on a safety principle: *the monthly payment must not exceed a threshold % of the income of the lowest month within the last 6 months*. From this it generates the valid options (`pay_now`, `snpl`, `installment`, `wait`) along with a projected cash-flow table.
+4. The LLM composes the answer as structured JSON, attaching an `evidence_id` to each content block (`answer_blocks`).
+5. The **Evidence Verifier** (run in code) checks:
+   - Every monetary amount, percentage, and time period in the text must match the data in the corresponding `evidence`.
+   - The recommendation (`recommendation.type`) must match the decision computed by code (`decision.status`), preventing the LLM from changing the decision on its own.
+   - If there is a violation, the system asks the LLM to regenerate; if it is still wrong, it removes the unsupported block or switches to a fallback template.
+6. The UI displays the answer with evidence chips; when the user taps a chip, it opens the list of original transactions that produced that conclusion.
 
-#### Luồng 4: Lá chắn chống lừa đảo trong luồng chuyển tiền (Scam Guard)
-1. Khi người dùng thực hiện chuyển tiền (`POST /api/transfer`) hoặc dán tin nhắn/thông tin đáng ngờ vào `POST /api/scam/check`, dữ liệu đi qua 2 tầng kiểm tra:
-   - **Tầng 1 (Rules):** Kiểm tra các tín hiệu nhanh như người nhận lần đầu kèm số tiền lớn bất thường, tài khoản nằm trong danh sách báo cáo, từ khóa nhạy cảm (*"phí hồ sơ"*, *"phí giải ngân"*, *"việc nhẹ lương cao"*...) và ngữ cảnh giục gấp.
-   - **Tầng 2 (LLM Classifier):** Phân loại kịch bản lừa đảo (`advance_fee_loan`, `job_scam`, `fake_shop`...) và bắt buộc trích nguyên văn đoạn văn bản đầu vào (`quote`) làm bằng chứng (code tự động loại bỏ các tín hiệu nếu `quote` không phải chuỗi con nguyên văn).
-2. Nếu mức độ rủi ro là **high** và người dùng chưa xác nhận cảnh báo, API chuyển tiền trả về mã `409` kèm kết quả phân tích để UI thực hiện **chặn mềm** (hiển thị cảnh báo, các dấu hiệu trích dẫn, đếm ngược xác nhận).
-3. Ngay sau khi cảnh báo, hệ thống gợi ý các lựa chọn an toàn thay thế (`safe_alternatives`) như mở kế hoạch tích lũy hợp pháp hoặc liên hệ người thân/hotline.
+#### Flow 4: Anti-Scam Shield in the Money Transfer Flow (Scam Guard)
+1. When the user makes a money transfer (`POST /api/transfer`) or pastes a suspicious message/information into `POST /api/scam/check`, the data passes through 2 layers of checks:
+   - **Layer 1 (Rules):** Checks quick signals such as a first-time recipient combined with an unusually large amount, an account on the reported list, sensitive keywords (*"phí hồ sơ"* (application fee), *"phí giải ngân"* (disbursement fee), *"việc nhẹ lương cao"* (easy job, high pay)...), and an urgent-pressure context.
+   - **Layer 2 (LLM Classifier):** Classifies the scam scenario (`advance_fee_loan`, `job_scam`, `fake_shop`...) and is required to quote the verbatim passage of the input text (`quote`) as evidence (code automatically discards signals if the `quote` is not a verbatim substring).
+2. If the risk level is **high** and the user has not confirmed the warning, the transfer API returns a `409` code along with the analysis result so the UI can perform a **soft block** (showing the warning, the quoted signals, and a confirmation countdown).
+3. Right after the warning, the system suggests safe alternative options (`safe_alternatives`) such as opening a legitimate savings plan or contacting relatives/a hotline.
 
 ---
 
-## 4. Thuật ngữ chuyên ngành cốt lõi (Fintech, AI & Anti-Fraud)
+## 4. Core Domain Terminology (Fintech, AI & Anti-Fraud)
 
-Các thuật ngữ chuyên ngành chuẩn dùng trong tài liệu kỹ thuật, slide bảo vệ và giao tiếp với Hội đồng chuyên môn (CTO / Head of AI & Data):
+Standard domain terms used in technical documents, defense slides, and communication with the expert panel (CTO / Head of AI & Data):
 
-### 4.1. Credit Risk & Digital Lending (Tín dụng số & Quản trị rủi ro)
-- **Thin-file / Credit Invisible:** Nhóm người dùng chưa có hoặc có rất ít dữ liệu tại trung tâm tín dụng truyền thống (CIC), thường bị hệ thống cũ trả về "N/A".
-- **Alternative Credit Scoring:** Chấm điểm tín dụng thay thế dựa trên dữ liệu hành vi số (dòng tiền ví điện tử, lịch sử thanh toán hóa đơn, nhịp tiết kiệm).
-- **Probability of Default (PD) & Probability Calibration:** Xác suất vỡ nợ được hiệu chỉnh (Isotonic / Platt scaling) để điểm số phản ánh đúng xác suất rủi ro thực tế.
-- **Graduated Credit Ladder:** Cơ chế cấp hạn mức theo bậc thang (T0 → T1 → T2), mở rộng dần dựa trên kỷ luật hành vi được chứng minh.
-- **Affordability & Worst-Month DTI (Debt-to-Income):** Đánh giá tỷ lệ nghĩa vụ trả nợ trên thu nhập; Alune áp dụng chuẩn bảo thủ theo **tháng thu nhập thấp nhất** thay vì trung bình.
-- **Save-Now-Pay-Later (SNPL) & Responsible Lending:** Mô hình tích lũy trước khi chi tiêu và cho vay có trách nhiệm, ưu tiên an toàn dòng tiền cho người trẻ.
-- **Champion–Challenger Framework:** Kiến trúc vận hành song song mô hình chuẩn minh bạch (Rule Scorecard) và mô hình học máy (LightGBM) để kiểm soát rủi ro chuyển miền (*domain shift*).
+### 4.1. Credit Risk & Digital Lending
+- **Thin-file / Credit Invisible:** Users who have little or no data at traditional credit bureaus (CIC), usually returned as "N/A" by legacy systems.
+- **Alternative Credit Scoring:** Credit scoring based on digital behavioral data (e-wallet cash flow, bill payment history, saving rhythm).
+- **Probability of Default (PD) & Probability Calibration:** Calibrated default probability (Isotonic / Platt scaling) so that the score reflects the true risk probability.
+- **Graduated Credit Ladder:** A tiered limit-granting mechanism (T0 → T1 → T2), expanding gradually based on proven behavioral discipline.
+- **Affordability & Worst-Month DTI (Debt-to-Income):** Assesses the ratio of debt obligations to income; Alune applies a conservative standard based on the **lowest-income month** instead of the average.
+- **Save-Now-Pay-Later (SNPL) & Responsible Lending:** A model of saving before spending and lending responsibly, prioritizing cash-flow safety for young people.
+- **Champion–Challenger Framework:** An architecture that runs a transparent baseline model (Rule Scorecard) and a machine learning model (LightGBM) in parallel to control *domain shift* risk.
 
 ### 4.2. Explainable AI (XAI) & Machine Learning
-- **TreeSHAP (SHapley Additive exPlanations):** Giải thích định lượng mức độ đóng góp cục bộ của từng đặc trưng hành vi lên kết quả chấm điểm.
-- **Counterfactual Explanations (What-if Analysis):** Phân tích phản chứng — tìm thay đổi nhỏ nhất trên các biến người dùng tự kiểm soát được (*actionable features*) để nâng bậc tín dụng.
-- **AUC-ROC, KS Statistic & Brier Score:** Bộ chỉ số đánh giá mô hình rủi ro tín dụng: khả năng phân tách nhóm tốt/xấu (AUC, Kolmogorov–Smirnov) và độ chính xác của xác suất dự báo (Brier).
-- **Model Card:** Hồ sơ minh bạch mô hình (nguồn dữ liệu, phạm vi áp dụng, metric, giới hạn và thiên lệch).
+- **TreeSHAP (SHapley Additive exPlanations):** Quantitatively explains the local contribution of each behavioral feature to the scoring result.
+- **Counterfactual Explanations (What-if Analysis):** Counterfactual analysis — finds the smallest change in variables the user controls (*actionable features*) to raise the credit tier.
+- **AUC-ROC, KS Statistic & Brier Score:** A set of credit risk model evaluation metrics: the ability to separate good/bad groups (AUC, Kolmogorov–Smirnov) and the accuracy of predicted probabilities (Brier).
+- **Model Card:** A model transparency document (data sources, scope of application, metrics, limitations, and biases).
 
-### 4.3. AI Engineering & Guardrails (Kỹ thuật LLM & Kiểm soát)
-- **Deterministic Tool Calling:** Tách bạch hoàn toàn phần tính toán tài chính sang code thuần; LLM chỉ đóng vai trò điều phối (*Orchestrator*) và diễn đạt ngôn ngữ tự nhiên.
-- **Evidence Grounding & Hallucination Guardrails (Verifier):** Cơ chế hậu kiểm bắt buộc mọi con số và quyết định của LLM phải khớp với dữ liệu gốc (`evidence_id`), đo lường bằng **Grounding Rate**.
-- **Human-in-the-Loop (HITL) / Action Gating:** Cổng kiểm soát (`interrupt`) buộc người dùng xác nhận tường minh trước mọi thao tác thay đổi trạng thái tiền tệ.
-- **Circuit Breaker & Graceful Degradation:** Cơ chế ngắt mạch khi provider LLM gặp sự cố hoặc vượt ngân sách, tự động chuyển sang chuỗi dự phòng và kết thúc bằng *fallback template*.
+### 4.3. AI Engineering & Guardrails (LLM Engineering & Control)
+- **Deterministic Tool Calling:** Completely separates financial calculation into pure code; the LLM only acts as the coordinator (*Orchestrator*) and expresses results in natural language.
+- **Evidence Grounding & Hallucination Guardrails (Verifier):** A mandatory post-check mechanism requiring every figure and decision from the LLM to match the original data (`evidence_id`), measured by the **Grounding Rate**.
+- **Human-in-the-Loop (HITL) / Action Gating:** A control gate (`interrupt`) that forces the user to explicitly confirm before any action that changes monetary state.
+- **Circuit Breaker & Graceful Degradation:** A circuit-breaking mechanism when the LLM provider fails or exceeds budget, automatically switching to a fallback chain and ending with a *fallback template*.
 
-### 4.4. Anti-Fraud & Privacy (Chống lừa đảo & Bảo mật)
-- **Advance-Fee Fraud & Smishing:** Kịch bản lừa đảo thu phí trước giải ngân ("phí hồ sơ") và lừa đảo qua tin nhắn (SMS phishing).
-- **Defense-in-Depth (Hybrid Rule + Classifier):** Phòng thủ đa tầng kết hợp luật tất định (từ khóa, danh sách đen, bất thường giao dịch) và bộ phân loại ngữ nghĩa (PhoBERT ONNX / LLM).
-- **Inline Friction / Soft-Block:** Can thiệp trực tiếp trong luồng chuyển tiền bằng độ trễ có chủ đích (đếm ngược cảnh báo + trích dẫn nguyên văn dấu hiệu) để ngắt tâm lý vội vàng của nạn nhân.
-- **Privacy by Design (PII Masking & Pseudonymization):** Che/ẩn danh thông tin định danh cá nhân trước khi ghi log hoặc gửi qua LLM bên ngoài.
+### 4.4. Anti-Fraud & Privacy
+- **Advance-Fee Fraud & Smishing:** Scam scenarios that charge a fee before disbursement ("phí hồ sơ" (application fee)) and scams via text messages (SMS phishing).
+- **Defense-in-Depth (Hybrid Rule + Classifier):** Multi-layer defense combining deterministic rules (keywords, blacklists, transaction anomalies) and a semantic classifier (PhoBERT ONNX / LLM).
+- **Inline Friction / Soft-Block:** Intervening directly in the money transfer flow with deliberate delay (warning countdown + verbatim quotes of the signals) to break the victim's sense of urgency.
+- **Privacy by Design (PII Masking & Pseudonymization):** Masking/anonymizing personally identifiable information before logging or sending it to an external LLM.
 
-### 4.5. Tác dụng thực tế của việc chuẩn hóa các thuật ngữ này
-- **Về mặt kỹ thuật & sản phẩm:**
-  - *Tách bạch trách nhiệm rõ ràng:* Các khái niệm `Deterministic Tool Calling`, `Evidence Grounding` và `Worst-Month DTI` giúp đội ngũ kỹ thuật chốt nguyên tắc **code tính toán, LLM chỉ diễn đạt**, triệt tiêu rủi ro AI bịa số liệu tài chính.
-  - *Kiểm soát rủi ro vận hành:* `Champion–Challenger`, `Circuit Breaker` và `HITL Action Gating` đảm bảo hệ thống luôn có phương án dự phòng khi model hoặc LLM gặp sự cố, đồng thời không bao giờ tự ý thực hiện giao dịch tiền.
-  - *Bảo vệ người dùng có chiều sâu:* `Graduated Credit Ladder`, `SNPL` và `Inline Friction` biến hệ thống từ công cụ "duyệt/từ chối" thụ động thành trợ lý đồng hành, vừa bảo vệ sinh viên khỏi nợ xấu, vừa ngắt kịp thời các giao dịch lừa đảo.
-- **Về mặt thuyết trình & bảo vệ trước Hội đồng chuyên môn (CTO / Head of AI & Data):**
-  - *Chứng minh năng lực chuyên môn sâu:* Sử dụng đúng ngôn ngữ ngành (PD Calibration, KS/Brier, TreeSHAP, Counterfactual, Domain Shift) giúp BGK thấy đây là một kiến trúc AI/Fintech bài bản chứ không phải một "AI wrapper" mỏng.
-  - *Thể hiện sự trung thực khoa học:* Khi chủ động đề cập `Domain Shift` và `Model Card`, nhóm biến điểm yếu về dữ liệu mô phỏng thành điểm cộng về tư duy triển khai thực tế.
+### 4.5. Practical Benefits of Standardizing These Terms
+- **Technically and product-wise:**
+  - *Clear separation of responsibilities:* The concepts `Deterministic Tool Calling`, `Evidence Grounding`, and `Worst-Month DTI` help the engineering team settle on the principle that **code calculates, the LLM only expresses**, eliminating the risk of AI fabricating financial figures.
+  - *Operational risk control:* `Champion–Challenger`, `Circuit Breaker`, and `HITL Action Gating` ensure the system always has a fallback when the model or LLM fails, and never executes money transactions on its own.
+  - *In-depth user protection:* `Graduated Credit Ladder`, `SNPL`, and `Inline Friction` turn the system from a passive "approve/reject" tool into a companion assistant that both protects students from bad debt and promptly interrupts scam transactions.
+- **In presentations & defense before the expert panel (CTO / Head of AI & Data):**
+  - *Demonstrating deep expertise:* Using the right industry language (PD Calibration, KS/Brier, TreeSHAP, Counterfactual, Domain Shift) helps the judges see this as a well-structured AI/Fintech architecture rather than a thin "AI wrapper".
+  - *Showing scientific honesty:* By proactively raising `Domain Shift` and `Model Card`, the team turns the weakness of simulated data into a plus for real-world deployment thinking.
 
 ---
 
-## 5. Lựa chọn cấu hình đề xuất
+## 5. Recommended Configuration
 
-Cấu hình tối ưu nhằm đảm bảo độ ổn định, chi phí thấp và độ trễ tốt trong suốt thời gian chấm thi:
+An optimal configuration to ensure stability, low cost, and good latency throughout the judging period:
 
-| Thành phần | Lựa chọn đề xuất | Lý do |
+| Component | Recommended Choice | Rationale |
 |---|---|---|
-| **Backend & ML Runtime** | **FastAPI (Python 3.12)** + Pydantic v2 | Cùng ngôn ngữ với LightGBM, TreeSHAP, LangGraph; hỗ trợ `async` khi chờ LLM và tự xuất `openapi.json` → `types.gen.ts` cho Next.js. |
-| **Database** | **SQLite** (dev/test) → **PostgreSQL** (deploy) | Chuyển đổi qua `DATABASE_URL` (`backend/alune/config.py`). Postgres tránh lỗi khóa file (*database locked*) khi nhiều giám khảo test song song. |
-| **Frontend** | **Next.js 16 + React 19 + Tailwind CSS v4** | Triển khai trên **Vercel** cho tốc độ tải nhanh và giao diện mobile-first PWA. |
-| **LLM Orchestrator** | **Chuỗi fallback + Template** (`LLM_CHAIN`) | Cấu hình chuỗi nhiều provider và **luôn kết thúc bằng `template`**, kèm giới hạn `DAILY_BUDGET_USD=5.0` để app không sập khi hết quota hoặc lỗi API. |
-| **Credit Scoring** | **Rule Scorecard + LightGBM + TreeSHAP** | Chạy hoàn toàn trên CPU (< 100ms/user), không tốn chi phí LLM, giải thích được từng yếu tố tốt/xấu. |
-| **Scam Guard** | **Rules (Tầng 1) + PhoBERT ONNX / LLM nhẹ (Tầng 2)** | Rules bắt nhanh từ khóa/STK đen (0đ). Tầng 2 ưu tiên **PhoBERT** fine-tune chạy ONNX trên CPU (tin nhắn không rời server), fallback sang LLM nhẹ khi cần. |
-| **Hosting Backend** | **Railway (gói trả phí)** hoặc **AWS Lightsail/EC2** | Đảm bảo **luôn bật 24/7**, tránh tình trạng free-tier bị ngủ đông giữa lúc BGK chấm bài. |
+| **Backend & ML Runtime** | **FastAPI (Python 3.12)** + Pydantic v2 | Same language as LightGBM, TreeSHAP, LangGraph; supports `async` while waiting on the LLM and auto-exports `openapi.json` → `types.gen.ts` for Next.js. |
+| **Database** | **SQLite** (dev/test) → **PostgreSQL** (deploy) | Switch via `DATABASE_URL` (`backend/alune/config.py`). Postgres avoids file-locking errors (*database locked*) when many judges test in parallel. |
+| **Frontend** | **Next.js 16 + React 19 + Tailwind CSS v4** | Deployed on **Vercel** for fast load times and a mobile-first PWA interface. |
+| **LLM Orchestrator** | **Fallback chain + Template** (`LLM_CHAIN`) | Configure a chain of multiple providers that **always ends with `template`**, with a limit of `DAILY_BUDGET_USD=5.0` so the app does not crash when quota runs out or the API errors. |
+| **Credit Scoring** | **Rule Scorecard + LightGBM + TreeSHAP** | Runs entirely on CPU (< 100ms/user), incurs no LLM cost, and explains each good/bad factor. |
+| **Scam Guard** | **Rules (Layer 1) + PhoBERT ONNX / lightweight LLM (Layer 2)** | Rules quickly catch keywords/blacklisted account numbers (0đ). Layer 2 prefers a fine-tuned **PhoBERT** running ONNX on CPU (messages never leave the server), falling back to a lightweight LLM when needed. |
+| **Backend Hosting** | **Railway (paid plan)** or **AWS Lightsail/EC2** | Ensures **always on 24/7**, avoiding free-tier sleep while the judges are grading. |
 
 ---
 
-## 6. Dataset tham khảo
+## 6. Reference Datasets
 
-Do không có bộ dữ liệu công khai nào là *"giao dịch ví điện tử của sinh viên Việt Nam có nhãn vỡ nợ"*, hệ thống sử dụng các bộ dữ liệu thật dưới đây để huấn luyện/đo lường mô hình và làm căn cứ neo phân phối cho dữ liệu demo (kèm khai báo minh bạch theo thể lệ cuộc thi):
+Since there is no public dataset of *"Vietnamese student e-wallet transactions with default labels"*, the system uses the real datasets below to train/evaluate models and as distribution anchors for the demo data (with transparent disclosure per the contest rules):
 
-### 6.1. Nhóm Alternative Credit Scoring & Hành vi giao dịch
-1. **[Home Credit Default Risk](https://www.kaggle.com/competitions/home-credit-default-risk) (Kaggle):** ~307 nghìn hồ sơ, tập trung vào nhóm ít lịch sử tín dụng truyền thống (*unbanked/thin-file*), có bảng lịch sử trả góp và số dư thẻ — dùng để học quan hệ giữa hành vi trả đúng hạn / áp lực nợ và rủi ro vỡ nợ.
-2. **[Give Me Some Credit](https://www.kaggle.com/competitions/GiveMeSomeCredit) (Kaggle):** ~150 nghìn hồ sơ tín dụng tiêu dùng — benchmark kinh điển về tỷ lệ sử dụng hạn mức, nợ trên thu nhập và tần suất trễ hạn.
-3. **[PKDD'99 Czech Financial Dataset (Berka)](https://www.kaggle.com/search?q=PKDD+99+Berka+financial):** Chứa 682 khoản vay kèm **toàn bộ lịch sử giao dịch tài khoản thật đã ẩn danh** — dùng để tính các feature dòng tiền và neo phân phối nhịp giao dịch cho persona demo.
-4. **[Default of Credit Card Clients](https://archive.ics.uci.edu/datasets?search=Default+of+Credit+Card+Clients) (UCI, Đài Loan):** 30 nghìn hồ sơ thẻ tín dụng — dùng để đối chứng hiệu năng Rule Scorecard và mô hình cây.
-5. **[Financial Transactions Dataset: Analytics](https://www.kaggle.com/search?q=Financial+Transactions+Dataset+Analytics) & Sparkov Generated Data (Kaggle):** Dữ liệu giao dịch chi tiết theo từng danh mục merchant (MCC) — dùng để tham khảo cách thiết kế feature hành vi chi tiêu.
-6. **Repo tham khảo pipeline & tập dữ liệu tổng hợp:**
-   - [farhan-ml/alternative-credit-scoring-system](https://github.com/farhan-ml/alternative-credit-scoring-system) (GitHub): Kiến trúc tham khảo xây dựng hệ thống chấm điểm tín dụng thay thế cho người ít lịch sử ngân hàng.
-   - [JLZml/Credit-Scoring-Data-Sets](https://github.com/JLZml/Credit-Scoring-Data-Sets) (GitHub): Kho tổng hợp các bộ dữ liệu credit scoring kèm script tiền xử lý.
+### 6.1. Alternative Credit Scoring & Transaction Behavior
+1. **[Home Credit Default Risk](https://www.kaggle.com/competitions/home-credit-default-risk) (Kaggle):** ~307 thousand records, focused on groups with little traditional credit history (*unbanked/thin-file*), with tables of installment history and card balances — used to learn the relationship between on-time payment behavior / debt pressure and default risk.
+2. **[Give Me Some Credit](https://www.kaggle.com/competitions/GiveMeSomeCredit) (Kaggle):** ~150 thousand consumer credit records — a classic benchmark for credit utilization, debt-to-income, and delinquency frequency.
+3. **[PKDD'99 Czech Financial Dataset (Berka)](https://www.kaggle.com/search?q=PKDD+99+Berka+financial):** Contains 682 loans along with the **full anonymized real account transaction history** — used to compute cash-flow features and to anchor the transaction-rhythm distribution for demo personas.
+4. **[Default of Credit Card Clients](https://archive.ics.uci.edu/datasets?search=Default+of+Credit+Card+Clients) (UCI, Taiwan):** 30 thousand credit card records — used to cross-check the performance of the Rule Scorecard and tree models.
+5. **[Financial Transactions Dataset: Analytics](https://www.kaggle.com/search?q=Financial+Transactions+Dataset+Analytics) & Sparkov Generated Data (Kaggle):** Detailed transaction data by merchant category (MCC) — used as a reference for designing spending-behavior features.
+6. **Reference repos for pipelines & synthetic datasets:**
+   - [farhan-ml/alternative-credit-scoring-system](https://github.com/farhan-ml/alternative-credit-scoring-system) (GitHub): Reference architecture for building an alternative credit scoring system for people with little banking history.
+   - [JLZml/Credit-Scoring-Data-Sets](https://github.com/JLZml/Credit-Scoring-Data-Sets) (GitHub): A collection of credit scoring datasets with preprocessing scripts.
 
-### 6.2. Nhóm Scam Guard (Phát hiện lừa đảo & Gian lận giao dịch)
-1. **[PaySim: Synthetic Financial Datasets For Fraud Detection](https://www.kaggle.com/datasets/ealaxi/paysim1) (Kaggle):** Tập dữ liệu mô phỏng giao dịch **Mobile Money** (ví điện tử/chuyển tiền di động) có gắn nhãn gian lận — rất sát với bài toán phát hiện chuyển tiền bất thường trong ví Alune.
-2. **[Vietnamese Spam SMS (Pham & Le-Hong, 2017)](https://github.com/search?q=Vietnamese+Spam+SMS+Le-Hong):** 6.599 tin nhắn tiếng Việt thu thập từ Viettel và Vinaphone, gán nhãn thủ công — phù hợp làm nền phân loại văn bản tiếng Việt (cần lọc và gán lại nhãn `scam_type` cho các mẫu lừa đảo tài chính).
-3. **[PhishVN](https://data.mendeley.com/research-data/?search=PhishVN) (Mendeley Data):** Tập URL lừa đảo tại Việt Nam tổng hợp từ nguồn Tín nhiệm mạng (NCSC) — dùng để nhận diện `phishing_link`.
-4. **[UCI SMS Spam Collection](https://archive.ics.uci.edu/datasets?search=SMS+Spam+Collection) (UCI / Kaggle / Hugging Face):** 5.574 tin nhắn SMS tiếng Anh (`ham` ~87%, `spam` ~13%) — bộ benchmark chuẩn để kiểm thử pipeline phân loại văn bản trước khi áp dụng cho bộ tiếng Việt.
-5. **[Credit Card Fraud Detection](https://www.kaggle.com/search?q=Credit+Card+Fraud+Detection+ULB) (Kaggle - ULB):** 284.807 giao dịch thẻ châu Âu — dùng tham khảo kỹ thuật xử lý mất cân bằng dữ liệu (*class imbalance*) khi đánh giá mô hình gian lận bằng Precision/Recall/PR-AUC.
-
+### 6.2. Scam Guard (Scam & Transaction Fraud Detection)
+1. **[PaySim: Synthetic Financial Datasets For Fraud Detection](https://www.kaggle.com/datasets/ealaxi/paysim1) (Kaggle):** A simulated **Mobile Money** (e-wallet / mobile money transfer) transaction dataset with fraud labels — very close to the problem of detecting abnormal transfers in the Alune wallet.
+2. **[Vietnamese Spam SMS (Pham & Le-Hong, 2017)](https://github.com/search?q=Vietnamese+Spam+SMS+Le-Hong):** 6,599 Vietnamese messages collected from Viettel and Vinaphone, manually labeled — suitable as a foundation for Vietnamese text classification (the financial scam samples need to be filtered and relabeled with `scam_type`).
+3. **[PhishVN](https://data.mendeley.com/research-data/?search=PhishVN) (Mendeley Data):** A set of phishing URLs in Vietnam compiled from the National Cyber Security Center (NCSC) "Tín nhiệm mạng" source — used to identify `phishing_link`.
+4. **[UCI SMS Spam Collection](https://archive.ics.uci.edu/datasets?search=SMS+Spam+Collection) (UCI / Kaggle / Hugging Face):** 5,574 English SMS messages (`ham` ~87%, `spam` ~13%) — a standard benchmark for testing the text classification pipeline before applying it to the Vietnamese set.
+5. **[Credit Card Fraud Detection](https://www.kaggle.com/search?q=Credit+Card+Fraud+Detection+ULB) (Kaggle - ULB):** 284,807 European card transactions — used as a reference for techniques to handle data imbalance (*class imbalance*) when evaluating fraud models with Precision/Recall/PR-AUC.

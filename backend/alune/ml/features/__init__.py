@@ -1,1 +1,1 @@
-"""Feature theo khái niệm hành vi, kèm tx_ids làm bằng chứng. Owner: Tu (TU-04)."""
+"""Behavioral concept features, with tx_ids as evidence. Owner: Tu (TU-04)."""

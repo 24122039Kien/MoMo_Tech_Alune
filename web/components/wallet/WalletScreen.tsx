@@ -229,7 +229,7 @@ function SummaryCards({
 
   return (
     <div className="grid grid-cols-2 gap-3">
-      {/* Thu nhập */}
+      {/* Income */}
       <Link
         href="/analytics?tab=income"
         className="block rounded-[16px] border border-hairline bg-white px-4 py-4 shadow-sm transition-transform active:scale-[0.98]"
@@ -253,7 +253,7 @@ function SummaryCards({
         </div>
       </Link>
 
-      {/* Chi tiêu */}
+      {/* Expenses */}
       <Link
         href="/analytics?tab=expense"
         className="block rounded-[16px] border border-hairline bg-white px-4 py-4 shadow-sm transition-transform active:scale-[0.98]"
@@ -369,7 +369,7 @@ function SpendingProgress({
   );
 }
 
-/** Lời nhắn tính từ thu và chi thật của tháng này, không phải câu cố định. */
+/** Message computed from actual income and expenses this month, not a hardcoded string. */
 function nudgeText(name: string, income: number, expense: number, en: boolean): string {
   if (income <= 0) {
     if (expense <= 0) {
@@ -568,7 +568,7 @@ export function WalletScreen() {
         : 0,
     [wallet],
   );
-  // Heo đất chỉ rút được khi đã đủ mục tiêu ("Đập heo" ở trang Mục tiêu)
+  // Piggy banks can only be withdrawn once the goal is met ("Break piggy" on the Goals page)
   const readyPiggyTotal = useMemo(
     () =>
       wallet.status === "ready"
@@ -646,7 +646,7 @@ export function WalletScreen() {
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blush-100 font-bold text-[18px] text-rose-deep">
               {persona.avatar}
             </span>
-            {/* Điện thoại hẹp: chỉ hiện avatar để dòng "Chào ..." không xuống hàng */}
+            {/* Narrow mobile screens: show avatar only so the greeting line does not wrap */}
             <span className="hidden text-[12px] font-semibold text-ink sm:inline">
               {en ? "Account" : "Cá nhân"}
             </span>
@@ -676,8 +676,8 @@ export function WalletScreen() {
         ) : null}
 
         {wallet.status === "ready" && stats && (
-          // Desktop: 2 cột (số dư + thao tác | thống kê + hóa đơn). Điện thoại: `contents`
-          // nên các thẻ vẫn xếp một cột theo đúng thứ tự cũ.
+          // Desktop: 2 columns (balance + actions | stats + bills). Mobile: `contents`
+          // so cards remain stacked in a single column in the original order.
           <div className="contents lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
             <div className="contents lg:flex lg:flex-col lg:gap-3">
               {widgets.totalAssets ? (
@@ -692,7 +692,7 @@ export function WalletScreen() {
                 />
               ) : null}
 
-              {/* Cảnh báo khi số dư ví khả dụng hết hoặc xuống thấp (< 200.000đ) */}
+              {/* Warning when available wallet balance is empty or low (< 200,000 VND) */}
               {wallet.data.balance <= 0 ? (
                 <div
                   role="alert"
@@ -745,7 +745,7 @@ export function WalletScreen() {
                 </div>
               ) : null}
 
-              {/* Thanh thao tác nhanh nổi bật bên ngoài */}
+              {/* Highlighted quick-action bar */}
               <div className="grid grid-cols-2 gap-2.5">
                 <Link
                   href="/transfer"
@@ -808,7 +808,7 @@ export function WalletScreen() {
                 />
               ) : null}
 
-              {/* Biểu đồ cơ cấu chi tiêu tháng này — đặt ở cột trái trên desktop để cân đối 2 cột */}
+              {/* Monthly spending structure chart — placed in the left column on desktop to balance both columns */}
               {monthCategorySlices.length > 0 ? (
                 <SpendingStructureChart
                   title={en ? "Spending Structure" : "Cơ cấu chi tiêu tháng này"}
@@ -847,7 +847,7 @@ export function WalletScreen() {
                 </>
               ) : null}
 
-              {/* Hóa đơn sắp đến hạn */}
+              {/* Upcoming bills */}
               {widgets.upcomingBills && wallet.data.upcoming_bills.length > 0 ? (
                 <section className="rounded-[16px] border border-hairline bg-white px-4 py-4 shadow-sm">
                   <p className="mb-2.5 text-[14px] font-bold text-ink">
@@ -936,7 +936,7 @@ export function WalletScreen() {
           }
           if (isServerUser(userId)) {
             const bill = pendingBill;
-            setPendingBill(null); // đóng ngay để không bấm trả hai lần
+            setPendingBill(null); // close immediately to prevent double-clicking pay
             try {
               await createRecord(userId, {
                 kind: "expense",

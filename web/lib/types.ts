@@ -1,7 +1,7 @@
 /**
- * Kiểu dữ liệu giao diện, mô phỏng hợp đồng ở mục 3 của implementation_plan.
- * Khi backend có endpoint thật, thay bằng type sinh tự động từ `types.gen.ts`
- * (`components["schemas"]["..."]`) và xóa file này.
+ * Frontend data types mirroring the contract in section 3 of implementation_plan.
+ * Once the backend exposes real endpoints, replace with generated types from `types.gen.ts`
+ * (`components["schemas"]["..."]`) and remove this file.
  */
 
 export type Category =
@@ -34,23 +34,23 @@ export interface Persona {
   display_name: string;
   university: string;
   study_year: number;
-  /** Chữ cái hiển thị trong avatar. */
+  /** Initial letter displayed in the avatar. */
   avatar: string;
   story_vi: string;
   suggested_questions: string[];
 }
 
-/** Tiền là số nguyên VND. Dương là tiền vào, âm là tiền ra. */
+/** Amounts are integer VND. Positive for inflow, negative for outflow. */
 export interface Transaction {
   tx_id: string;
-  /** ISO 8601, múi giờ Asia/Ho_Chi_Minh. */
+  /** ISO 8601, Asia/Ho_Chi_Minh timezone. */
   ts: string;
   amount: number;
   category: Category;
   counterparty: string;
   counterparty_type: CounterpartyType;
   note: string;
-  /** Khoản ghi tay trả bằng tiền mặt: không đổi số dư ví. */
+  /** Manual cash entry: does not affect wallet balance. */
   cash?: boolean;
 }
 

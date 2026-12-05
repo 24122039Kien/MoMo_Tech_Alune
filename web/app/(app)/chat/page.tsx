@@ -104,7 +104,7 @@ const EVERYDAY_SAMPLES_EN = [
   "How much can I still spend this week?",
 ];
 
-// Câu hỏi gợi ý của từng nhân vật khi app ở chế độ tiếng Anh (bản tiếng Việt ở lib/data.ts)
+// Suggested questions per persona when the app is in English mode (Vietnamese version in lib/data.ts)
 const PERSONA_SAMPLES_EN: Record<string, string[]> = {
   p_an: ["Can I buy headphones for 1.8 million on installments?", "What credit tier am I at?"],
   p_binh: ["I want to buy a 15 million laptop", "How can I get installments?"],
@@ -147,7 +147,7 @@ function ChatContent({ persona }: { persona: Persona }) {
   const [sending, setSending] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Drawer quản lý các phiên trò chuyện (xem, sửa tên, xóa)
+  // Drawer for managing chat sessions (view, rename, delete)
   const [showSessions, setShowSessions] = useState(false);
   const [editingSessionId, setEditingSessionId] = useState<string | null>(null);
   const [editingTitle, setEditingTitle] = useState("");
@@ -155,10 +155,10 @@ function ChatContent({ persona }: { persona: Persona }) {
 
   // Evidence Drawer (UI-03)
   const [activeEvidence, setActiveEvidence] = useState<EvidenceItem | null>(null);
-  // Nút "Xem phương án khác" trên thẻ so sánh phương án (W1)
+  // "See other options" button on the plan comparison card (W1)
   const [expandedPlans, setExpandedPlans] = useState<Record<string, boolean>>({});
 
-  // Level B confirm modal (An: Chọn trả góp -> xác nhận qua /api/actions + PinPad)
+  // Level B confirm modal (An: Choose installment -> confirm via /api/actions + PinPad)
   const [pendingB, setPendingB] = useState<PendingLevelB | null>(null);
   const [pinMode, setPinMode] = useState<"set" | "verify" | null>(null);
   const [pinBusy, setPinBusy] = useState(false);
@@ -171,7 +171,7 @@ function ChatContent({ persona }: { persona: Persona }) {
     setPinErr(null);
   }, []);
 
-  // Level A undo toast (Bình: Tạo heo đất -> Hoàn tác 10s)
+  // Level A undo toast (Bình: Create piggy bank -> 10s Undo)
   const [undoBanner, setUndoBanner] = useState<UndoBanner | null>(null);
 
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -357,9 +357,10 @@ function ChatContent({ persona }: { persona: Persona }) {
   }
 
   /**
-   * "Tạo quỹ du lịch 5 triệu": server đọc tên và mục tiêu, trả thẻ đề xuất (piggy_create).
-   * Heo đất tạo thêm trên web nằm trong trình duyệt (lib/actions.ts), nên khi bấm Tạo, web tạo
-   * heo ở đó như nút "Tạo heo đất" sẵn có, và hủy đề xuất trên server để không có hai bản.
+   * "Create a 5M travel fund": server parses name and goal, returns a suggestion card (piggy_create).
+   * Piggy banks created on the web live in the browser (lib/actions.ts), so when clicking Create,
+   * the web creates it there just like the existing "Create piggy bank" button, and cancels the
+   * server-side suggestion to avoid duplicates.
    */
   function handleCreatePiggyFromChat(turnId: string, action: PendingAction) {
     const name = String(action.params?.goal_name ?? "").trim();
@@ -383,7 +384,7 @@ function ChatContent({ persona }: { persona: Persona }) {
         category: draft.category,
         counterparty: draft.counterparty,
         note: "Ghi nhanh qua AI Chat",
-        // Như tài khoản tự tạo (lưu trong trình duyệt): ghi nhanh luôn tính vào số dư ví
+        // Like custom accounts (stored in browser): quick-add always affects wallet balance
         source: "wallet",
       });
     } catch (err) {
@@ -512,7 +513,7 @@ function ChatContent({ persona }: { persona: Persona }) {
     if (card.type === "scam_alert") {
       const data = card.data as unknown as ScamResult;
       const isHigh = data.risk === "high";
-      // Rủi ro thấp: không hiện tiêu đề "cảnh báo" kèm nhãn "Cảnh giác (0%)" tự mâu thuẫn
+      // Low risk: avoid showing a "warning" title with a contradictory "Caution (0%)" badge
       const isLow = data.risk === "low";
       const quotes = (data.signals ?? []).map((s) => s.quote).filter(Boolean);
       return (
@@ -765,7 +766,7 @@ function ChatContent({ persona }: { persona: Persona }) {
     return null;
   }
 
-  // Ưu tiên giao dịch bằng chứng thật từ GET /api/evidence/{id}; fallback lọc cục bộ nếu chỉ là phép tính
+  // Prefer real evidence transactions from GET /api/evidence/{id}; fall back to local filtering for computed metrics
   const drawerTxs = (() => {
     if (!activeEvidence) return [];
     if (
@@ -823,7 +824,7 @@ function ChatContent({ persona }: { persona: Persona }) {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col overflow-hidden bg-canvas">
-      {/* Header luôn cố định ở trên */}
+      {/* Header always pinned at the top */}
       <header className="shrink-0 flex items-center justify-between gap-2 border-b border-hairline bg-white px-4 py-3">
         <div className="min-w-0 flex-1">
           <h1 className="truncate font-display text-[17px] font-bold text-ink">
@@ -910,7 +911,7 @@ function ChatContent({ persona }: { persona: Persona }) {
         </div>
       ) : null}
 
-      {/* Messages area (chỉ phần này cuộn, header và ô chat luôn cố định) */}
+      {/* Messages area (only this section scrolls; header and chat input stay pinned) */}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {messages.length === 0 ? (
           <div className="flex flex-col gap-3">
@@ -979,7 +980,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                           ) : null}
                         </div>
 
-                        {/* Quick-add transaction card — chỉ hiện khi thực sự là ghi chép thu/chi, không hiện khi đang hỏi mua / lừa đảo */}
+                        {/* Quick-add transaction card — only shown for actual income/expense logging, not for purchase/scam queries */}
                         {turn.quickDraft &&
                         turn.response?.pending_action?.type !== "piggy_create" &&
                         !(turn.response?.cards ?? []).some(
@@ -1033,7 +1034,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                           )}
                         </div>
 
-                        {/* Thẻ đề xuất tạo heo đất mới ("Tạo quỹ du lịch 5 triệu"), mức A */}
+                        {/* Suggestion card to create a new piggy bank ("Create a 5M travel fund"), Level A */}
                         {turn.response?.pending_action?.type === "piggy_create" ? (
                           <div className="mt-3 rounded-[14px] border border-rose/30 bg-blush-50/70 p-3.5 text-[12px]">
                             <div className="flex items-center justify-between gap-2">
@@ -1069,7 +1070,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                           </div>
                         ) : null}
 
-                        {/* K1 PurchasePlan card: 1 kết luận + các bước có mốc ngày + nút Xem phương án khác */}
+                        {/* K1 PurchasePlan card: 1 conclusion + dated steps + See other options button */}
                         {turn.response?.plan ? (
                           (() => {
                             const plan = turn.response.plan;
@@ -1115,7 +1116,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                                   </ol>
                                 ) : null}
 
-                                {/* Nút hành động đi kèm phương án được đề xuất */}
+                                {/* Action button paired with the recommended option */}
                                 {primaryOpt?.type === "installment" && primaryOpt.affordable ? (
                                   <button
                                     type="button"
@@ -1194,7 +1195,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                           })()
                         ) : null}
 
-                        {/* Interactive Cards (khi đã có K1 plan thì ẩn thẻ plan_compare cũ để không lặp) */}
+                        {/* Interactive Cards (hide legacy plan_compare card when K1 plan is present to avoid duplication) */}
                         {turn.response?.cards
                           .filter((card) => !(turn.response?.plan && card.type === "plan_compare"))
                           .map((card, idx) => renderCard(card, idx, turn.id, prevUserText))}
@@ -1224,7 +1225,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                           </details>
                         ) : null}
 
-                        {/* Chi tiết kỹ thuật: bậc tín dụng, điểm, mức kiểm soát A–D và các bước xử lý */}
+                        {/* Technical details: credit tier, score, control levels A–D, and processing steps */}
                         {(() => {
                           const creditCard = turn.response?.cards.find(
                             (c) => c.type === "credit_readiness",
@@ -1317,7 +1318,7 @@ function ChatContent({ persona }: { persona: Persona }) {
                           );
                         })()}
 
-                        {/* Actions footer: nghe đọc, sao chép, giờ gửi */}
+                        {/* Actions footer: speak, copy, timestamp */}
                         <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-hairline/70 pt-2">
                           <div className="flex items-center gap-1.5">
                             <SpeakReplyButton userId={persona.user_id} text={humanizeChatText(turn.text)} />
@@ -1349,7 +1350,7 @@ function ChatContent({ persona }: { persona: Persona }) {
         )}
       </div>
 
-      {/* Câu hỏi nối tiếp theo ngữ cảnh câu trả lời gần nhất (DESIGN.md 6.3) */}
+      {/* Contextual follow-up questions based on the latest reply (DESIGN.md 6.3) */}
       {messages.length > 0 && !sending ? (
         <div
           aria-label={followUps.length > 0 ? t("Câu hỏi nối tiếp", "Follow-up questions") : t("Câu hỏi gợi ý nhanh", "Suggested questions")}
@@ -1373,7 +1374,7 @@ function ChatContent({ persona }: { persona: Persona }) {
         </div>
       ) : null}
 
-      {/* Input form luôn cố định ở dưới */}
+      {/* Input form always pinned at the bottom */}
       <form
         onSubmit={onSubmit}
         className="shrink-0 flex items-center gap-2 border-t border-hairline bg-white px-4 py-3"
@@ -1447,7 +1448,7 @@ function ChatContent({ persona }: { persona: Persona }) {
         </div>
       ) : null}
 
-      {/* Level B Confirmation Sheet (An: Chọn trả góp -> /api/actions + PinPad) */}
+      {/* Level B Confirmation Sheet (An: Choose installment -> /api/actions + PinPad) */}
       {pendingB ? (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6"
@@ -1512,7 +1513,7 @@ function ChatContent({ persona }: { persona: Persona }) {
         />
       ) : null}
 
-      {/* Drawer quản lý các phiên trò chuyện (chọn, sửa tên, xóa) */}
+      {/* Drawer for managing chat sessions (select, rename, delete) */}
       {showSessions ? (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 md:items-center md:p-6"

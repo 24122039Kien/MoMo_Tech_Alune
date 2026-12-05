@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { t } from "@/lib/i18n";
-/** Hiện khi được render: cha render có điều kiện, nên mỗi lần mở là một ô trống mới. */
+/** Shown when rendered: conditionally mounted by parent, so each open starts with a fresh empty input. */
 export interface PinPadProps {
-  /** "set": phiên chưa có PIN, nhập 2 lần để đặt. "verify": nhập PIN để xác nhận. */
+  /** "set": session has no PIN yet, enter twice to set. "verify": enter PIN to confirm. */
   mode: "set" | "verify";
-  /** Dòng mô tả việc đang xác nhận, ví dụ "Chuyển 500.000 ₫ tới Lan". */
+  /** Summary of the action being confirmed, e.g. "Transfer 500,000 ₫ to Lan". */
   summary: string;
   busy?: boolean;
-  /** Lỗi do server trả về (sai PIN, bị khóa...). */
+  /** Error returned by the server (wrong PIN, locked, etc.). */
   error?: string | null;
   onSubmit: (pin: string) => void;
   onCancel: () => void;
@@ -19,9 +19,9 @@ export interface PinPadProps {
 const PIN_LENGTH = 6;
 
 /**
- * Ô nhập PIN demo 6 số khi xác nhận hành động có tiền mức B và C. Server mới là nơi kiểm PIN
- * (alune/pin.py); ở đây chỉ nhập và hiển thị lỗi. Đây là PIN của phiên demo, không phải PIN
- * ngân hàng.
+ * 6-digit demo PIN modal for confirming tier B and C money actions. PIN verification happens on the
+ * server (alune/pin.py); this component only collects input and displays errors. This is a demo
+ * session PIN, not a real bank PIN.
  */
 export function PinPad({ mode, summary, busy, error, onSubmit, onCancel }: PinPadProps) {
   const [pin, setPin] = useState("");
@@ -68,7 +68,7 @@ export function PinPad({ mode, summary, busy, error, onSubmit, onCancel }: PinPa
       return;
     }
     onSubmit(pin);
-    setPin(""); // sai thì nhập lại từ đầu
+    setPin(""); // clear so user re-enters from scratch on failure
   }
 
   const shownError = localError ?? (error && error !== dismissedError ? error : null);
@@ -107,7 +107,7 @@ export function PinPad({ mode, summary, busy, error, onSubmit, onCancel }: PinPa
           onChange={(e) => {
             setPin(e.target.value.replace(/\D/g, "").slice(0, PIN_LENGTH));
             setLocalError(null);
-            setDismissedError(error ?? null); // gõ lại là lỗi lần trước hết hiệu lực
+            setDismissedError(error ?? null); // typing again clears the previous server error
           }}
           aria-invalid={Boolean(shownError)}
           aria-describedby={shownError ? "pin-error" : undefined}

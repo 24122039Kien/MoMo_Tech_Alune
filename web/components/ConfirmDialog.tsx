@@ -14,7 +14,7 @@ export interface ConfirmDialogProps {
   onCancel: () => void;
 }
 
-/** Hộp thoại xác nhận dùng chung trước mọi thao tác chỉnh sửa hoặc xóa dữ liệu. */
+/** Shared confirmation dialog shown before editing or deleting data. */
 export function ConfirmDialog({
   open,
   title,

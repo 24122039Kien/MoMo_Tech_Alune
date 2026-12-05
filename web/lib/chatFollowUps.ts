@@ -2,8 +2,8 @@ import type { ChatResponse } from "@/lib/api";
 
 import { t } from "@/lib/i18n";
 /**
- * Câu hỏi nối tiếp gợi ý ngay dưới câu trả lời gần nhất, tùy loại thẻ Alune vừa trả.
- * Các câu này được chọn để backend hiểu là hỏi tiếp về cùng chủ đề (chat.contextualize).
+ * Suggested follow-up questions shown below the latest reply, based on the card types Alune returned.
+ * These are chosen so the backend recognizes them as continuing the same topic (chat.contextualize).
  */
 export function followUpQuestions(response: ChatResponse | undefined): string[] {
   if (!response) return [];

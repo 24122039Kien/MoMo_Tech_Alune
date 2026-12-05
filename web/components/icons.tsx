@@ -109,7 +109,7 @@ export function IconChevronRight({ className }: IconProps) {
   );
 }
 
-/** Logo Alune: vầng trăng khuyết. */
+/** Alune logo: crescent moon. */
 export function LogoMark({ className }: IconProps) {
   return (
     <svg

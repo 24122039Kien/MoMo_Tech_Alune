@@ -115,8 +115,8 @@ function GoalContent({ persona }: { persona: Persona }) {
   const [remTitle, setRemTitle] = useState("");
   const [remRepeat, setRemRepeat] = useState<ReminderRepeat>("weekly");
   const [remTime, setRemTime] = useState("20:00");
-  const [remWeekdays, setRemWeekdays] = useState<number[]>([0]); // Mặc định Chủ nhật
-  const [remMonthDays, setRemMonthDays] = useState<number[]>([1]); // Mặc định ngày 1
+  const [remWeekdays, setRemWeekdays] = useState<number[]>([0]); // Default Sunday
+  const [remMonthDays, setRemMonthDays] = useState<number[]>([1]); // Default day 1
   const [remOnceDate, setRemOnceDate] = useState<string>(() => todayLocalIso());
 
   // Confirm dialog state
@@ -130,7 +130,7 @@ function GoalContent({ persona }: { persona: Persona }) {
     | null
   >(null);
 
-  // Xác nhận PIN ở server cho hành động mức B: nạp heo trên 200k, rút tiền heo, hoặc đập heo
+  // Server-side PIN confirmation for Level B actions: piggy deposit > 200k, piggy withdrawal, or breaking piggy
   const [pendingTopup, setPendingTopup] = useState<{
     kind: "topup" | "withdraw" | "partial_withdraw";
     piggyId: string;
@@ -201,7 +201,7 @@ function GoalContent({ persona }: { persona: Persona }) {
     }
     setBalanceErr(null);
     try {
-      // Gọi /api/actions để server phân mức A (≤ 200k, có Hoàn tác 10s) hoặc mức B (> 200k, cần PIN)
+      // Call /api/actions so server classifies Level A (≤ 200k, 10s Undo) or Level B (> 200k, PIN required)
       const action = await createPiggyDeposit(persona.user_id, { amount });
       if (action.status === "done") {
         topupPiggy(persona.user_id, piggyId, amount, name);
@@ -372,7 +372,7 @@ function GoalContent({ persona }: { persona: Persona }) {
       const { piggyId, name, savedAmount } = confirmActionState;
       setConfirmActionState(null);
       if (savedAmount > 0 && isServerUser(persona.user_id)) {
-        // Rút tiền là hành động có tiền: server phân mức (B, cần PIN) và ghi khoản "Rút heo đất"
+        // Withdrawal is a monetary action: server classifies Level B (PIN required) and records a piggy withdrawal
         try {
           const action = await createPiggyWithdraw(persona.user_id, savedAmount);
           const status = await getPinStatus(persona.user_id);
@@ -424,14 +424,14 @@ function GoalContent({ persona }: { persona: Persona }) {
     setTimeout(() => setNotice(null), 3500);
   }
 
-  /** Sau khi rút xong: ghi phần của heo tạo trên trình duyệt và đánh dấu mục tiêu đã hoàn thành. */
+  /** After withdrawal: record browser-created piggy portion and mark goal as completed. */
   function finishSmash(piggyId: string, name: string, amount: number) {
-    // Heo của server đã được server trừ; heo tạo thêm trên trình duyệt (và tài khoản tự tạo) ghi ở đây
+    // Server piggies are already deducted by server; browser-created piggies (and custom accounts) are recorded here
     if (amount > 0 && (!isServerUser(persona.user_id) || piggyId.startsWith("pg_sim_"))) {
       withdrawPiggy(persona.user_id, piggyId, amount, name);
     }
     completePiggy(persona.user_id, piggyId);
-    // Lần nạp vừa rồi không còn hoàn tác được: tiền đã rút khỏi heo
+    // Previous top-up can no longer be undone: funds have been withdrawn from piggy
     setUndo(null);
     syncAfterMutation();
     setNotice(
@@ -443,7 +443,7 @@ function GoalContent({ persona }: { persona: Persona }) {
     setTimeout(() => setNotice(null), 4000);
   }
 
-  /** Rút một phần hoặc toàn bộ tiền từ heo đất đang tích lũy về ví khả dụng. */
+  /** Withdraw part or all funds from an active piggy bank back to available wallet. */
   function finishPartialWithdraw(piggyId: string, name: string, amount: number) {
     if (amount > 0 && (!isServerUser(persona.user_id) || piggyId.startsWith("pg_sim_"))) {
       withdrawPiggy(persona.user_id, piggyId, amount, name);
@@ -608,7 +608,7 @@ function GoalContent({ persona }: { persona: Persona }) {
                   99,
                   Math.floor((piggy.saved_amount / Math.max(piggy.goal_amount, 1)) * 100),
                 );
-            // Heo đã đập nhưng lại được nạp thêm (ví dụ từ AI Chat) thì quay lại trạng thái đang tích lũy
+            // A broken piggy that receives a new deposit (e.g. from AI Chat) returns to active saving state
             const completed =
               overlay.completedPiggies.includes(piggy.piggy_id) && piggy.saved_amount === 0;
             return (
@@ -821,7 +821,7 @@ function GoalContent({ persona }: { persona: Persona }) {
           })
         )}
 
-        {/* Thiết lập nhắc nhở */}
+        {/* Reminder setup */}
         <section className="mt-2 rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
           <h2 className="mb-2.5 text-[15px] font-bold text-ink">
             🔔 {en ? "Savings Reminders" : "Thiết lập nhắc nhở"}
@@ -839,7 +839,7 @@ function GoalContent({ persona }: { persona: Persona }) {
               className="h-9 rounded-[10px] border border-hairline-strong bg-canvas px-3 text-[12px] text-ink outline-none focus:border-rose"
             />
 
-            {/* Chọn kiểu lặp lại */}
+            {/* Repeat mode selector */}
             <div className="grid grid-cols-4 gap-1 rounded-[12px] border border-hairline bg-canvas p-1">
               {(
                 [
@@ -864,7 +864,7 @@ function GoalContent({ persona }: { persona: Persona }) {
               ))}
             </div>
 
-            {/* Bộ chọn ngày trực quan theo kiểu lặp */}
+            {/* Visual date picker by repeat mode */}
             {remRepeat === "once" ? (
               <div className="flex items-center justify-between gap-2 rounded-[12px] bg-canvas px-3 py-2 text-[12px]">
                 <span className="font-medium text-muted">{t("Chọn ngày:", "Pick a date:")}</span>
@@ -927,7 +927,7 @@ function GoalContent({ persona }: { persona: Persona }) {
               </div>
             ) : null}
 
-            {/* Chọn giờ + Nút thêm */}
+            {/* Time picker + Add button */}
             <div className="flex items-center gap-2">
               <label className="text-[12px] font-medium text-muted">{t("Giờ:", "Time:")}</label>
               <input

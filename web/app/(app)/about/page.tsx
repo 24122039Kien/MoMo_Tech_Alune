@@ -4,9 +4,9 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { Badge } from "@/components/ui";
 import { t } from "@/lib/i18n";
 
-// Giải thích ngắn cho người dùng và giám khảo: dữ liệu từ đâu, số do ai tính, giới hạn ở đâu.
-// Nguồn: backend/alune/ml/scoring/credit.py, plan_and_report/model_results/ML_IN_APP.md,
-// answer.md mục 6 và 7.
+// Short explanation for users and judges: where data comes from, what computes numbers, and where the limits are.
+// Sources: backend/alune/ml/scoring/credit.py, plan_and_report/model_results/ML_IN_APP.md,
+// answer.md sections 6 and 7.
 
 const sections = (): { title: string; tone: "rose" | "success" | "warning" | "neutral"; tag: string; items: string[] }[] => [
   {

@@ -1,304 +1,304 @@
 # PLAN — MoMo Tech Contest 2026 (team Alune)
 
-> Bản nháp v0 — 23/11/2026. Viết sau khi đọc: đề thi + thể lệ trên techday.momo.vn, chat nhóm, và 6 tài liệu HLBVN trong [Docs/](../Docs/).
-> Còn **10 ngày** tới hạn nộp (23:59:59 **03/12/2026**).
+> Draft v0 — 23/11/2026. Written after reading: the contest prompt + rules on techday.momo.vn, team chat, and 6 HLBVN documents in [Docs/](../Docs/).
+> **10 days** remaining until the submission deadline (23:59:59 **03/12/2026**).
 
 ---
 
 ## 0. TL;DR
 
-**Làm gì:** Một **trợ lý tài chính & thanh toán AI cho sinh viên** chạy trong một ví điện tử demo. Trợ lý trả lời câu "mình có nên mua/vay cái này không?" bằng một **quyết định có bằng chứng**:
+**What we are building:** An **AI financial & payment assistant for students** running inside a demo e-wallet. The assistant answers "should I buy/borrow for this?" with an **evidence-backed decision**:
 
-1. **Chấm "Credit Readiness"** cho sinh viên chưa đi làm, chưa có hồ sơ tín dụng (ý tưởng của Tu), dựa trên hành vi ví: trả hóa đơn đúng hạn, nhịp tiết kiệm, thu nhập làm thêm, độ biến động chi tiêu.
-2. **Đưa ra phương án thanh toán**: trả thẳng / tích lũy trước (Save-Now-Pay-Later) / trả góp hạn mức nhỏ / "đừng mua lúc này". Đi kèm phép tính chính xác và các phương án thay thế.
-3. **Mọi khuyến nghị đều có "proof"** (ý của Kiên): mỗi con số, mỗi lý do đều trỏ tới giao dịch hoặc chỉ số cụ thể, người dùng bấm vào để kiểm tra. Có thêm "what-if": cần thay đổi gì để đủ điều kiện.
-4. **Lá chắn lừa đảo trong luồng thanh toán** (mix với chủ đề Chống lừa đảo, ý của Tài): sinh viên thiếu tiền là mục tiêu số 1 của app vay "phí hồ sơ", "việc nhẹ lương cao", shop giả. Trợ lý chặn trước khi chuyển tiền và đưa lựa chọn an toàn thay thế.
+1. **"Credit Readiness" scoring** for students who do not have a full-time job or credit history yet (Tu's idea), based on wallet behavior: on-time bill payments, saving cadence, part-time income, and spending volatility.
+2. **Payment plan recommendations**: pay in full / save up first (Save-Now-Pay-Later) / small-limit installments / "don't buy right now." Accompanied by exact calculations and alternative options.
+3. **Every recommendation comes with "proof"** (Kiên's idea): every figure and every reason points to specific transactions or metrics that users can click to inspect. Includes "what-if" guidance: what needs to change to qualify.
+4. **Scam shield inside the payment flow** (blended with the Anti-Scam track, Tài's idea): cash-strapped students are the #1 target for "application fee" loan apps, "easy job, high pay" scams, and fake shops. The assistant intercepts before money is transferred and offers a safe alternative.
 
-**Thuộc chủ đề:** Trợ lý AI (thanh toán + tài chính) × Chống lừa đảo. Đề cho phép 1 sản phẩm thuộc nhiều chủ đề.
+**Track:** AI Assistant (payments + finance) × Anti-Scam. The prompt allows one product to span multiple tracks.
 
-**Câu chuyện một dòng:** *"Sinh viên không có hồ sơ tín dụng thì bị ngân hàng từ chối và bị app lừa đảo săn đón. Chúng tôi làm một trợ lý biết nói 'có', 'chưa', hay 'đừng', và luôn chứng minh vì sao."*
-
----
-
-## 1. Đề thi & luật chơi (tóm tắt những gì ràng buộc mình)
-
-### 1.1 Đề bài
-- Chủ đề lớn: **Imagine the Future Workspace (Human Centered. AI Powered)**. AI thay đổi cách đội fintech làm việc, qua đó thay đổi cách con người mua sắm, thanh toán, quản lý tài chính và tự bảo vệ mình.
-- Phải thuộc ≥1 trong 3 chủ đề: **Trợ lý AI** (mua sắm / cá nhân / thanh toán / bán hàng / tài chính), **An ninh mạng**, **Chống lừa đảo**.
-- Đối tượng người dùng: tự chọn, phải nêu rõ trong tài liệu.
-
-### 1.2 Yêu cầu sản phẩm (bắt buộc)
-- **Sản phẩm thật, dùng được trực tuyến**, không chỉ là bản trình diễn hay prototype.
-- **BGK tự truy cập và dùng thử**, không phụ thuộc máy local của đội.
-- **AI là thành phần cốt lõi** tạo ra giá trị, không phải tính năng phụ.
-
-### 1.3 Bài nộp
-| Thành phần | Yêu cầu |
-|---|---|
-| Sản phẩm | Hướng dẫn sử dụng **tối đa 1 trang A4, PDF**, có link sản phẩm + **tài khoản dùng thử** |
-| Mã nguồn | **.zip** toàn bộ source. **README** ghi: cách chạy, công nghệ, **danh sách Tài sản có sẵn, thư viện OSS, công cụ AI đã dùng** |
-| Tài liệu mô tả | **Slide ≤10 trang, PDF**, nêu vấn đề và giải pháp. **Dùng luôn cho chung kết, không được sửa sau khi nộp** |
-| Video | **≤3 phút, MP4**, quay sản phẩm chạy thật. Phần quá 3 phút không được xem |
-
-### 1.4 Mốc thời gian
-| Mốc | Thời điểm |
-|---|---|
-| Đóng đăng ký đội | 23:59:59 **27/11** (trưởng nhóm đăng ký qua Google Form) |
-| Hạn gửi câu hỏi làm rõ đề | 23:59:59 **27/11** → techday@mservice.com.vn |
-| **Hạn nộp bài** | 23:59:59 **03/12**. Nộp nhiều lần được, chấm bài cuối |
-| Công bố top 5 | 08/12 |
-| Chung kết (trực tiếp, TP.HCM, đủ thành viên) | 11/12, The Adora Premium |
-
-### 1.5 Tiêu chí chấm (Điều 18)
-1. **Sáng tạo**: ý tưởng mới, đột phá, khác các giải pháp hiện có.
-2. **Chất lượng & mức độ hoàn thiện**: chạy ổn định, trải nghiệm trực tiếp được, hoàn thiện tính năng và UX.
-3. **Tiềm năng tác động**: mở rộng quy mô lớn, nhiều người hưởng lợi.
-
-Sơ loại: ≥3 giám khảo chấm độc lập. BGK gồm CTO, Head of AI & Data, Research Scientist và các lead AI Engineering của MoMo, tức là **người rất kỹ thuật**. Số liệu bịa hoặc "AI wrapper" mỏng sẽ bị nhìn ra ngay.
-
-### 1.6 ⚠️ Các điều luật dễ dính
-- **Điều 12.5 & 31.1: không được nộp sản phẩm đã phát triển trước cuộc thi cho chính bài toán này.**
-  → Project đánh giá khả năng vay của Tu trước đây và bộ docs HLBVN **chỉ dùng làm ý tưởng/kiến thức nền**. Code phải viết mới trong thời gian thi. Thứ gì dùng lại (ý tưởng, framework, code cũ) thì **khai báo trong README mục "Tài sản có sẵn"**. Phần không khai báo bị suy đoán là làm trong thời gian thi, cố ý che giấu là vi phạm (31.7).
-- **Điều 31.4: sau hạn chót không được sửa code, slide, hay cả sản phẩm đang chạy tại link đã nộp.** → Phải **đóng băng deploy** trước 03/12. Từ 04/12 đến 11/12 chỉ được giữ cho nó sống.
-- **Điều 10.4: sản phẩm phải chạy tới hết 11/12.** → Không dùng hosting free tier bị ngủ hay hết hạn. Phải có ngân sách LLM đủ cho BGK dùng.
-- **Điều 12.4: dữ liệu dùng trong sản phẩm phải ghi rõ nguồn, phạm vi, căn cứ được phép dùng.** Mình dùng **dữ liệu tổng hợp (synthetic)** và ghi rõ trong README.
-- **Điều 28.4: khai báo công cụ AI đã dùng** (kể cả Claude/ChatGPT dùng để code/viết).
-- Không mạo danh MoMo: UI ví là **ví demo của đội**, không dùng logo/brand MoMo như thể là app thật.
-- Docs HLBVN là bài của bạn Kiên cho cuộc thi khác. **Không copy nguyên văn vào slide**, chỉ kế thừa ý tưởng.
+**One-line pitch:** *"Students without credit history get rejected by banks and hunted by scam apps. We build an assistant that knows when to say 'yes', 'not yet', or 'don't', and always proves why."*
 
 ---
 
-## 2. Bài toán & người dùng
+## 1. Prompt & Rules (summary of our constraints)
 
-### 2.1 Người dùng mục tiêu
-**Sinh viên 18–23 tuổi dùng ví điện tử hằng ngày** (đúng tệp "Young First-time 14.5%" trong docs HLBVN). Đặc điểm:
-- Không lương cố định, không lịch sử CIC → bị hệ thống tín dụng truyền thống trả về "N/A" (không phải điểm thấp mà là *không chấm được*).
-- Có nhu cầu mua lớn theo đợt: laptop, điện thoại, học phí, tai nghe, xe đạp điện.
-- Là **mục tiêu chính** của app vay nặng lãi, lừa đảo "phí giải ngân", "việc nhẹ lương cao", shop giả.
-- Lại có **dữ liệu hành vi rất dày trên ví**: nạp/rút, trả hóa đơn, chuyển tiền, tiết kiệm, mua sắm.
+### 1.1 Contest Prompt
+- Overarching theme: **Imagine the Future Workspace (Human Centered. AI Powered)**. AI transforms how fintech teams work, thereby transforming how people shop, pay, manage finances, and protect themselves.
+- Must belong to ≥1 of 3 tracks: **AI Assistant** (shopping / personal / payments / sales / finance), **Cybersecurity**, **Anti-Scam**.
+- Target user group: self-selected, must be clearly stated in the documentation.
 
-### 2.2 Vấn đề
-1. **Không biết mình "đủ sức" mua/trả góp tới đâu.** Quyết định theo cảm tính, dễ vỡ nợ.
-2. **Bị từ chối mà không hiểu vì sao, không biết cần làm gì để được duyệt.**
-3. **Lời khuyên AI hiện nay không kiểm chứng được.** Chatbot tài chính nói chung chung, có khi bịa số. Người dùng không tin nên không dùng.
-4. **Thiếu tiền cộng vội = dễ bị lừa.** Kịch bản phổ biến là app vay online đòi "phí hồ sơ" trước khi giải ngân.
+### 1.2 Product Requirements (mandatory)
+- **A real, live, online-usable product**, not just a presentation or static prototype.
+- **Judges can access and try it themselves**, without depending on the team's local machine.
+- **AI is a core component** creating value, not a bolt-on feature.
 
-### 2.3 Điểm khác biệt (để ăn điểm "Sáng tạo")
-| Thường thấy | Mình làm |
+### 1.3 Deliverables
+| Component | Requirement |
 |---|---|
-| Chatbot tài chính trả lời chung chung | **Evidence-first**: mỗi khẳng định gắn bằng chứng, có bộ kiểm chứng tự động chặn con số không có nguồn |
-| Chấm điểm tín dụng = duyệt/từ chối | **"Don't reject, negotiate"**: phương án thay thế + **what-if có lộ trình** ("tiết kiệm 300k/tuần × 3 tuần → mở hạn mức 2tr") |
-| BNPL đẩy người trẻ vay | **Trợ lý dám nói "đừng vay"**: ưu tiên tích lũy trước (SNPL), kiểm tra khả năng chi trả theo tháng thu nhập **thấp nhất**, không phải trung bình |
-| Cảnh báo lừa đảo tách rời | **Chặn lừa đảo nằm ngay trong luồng thanh toán của trợ lý**, và chặn xong thì đưa lối thoát hợp pháp |
-| Chấm điểm là "hộp đen" | Mô hình cây + SHAP, giải thích bằng tiếng Việt tự nhiên, kèm "proof" |
+| Product | User guide, **max 1 A4 page, PDF**, with product link + **demo accounts** |
+| Source code | **.zip** of the entire source. **README** stating: how to run, tech stack, **list of Pre-existing Assets ("Tài sản có sẵn"), OSS libraries, and AI tools used** |
+| Presentation deck | **Slides ≤10 pages, PDF**, stating the problem and solution. **Reused as-is for the finals; cannot be edited after submission** |
+| Video | **≤3 minutes, MP4**, recording the live working product. Anything past 3 minutes will not be watched |
 
-Liên hệ chủ đề "Future Workspace" (phần stretch, mục 5): một **Ops cockpit** cho đội fintech. Ca vùng xám được AI tóm tắt sẵn kèm bằng chứng, người duyệt trong 1 phút. Đây là "AI thay đổi cách đội fintech làm việc".
+### 1.4 Timeline
+| Milestone | Time |
+|---|---|
+| Team registration closes | 23:59:59 **27/11** (team lead registers via Google Form) |
+| Deadline for prompt clarification questions | 23:59:59 **27/11** → techday@mservice.com.vn |
+| **Submission deadline** | 23:59:59 **03/12**. Multiple submissions allowed; the final one is graded |
+| Top 5 announcement | 08/12 |
+| Finals (in-person, HCMC, all members present) | 11/12, The Adora Premium |
+
+### 1.5 Judging Criteria (Article 18)
+1. **Innovation**: novel, breakthrough idea distinct from existing solutions.
+2. **Quality & completeness**: runs stably, directly usable hands-on, polished features and UX.
+3. **Impact potential**: scalable to a large audience, benefiting many users.
+
+Preliminary round: ≥3 judges score independently. The judging panel includes MoMo's CTO, Head of AI & Data, Research Scientists, and AI Engineering leads — meaning **very technical people**. Fabricated metrics or a thin "AI wrapper" will be spotted immediately.
+
+### 1.6 ⚠️ Rules Easy to Trip Over
+- **Articles 12.5 & 31.1: cannot submit a product developed before the contest for this same problem.**
+  → Tu's previous loan-eligibility project and the HLBVN docs are **used strictly as ideas/background knowledge**. Code must be written fresh during the contest period. Anything reused (ideas, frameworks, prior code) must be **declared in the README under "Pre-existing Assets" ("Tài sản có sẵn")**. Anything undeclared is presumed to have been built during the contest; intentional concealment is a violation (31.7).
+- **Article 31.4: after the deadline, no edits to code, slides, or even the live product at the submitted URL.** → Must **freeze deployments** before 03/12. From 04/12 to 11/12, only keep it alive.
+- **Article 10.4: the product must stay live through the end of 11/12.** → Do not use free-tier hosting that sleeps or expires. Must maintain enough LLM budget for judges to test.
+- **Article 12.4: data used in the product must clearly state its source, scope, and basis for authorized use.** We use **synthetic data** and state this clearly in the README.
+- **Article 28.4: declare AI tools used** (including Claude/ChatGPT used for coding/writing).
+- Do not impersonate MoMo: the wallet UI is **the team's demo wallet**; do not use MoMo's logo/brand as if it were the real app.
+- The HLBVN docs are Kiên's work from another competition. **Do not copy verbatim into the slides**, only carry over concepts.
 
 ---
 
-## 3. Giải pháp: sản phẩm gồm gì
+## 2. Problem & Users
 
-Tên tạm: **Alune**. Một web app mobile-first (PWA) mô phỏng ví điện tử, có trợ lý AI.
+### 2.1 Target Users
+**Students aged 18–23 who use e-wallets daily** (matching the "Young First-time 14.5%" segment in the HLBVN docs). Characteristics:
+- No fixed salary, no CIC credit history → traditional credit systems return "N/A" (not a low score, but *unscorable*).
+- Periodic big-ticket purchase needs: laptop, phone, tuition, headphones, electric bike.
+- The **primary target** of predatory loan apps, "disbursement fee" scams, "easy job, high pay" scams, and fake shops.
+- Yet they generate **rich behavioral data inside their e-wallet**: top-ups/withdrawals, bill payments, transfers, savings, and shopping.
 
-### 3.1 Màn hình chính (MVP)
-1. **Đăng nhập bằng persona demo**: chọn 1 trong 3–4 sinh viên mẫu, mỗi người có 6 tháng lịch sử giao dịch tổng hợp. BGK dùng thử ngay, không cần đăng ký.
-2. **Ví**: số dư, lịch sử giao dịch, hóa đơn, "heo đất" tích lũy.
-3. **Chat với trợ lý**: hỏi tự nhiên, ví dụ "Mình muốn mua laptop 15tr, trả góp được không?" hay "Tháng này mình tiêu lố chưa?". Câu trả lời có **thẻ bằng chứng** bấm được.
-4. **Credit Readiness card**: điểm/bậc (T0 tích lũy → T1 micro 1–3tr → T2…), top 3 yếu tố tốt/xấu (SHAP), **lộ trình lên bậc**.
-5. **Kế hoạch thanh toán**: so sánh các phương án (trả thẳng / SNPL / trả góp kỳ hạn X / hoãn), dòng tiền dự kiến từng tháng, cảnh báo nếu vượt ngưỡng an toàn.
-6. **Màn chuyển tiền có Scam Guard**: khi chuyển cho người lạ hoặc dán tin nhắn đáng ngờ, trợ lý phân tích, chấm mức rủi ro, giải thích dấu hiệu, gợi ý hành động.
+### 2.2 Problems
+1. **Don't know how much they can safely afford to buy or finance.** Decisions are made on gut feeling, risking default.
+2. **Get rejected without understanding why, or knowing what to do to qualify.**
+3. **Current AI advice is unverifiable.** Financial chatbots give generic answers and sometimes hallucinate numbers. Users don't trust them, so they don't use them.
+4. **Low on cash + urgency = easy target for scams.** A common scenario is an online loan app demanding an "application fee" before disbursement.
 
-### 3.2 Ba kịch bản demo (xương sống của video & chung kết)
-| Persona | Tình huống | Trợ lý làm gì |
+### 2.3 Differentiators (to score high on "Innovation")
+| Common Approach | What We Build |
+|---|---|
+| Financial chatbot giving generic answers | **Evidence-first**: every claim is attached to proof, with an automated verifier blocking unsourced numbers |
+| Credit scoring = approve/reject | **"Don't reject, negotiate"**: alternative options + **actionable what-if roadmap** ("save 300k/week × 3 weeks → unlock 2M VND limit") |
+| BNPL pushes young people into debt | **An assistant that dares to say "don't borrow"**: prioritizes Save-Now-Pay-Later (SNPL), checks affordability against the **lowest** income month, not the average |
+| Detached scam warnings | **Scam interception right inside the assistant's payment flow**, followed immediately by a legitimate alternative |
+| Black-box credit scoring | Tree-based model + SHAP, explained in natural Vietnamese, backed by "proof" |
+
+Tie-in to the "Future Workspace" theme (stretch goal, section 5): an **Ops cockpit** for fintech teams. Gray-zone cases are pre-summarized by AI with evidence so a human reviewer can decide in 1 minute. This is "AI changing how fintech teams work."
+
+---
+
+## 3. Solution: What the Product Includes
+
+Working title: **Alune**. A mobile-first web app (PWA) simulating an e-wallet with an embedded AI assistant.
+
+### 3.1 Core Screens (MVP)
+1. **Demo persona login**: pick 1 of 3–4 sample students, each with 6 months of synthetic transaction history. Judges can try it immediately with no sign-up.
+2. **Wallet**: balance, transaction history, bills, and savings piggy bank ("heo đất").
+3. **Assistant chat**: ask naturally, e.g. *"Mình muốn mua laptop 15tr, trả góp được không?"* ("I want to buy a 15M laptop, can I pay in installments?") or *"Tháng này mình tiêu lố chưa?"* ("Have I overspent this month?"). Replies include clickable **evidence cards**.
+4. **Credit Readiness card**: score/tier (T0 save-only → T1 micro 1–3M → T2…), top 3 positive/negative factors (SHAP), and **tier-upgrade roadmap**.
+5. **Payment plan**: compares options (pay in full / SNPL / X-installment plan / defer), projected monthly cash flow, and warnings if a plan exceeds safe thresholds.
+6. **Transfer screen with Scam Guard**: when transferring to a stranger or pasting a suspicious message, the assistant analyzes it, rates the risk level, explains red flags, and suggests next actions.
+
+### 3.2 Three Demo Scenarios (backbone of the video & finals)
+| Persona | Situation | What the Assistant Does |
 |---|---|---|
-| **An**, SV năm 3, làm thêm 3–4tr/tháng đều, trả hóa đơn đúng hạn | Mua tai nghe 1.8tr | Đủ điều kiện T1. Gợi ý trả góp 3 kỳ **hoặc** trả thẳng nếu đủ. Proof: 6/6 tháng có thu nhập, 0 hóa đơn trễ… |
-| **Bình**, chi tiêu biến động mạnh, thu nhập thất thường | Mua laptop 15tr | **Chưa nên vay.** Phương án thay thế: tích lũy 30% trong 6 tuần → mở hạn mức phần còn lại. What-if cụ thể. Proof: 2/6 tháng âm dòng tiền… |
-| **Chi**, đang cần 5tr gấp, nhận tin "vay online duyệt 5 phút, phí hồ sơ 500k" | Định chuyển 500k "phí hồ sơ" | **Scam Guard chặn**: rủi ro cao, nêu các dấu hiệu (phí trước giải ngân, giục gấp, tài khoản cá nhân). Đưa lựa chọn hợp pháp (hạn mức T1 nếu đủ / kế hoạch tích lũy) |
+| **An**, 3rd-year student, steady 3–4M/month part-time income, pays bills on time | Buying 1.8M headphones | Eligible for T1. Suggests 3 installments **or** paying in full if balance allows. Proof: 6/6 months with income, 0 late bills… |
+| **Bình**, highly volatile spending, irregular income | Buying a 15M laptop | **Should not borrow yet.** Alternative: save 30% over 6 weeks → unlock a limit for the remainder. Concrete what-if. Proof: 2/6 months with negative cash flow… |
+| **Chi**, urgently needs 5M, receives message *"vay online duyệt 5 phút, phí hồ sơ 500k"* ("online loan approved in 5 min, 500k application fee") | About to transfer 500k "application fee" | **Scam Guard intercepts**: high risk, highlights red flags (upfront fee before disbursement, urgency pressure, personal bank account). Offers legitimate alternatives (T1 limit if eligible / savings plan) |
 
 ---
 
-## 4. Kiến trúc & pipeline kỹ thuật
+## 4. Technical Architecture & Pipeline
 
 ```
 [Synthetic data generator] ─▶ [Feature store (per user)] ─▶ [Scoring: Rule scorecard + LightGBM + SHAP]
                                         │                                │
                                         ▼                                ▼
                               [Affordability / Plan calculator]   [Decision matrix: tier, limit, tenor,
-                               (code thuần, không để LLM tính)      down-payment, counter-offers, what-if]
+                               (pure code, no LLM math)            down-payment, counter-offers, what-if]
                                         │                                │
 [Scam Guard: rules + LLM classifier] ───┴──────────┬─────────────────────┘
                                                    ▼
                               [LLM Orchestrator (tool calling)]
                                                    ▼
-                              [Evidence Verifier] ── fail → regenerate / bỏ claim
+                              [Evidence Verifier] ── fail → regenerate / drop claim
                                                    ▼
-                              [UI: câu trả lời + thẻ bằng chứng + biểu đồ]
+                              [UI: response + evidence cards + charts]
 ```
 
-### 4.1 Dữ liệu (synthetic, khai báo minh bạch)
-- **Generator** sinh N≈5.000 sinh viên ảo × 6–12 tháng giao dịch. Mỗi người có các **biến ẩn** (kỷ luật tài chính, độ ổn định thu nhập, xu hướng bốc đồng) → sinh giao dịch: thu nhập làm thêm/trợ cấp gia đình, hóa đơn điện thoại/điện nước/học phí, ăn uống, mua sắm, chuyển khoản P2P, nạp heo đất.
-- **Nhãn "vỡ nợ"** sinh từ biến ẩn + nhiễu, để mô hình học được tín hiệu thật trong dữ liệu chứ không học thuộc rule.
-- 3–4 persona demo là các bản ghi **cố định, được chọn tay** để kịch bản lặp lại ổn định.
-- Bộ dữ liệu lừa đảo: tự viết ~150–300 tin nhắn/kịch bản (lừa đảo vs bình thường) theo các mẫu phổ biến ở VN. Ghi rõ nguồn tham khảo là các mẫu cảnh báo công khai.
-- **Nói thẳng trong slide/README:** dữ liệu tổng hợp; triển khai thật cần nhãn thật (Champion–Challenger + ngân sách thăm dò nhỏ, kế thừa ý từ docs HLBVN). BGK AI & Data sẽ đánh giá cao sự trung thực này.
+### 4.1 Data (synthetic, transparently declared)
+- **Generator** creates N≈5,000 synthetic students × 6–12 months of transactions. Each user has **latent variables** (financial discipline, income stability, impulsivity) → generates transactions: part-time income/family allowance, phone/utility/tuition bills, food, shopping, P2P transfers, piggy-bank deposits.
+- **"Default" labels** are generated from latent variables + noise, so the model learns genuine signals in the data rather than memorizing rules.
+- The 3–4 demo personas are **fixed, hand-picked records** so demo scenarios reproduce reliably.
+- Scam dataset: self-authored ~150–300 messages/scenarios (scam vs. benign) modeled after common patterns in Vietnam. Clearly cite public scam advisories as reference sources.
+- **State plainly in slides/README:** data is synthetic; real deployment requires real labels (Champion–Challenger + small exploration budget, adapted from the HLBVN docs). The AI & Data judges will appreciate this honesty.
 
-### 4.2 Feature engineering (~25–35 features)
-Nhóm: **Thu nhập** (số tháng có thu nhập, trung bình, *tháng thấp nhất*, hệ số biến thiên) · **Chi tiêu** (tỷ lệ chi thiết yếu, độ biến động, chi tiêu bốc đồng cuối tuần/đêm khuya) · **Kỷ luật** (hóa đơn đúng hạn, số ngày số dư < ngưỡng, nhịp nạp heo đất, có rút heo giữa chừng) · **Mạng lưới** (tỷ lệ P2P vay mượn bạn bè) · **Tuổi tài khoản / SIM**.
-Mỗi feature lưu kèm **danh sách transaction_id đóng góp** → đây là nguồn "proof".
+### 4.2 Feature Engineering (~25–35 features)
+Groups: **Income** (months with income, average, *lowest month*, coefficient of variation) · **Spending** (essential spend ratio, volatility, late-night/weekend impulse spending) · **Discipline** (on-time bills, days with balance < threshold, piggy-bank deposit cadence, early piggy-bank withdrawals) · **Network** (P2P borrowing ratio from friends) · **Account / SIM age**.
+Each feature stores its **contributing `transaction_id` list** → this is the source of "proof."
 
 ### 4.3 Scoring
-- **Champion**: scorecard luật minh bạch (để fallback và so sánh).
-- **Challenger**: LightGBM/XGBoost, calibrate xác suất (isotonic/Platt). Metric: AUC, KS, Brier trên holdout (synthetic).
-- **SHAP (TreeSHAP)** → top yếu tố → câu tiếng Việt bằng template, *không* để LLM tự diễn giải con số SHAP.
-- **What-if / counterfactual**: tìm thay đổi nhỏ nhất trên các feature *người dùng điều khiển được* (tiết kiệm thêm, trả hóa đơn đúng hạn thêm N tháng…) để lên bậc. Làm bằng grid search đơn giản trên 2–3 feature, không cần thư viện nặng.
+- **Champion**: transparent rule-based scorecard (for fallback and benchmarking).
+- **Challenger**: LightGBM/XGBoost with probability calibration (isotonic/Platt). Metrics: AUC, KS, Brier on a holdout split (synthetic).
+- **SHAP (TreeSHAP)** → top factors → Vietnamese explanations via templates, *never* letting the LLM interpret raw SHAP values on its own.
+- **What-if / counterfactual**: find the minimal change across *user-controllable* features (save more, pay bills on time for N more months…) to reach the next tier. Built with simple grid search over 2–3 features—no heavy libraries needed.
 
-### 4.4 Decision matrix (code thuần)
-- Bậc: **T0** (chỉ tích lũy) → **T1** micro 1–3tr, 3 kỳ → **T2** 3–8tr. Kế thừa ý "graduated credit ladder" của docs HLBVN, scale lại cho sinh viên.
-- **Affordability**: số tiền trả hằng tháng ≤ X% *thu nhập tháng thấp nhất* trong 6 tháng (responsible lending).
-- **Vùng xám** → sinh 3–4 phương án thay thế: hạ hạn mức / tăng trả trước / rút kỳ hạn / tích lũy SNPL.
-- Mọi phép tính lãi, kỳ trả, dòng tiền đều do **code** làm. LLM chỉ diễn đạt.
+### 4.4 Decision Matrix (pure code)
+- Tiers: **T0** (save-only) → **T1** micro 1–3M, 3 installments → **T2** 3–8M. Adapted from the "graduated credit ladder" concept in the HLBVN docs, rescaled for students.
+- **Affordability**: monthly installment ≤ X% of *lowest monthly income* over the past 6 months (responsible lending).
+- **Gray zone** → generate 3–4 alternatives: lower limit / higher down payment / shorter tenor / SNPL savings plan.
+- All interest, installment, and cash-flow calculations are done in **code**. The LLM only narrates.
 
 ### 4.5 Scam Guard
-- **Tầng 1, rule (rẻ, nhanh)**: người nhận lần đầu + số tiền lớn bất thường so với lịch sử, từ khóa ("phí hồ sơ", "phí giải ngân", "nạp để mở khóa", "việc nhẹ lương cao", "công an/tòa án"), tài khoản trong danh sách bị báo cáo (synthetic), giục gấp.
-- **Tầng 2, LLM classifier**: phân loại kịch bản lừa đảo, output JSON `{risk: low|med|high, scam_type, signals[], advice}`. Các `signals` phải trích nguyên văn đoạn tin nhắn làm bằng chứng.
-- **Hành động**: high → chặn mềm (yêu cầu xác nhận, đếm ngược 10s, gợi ý gọi người thân/hotline). Rồi **chuyển sang lựa chọn an toàn** (kế hoạch của trợ lý).
-- Eval: precision/recall trên bộ test tự dựng, báo cáo trong slide.
+- **Layer 1, rules (cheap, fast)**: first-time recipient + abnormally large amount relative to history, keywords (`"phí hồ sơ"` [application fee], `"phí giải ngân"` [disbursement fee], `"nạp để mở khóa"` [deposit to unlock], `"việc nhẹ lương cao"` [easy job, high pay], `"công an/tòa án"` [police/court]), recipient on reported-accounts list (synthetic), urgency pressure.
+- **Layer 2, LLM classifier**: classifies scam scenarios, outputs JSON `{risk: low|med|high, scam_type, signals[], advice}`. Every item in `signals` must quote exact spans from the message as evidence.
+- **Action**: high → soft block (confirmation required, 10s countdown, prompt to call a family member/hotline). Then **redirect to a safe alternative** (the assistant's plan).
+- Eval: precision/recall on our self-built test set, reported in the slides.
 
-### 4.6 LLM Orchestrator + Evidence Verifier (trái tim của "proof")
-- LLM gọi tools: `get_profile`, `get_transactions(filter)`, `get_features`, `score_user`, `plan_purchase(amount, options)`, `what_if(target_tier)`, `scam_check(text|recipient)`.
-- Mỗi tool trả về dữ liệu **kèm `evidence_id`**.
-- LLM bắt buộc trả về JSON có cấu trúc: `{answer_blocks: [{text, evidence_ids[]}], recommendation, alternatives[]}`.
-- **Verifier** (code): mọi con số tiền/%/ngày trong `text` phải khớp giá trị nằm trong evidence được trỏ tới. Có claim không có evidence thì regenerate 1 lần, vẫn sai thì bỏ claim đó. Ghi log **grounding rate** để đưa lên slide.
-- UI render `evidence_ids` thành chip "📎 6/6 tháng có thu nhập". Bấm vào mở danh sách giao dịch gốc.
-- Guardrails: không tư vấn đầu tư/chứng khoán, không hứa duyệt vay thật, luôn ghi chú "mô phỏng".
+### 4.6 LLM Orchestrator + Evidence Verifier (the heart of "proof")
+- LLM calls tools: `get_profile`, `get_transactions(filter)`, `get_features`, `score_user`, `plan_purchase(amount, options)`, `what_if(target_tier)`, `scam_check(text|recipient)`.
+- Every tool returns data **paired with an `evidence_id`**.
+- The LLM is required to return structured JSON: `{answer_blocks: [{text, evidence_ids[]}], recommendation, alternatives[]}`.
+- **Verifier** (code): every currency amount / % / date in `text` must match a value inside the referenced evidence. If a claim lacks evidence, regenerate once; if still invalid, drop that claim. Log **grounding rate** to report in the slides.
+- UI renders `evidence_ids` as chips like `"📎 6/6 tháng có thu nhập"` ("6/6 months with income"). Clicking opens the underlying transaction list.
+- Guardrails: no investment/stock advice, no promises of real loan approval, always display a "simulated" disclaimer.
 
-### 4.7 Stack đề xuất (chốt nhanh, đừng bàn lâu)
-| Lớp | Lựa chọn | Lý do |
+### 4.7 Proposed Stack (decide fast, don't over-debate)
+| Layer | Choice | Rationale |
 |---|---|---|
-| Frontend | Next.js + Tailwind + shadcn/ui, mobile-first PWA | Nhanh, đẹp, deploy Vercel 1 click |
-| Backend | FastAPI (Python) | ML (LightGBM, SHAP) cùng ngôn ngữ |
-| DB | SQLite (đóng gói sẵn dữ liệu demo) hoặc Postgres (Neon/Supabase) | Dữ liệu chủ yếu đọc |
-| LLM | Claude API (`claude-sonnet-5-5` cho orchestrator, `claude-haiku-5-5` cho scam classifier) hoặc provider nhóm có credit | Tool calling tốt. **Bọc sau 1 interface** để đổi được |
-| Deploy | Vercel (FE) + 1 instance **luôn bật** (AWS Lightsail/EC2 vì AWS là nhà tài trợ, hoặc Railway/Fly trả phí) | Không bị ngủ khi BGK vào |
-| Bảo vệ | Rate limit theo IP/persona, cache câu hỏi mẫu, **giới hạn ngân sách LLM** | Sống tới 11/12 |
+| Frontend | Next.js + Tailwind + shadcn/ui, mobile-first PWA | Fast, clean, 1-click Vercel deploy |
+| Backend | FastAPI (Python) | Same language as ML (LightGBM, SHAP) |
+| DB | SQLite (bundled with demo data) or Postgres (Neon/Supabase) | Mostly read-only data |
+| LLM | Claude API (`claude-sonnet-5-5` for orchestrator, `claude-haiku-5-5` for scam classifier) or whichever provider the team has credits for | Strong tool calling. **Wrap behind 1 interface** so it is swappable |
+| Deploy | Vercel (FE) + 1 **always-on** instance (AWS Lightsail/EC2 since AWS is a sponsor, or paid Railway/Fly) | Won't sleep when judges visit |
+| Protection | Rate limit by IP/persona, cache sample queries, **LLM budget cap** | Stay alive through 11/12 |
 
 ---
 
-## 5. Phạm vi: MUST / SHOULD / STRETCH
+## 5. Scope: MUST / SHOULD / STRETCH
 
-**MUST (không có thì không nộp)**
-- [ ] 3 persona + ví + lịch sử giao dịch
-- [ ] Chat trợ lý với tool calling + thẻ bằng chứng + verifier
-- [ ] Credit Readiness (model + SHAP + bậc + what-if)
-- [ ] Kế hoạch thanh toán (so sánh phương án, affordability)
-- [ ] Scam Guard trong luồng chuyển tiền
-- [ ] Deploy online, link + tài khoản demo, chạy ổn định
-- [ ] 4 tài liệu nộp (guide 1 trang, README, slide ≤10, video ≤3')
+**MUST (cannot submit without these)**
+- [ ] 3 personas + wallet + transaction history
+- [ ] Assistant chat with tool calling + evidence cards + verifier
+- [ ] Credit Readiness (model + SHAP + tiers + what-if)
+- [ ] Payment plan (option comparison, affordability)
+- [ ] Scam Guard in the transfer flow
+- [ ] Online deployment, URL + demo accounts, running stably
+- [ ] 4 submission deliverables (1-page guide, README, ≤10 slides, ≤3' video)
 
 **SHOULD**
-- [ ] Heo đất SNPL tương tác (nạp, tiến độ, mở khóa hạn mức)
-- [ ] Trang "Model card / Cách hoạt động" công khai: metric, giới hạn, dữ liệu synthetic
-- [ ] Dán tin nhắn/ảnh chụp màn hình tin nhắn để kiểm tra lừa đảo (ảnh qua LLM vision)
+- [ ] Interactive SNPL piggy bank (deposits, progress, unlocking credit limit)
+- [ ] Public "Model card / How it works" page: metrics, limitations, synthetic data disclosure
+- [ ] Paste message / message screenshot to check for scams (image via LLM vision)
 
-**STRETCH (chỉ làm nếu dư thời gian)**
-- [ ] **Ops cockpit** cho đội fintech: hàng đợi ca vùng xám + tóm tắt AI kèm bằng chứng + nút duyệt (ăn theme "Future Workspace")
-- [ ] Giọng nói (hỏi bằng voice)
-- [ ] Đa ngôn ngữ
-
----
-
-## 6. Lịch 10 ngày
-
-| Ngày | Việc | Đầu ra |
-|---|---|---|
-| **CN 23/11** | Chốt ý tưởng + phân vai. **Kiểm tra đã đăng ký đội chưa** (hạn 27/11). Tạo repo, skeleton FE/BE | Ý tưởng chốt, repo chạy hello-world |
-| **T2 24/11** | Data generator + schema DB; FE layout ví; deploy thử FE+BE lên môi trường thật **ngay từ ngày 2** | Dữ liệu synthetic v1, URL sống |
-| **T3 25/11** | Features + scorecard + LightGBM + SHAP; scam rules + bộ data scam; FE màn ví/giao dịch | `/score` API, AUC/KS v1 |
-| **T4 26/11** | Decision matrix + plan calculator + what-if; LLM orchestrator + tools v1 | Chat trả lời được 3 câu mẫu |
-| **T5 27/11** | Evidence verifier + thẻ bằng chứng; Scam Guard LLM. **Gửi câu hỏi làm rõ đề cho BTC** (vd: được mô phỏng UI ví không, có tài nguyên/API nào không) | E2E kịch bản An chạy được |
-| **T6 28/11** | Màn Credit Readiness + Plan + chuyển tiền; kịch bản Bình & Chi | 3 kịch bản E2E |
-| **T7 29/11** | Heo đất SNPL; eval (AUC, scam P/R, grounding rate); rate limit + cache + budget cap | Bảng metric |
-| **CN 30/11** | **Feature freeze 22:00.** Fix bug, polish UI, test trên điện thoại thật, nhờ 3–5 bạn ngoài nhóm test | Danh sách bug → 0 critical |
-| **T2 01/12** | Slide 10 trang + guide 1 trang + README (tài sản có sẵn, OSS, công cụ AI, nguồn dữ liệu) | 3 file PDF/MD nháp |
-| **T3 02/12** | Quay + dựng video 3'; review chéo toàn bộ; kiểm tra lại link/tài khoản từ máy & mạng khác | Video MP4 |
-| **T4 03/12** | **Nộp trước 18:00** (không đợi tới khuya). Tag git `submission`. **Ngừng mọi deploy** | ✅ Đã nộp |
-| 04–11/12 | Giám sát uptime + ngân sách LLM (không sửa code!). Từ 08/12 nếu vào top 5: luyện pitch, chuẩn bị Q&A | Sẵn sàng chung kết |
+**STRETCH (only if time permits)**
+- [ ] **Ops cockpit** for fintech teams: gray-zone case queue + AI evidence summary + approve button (hits the "Future Workspace" theme)
+- [ ] Voice input (ask by voice)
+- [ ] Multi-language support
 
 ---
 
-## 7. Phân vai (đề xuất, cả nhóm chỉnh)
+## 6. 10-Day Schedule
 
-| Vai | Phụ trách | Gợi ý |
+| Day | Tasks | Output |
 |---|---|---|
-| **ML & Data** | Generator, features, scoring, SHAP, what-if, scam dataset, eval | Tu (đã làm bài toán đánh giá khả năng vay) |
+| **Sun 23/11** | Lock concept + assign roles. **Verify team registration** (deadline 27/11). Create repo, FE/BE skeleton | Concept locked, hello-world repo running |
+| **Mon 24/11** | Data generator + DB schema; FE wallet layout; test-deploy FE+BE to real hosting **on Day 2** | Synthetic data v1, live URL |
+| **Tue 25/11** | Features + scorecard + LightGBM + SHAP; scam rules + scam dataset; FE wallet/transactions screens | `/score` API, AUC/KS v1 |
+| **Wed 26/11** | Decision matrix + plan calculator + what-if; LLM orchestrator + tools v1 | Chat answers 3 sample questions |
+| **Thu 27/11** | Evidence verifier + evidence cards; Scam Guard LLM. **Send prompt clarification questions to organizers** (e.g., whether simulating a wallet UI is allowed, whether any resources/APIs are provided) | An scenario works E2E |
+| **Fri 28/11** | Credit Readiness + Plan + transfer screens; Bình & Chi scenarios | All 3 scenarios E2E |
+| **Sat 29/11** | SNPL piggy bank; evals (AUC, scam P/R, grounding rate); rate limit + cache + budget cap | Metrics table |
+| **Sun 30/11** | **Feature freeze 22:00.** Bug fixes, UI polish, test on real phones, have 3–5 outside friends test | Bug list → 0 critical |
+| **Mon 01/12** | 10-page slides + 1-page guide + README (pre-existing assets, OSS, AI tools, data sources) | 3 draft PDF/MD files |
+| **Tue 02/12** | Record + edit 3' video; cross-review everything; re-verify links/accounts from another device & network | Video MP4 |
+| **Wed 03/12** | **Submit before 18:00** (don't wait until midnight). Git tag `submission`. **Stop all deployments** | ✅ Submitted |
+| 04–11/12 | Monitor uptime + LLM budget (no code edits!). From 08/12 if Top 5: practice pitch, prepare Q&A | Finals-ready |
+
+---
+
+## 7. Role Split (proposed, team to adjust)
+
+| Role | Ownership | Suggestion |
+|---|---|---|
+| **ML & Data** | Generator, features, scoring, SHAP, what-if, scam dataset, evals | Tu (previously worked on loan-eligibility modeling) |
 | **Backend & LLM** | FastAPI, orchestrator, tools, verifier, Scam Guard LLM, deploy, rate limit | |
-| **Frontend & Product** | UI ví/chat/thẻ bằng chứng, UX copy tiếng Việt, slide, video, guide | |
+| **Frontend & Product** | Wallet/chat/evidence-card UI, Vietnamese UX copy, slides, video, guide | |
 
-Cả ba cùng review slide + video. Daily sync 15 phút mỗi tối: hôm nay xong gì, mai làm gì, kẹt gì.
+All three review slides + video together. 15-minute daily sync every evening: what finished today, what's tomorrow, any blockers.
 
 ---
 
-## 8. Bài nộp: dàn ý
+## 8. Deliverables: Outline
 
-### 8.1 Slide (≤10 trang, PDF, **không sửa được sau khi nộp**, dùng luôn cho chung kết)
-1. Hook: Sinh viên × tín dụng × lừa đảo (1 con số + 1 câu chuyện)
-2. Vấn đề & người dùng (vì sao hệ thống hiện tại trả "N/A")
-3. Giải pháp: trợ lý dám nói "có / chưa / đừng" + proof
-4. Demo flow (3 persona, ảnh chụp màn hình)
-5. Kiến trúc & pipeline (sơ đồ mục 4)
-6. "Proof" hoạt động thế nào: evidence + verifier + SHAP + what-if
+### 8.1 Slides (≤10 pages, PDF, **cannot be edited after submission**, reused for finals)
+1. Hook: Students × credit × scams (1 number + 1 story)
+2. Problem & users (why current systems return "N/A")
+3. Solution: an assistant that dares to say "yes / not yet / don't" + proof
+4. Demo flow (3 personas, screenshots)
+5. Architecture & pipeline (diagram from section 4)
+6. How "Proof" works: evidence + verifier + SHAP + what-if
 7. Scam Guard
-8. Kết quả đo được: AUC/KS (synthetic), scam P/R, grounding rate, latency
-9. Tác động & mở rộng: tích hợp vào ví thật, nhãn thật, Ops cockpit, mở sang người lao động tự do
-10. Giới hạn trung thực + lộ trình + team
+8. Measured results: AUC/KS (synthetic), scam P/R, grounding rate, latency
+9. Impact & scale: integration into real wallets, real labels, Ops cockpit, expansion to gig/freelance workers
+10. Honest limitations + roadmap + team
 
-### 8.2 Hướng dẫn sử dụng (1 trang A4)
-Link · tài khoản/persona demo · 3 câu hỏi gợi ý cho từng persona · cách thử Scam Guard (tin nhắn mẫu để copy) · lưu ý "dữ liệu mô phỏng".
+### 8.2 User Guide (1 A4 page)
+Link · demo accounts/personas · 3 suggested prompts per persona · how to test Scam Guard (sample messages to copy) · "simulated data" notice.
 
 ### 8.3 README
-Cách chạy local + env vars · stack · kiến trúc · **Tài sản có sẵn** (ý tưởng/khung từ project cũ của Tu và tài liệu HLBVN, nêu rõ là ý tưởng, không phải code) · thư viện OSS + license · **công cụ AI đã dùng** (LLM trong sản phẩm + AI hỗ trợ code/viết) · nguồn & căn cứ dữ liệu.
+How to run locally + env vars · stack · architecture · **Pre-existing Assets ("Tài sản có sẵn")** (ideas/framework from Tu's prior project and HLBVN docs—explicitly noting these are ideas, not code) · OSS libraries + licenses · **AI tools used** (in-product LLMs + coding/writing assistants) · data sources & basis for use.
 
-### 8.4 Video (≤3 phút)
-0:00–0:20 vấn đề → 0:20–2:30 demo thật 3 persona (quay màn hình điện thoại, có phụ đề) → 2:30–3:00 kiến trúc + metric + kết. **Cắt còn 2:50 cho an toàn.**
+### 8.4 Video (≤3 minutes)
+0:00–0:20 problem → 0:20–2:30 live demo of 3 personas (phone screen recording with subtitles) → 2:30–3:00 architecture + metrics + closing. **Trim to 2:50 to be safe.**
 
 ---
 
-## 9. Kế thừa gì từ tài liệu HLBVN (chỉ ý tưởng)
+## 9. What We Carry Over from HLBVN Docs (ideas only)
 
-| Ý tưởng trong docs | Dùng thế nào ở đây |
+| Idea in the Docs | How It's Used Here |
 |---|---|
-| Thin-file = hệ thống cũ trả "N/A", không phải điểm thấp | Luận điểm chính của slide 2 |
-| Alternative credit scoring (XGBoost/LightGBM + SHAP) | Engine scoring, dùng dữ liệu ví thay vì CASA ngân hàng |
-| Graduated Credit Ladder (T1 micro-test → T2 → T3) | Bậc T0–T2 cho sinh viên |
-| "Don't reject, negotiate" + counter-offer | Phương án thay thế + what-if |
-| SNPL "heo đất" cho Young First-time | Heo đất tích lũy, vừa là sản phẩm vừa là tín hiệu hành vi |
-| DTI tính theo tháng thu nhập **thấp nhất** | Affordability check |
-| Champion–Challenger, cold-start, model card, PSI drift | Phần "giới hạn & lộ trình" và trang model card |
-| Engine B chống gian lận | Scam Guard, đổi góc nhìn sang **bảo vệ người dùng** thay vì bảo vệ ngân hàng |
+| Thin-file = legacy systems return "N/A", not a low score | Core argument on Slide 2 |
+| Alternative credit scoring (XGBoost/LightGBM + SHAP) | Scoring engine, using wallet data instead of bank CASA |
+| Graduated Credit Ladder (T1 micro-test → T2 → T3) | T0–T2 tiers for students |
+| "Don't reject, negotiate" + counter-offer | Alternative plans + what-if |
+| SNPL "heo đất" (piggy bank) for Young First-time | Savings piggy bank—both a product and a behavioral signal |
+| DTI calculated on the **lowest** income month | Affordability check |
+| Champion–Challenger, cold-start, model card, PSI drift | "Limitations & roadmap" section and Model Card page |
+| Engine B anti-fraud | Scam Guard, flipping the perspective to **protect users** rather than protect the bank |
 
-**Không dùng:** phần tài chính P&L, Knox Guard khóa máy (đi ngược "human-centered" với sinh viên), eKYC/C06 (ngoài phạm vi 10 ngày). Có một lưu ý: một số con số trong docs do AI sinh ra (chính docs có ghi chú "cái này AI bịa thì phải"), và một số trích dẫn luật như Luật 91/2025, NĐ 356/2025 cần **tự kiểm chứng** trước khi đưa vào slide.
+**Not used:** P&L financials, Knox Guard device locking (goes against "human-centered" for students), eKYC/C06 (out of scope for 10 days). One caveat: some statistics in the docs were AI-generated (the docs themselves note *"cái này AI bịa thì phải"* — "AI probably made this up"), and certain legal citations like Law 91/2025 and Decree 356/2025 (NĐ 356/2025) must be **independently verified** before putting them on slides.
 
 ---
 
-## 10. Rủi ro & cách xử lý
+## 10. Risks & Mitigations
 
-| Rủi ro | Xử lý |
+| Risk | Mitigation |
 |---|---|
-| Quá nhiều tính năng, không kịp | Bám MUST. Feature freeze 30/11. Stretch chỉ làm khi MUST xong |
-| BGK chê "dữ liệu giả" | Nói trước, minh bạch: synthetic có cấu trúc, có model card, có lộ trình lấy nhãn thật. Giá trị nằm ở pipeline + UX proof |
-| LLM bịa số | Code tính hết + verifier + structured output. Grounding rate là một metric |
-| Sập / hết quota LLM trong lúc BGK chấm | Instance luôn bật, budget cap + cảnh báo, cache 3 kịch bản demo, fallback template khi LLM lỗi |
-| Vi phạm điều 12.5 (dùng lại sản phẩm cũ) | Viết code mới, commit history từ 23/11, khai báo đầy đủ tài sản có sẵn |
-| Lỡ sửa sau hạn | Tag `submission`, tắt auto-deploy sau khi nộp |
-| Lời khuyên tài chính gây hại | Disclaimer, mặc định bảo thủ (ưu tiên tích lũy), không hứa duyệt vay thật |
+| Too many features, run out of time | Stick to MUST. Feature freeze 30/11. Only touch STRETCH once MUST is done |
+| Judges criticize "fake data" | Be upfront and transparent: structured synthetic data, model card, clear roadmap to real labels. Value lies in the pipeline + UX proof |
+| LLM hallucinates numbers | Code does all math + verifier + structured output. Grounding rate is a tracked metric |
+| Downtime / LLM quota exhaustion during judging | Always-on instance, budget cap + alerts, cache the 3 demo scenarios, template fallback when LLM fails |
+| Violating Article 12.5 (reusing a prior product) | Write fresh code, commit history starting 23/11, full declaration of pre-existing assets |
+| Accidental edits after deadline | Tag `submission`, disable auto-deploy after submitting |
+| Harmful financial advice | Disclaimer, conservative defaults (prioritize saving), never promise real loan approval |
 
 ---
 
-## 11. Câu hỏi mở cần chốt ngay hôm nay
+## 11. Open Questions to Resolve Today
 
-1. **Đội đã đăng ký chưa?** (hạn 23:59 27/11, trưởng nhóm điền form; cả 3 người phải 18–23 tuổi, đang là sinh viên, không làm cho MoMo dưới bất kỳ hình thức nào)
-2. Chốt hướng sản phẩm như mục 0, hay muốn nghiêng hẳn về 1 nhánh (chỉ credit, hoặc chỉ scam)?
-3. Phân vai ai làm gì?
-4. LLM provider nào, ai có credit/ngân sách? Ước tính chi phí cho BGK test tới 11/12.
-5. Có ai dùng được AWS credits (nhà tài trợ) không?
-6. Tên sản phẩm chính thức (tạm: **Alune**).
+1. **Is the team registered yet?** (deadline 23:59 27/11, team lead fills out the form; all 3 members must be 18–23 years old, currently students, and not working for MoMo in any capacity)
+2. Lock the product direction as in section 0, or lean purely into one branch (credit-only or scam-only)?
+3. Who owns which role?
+4. Which LLM provider, and who has credits/budget? Estimate cost for judges testing through 11/12.
+5. Does anyone have access to AWS credits (contest sponsor)?
+6. Official product name (working title: **Alune**).

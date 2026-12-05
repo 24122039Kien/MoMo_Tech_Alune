@@ -10,8 +10,8 @@ interface Props {
   text: string;
 }
 
-/** Nút nhỏ dưới mỗi câu trả lời của Alune để nghe đọc bằng tiếng Việt (VieNeu-TTS hoặc giọng trình duyệt). */
-// Server chỉ nhận tối đa 300 ký tự mỗi lần: lấy các câu đầu cho vừa, đừng cắt giữa câu
+/** Small button below each Alune reply to read it aloud in Vietnamese (VieNeu-TTS or browser voice). */
+// Server accepts at most 300 chars per request: take the leading sentences to fit without cutting mid-sentence
 const SERVER_MAX = 300;
 function forServer(text: string): string {
   if (text.length <= SERVER_MAX) return text;
@@ -52,7 +52,7 @@ export function SpeakReplyButton({ userId, text }: Props) {
     if (!clean) return;
     setPlaying(true);
 
-    // Thử giọng server (VieNeu-TTS) trước nếu server đang bật; nếu không (503) tự chuyển sang giọng trình duyệt
+    // Try server voice (VieNeu-TTS) first if enabled; otherwise (503) fall back to browser speech synthesis
     const controller = new AbortController();
     abortRef.current = controller;
     try {
@@ -78,7 +78,7 @@ export function SpeakReplyButton({ userId, text }: Props) {
       .getVoices()
       .find((v) => v.lang.toLowerCase().replace("_", "-").startsWith("vi"));
     if (!viVoice) {
-      // Không có giọng tiếng Việt thì không đọc: giọng tiếng Anh đọc tiếng Việt sẽ sai hết
+      // Do not speak if no Vietnamese voice is available: an English voice reading Vietnamese sounds completely wrong
       setPlaying(false);
       return;
     }

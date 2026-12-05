@@ -193,7 +193,7 @@ export default function LoginPage() {
     setError(null);
     setNotice(null);
     setAccount(DEFAULT_USERNAME[persona.persona_id] ?? persona.display_name.toLowerCase());
-    // Mật khẩu đã đặt lại thì không còn biết nguyên văn (chỉ lưu bản băm): để người dùng tự gõ
+    // Once reset, the plaintext password is no longer known (only hash is stored): let user type it
     setPassword(isDefaultDemoPassword(persona.persona_id) ? DEMO_PASSWORD : "");
   }
 
@@ -266,7 +266,7 @@ export default function LoginPage() {
 
       {/* Main Card */}
       <div className="flex flex-1 flex-col rounded-t-[32px] border-t border-hairline bg-white px-6 pb-8 pt-6 shadow-sm">
-        {/* Tabs Đăng nhập / Tạo tài khoản (bản demo: chỉ 3 tài khoản mẫu) */}
+        {/* Sign in / Create account tabs (demo build: 3 sample accounts only) */}
         {!ALLOW_SIGN_UP && mode === "login" ? (
           <p className="mb-4 rounded-[14px] bg-canvas px-4 py-2.5 text-[12.5px] text-muted">
             {t("Tài khoản mô phỏng cho bản demo. Đừng dùng mật khẩu thật của bạn.", "Simulated accounts for the demo. Don't use your real password.")}

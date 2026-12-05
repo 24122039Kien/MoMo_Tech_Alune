@@ -1,32 +1,32 @@
-## PR này làm gì
-<!-- 1–3 câu. Ghi task ID: KI-xx / TU-xx / TA-xx -->
+## What This PR Does
+<!-- 1–3 sentences. Include task ID: KI-xx / TU-xx / TA-xx -->
 
 Task:
 
-## Cách kiểm tra
+## How to Test
 - [ ] Backend: `ruff check .` · `ruff format --check .` · `pytest -q`
 - [ ] Web: `npm run lint` · `npm run typecheck` · `npm run build`
-- [ ] Không áp dụng (chỉ sửa tài liệu)
+- [ ] Not applicable (docs-only change)
 
-Các bước thử tay:
+Manual test steps:
 
-## Ảnh chụp màn hình
-<!-- Bắt buộc nếu sửa UI. Xóa mục này nếu không có -->
+## Screenshots
+<!-- Required for UI changes. Remove this section if not applicable -->
 
-## Hợp đồng
-- [ ] Không đụng hợp đồng
-- [ ] Có sửa `schemas.py` / `ml/service.py` / DB → đã báo nhóm, đã sinh lại `openapi.json` + `types.gen.ts`, **cần 2 approve**
+## Contracts
+- [ ] No contract changes
+- [ ] Modified `schemas.py` / `ml/service.py` / DB → notified the team, regenerated `openapi.json` + `types.gen.ts`, **requires 2 approvals**
 
-## Reviewer theo lịch xoay vòng
+## Reviewer by Rotation Schedule
 <!--
-Ngày chẵn = Xuôi: Kiên → Tu, Tu → Tài, Tài → Kiên
-Ngày lẻ  = Ngược: Kiên → Tài, Tài → Tu, Tu → Kiên
-Chi tiết: plan_and_report/rule.md mục 4
+Even day = Forward: Kiên → Tu, Tu → Tài, Tài → Kiên
+Odd day  = Reverse: Kiên → Tài, Tài → Tu, Tu → Kiên
+Details: plan_and_report/rule.md section 4
 -->
-Hôm nay: Xuôi / Ngược → reviewer:
+Today: Forward / Reverse → reviewer:
 
-## Tự kiểm trước khi mở PR
-- [ ] Tên nhánh `<type>/<member>/<feature>`
-- [ ] Commit dạng `type(scope): mô tả`, không có dòng ghi công của công cụ AI
-- [ ] Đã `git merge origin/main` mới nhất, không còn conflict
-- [ ] Không có secret, `.env`, `kaggle.json`, dữ liệu thô
+## Pre-PR Self-Check
+- [ ] Branch name `<type>/<member>/<feature>`
+- [ ] Commits formatted as `type(scope): description`, no AI tool co-author attribution lines
+- [ ] Merged latest `origin/main` (`git merge origin/main`), no remaining conflicts
+- [ ] No secrets, `.env`, `kaggle.json`, or raw data

@@ -16,11 +16,11 @@ export interface SpendingSlice {
 }
 
 const SLICE_COLORS = [
-  "#E58BAF", // chi tiêu hồng san hô
-  "#A99BEF", // tiết kiệm lavender
-  "#65B995", // thu nhập xanh mint
-  "#E6BD70", // cảnh báo vàng nhạt
-  "#8172D5", // tím chủ đạo
+  "#E58BAF", // coral pink (spending)
+  "#A99BEF", // lavender (savings)
+  "#65B995", // mint green (income)
+  "#E6BD70", // soft yellow (warning)
+  "#8172D5", // primary purple
   "#C5B8FF", // moon glow
   "#DF8FB7", // dusty pink
   "#929BB8", // muted slate
@@ -50,7 +50,7 @@ export function SpendingStructureChart({
     return null;
   }
 
-  // Gộp các danh mục nhỏ nếu có nhiều hơn 6 nhóm để biểu đồ tròn gọn đẹp
+  // Group smaller categories into "Other" when there are more than 6 slices to keep the donut chart clean
   const displaySlices: SpendingSlice[] =
     slices.length <= 6
       ? slices
@@ -149,7 +149,7 @@ export function SpendingStructureChart({
           </div>
         </div>
 
-        {/* Chú thích danh mục */}
+        {/* Category legend */}
         <ul className="flex w-full min-w-0 flex-1 flex-col gap-2 text-[12px]">
           {segments.map(({ slice, color }) => (
             <li

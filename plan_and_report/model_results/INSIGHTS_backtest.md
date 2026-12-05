@@ -1,13 +1,13 @@
-Số lần dự báo: 120 (3 persona x 8 tháng x 5 ngày cắt)
+Number of forecasts: 120 (3 personas x 8 months x 5 cutoff days)
 
-| | Kết quả |
+| | Result |
 |---|---|
-| Số thật nằm trong khoảng "7 trên 10" | 79% (mục tiêu ~70%) |
-| Sai số trung bình của số giữa (MAPE) | 8.3% |
-| Cách ngây thơ 1: tốc độ tiêu tới nay | 23.6% |
-| Cách ngây thơ 2: trung vị các tháng trước (chỉ 105 lần có tháng trước; model trên cùng các lần đó: 8.2%) | 5.1% |
+| Actual value within the "7 in 10" interval | 79% (target ~70%) |
+| Average error of the midpoint estimate (MAPE) | 8.3% |
+| Naive baseline 1: spending pace to date | 23.6% |
+| Naive baseline 2: median of prior months (only 105 cases with prior months; model on the same cases: 8.2%) | 5.1% |
 
-| Ngày cắt | Trong khoảng | MAPE |
+| Cutoff day | Within interval | MAPE |
 |---|---|---|
 | 5 | 92% | 8.7% |
 | 10 | 83% | 11.0% |

@@ -218,8 +218,8 @@ function AnalyticsContent() {
     [txs, granularity],
   );
 
-  // Lịch sử từ server dài nhiều tháng: tổng, danh mục và bất thường chỉ tính trong
-  // đúng khoảng đang chọn trên biểu đồ
+  // Server history spans multiple months: totals, categories, and anomalies are computed
+  // only for the currently selected chart period
   const periodTxs = useMemo(() => {
     if (txs.status !== "ready") return [];
     return txs.data.filter((tx) => series.some((p) => tx.ts.startsWith(p.key)));
@@ -326,7 +326,7 @@ function AnalyticsContent() {
         </Link>
       </div>
 
-      {/* Xuất báo cáo tài chính */}
+      {/* Export financial report */}
       <div className="no-print mb-3 flex items-center gap-2">
         <button
           type="button"
@@ -345,7 +345,7 @@ function AnalyticsContent() {
         </button>
       </div>
 
-      {/* Chi tiêu / Thu nhập tabs */}
+      {/* Expense / Income tabs */}
       <div className="mb-3 grid grid-cols-2 gap-2 rounded-full border border-hairline bg-white p-1">
         <button
           type="button"
@@ -369,7 +369,7 @@ function AnalyticsContent() {
         </button>
       </div>
 
-      {/* Bộ lọc Ngày / Tháng / Năm */}
+      {/* Day / Month / Year filter */}
       <div className="mb-4 grid grid-cols-3 gap-1.5 rounded-[14px] border border-hairline bg-white p-1">
         {(
           [
@@ -397,7 +397,7 @@ function AnalyticsContent() {
         <ErrorNote />
       ) : (
         <div className="flex flex-col gap-4">
-          {/* 0. Điểm sức khỏe tài chính (0-100) */}
+          {/* 0. Financial health score (0-100) */}
           {health ? (
             <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
@@ -480,12 +480,12 @@ function AnalyticsContent() {
             ) : null}
           </section>
 
-          {/* 2. Phân tích & Dự báo từ backend (/api/insights) — CHỈ hiện ở tab Chi tiêu */}
+          {/* 2. Analysis & Forecast from backend (/api/insights) — ONLY shown on the Expenses tab */}
           {tab === "expense" && insights.status === "ready" ? (
             <InsightsPanel data={insights.data} />
           ) : null}
 
-          {/* Fallback cục bộ khi backend /api/insights chưa tải được (chỉ hiện ở tab Chi tiêu) */}
+          {/* Local fallback when backend /api/insights is not loaded (only shown on the Expenses tab) */}
           {tab === "expense" && insights.status !== "ready" && prediction ? (
             <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
@@ -528,7 +528,7 @@ function AnalyticsContent() {
             </section>
           ) : null}
 
-          {/* 3. So sánh chi tiêu giữa các tháng */}
+          {/* 3. Month-by-month spending comparison */}
           {monthCompare.length > 0 ? (
             <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
               <h2 className="mb-3 text-[14px] font-bold text-ink">
@@ -561,7 +561,7 @@ function AnalyticsContent() {
             </section>
           ) : null}
 
-          {/* 4. Biểu đồ cơ cấu chi tiêu (chỉ hiện fallback ở tab Chi tiêu nếu /api/insights chưa có) */}
+          {/* 4. Spending structure chart (fallback on the Expenses tab if /api/insights is unavailable) */}
           {tab === "expense" && insights.status !== "ready" && categories.length > 0 ? (
             <SpendingStructureChart
               title={t("Biểu đồ cơ cấu chi tiêu", "Spending structure")}
@@ -576,7 +576,7 @@ function AnalyticsContent() {
             />
           ) : null}
 
-          {/* 5. Phát hiện khoản chi bất thường — CHỈ hiện ở tab Chi tiêu (fallback khi /api/insights chưa có) */}
+          {/* 5. Unusual expense detection — ONLY shown on the Expenses tab (fallback when /api/insights is unavailable) */}
           {tab === "expense" && insights.status !== "ready" ? (
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <div className="mb-2 flex items-center justify-between">
@@ -616,7 +616,7 @@ function AnalyticsContent() {
           </section>
           ) : null}
 
-          {/* 6. Danh sách giao dịch thuộc tab đang chọn */}
+          {/* 6. List of transactions for the selected tab */}
           <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
             <h2 className="mb-2 text-[15px] font-semibold text-ink">
               {tab === "income" ? t("Các khoản thu", "Income items") : t("Các khoản chi", "Expenses")} (

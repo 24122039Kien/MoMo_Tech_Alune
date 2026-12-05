@@ -1,5 +1,5 @@
 /**
- * Trang Tín dụng: hàm thuần, không React (ARCHITECTURE.md 11.3, bước 1). Test ở
+ * Credit page: pure functions, no React (ARCHITECTURE.md 11.3, step 1). Tested in
  * web/tests/creditLogic.test.ts.
  */
 
@@ -7,7 +7,7 @@ import type { CreditFactor, EvidenceItem } from "@/lib/api";
 import { t } from "@/lib/i18n";
 import type { Transaction } from "@/lib/types";
 
-// Khớp với quy tắc xét bậc ở backend (alune/ml/scoring/credit.py và alune/ml/toolbox.py).
+// Matches backend tier eligibility rules (alune/ml/scoring/credit.py and alune/ml/toolbox.py).
 export const TIER_STEPS = ["T0", "T1", "T2"] as const;
 export const t1Rules = () =>
   t(
@@ -26,8 +26,8 @@ export interface FactorGuidance {
   cta: string;
 }
 
-// Yếu tố từ lịch sử trả hóa đơn của model (n_late_months, recent_late, late_trend, pay_ratio_*,
-// n_full_pay, n_no_pay) và cổng late_bills_6m
+// Factors from the model's bill payment history (n_late_months, recent_late, late_trend, pay_ratio_*,
+// n_full_pay, n_no_pay) and the late_bills_6m gate
 export const BILL_FEATURE = /bill|late|pay_ratio|full_pay|no_pay/;
 
 export function guidanceForFactor(f: CreditFactor): FactorGuidance {

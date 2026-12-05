@@ -253,7 +253,7 @@ export function applyThemeAndLang(settings: AppSettings): void {
   document.documentElement.classList.toggle("dark", settings.general.theme === "dark");
 }
 
-/** Đổi giao diện Sáng/Tối ở màn hình đăng nhập (khi chưa có userId) và lưu vào active_display. */
+/** Toggle Light/Dark theme on the sign-in screen (before userId is known) and persist to active_display. */
 export function setActiveTheme(theme: AppTheme): void {
   if (typeof window === "undefined") return;
   try {

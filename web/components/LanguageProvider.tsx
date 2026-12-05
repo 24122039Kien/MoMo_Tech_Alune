@@ -8,9 +8,9 @@ import { LanguageContext, setCurrentLanguage } from "@/lib/i18n";
 import { getActiveDisplayPrefs, SETTINGS_EVENT, type AppLanguage } from "@/lib/settings";
 
 /**
- * Ngôn ngữ của cả app. Server không đọc được localStorage nên luôn vẽ tiếng Việt; lần vẽ đầu
- * ở trình duyệt cũng vậy (không lệch hydration), rồi mới đổi theo lựa chọn đã lưu trong Cài đặt.
- * Đổi ngôn ngữ thì vẽ lại toàn bộ cây con (key), để mọi chỗ dùng t() đều cập nhật.
+ * App-wide language provider. The server cannot read localStorage so it always renders Vietnamese;
+ * the initial browser render matches it (avoiding hydration mismatches), then switches to the saved
+ * preference from Settings. Changing language remounts the subtree (via key) so all t() calls update.
  */
 export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLang] = useState<AppLanguage>("vi");

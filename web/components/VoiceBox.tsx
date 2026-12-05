@@ -16,11 +16,11 @@ interface Props {
   busy: boolean;
   error: string | null;
   onTyped: (text: string) => void;
-  /** Kết quả hiểu câu nói (bản nháp). */
+  /** Parsed utterance result (draft). */
   children?: ReactNode;
 }
 
-/** Khung chung: nút micro, ô gõ câu lệnh, câu đã nghe và tùy chọn đọc lại. */
+/** Shared container: mic button, text command input, transcript display, and read-aloud toggle. */
 export function VoiceBox({
   voice,
   title,

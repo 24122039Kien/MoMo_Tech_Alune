@@ -1,15 +1,15 @@
 """
-Unit tests cho backend/alune/concurrency.py và backend/alune/middleware.py.
+Unit tests for backend/alune/concurrency.py and backend/alune/middleware.py.
 
-Phạm vi:
-  - TTLCache: set/get, TTL hết hạn, evict khi đầy, delete, clear, size
-  - with_llm_slot: chạy coro, xếp hàng khi đầy slot, raise RuntimeError khi timeout
-  - queue_chat_turn: wrapper đọc Settings.max_concurrent_chats
-  - run_in_thread: trả giá trị, không block event loop
-  - RateLimitMiddleware: cho qua khi dưới limit, 429 khi vượt, header Retry-After
-  - RequestIDMiddleware: thêm X-Request-ID mới, passthrough nếu client gửi sẵn
+Scope:
+  - TTLCache: set/get, TTL expiry, eviction when full, delete, clear, size
+  - with_llm_slot: run coro, queue when slot is full, raise RuntimeError on timeout
+  - queue_chat_turn: wrapper reading Settings.max_concurrent_chats
+  - run_in_thread: return value, does not block event loop
+  - RateLimitMiddleware: allow under limit, 429 when exceeded, Retry-After header
+  - RequestIDMiddleware: add new X-Request-ID, passthrough if client sends one
 
-Không gọi mạng thật — conftest.py đã block httpx transport.
+No real network calls — conftest.py blocks httpx transport.
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ from alune.middleware import RateLimitMiddleware, _IPStore, _store
 
 
 # ---------------------------------------------------------------------------
-# Helper: chạy coroutine trong sync test (pytest-anyio chưa cài, dùng asyncio.run)
+# Helper: run coroutine in sync test (pytest-anyio not installed, use asyncio.run)
 # ---------------------------------------------------------------------------
 def _run(coro):  # noqa: ANN001
     return asyncio.run(coro)
@@ -40,7 +40,7 @@ def _run(coro):  # noqa: ANN001
 
 @pytest.fixture(autouse=True)
 def reset_semaphore():
-    """Mỗi test bắt đầu với semaphore sạch để tránh state leak."""
+    """Each test starts with a clean semaphore to avoid state leaks."""
     reset_llm_semaphore()
     yield
     reset_llm_semaphore()
@@ -48,7 +48,7 @@ def reset_semaphore():
 
 @pytest.fixture(autouse=True)
 def reset_rate_store():
-    """Xóa IP store trước mỗi test để rate limit test không bị ảnh hưởng lẫn nhau."""
+    """Clear the IP store before each test so rate limit tests do not affect each other."""
     _store._data.clear()
     yield
     _store._data.clear()
@@ -71,7 +71,7 @@ class TestTTLCache:
 
     def test_expired_entry_returns_none(self):
         cache = TTLCache(ttl_s=10)
-        # Ghi với TTL rất ngắn
+        # Set with a very short TTL
         cache.set("k", "v", ttl_s=0.01)
         time.sleep(0.05)
         assert cache.get("k") is None
@@ -83,9 +83,9 @@ class TestTTLCache:
         cache.set("b", 2)
         time.sleep(0.001)
         cache.set("c", 3)
-        # Thêm entry thứ 4 → phải evict entry cũ nhất
+        # Adding 4th entry → must evict the oldest entry
         cache.set("d", 4)
-        # "a" có expires_at nhỏ nhất → bị evict
+        # "a" has the smallest expires_at → evicted
         assert cache.get("a") is None
         assert cache.get("b") is not None
         assert cache.get("d") == 4
@@ -98,7 +98,7 @@ class TestTTLCache:
 
     def test_delete_nonexistent_does_not_raise(self):
         cache = TTLCache(ttl_s=10)
-        cache.delete("ghost")  # không raise
+        cache.delete("ghost")  # does not raise
 
     def test_clear_empties_all_entries(self):
         cache = TTLCache(ttl_s=10)
@@ -113,7 +113,7 @@ class TestTTLCache:
         cache.set("live", "yes")
         cache.set("dead", "no", ttl_s=0.01)
         time.sleep(0.05)
-        # size phải chỉ đếm "live"
+        # size must only count "live"
         assert cache.size == 1
 
     def test_overwrite_key_updates_value(self):
@@ -146,7 +146,7 @@ class TestWithLlmSlot:
 
     def test_queues_second_request_when_slot_full(self):
         """
-        Slot=1: task A giữ slot trong 0.1s, task B phải xếp hàng và vẫn hoàn thành.
+        Slot=1: task A holds the slot for 0.1s, task B must queue and still complete.
         """
         results: list[int] = []
 
@@ -158,32 +158,32 @@ class TestWithLlmSlot:
             async def task_b():
                 results.append("B")
 
-            # Reset semaphore trước scenario
+            # Reset semaphore before scenario
             reset_llm_semaphore()
             coro_a = with_llm_slot(task_a(), limit=1, timeout=5.0)
             coro_b = with_llm_slot(task_b(), limit=1, timeout=5.0)
             await asyncio.gather(coro_a, coro_b)
 
         _run(_scenario())
-        # Cả 2 đều hoàn thành
+        # Both complete
         assert "A" in results and "B" in results
 
     def test_timeout_raises_runtime_error(self):
         """
-        Semaphore đã bị giữ bởi task mãi mãi (không release).
-        Task mới chờ 0.05s → RuntimeError.
+        Semaphore is held forever by a task (never released).
+        New task waits 0.05s → RuntimeError.
         """
 
         async def _scenario():
             reset_llm_semaphore()
             sem = asyncio.Semaphore(1)
-            await sem.acquire()  # giả lập slot bận
+            await sem.acquire()  # simulate busy slot
 
-            # Tạo coro giả với semaphore bị block ngay từ đầu
-            # Ta bypass _get_llm_semaphore bằng cách patch trực tiếp
+            # Create a dummy coro with the semaphore blocked from the start
+            # Bypass _get_llm_semaphore by patching directly
             import alune.concurrency as _c
 
-            _c._LLM_SEM = sem  # inject semaphore đang bận
+            _c._LLM_SEM = sem  # inject busy semaphore
 
             async def _dummy():
                 return 1
@@ -194,7 +194,7 @@ class TestWithLlmSlot:
         _run(_scenario())
 
     def test_slot_is_released_after_coro_completes(self):
-        """Sau khi coro hoàn thành, semaphore phải được release để task tiếp theo vào được."""
+        """After the coro completes, the semaphore must be released so the next task can enter."""
 
         async def _inner():
             return "done"
@@ -202,7 +202,7 @@ class TestWithLlmSlot:
         async def _scenario():
             reset_llm_semaphore()
             await with_llm_slot(_inner(), limit=1, timeout=5.0)
-            # Phải chạy được lần 2 (nếu không release → timeout)
+            # Must be able to run a 2nd time (if not released → timeout)
             reset_llm_semaphore()
             result = await with_llm_slot(_inner(), limit=1, timeout=1.0)
             return result
@@ -217,7 +217,7 @@ class TestWithLlmSlot:
 
 class TestQueueChatTurn:
     def test_runs_coro_via_settings(self, monkeypatch):
-        """queue_chat_turn phải đọc max_concurrent_chats từ Settings."""
+        """queue_chat_turn must read max_concurrent_chats from Settings."""
         from alune import config
 
         monkeypatch.setattr(config.get_settings(), "max_concurrent_chats", 2, raising=False)
@@ -241,17 +241,17 @@ class TestRunInThread:
         assert result == 2
 
     def test_does_not_block_event_loop(self):
-        """CPU-bound sleep phải chạy trong thread pool, không block event loop."""
+        """CPU-bound sleep must run in a thread pool without blocking the event loop."""
 
         async def _scenario():
             t0 = asyncio.get_event_loop().time()
-            # Chạy song song: 1 thread sleep 0.1s, 1 coroutine asyncio sleep 0.05s
+            # Run concurrently: 1 thread sleep 0.1s, 1 asyncio coroutine sleep 0.05s
             _, elapsed_coro = await asyncio.gather(
                 run_in_thread(time.sleep, 0.1),
                 _measure_coro_time(),
             )
             total = asyncio.get_event_loop().time() - t0
-            # Coro asyncio kết thúc < 0.1s chứng tỏ event loop không bị block
+            # Asyncio coro finishes in < 0.1s, proving the event loop was not blocked
             return elapsed_coro, total
 
         async def _measure_coro_time():
@@ -260,7 +260,7 @@ class TestRunInThread:
             return asyncio.get_event_loop().time() - t0
 
         coro_elapsed, total = _run(_scenario())
-        # Coro hoàn thành trong ~0.05s, không phải ~0.1s
+        # Coro finishes in ~0.05s, not ~0.1s
         assert coro_elapsed < 0.09, f"event loop bị block? coro_elapsed={coro_elapsed:.3f}s"
 
     def test_propagates_exception(self):
@@ -286,32 +286,32 @@ def configured(name: str) -> int:
 
 class TestRateLimitMiddleware:
     def test_allows_requests_under_global_limit(self):
-        """5 request liên tiếp đến /api/health phải qua hết (global_limit mặc định 120)."""
+        """5 consecutive requests to /api/health must all pass (default global_limit is 120)."""
         for _ in range(5):
             res = client.get("/api/health")
             assert res.status_code != 429, "Request dưới limit bị block!"
 
     def test_blocks_when_global_limit_exceeded(self):
         """
-        Gửi 61 request liên tiếp đến /api/health với IP giả.
-        Request thứ 61 trở đi phải nhận 429.
+        Send 61 consecutive requests to /api/health with a fake IP.
+        The 61st request onward must receive 429.
         """
-        # Giả lập IP cụ thể để tránh ảnh hưởng test khác
+        # Simulate a specific IP to avoid affecting other tests
         fake_ip = "10.0.0.1"
         _store._data.clear()
 
-        # Điền 60 hit vào store trực tiếp (bypass HTTP để nhanh)
+        # Fill 60 hits directly into the store (bypass HTTP for speed)
         for _ in range(60):
             _store.record(fake_ip)
 
-        # Request thứ 61: gửi qua HTTP client với header X-Forwarded-For
-        # (TestClient dùng testclient scope nên client.host = "testclient")
-        # → ta inject trực tiếp vào _store để test middleware logic
-        # Vì TestClient không set custom client.host, kiểm tra logic thủ công:
+        # 61st request: send via HTTP client with X-Forwarded-For header
+        # (TestClient uses testclient scope so client.host = "testclient")
+        # → inject directly into _store to test middleware logic
+        # Since TestClient does not set a custom client.host, verify logic manually:
         from starlette.testclient import TestClient as StarletteTestClient
 
         with StarletteTestClient(app) as tc:
-            # Điền store đầy cho IP "testclient" (default của TestClient)
+            # Fill the store for IP "testclient" (TestClient default)
             _store._data.clear()
             tc_ip = "testclient"
             for _ in range(configured("global_limit")):
@@ -321,15 +321,15 @@ class TestRateLimitMiddleware:
 
     def test_chat_stricter_limit(self):
         """
-        /api/chat có limit riêng (chat_limit, mặc định 20).
-        Điền đủ hit rồi gửi tiếp → 429.
+        /api/chat has its own limit (chat_limit, default 20).
+        Fill up hits then send another → 429.
         """
         _store._data.clear()
         tc_ip = "testclient"
         for _ in range(configured("chat_limit")):
             _store.record(f"{tc_ip}|chat")
-        # Gửi request đến /api/chat (endpoint có thể không tồn tại → 404 cũng ok,
-        # nhưng rate limit phải chặn trước khi routing)
+        # Send request to /api/chat (endpoint may not exist → 404 is fine,
+        # but rate limit must block before routing)
         res = client.post("/api/chat", json={})
         assert res.status_code == 429
 
@@ -340,7 +340,7 @@ class TestRateLimitMiddleware:
         assert client.post("/api/chat", json={}).status_code != 429
 
     def test_blocked_response_is_readable_by_the_web(self):
-        """429 phải có header CORS, và preflight không bị tính hay chặn."""
+        """429 must include CORS headers, and preflight must neither be counted nor blocked."""
         _store._data.clear()
         for _ in range(configured("global_limit")):
             _store.record("testclient")
@@ -353,7 +353,7 @@ class TestRateLimitMiddleware:
         _store._data.clear()
 
     def test_retry_after_header_present(self):
-        """Response 429 phải có header Retry-After: 60."""
+        """429 response must include Retry-After: 60 header."""
         _store._data.clear()
         tc_ip = "testclient"
         for _ in range(configured("global_limit")):
@@ -364,16 +364,16 @@ class TestRateLimitMiddleware:
 
     def test_rate_limit_window_resets_after_expiry(self):
         """
-        Hit counter với window cực ngắn (0.01s) → sau 0.05s, counter reset về 0
-        → request mới phải qua được.
+        Hit counter with a very short window (0.01s) → after 0.05s, counter resets to 0
+        → new requests must pass.
         """
-        # Inject store trực tiếp với window ngắn
+        # Inject store directly with a short window
         store = _IPStore()
         tc_ip = "127.0.0.1"
         for _ in range(5):
             store.record(tc_ip)
         time.sleep(0.05)
-        # Với window=0.01, tất cả hit đã cũ → count=0
+        # With window=0.01, all hits have expired → count=0
         assert store.count(tc_ip, window_s=0.01) == 0
 
 
@@ -384,26 +384,26 @@ class TestRateLimitMiddleware:
 
 class TestRequestIDMiddleware:
     def test_request_id_added_to_response(self):
-        """GET /api/health phải có X-Request-ID trong response header."""
+        """GET /api/health must include X-Request-ID in the response headers."""
         res = client.get("/api/health")
         assert "x-request-id" in res.headers, "X-Request-ID header bị thiếu!"
         assert len(res.headers["x-request-id"]) > 0
 
     def test_custom_request_id_passthrough(self):
-        """Nếu client gửi X-Request-ID thì response phải trả lại đúng giá trị đó."""
+        """If the client sends X-Request-ID, the response must echo back that exact value."""
         custom_id = "my-trace-abc123"
         res = client.get("/api/health", headers={"X-Request-ID": custom_id})
         assert res.headers.get("x-request-id") == custom_id
 
     def test_generated_request_id_is_short_uuid(self):
-        """ID tự sinh phải là chuỗi ngắn (8 ký tự, từ UUID)."""
+        """Auto-generated ID must be a short string (8 chars, from UUID)."""
         res = client.get("/api/health")
         req_id = res.headers.get("x-request-id", "")
-        # UUID4[:8] = 8 hex chars (có thể có dấu gạch ngang)
+        # UUID4[:8] = 8 hex chars (may contain hyphens)
         assert len(req_id) >= 8
 
     def test_different_requests_get_different_ids(self):
-        """Hai request khác nhau không được share cùng ID (không có UUID cache)."""
+        """Two different requests must not share the same ID (no UUID caching)."""
         ids = {client.get("/api/health").headers.get("x-request-id") for _ in range(5)}
-        # Với UUID random, 5 request phải sinh 5 ID khác nhau
+        # With random UUIDs, 5 requests must generate 5 distinct IDs
         assert len(ids) == 5, f"ID bị trùng: {ids}"

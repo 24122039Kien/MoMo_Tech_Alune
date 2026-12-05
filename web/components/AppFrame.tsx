@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 
 /**
- * Khung app:
- * - Điện thoại (< 768px): full màn hình, rộng tối đa 430px.
- * - Tablet/desktop (>= 768px): full màn hình; layout `(app)` tự chia sidebar + nội dung,
- *   còn trang đăng nhập/onboarding tự hiện thành một thẻ ở giữa.
- * Các trang con tự lo phần cuộn bên trong.
+ * App shell:
+ * - Mobile (< 768px): full screen, max width 430px.
+ * - Tablet/desktop (>= 768px): full screen; the `(app)` layout splits sidebar + content,
+ *   while login/onboarding pages center themselves as a card.
+ * Child pages handle their own internal scrolling.
  */
 export function AppFrame({ children }: { children: ReactNode }) {
   return (

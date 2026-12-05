@@ -73,12 +73,12 @@ export interface OptimizationSummary {
   habitTips: string[];
 }
 
-/** Khoản chi thật: không tính tiền nạp vào heo đất (vẫn là tiền của mình). */
+/** Real expense: excludes piggy bank deposits (still your own money). */
 export function isExpense(tx: Transaction): boolean {
   return tx.amount < 0 && tx.category !== "piggy_in";
 }
 
-/** Khoản thu thật: không tính tiền rút từ heo đất về ví. */
+/** Real income: excludes withdrawals from the piggy bank back to the wallet. */
 export function isIncome(tx: Transaction): boolean {
   return tx.amount > 0 && tx.category !== "piggy_out";
 }
@@ -269,8 +269,8 @@ export function evaluateSavingsAndAllocation(
     savings: Math.round(monthlyIncome * 0.2),
   };
 
-  // Chỉ tính chi tiêu của tháng hiện tại: các con số bên dưới được ghi là "/tháng" và so với thu nhập tháng,
-  // nên không được cộng dồn cả lịch sử giao dịch.
+  // Only count current-month spending: the figures below are labeled "/month" and compared to monthly income,
+  // so we must not sum the entire transaction history.
   const breakdown = computeCategoryBreakdown(txs.filter((tx) => tx.ts.slice(0, 7) === thisMonth));
   const discretionary: Category[] = ["shopping", "entertainment", "food", "p2p_out"];
   const wantCategories: Category[] = ["shopping", "entertainment", "p2p_out"];
@@ -287,8 +287,8 @@ export function evaluateSavingsAndAllocation(
   const isPlannedOverIncome = plannedBudgetTotal > monthlyIncome;
   const isPlannedOverOptimal = plannedBudgetTotal > monthlyIncome * 0.8;
 
-  // Ngân sách đã tối ưu nếu tiết kiệm >= 20%, tổng chi thực tế <= 80% thu nhập,
-  // chi không thiết yếu <= 30%, VÀ tổng hạn mức danh mục đã đặt không vượt 80% thu nhập
+  // Budget is optimal if savings >= 20%, actual total spending <= 80% of income,
+  // discretionary spending <= 30%, AND total planned category limits do not exceed 80% of income
   const isBudgetOptimal =
     savingsRatePct >= 20 &&
     monthExpense <= monthlyIncome * 0.8 &&
@@ -339,7 +339,7 @@ export function evaluateSavingsAndAllocation(
         })
         .filter((adj) => {
           if (Math.abs(adj.suggested - adj.actual) < 50_000) return false;
-          // Nếu người dùng đã áp dụng hoặc tự đặt ngân sách khớp với mức đề xuất thì không gợi ý chỉnh lại nữa
+          // Skip suggesting an adjustment if the user already applied or set a budget matching the recommendation
           const savedRaw = currentBudgets?.[adj.categoryLabel];
           const savedVal = savedRaw ? Number(savedRaw) : NaN;
           if (Number.isFinite(savedVal) && savedVal > 0) {
@@ -467,7 +467,7 @@ export interface DetectedSubscription {
   estimatedNextDate: string;
 }
 
-/** Tự động phát hiện các khoản chi định kỳ lặp lại từ lịch sử giao dịch (≥ 2 tháng khác nhau). */
+/** Automatically detect recurring expenses from transaction history (≥ 2 distinct months). */
 export function detectRecurringSubscriptions(
   txs: Transaction[],
 ): DetectedSubscription[] {

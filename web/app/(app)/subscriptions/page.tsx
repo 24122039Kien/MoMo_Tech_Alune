@@ -222,7 +222,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
         return;
       }
       if (isServerUser(persona.user_id)) {
-        setConfirmState(null); // đóng ngay để không bấm trả hai lần
+        setConfirmState(null); // close immediately to prevent double-clicking pay
         try {
           await createRecord(persona.user_id, {
             kind: "expense",
@@ -279,7 +279,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
         </p>
       ) : null}
 
-      {/* Tổng quan chi phí định kỳ */}
+      {/* Recurring expenses overview */}
       <section className="mb-4 rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[13px] font-medium text-muted">
@@ -319,7 +319,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
         ) : null}
       </section>
 
-      {/* Tự động phát hiện từ lịch sử giao dịch */}
+      {/* Auto-detected from transaction history */}
       {detectedSuggestions.length > 0 ? (
         <section className="mb-4 rounded-[20px] border border-rose/25 bg-blush-50/70 p-4 shadow-sm">
           <p className="text-[14px] font-bold text-rose-deep">
@@ -362,7 +362,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
         </section>
       ) : null}
 
-      {/* Nút & Form thêm gói định kỳ mới */}
+      {/* Button & form to add a new subscription */}
       <div className="mb-4">
         {!showAddForm ? (
           <button
@@ -473,7 +473,7 @@ function SubscriptionsContent({ persona }: { persona: Persona }) {
         )}
       </div>
 
-      {/* Danh sách gói đăng ký */}
+      {/* Subscriptions list */}
       <section className="flex flex-col gap-2.5">
         <h2 className="text-[14px] font-bold text-ink">
           {t("Danh sách gói đang quản lý", "Your subscriptions")} ({overlay.subscriptions.length})

@@ -11,8 +11,8 @@ import {
 } from "@/lib/settings";
 
 /**
- * Đồng bộ giao diện Sáng/Tối/Hệ thống, ngôn ngữ và màn hình khóa PIN ứng dụng
- * mỗi khi mở app hoặc thay đổi Cài đặt.
+ * Syncs Light/Dark/System theme, language, and the app PIN lock screen
+ * whenever the app opens or Settings change.
  */
 export function SettingsRuntime() {
   const session = usePersona();

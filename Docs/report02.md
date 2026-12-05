@@ -1,193 +1,193 @@
-# REPORT 02 — Backend: session, chat, hành động A–D, thang thoát (29/11/2026)
+# REPORT 02 — Backend: session, chat, A–D actions, exit ladder (29/11/2026)
 
-> Người viết: Kiên (Backend & LLM), làm cùng Claude Code.
-> Người đọc: Tu, Tài và Mentor.
-> Nhánh: `feat/kien/session-chat-actions` (10 commit, chưa merge vào `main`).
-> Tiếp theo [report01.md](report01.md).
+> Author: Kiên (Backend & LLM), working with Claude Code.
+> Audience: Tu, Tài, and Mentor.
+> Branch: `feat/kien/session-chat-actions` (10 commits, not yet merged into `main`).
+> Continuation of [report01.md](report01.md).
 
 ---
 
-## Tóm tắt
+## Summary
 
 | | |
 |---|---|
-| Đã kéo về | `main` mới nhất (`ed4112c`): ML toolbox thật, Scam Guard 3 tầng, 42 câu eval của Tu. Nhánh `feat/tai/frontend-ui` (11 commit) đã kéo về để theo dõi, **chưa merge** |
-| Đã làm | Toàn bộ phần backend của Kiên trong decisions_2811.md mục 3 (ngày 28–30/11), trừ deploy |
-| API mới | 14 endpoint: session, ví, giao dịch, bằng chứng, chat, credit, plan, scam check, 4 endpoint hành động |
-| Test | **316/316 pass** (thêm 55 test mới), ruff sạch, web vẫn `tsc` + `next build` được với type mới |
-| Chưa làm | Deploy (cần người thật đăng ký AWS); thử với API key thật |
+| Pulled | Latest `main` (`ed4112c`): real ML toolbox, 3-tier Scam Guard, Tu's 42 eval questions. Branch `feat/tai/frontend-ui` (11 commits) pulled for tracking, **not merged** |
+| Completed | All of Kiên's backend work in decisions_2811.md section 3 (Nov 28–30), except deployment |
+| New APIs | 14 endpoints: session, wallet, transactions, evidence, chat, credit, plan, scam check, 4 action endpoints |
+| Tests | **316/316 passing** (55 new tests added), ruff clean, web still passes `tsc` + `next build` with the new types |
+| Remaining | Deployment (requires a real person to register AWS); testing with real API keys |
 
 ---
 
-## 1. Kiểm tra GitHub (29/11)
+## 1. GitHub Check (29/11)
 
-| Nhánh | Trạng thái |
+| Branch | Status |
 |---|---|
-| `main` | Có các PR #4 → #8 của Tu (từ lần merge 27/11 tới nay: 43 commit của Tu, 15 merge). Đã pull, local ngang với GitHub |
-| `feat/tai/frontend-ui` | 11 commit mới chưa merge. Đã tạo nhánh local theo dõi. **Không merge** vì là việc đang làm của Tài |
-| Các nhánh khác | Không còn gì chưa merge |
+| `main` | Includes Tu's PRs #4 → #8 (since the 27/11 merge: 43 commits by Tu, 15 merges). Pulled; local is up to date with GitHub |
+| `feat/tai/frontend-ui` | 11 new unmerged commits. Created a local tracking branch. **Not merged** because it is Tài's work in progress |
+| Other branches | Nothing else unmerged |
 
 ---
 
-## 2. Bám tài liệu: vì sao không viết lại bằng LangGraph
+## 2. Following the Docs: Why We Did Not Rewrite in LangGraph
 
-Yêu cầu là làm đúng plan.md, implementation_plan.md và flows.md. Nếu plan nói LangGraph thì phải dùng LangGraph. Mình đã đọc lại cả ba file, và file chốt mới nhất:
+The requirement is to follow plan.md, implementation_plan.md, and flows.md strictly. If the plan says LangGraph, we must use LangGraph. I re-read all three files along with the latest finalized decision doc:
 
-| Tài liệu | Nói gì về LangGraph |
+| Document | What it says about LangGraph |
 |---|---|
-| **decisions_2811.md** (dòng 5: *"File này ưu tiên hơn plan.md và implementation_plan.md nếu mâu thuẫn"*) | Mục 1, dòng **"Cắt"**: *"Viết lại graph bằng LangGraph"*. Mục 2.1: *"Giữ graph của Kiên"* |
-| implementation_plan.md 13.2 | *"Fan-out SONG SONG (asyncio.gather / LangGraph Send)"*: cách nào cũng được |
-| plan.md | Không nhắc LangGraph |
-| flows.md | Không nhắc LangGraph; mô tả đúng graph hiện tại |
-| answer.md mục 2 (24/11, bản cũ hơn) | Đề xuất LangGraph, sau đó bị decisions_2811 cắt |
+| **decisions_2811.md** (line 5: *"This file takes precedence over plan.md and implementation_plan.md in case of conflict"*) | Section 1, **"Cut"** row: *"Rewrite graph in LangGraph"*. Section 2.1: *"Keep Kiên's graph"* |
+| implementation_plan.md 13.2 | *"PARALLEL fan-out (asyncio.gather / LangGraph Send)"*: either approach is fine |
+| plan.md | Does not mention LangGraph |
+| flows.md | Does not mention LangGraph; describes the current graph accurately |
+| answer.md section 2 (24/11, older version) | Proposed LangGraph, which was later cut by decisions_2811 |
 
-**Kết luận:** tài liệu có thứ tự ưu tiên cao nhất đã **chủ động cắt** LangGraph, nên mình **không** viết lại. Mọi chỗ khác mình làm đúng như tài liệu ghi, không thay bằng cách đơn giản hơn. Ví dụ:
-- DB dùng **SQLAlchemy 2 + Alembic** như answer.md mục 7 đã chốt. Mình không lưu session trong bộ nhớ hay dùng dict cho nhanh.
-- Postgres có driver sẵn (`psycopg`) để deploy.
-- Luật A–D nằm trong file **`policy.yaml`** như decisions 2.2 yêu cầu, không viết cứng trong code.
+**Conclusion:** the highest-precedence document **deliberately cut** LangGraph, so I did **not** rewrite it. Everywhere else, I implemented exactly what the docs specify without taking shortcuts. For example:
+- The DB uses **SQLAlchemy 2 + Alembic** as finalized in answer.md section 7. I did not store sessions in memory or use a dict as a shortcut.
+- Postgres already has a driver (`psycopg`) ready for deployment.
+- The A–D rules live in **`policy.yaml`** as required by decisions 2.2, not hardcoded in the codebase.
 
 ---
 
-## 3. Việc đã làm, đối chiếu với tài liệu
+## 3. Completed Work Mapped Against the Docs
 
-| Yêu cầu | Nguồn | Đã làm |
+| Requirement | Source | Status |
 |---|---|---|
-| Session + `/api/chat` | decisions mục 1 (P0), 28–29/11 | ✅ |
-| Sửa schema: `pending_action`, `meta.exit`, `meta.steps` | decisions 2.2 | ✅ (chỉ **thêm**, không đổi trường cũ) |
-| Thang thoát 6 lối ra, tự sửa **tối đa 2 lần**, dừng sớm nếu không giảm lỗi | decisions 2.1, flows 7 | ✅ |
-| Mức tự chủ A–D, `policy.yaml`, `POST /api/actions/{id}/confirm`, xếp mức lại khi xác nhận, mỗi `action_id` dùng 1 lần, hết hạn sau 5 phút | decisions 2.2, flows 9 | ✅ |
-| Session 2 giờ, lớp phủ riêng mỗi session, reset | flows 11 | ✅ |
-| Ví, giao dịch (lọc, phân trang), bằng chứng có giao dịch gốc | implementation_plan 3.6 | ✅ |
-| Credit, plan, scam check | implementation_plan 3.6, flows 10 | ✅ (dùng Scam Guard 3 tầng của Tu) |
-| Lỗi theo một dạng chuẩn, kể cả lỗi dữ liệu đầu vào | flows AP-01, AP-07 | ✅ |
-| Đọc tiền viết tắt và viết bằng chữ ("1tr8", "một triệu rưỡi") | flows RT-08, RT-09 | ✅ |
-| Deploy | decisions 2.7 | ⏳ cần người thật đăng ký AWS (decisions mục 4) |
+| Session + `/api/chat` | decisions section 1 (P0), 28–29/11 | ✅ |
+| Schema updates: `pending_action`, `meta.exit`, `meta.steps` | decisions 2.2 | ✅ (**additive** only, no changes to existing fields) |
+| 6-exit ladder, self-revision **max 2 retries**, early stop if error count does not decrease | decisions 2.1, flows 7 | ✅ |
+| Autonomy levels A–D, `policy.yaml`, `POST /api/actions/{id}/confirm`, re-tiering on confirmation, single-use `action_id`, 5-minute expiry | decisions 2.2, flows 9 | ✅ |
+| 2-hour session, per-session overlay, reset | flows 11 | ✅ |
+| Wallet, transactions (filtering, pagination), evidence with source transactions | implementation_plan 3.6 | ✅ |
+| Credit, plan, scam check | implementation_plan 3.6, flows 10 | ✅ (uses Tu's 3-tier Scam Guard) |
+| Standardized error format, including input validation errors | flows AP-01, AP-07 | ✅ |
+| Parse abbreviated and spelled-out currency amounts ("1tr8" [1.8M VND], "một triệu rưỡi" [1.5M VND]) | flows RT-08, RT-09 | ✅ |
+| Deployment | decisions 2.7 | ⏳ requires a real person to register AWS (decisions section 4) |
 
 ---
 
-## 4. Thiết kế chính
+## 4. Core Design
 
-### 4.1 Session và lớp phủ
-- Chọn persona → `POST /api/session` → trả **Bearer token** ngẫu nhiên. DB chỉ lưu **sha256 của token**, nên lộ DB không lộ token dùng được.
-- Mọi endpoint khác lấy `user_id` **từ token**, không bao giờ từ client. Header `X-User-Id` bị bỏ qua (có test AP-02).
-- Dữ liệu gốc của persona (Tu sinh trong `alune/ml/datagen`) **không bao giờ bị ghi**. Hành động của mỗi session là `session_events` (lớp phủ). Hai giám khảo dùng chung persona Bình không thấy hành động của nhau (AP-03). Reset là xóa lớp phủ (AP-04).
+### 4.1 Session and Overlay
+- Select persona → `POST /api/session` → returns a random **Bearer token**. The DB only stores the **sha256 hash of the token**, so a DB leak does not expose usable tokens.
+- All other endpoints derive `user_id` **from the token**, never from the client. The `X-User-Id` header is ignored (covered by test AP-02).
+- The persona's base data (generated by Tu in `alune/ml/datagen`) is **never mutated**. Each session's actions are stored as `session_events` (overlay). Two judges sharing persona Bình do not see each other's actions (AP-03). Resetting simply clears the overlay (AP-04).
 
-### 4.2 Bảng DB (SQLAlchemy 2 + Alembic, migration `0001`)
+### 4.2 DB Tables (SQLAlchemy 2 + Alembic, migration `0001`)
 
-| Bảng | Dùng cho |
+| Table | Purpose |
 |---|---|
-| `sessions` | token (hash), persona, hạn 2 giờ |
-| `session_events` | chuyển tiền, nạp heo, trả góp, kết quả kiểm tra lừa đảo |
-| `actions` | hành động chờ xác nhận, mức, trạng thái, mã xác nhận, hạn hoàn tác |
-| `conversations` | nhớ câu hỏi đang chờ giá (lối ra `clarify`) |
-| `evidence` | bằng chứng của các câu trả lời, cho drawer `/api/evidence/{id}` |
+| `sessions` | token (hash), persona, 2-hour expiry |
+| `session_events` | transfers, piggy bank deposits, installments, scam check results |
+| `actions` | pending confirmation actions, autonomy level, status, confirmation code, undo deadline |
+| `conversations` | remembers questions awaiting a price (`clarify` exit) |
+| `evidence` | evidence backing answers, served to the `/api/evidence/{id}` drawer |
 
-- App tự chạy migration khi khởi động (`DB_AUTO_MIGRATE=1`).
-- Có test kiểm tra **migration khớp đúng với model**, nên không thể thêm cột mà quên migration.
-- **Một lỗi đã sửa:** SQLite không lưu múi giờ, nên giờ Việt Nam bị đọc lại như giờ UTC, lệch 7 tiếng (hết hạn, đếm ngược và hoàn tác đều sai). Giờ mọi cột thời gian lưu bằng UTC và đọc ra có múi giờ, chạy đúng trên cả SQLite lẫn Postgres.
+- The app runs migrations automatically on startup (`DB_AUTO_MIGRATE=1`).
+- A test verifies that **migrations match the models exactly**, so adding a column without a migration cannot slip through.
+- **Bug fixed:** SQLite does not store timezones, so Vietnam local time was being read back as UTC, causing a 7-hour offset (breaking expiry, countdown, and undo windows). All timestamp columns are now stored in UTC and read back as timezone-aware, working consistently on both SQLite and Postgres.
 
-### 4.3 Mức tự chủ A–D (`alune/policy.yaml` + `alune/policy.py`)
+### 4.3 Autonomy Levels A–D (`alune/policy.yaml` + `alune/policy.py`)
 
-| Mức | Điều kiện (đọc từ `policy.yaml`) | Xử lý |
+| Level | Condition (loaded from `policy.yaml`) | Handling |
 |---|---|---|
-| A | Nạp heo của chính mình ≤ 200.000đ | Người dùng tự bấm thì làm luôn; Hoàn tác trong 10 giây |
-| B | Chuyển cho người đã từng nhận ≤ 2.000.000đ; trả góp trong hạn mức | Thẻ xác nhận 1 chạm |
-| C | Người nhận lần đầu; > 3 lần mức chuyển thường lệ; scam `medium` | Bắt buộc lý do + đếm ngược 10 giây + mã xác nhận giả lập; **backend kiểm cả ba** |
-| D | Scam `high`; tài khoản bị báo cáo; **tài khoản xuất hiện trong tin lừa đảo vừa kiểm tra**; phương án trả góp không hợp lệ | Chặn, kèm hotline, không có nút tiếp tục |
+| A | Deposit to own piggy bank ≤ 200,000 VND | Executed immediately if initiated by the user; Undo available within 10 seconds |
+| B | Transfer to a previous recipient ≤ 2,000,000 VND; installment within limit | 1-tap confirmation card |
+| C | First-time recipient; > 3x usual transfer amount; scam `medium` | Requires reason + 10-second countdown + simulated confirmation code; **backend validates all three** |
+| D | Scam `high`; reported account; **account appearing in a recently checked scam message**; invalid installment plan | Blocked, with hotline shown and no proceed button |
 
-Nguyên tắc đã cài:
-- **Trợ lý chỉ đề xuất.** Hành động do chat tạo (`origin = assistant`) luôn chờ xác nhận, kể cả mức A. Chỉ khi chính người dùng bấm thì mức A mới chạy ngay.
-- **Khi xác nhận, backend xếp mức lại từ đầu**, từ yêu cầu đã lưu và trạng thái lúc đó. Ví dụ AC-08: đề xuất chuyển ở mức C, rồi người dùng kiểm tra một tin lừa đảo có chính số tài khoản đó, thì lúc xác nhận bị chặn ở mức D. Gửi `"level": "A"` lên cũng vô ích.
-- **Mỗi `action_id` dùng 1 lần:** chuyển sang `done` bằng câu `UPDATE ... WHERE status = 'pending'` có điều kiện, nên 2 lần xác nhận cùng lúc cũng chỉ trừ tiền 1 lần (AC-06).
-- Hết hạn sau 5 phút (AC-07); không phải chủ thì 403 (AC-09); không đủ số dư thì 422.
+Implemented principles:
+- **Assistant only proposes.** Actions created by chat (`origin = assistant`) always require confirmation, even at level A. Only user-initiated level A actions execute immediately.
+- **On confirmation, the backend re-evaluates the level from scratch** based on the stored request and current state. Example (AC-08): a transfer is proposed at level C, then the user checks a scam message containing that exact account number; upon confirmation, it is blocked at level D. Sending `"level": "A"` from the client has no effect.
+- **Each `action_id` is single-use:** transitioning to `done` uses a conditional `UPDATE ... WHERE status = 'pending'`, so two concurrent confirmations only deduct funds once (AC-06).
+- Expires after 5 minutes (AC-07); non-owner returns 403 (AC-09); insufficient balance returns 422.
 
-### 4.4 Thang thoát của graph (decisions 2.1)
+### 4.4 Graph Exit Ladder (decisions 2.1)
 
-| `meta.exit` | Khi nào |
+| `meta.exit` | When triggered |
 |---|---|
-| `answered` | Verifier (và judge, nếu bật) qua ngay |
-| `revised` | Qua sau 1–2 lần sửa |
-| `partial` | Bỏ block sai, giữ block đúng |
-| `clarify` | Muốn mua mà chưa nói giá; câu sau trả lời "15 triệu" thì backend tự ghép lại câu hỏi (nhớ 10 phút) |
-| `template` | LLM lỗi, hết ngân sách, hoặc không còn block đúng |
-| `handoff` | Scam `high` (tự thêm hotline) hoặc câu ngoài phạm vi |
+| `answered` | Verifier (and judge, if enabled) passes on the first try |
+| `revised` | Passes after 1–2 revisions |
+| `partial` | Drops invalid blocks, keeps valid blocks |
+| `clarify` | User wants to buy something without stating the price; if the next message answers "15 triệu" (15 million VND), the backend automatically merges it back into the question (remembered for 10 minutes) |
+| `template` | LLM error, budget exhausted, or no valid blocks remain |
+| `handoff` | Scam `high` (automatically appends hotline) or out-of-scope query |
 
-- **Tự sửa:** tối đa 2 lần; dừng ngay nếu lần sửa không giảm số lỗi; bản đã sửa cũng phải qua judge.
-- **Hạn chót cả lượt:** router, sub-agent, composer và judge đều bị cắt theo `TURN_DEADLINE_S`, nên lượt chat luôn có câu trả lời trước 25 giây (AG-10).
-- `meta.steps` có tên bước, trạng thái và thời gian, để bảng "Cách Alune hoạt động" của Tài hiển thị.
-- **Chat đề xuất hành động:**
-  - An được đề xuất **trả góp 3 kỳ ở mức B**;
-  - Bình được đề xuất **nạp heo theo kế hoạch tích lũy**;
-  - Chi thì không có đề xuất nào, chỉ có hotline.
+- **Self-revision:** max 2 attempts; stops immediately if a revision does not reduce the error count; revised output must also pass the judge.
+- **Per-turn deadline:** router, sub-agents, composer, and judge are all bounded by `TURN_DEADLINE_S`, ensuring every chat turn returns an answer within 25 seconds (AG-10).
+- `meta.steps` records step name, status, and duration for Tài's "How Alune Works" ("Cách Alune hoạt động") panel.
+- **Chat action proposals:**
+  - An is proposed a **3-term installment plan at level B**;
+  - Bình is proposed a **piggy bank deposit following a savings plan**;
+  - Chi receives no action proposal, only the hotline.
 
-### 4.5 Bảng API
+### 4.5 API Table
 
-| Method | Path | Ghi chú |
+| Method | Path | Notes |
 |---|---|---|
-| GET | `/api/personas` | Không cần token |
+| GET | `/api/personas` | No token required |
 | POST | `/api/session` | `{persona_id}` → `{token, expires_at, persona}` |
-| POST | `/api/session/reset` | Xóa lớp phủ |
-| GET | `/api/wallet` | Số dư, heo đất, hóa đơn sắp tới (đã cộng lớp phủ) |
+| POST | `/api/session/reset` | Clears overlay |
+| GET | `/api/wallet` | Balance, piggy bank, upcoming bills (with overlay applied) |
 | GET | `/api/transactions` | `?category&from&to&limit&cursor` |
-| GET | `/api/evidence/{id}` | Bằng chứng + giao dịch gốc |
+| GET | `/api/evidence/{id}` | Evidence + source transactions |
 | POST | `/api/chat` | `ChatResponse` + `pending_action` |
-| GET | `/api/credit` | Bậc + lộ trình lên bậc kế tiếp |
-| POST | `/api/plan` | `{amount, item}` → quyết định + phương án |
-| POST | `/api/scam/check` | Scam Guard 3 tầng; ghi lại tài khoản trong tin lừa đảo |
-| POST | `/api/actions` | Người dùng tự tạo hành động |
+| GET | `/api/credit` | Tier + roadmap to next tier |
+| POST | `/api/plan` | `{amount, item}` → decision + options |
+| POST | `/api/scam/check` | 3-tier Scam Guard; records accounts found in scam messages |
+| POST | `/api/actions` | User-initiated action creation |
 | POST | `/api/actions/{id}/confirm` | `{reason_vi?, confirm_code?}` |
 | POST | `/api/actions/{id}/cancel` | |
-| POST | `/api/actions/{id}/undo` | Chỉ mức A, trong 10 giây |
+| POST | `/api/actions/{id}/undo` | Level A only, within 10 seconds |
 
 ---
 
-## 5. Kiểm tra
+## 5. Verification
 
-| Kiểm tra | Kết quả |
+| Check | Result |
 |---|---|
-| `pytest` toàn bộ backend | **316 passed** |
-| `ruff check`, `ruff format --check` | Sạch |
-| Sinh lại `openapi.json` + `types.gen.ts` | Đã commit cùng PR (theo luật decisions mục 3) |
-| Web trên `main` với type mới | `tsc --noEmit` pass, `next build` pass |
-| Wheel (Docker cài kiểu này) | Có đủ `policy.yaml`, migration, mẫu migration |
-| Chạy thử toàn luồng qua HTTP trên SQLite tạm | Session → ví → chat → bằng chứng → xác nhận → nạp heo → hoàn tác → chặn D → reset đều đúng |
+| Full backend `pytest` | **316 passed** |
+| `ruff check`, `ruff format --check` | Clean |
+| Regenerated `openapi.json` + `types.gen.ts` | Committed in the same PR (per decisions section 3 rule) |
+| Web on `main` with new types | `tsc --noEmit` passed, `next build` passed |
+| Wheel (used by Docker install) | Includes `policy.yaml`, migrations, and migration templates |
+| End-to-end HTTP smoke test on temporary SQLite | Session → wallet → chat → evidence → confirm → piggy bank deposit → undo → D block → reset all passed |
 
-**55 test mới**, theo đúng ID trong flows.md mục 14 (đã cập nhật cột "Có chưa" thành ✅):
-- **AP-01, 02, 03, 04, 07:** token, user lấy từ phiên, lớp phủ riêng, reset, tin nhắn quá dài.
-- **AC-01 → AC-09:** đủ 9 kịch bản mức A–D.
-- **AG-05, AG-06, AG-10:** tool ngoài danh sách bị từ chối; tool gọi trùng chỉ chạy 1 lần; trả lời trước hạn chót.
-- **VR-07, VR-10, JG-07, RT-08, RT-09, AP-08:** recommendation trái quyết định; % so với tỷ lệ; judge lỗi không chặn câu trả lời; tiền viết tắt và viết bằng chữ; prompt injection không đổi quyết định.
-- Đủ 6 lối ra, 2 lần sửa, dừng sớm, bảng policy 11 trường hợp, migration khớp model.
+**55 new tests**, matching the exact IDs in flows.md section 14 (updated the "Có chưa" [Implemented?] column to ✅):
+- **AP-01, 02, 03, 04, 07:** token auth, user derived from session, isolated overlays, reset, oversized messages.
+- **AC-01 → AC-09:** all 9 autonomy level A–D scenarios.
+- **AG-05, AG-06, AG-10:** unlisted tool rejected; duplicate tool calls executed only once; response returned before deadline.
+- **VR-07, VR-10, JG-07, RT-08, RT-09, AP-08:** recommendation contradicting decision; percentage vs. ratio; judge failure does not block the response; abbreviated and spelled-out currency amounts; prompt injection does not alter the decision.
+- All 6 exits, 2 revisions, early stopping, 11-case policy table, and migration-vs-model consistency.
 
-Một test cũ được sửa theo luật mới: judge giờ chấm cả bản đã sửa, nên được gọi 2 lần thay vì 1.
-
----
-
-## 6. Những điều nhóm cần biết
-
-1. **Tài:** frontend trên nhánh `feat/tai/frontend-ui` đang giả lập ví và lớp phủ bằng `localStorage`, và gọi API bằng header `X-User-Id`. Backend bây giờ đã có thật theo hợp đồng. Khi chuyển sang, Tài cần:
-   - gọi `POST /api/session`, giữ `token`, gửi `Authorization: Bearer <token>` cho mọi request;
-   - đổi `/api/credit/readiness` thành **`/api/credit`** (đúng mục 3.6);
-   - **bỏ file `backend/alune/routers/assistant.py` trong nhánh của Tài** khi merge `main`, vì nó trùng tên với file mới của mình và trùng cả `/api/chat`, `/api/plan`, `/api/scam/check`;
-   - dùng `pending_action` và `/api/actions/{id}/confirm` cho thẻ xác nhận A–D, thay cho lớp phủ trên trình duyệt.
-2. **`MAX_CONCURRENT_CHATS` mặc định là 3** (theo cấu hình Render của Tài, đã merge ngày 28/11), không phải 10.
-3. **Dữ liệu persona chưa có khoản chuyển cho cá nhân nào**, nên mọi người nhận lần đầu đều ở mức C. Muốn demo mức B thì chuyển 2 lần cho cùng một người. Tu có thể thêm vài khoản chuyển cho bạn bè vào dữ liệu sinh nếu muốn demo B ngay từ đầu.
-4. **Trả góp** chỉ được ghi nhận (mô phỏng), không trừ số dư ngay, vì trả góp trả theo tháng.
-5. **Hotline:** chỉ ghi "tổng đài chính thức của ví hoặc ngân hàng" và **113** (công an), không bịa số tổng đài nào khác. Câu chữ sửa được trong `policy.yaml`.
-6. `.venv` của máy Kiên trước đó thiếu numpy, lightgbm và scikit-learn (thư viện Tu thêm), nên 1 file test ML không chạy. Đã cài đủ theo `requirements-lock.txt`. Ai gặp lỗi tương tự thì chạy `pip install -c requirements-lock.txt -e ".[dev]"`.
-7. Bộ đếm rate limit của Tài là biến dùng chung cấp module, nên test gửi nhiều request có thể làm test khác bị 429. Test của mình tự dùng bộ đếm riêng và không sửa code của Tài. Có thể cân nhắc đưa bộ đếm vào trong instance của middleware.
+One existing test was updated to match the new rule: the judge now evaluates revised outputs as well, so it is called twice instead of once.
 
 ---
 
-## 7. Việc tiếp theo
+## 6. Notes for the Team
 
-| Ưu tiên | Việc | Người |
+1. **Tài:** the frontend on `feat/tai/frontend-ui` currently mocks the wallet and overlay using `localStorage` and sends the `X-User-Id` header. The real backend is now ready per the contract. When switching over, Tài needs to:
+   - call `POST /api/session`, store `token`, and send `Authorization: Bearer <token>` on every request;
+   - change `/api/credit/readiness` to **`/api/credit`** (per section 3.6);
+   - **remove `backend/alune/routers/assistant.py` from Tài's branch** when merging `main`, as it conflicts in filename with my new file and overlaps on `/api/chat`, `/api/plan`, and `/api/scam/check`;
+   - use `pending_action` and `/api/actions/{id}/confirm` for the A–D confirmation cards instead of the browser-side overlay.
+2. **`MAX_CONCURRENT_CHATS` defaults to 3** (matching Tài's Render config merged on 28/11), not 10.
+3. **Persona data currently has no peer-to-peer transfers**, so every first-time recipient falls under level C. To demo level B, transfer twice to the same recipient. Tu can add a few transfers to friends in the generated data if we want to demo level B right away.
+4. **Installments** are only recorded (simulated) and do not deduct from the balance immediately, since installments are paid monthly.
+5. **Hotline:** only mentions "the wallet's or bank's official hotline" ("tổng đài chính thức của ví hoặc ngân hàng") and **113** (police), without fabricating any other hotline numbers. The wording can be edited in `policy.yaml`.
+6. Kiên's local `.venv` was previously missing numpy, lightgbm, and scikit-learn (libraries added by Tu), causing 1 ML test file not to run. Installed everything via `requirements-lock.txt`. Anyone hitting the same issue can run `pip install -c requirements-lock.txt -e ".[dev]"`.
+7. Tài's rate limit counter is a module-level shared variable, so tests sending many requests can trigger 429 errors in other tests. My tests use an isolated counter without modifying Tài's code. Consider moving the counter into the middleware instance.
+
+---
+
+## 7. Next Steps
+
+| Priority | Task | Owner |
 |---|---|---|
-| 1 | **Deploy** (AWS Free plan hoặc Render Starter); hạn chót tối 30/11 phải có URL thật (decisions 2.7) | Kiên, cần 1 người đăng ký AWS |
-| 2 | Tài nối frontend vào API thật (mục 6.1) | Tài |
-| 3 | Chạy thử với API key thật, mỗi provider 1 câu (GW-10); thêm giá Gemini vào `llm_providers.yaml` | Kiên |
-| 4 | Load test 10 và 30 người chat cùng lúc (PF-01, PF-02) | Kiên |
-| 5 | README kỹ thuật, khai báo công cụ AI (02/12) | Kiên |
+| 1 | **Deploy** (AWS Free plan or Render Starter); deadline evening of 30/11 for a live URL (decisions 2.7) | Kiên, needs 1 person to register AWS |
+| 2 | Tài connects frontend to the real API (section 6.1) | Tài |
+| 3 | Test with real API keys, 1 query per provider (GW-10); add Gemini pricing to `llm_providers.yaml` | Kiên |
+| 4 | Load test with 10 and 30 concurrent chat users (PF-01, PF-02) | Kiên |
+| 5 | Technical README and AI tool disclosure (02/12) | Kiên |
 
-## Phụ lục: công cụ AI đã dùng
-- **Claude Code** (Anthropic): đọc tài liệu, viết code, test và báo cáo này. Kiên đã chạy toàn bộ test và đọc lại trước khi commit.
+## Appendix: AI Tools Used
+- **Claude Code** (Anthropic): read documentation, wrote code, tests, and this report. Kiên ran all tests and reviewed everything before committing.

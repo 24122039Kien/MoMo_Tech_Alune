@@ -1,150 +1,150 @@
-# CHỐT 28/11 — Làm gì, ai làm, bỏ gì (còn 5 ngày)
+# DECISIONS 28/11 — What to do, who does it, what to cut (5 days left)
 
-> Viết 28/11/2026. Hạn nộp: **23:59 03/12**, nhóm tự đặt hạn nộp sớm 18:00 03/12.
-> Sơ đồ flow và kịch bản kiểm thử: [flows.md](flows.md).
-> File này **ưu tiên hơn** plan.md và implementation_plan.md nếu mâu thuẫn. Ai không đồng ý một dòng thì nhắn nhóm trong hôm nay. Không ai phản đối thì coi như đã chốt.
+> Written 28/11/2026. Submission deadline: **23:59 03/12**, internal team target deadline: 18:00 03/12.
+> Flow diagrams and test scenarios: [flows.md](flows.md).
+> This file **takes precedence over** plan.md and implementation_plan.md in case of conflict. If anyone disagrees with any line, message the group today. If there are no objections, consider it finalized.
 
 ---
 
-## 0. Tình hình (đọc code ngày 28/11)
+## 0. Current status (codebase read on 28/11)
 
-| Phần | Trạng thái |
+| Component | Status |
 |---|---|
-| LLM gateway, judge, eval harness | Đã vào `main` |
-| Graph agent (router, 3 sub-agent, composer, verifier) | Xong, 102 test pass, nhánh `feat/kien/agent-graph` chờ Tu review |
-| Rate limit, cache, semaphore | Nhánh `feat/tai/backend-scaling`, **xung đột** với nhánh Kiên ở `config.py` và `.env.example` |
-| `/api/chat`, session | **Chưa có** |
-| ML thật (features, model, SHAP, what-if) | **Chưa có**, đang dùng `DemoToolbox` (số giả) |
-| Scam Guard thật | **Chưa có**, đang dùng regex tạm |
-| **Giao diện (web/)** | **Chưa có màn hình nào**, rủi ro lớn nhất |
-| Deploy | Chưa có |
+| LLM gateway, judge, eval harness | Merged into `main` |
+| Graph agent (router, 3 sub-agents, composer, verifier) | Done, 102 tests passing, branch `feat/kien/agent-graph` waiting for Tu's review |
+| Rate limit, cache, semaphore | Branch `feat/tai/backend-scaling`, **conflicts** with Kiên's branch in `config.py` and `.env.example` |
+| `/api/chat`, session | **Not yet implemented** |
+| Real ML (features, model, SHAP, what-if) | **Not yet implemented**, currently using `DemoToolbox` (mock numbers) |
+| Real Scam Guard | **Not yet implemented**, currently using temporary regex |
+| **UI (`web/`)** | **No screens yet**, highest risk |
+| Deploy | Not yet implemented |
 
-## 1. Phạm vi đã chốt
+## 1. Finalized scope
 
-**Không thêm agent mới.** Giữ 3 sub-agent: Credit, Plan, Scam. Cái thiếu bây giờ là dữ liệu thật và giao diện, không phải thêm agent.
+**Do not add new agents.** Keep the 3 sub-agents: Credit, Plan, Scam. What is missing right now is real data and the UI, not more agents.
 
-| Mức | Việc |
+| Priority | Work items |
 |---|---|
-| **P0, không có thì không nộp** | `/api/chat` + session; giao diện 4 màn (chọn persona, ví, chat có chip bằng chứng, chuyển tiền + Scam Guard); model thật thay `DemoToolbox`; mức tự chủ A–D + thẻ xác nhận; deploy; slide, video, guide, README |
-| **P1, nên có** | Thang thoát + `meta.exit`; khuôn thông báo 4 phần; kiểm định judge (mục 4 của judge_rules.md); PSI monitoring; TF-IDF + SVM cho scam |
-| **P2, nếu còn giờ** | PhoBERT int8 (chỉ làm thí nghiệm, lên slide); Berka và UCI Taiwan làm đối chứng |
-| **Cắt** | nhiều backend Render free + tự ping; Alfa, GRU, CatBoost; Ops cockpit; persona Dũng |
+| **P0, cannot submit without** | `/api/chat` + session; 4 UI screens (persona picker, wallet, chat with evidence chips, transfer + Scam Guard); real models replacing `DemoToolbox`; autonomy levels A–D + confirmation cards; deploy; slides, video, guide, README |
+| **P1, should have** | Exit ladder + `meta.exit`; 4-part notification template; judge validation (section 4 of judge_rules.md); PSI monitoring; TF-IDF + SVM for scam |
+| **P2, if time permits** | PhoBERT int8 (experiment only, for slides); Berka and UCI Taiwan as benchmarks |
+| **Cut** | multiple free Render backends + self-ping; Alfa, GRU, CatBoost; Ops cockpit; persona Dũng |
 
-> **Cập nhật 30/11 (Kiên):** graph đã được viết lại bằng **LangGraph** (`StateGraph`, fan-out bằng `Send`, `recursion_limit`), giữ nguyên hành vi và toàn bộ test. Lý do và số đo: [Docs/report04.md](../Docs/report04.md).
+> **Update 30/11 (Kiên):** the graph has been rewritten using **LangGraph** (`StateGraph`, fan-out via `Send`, `recursion_limit`), preserving exact behavior and all tests. Rationale and measurements: [Docs/report04.md](../Docs/report04.md).
 
-## 2. Quyết định kỹ thuật
+## 2. Technical decisions
 
 ### 2.1 Graph
-Giữ graph của Kiên (khung DAG, bên trong có vòng agent và vòng tự sửa, đều có giới hạn). Bổ sung:
-- **Tự sửa tối đa 2 lần**, dừng sớm nếu lần sau không giảm số lỗi.
-- **6 lối ra**, ghi vào `meta.exit`:
+Keep Kiên's graph (DAG skeleton, with bounded agent loop and self-correction loop inside). Additions:
+- **Maximum 2 self-correction attempts**, stopping early if the next attempt does not reduce the error count.
+- **6 exit paths**, recorded in `meta.exit`:
 
-| Lối ra | Khi nào |
+| Exit | When |
 |---|---|
-| `answered` | Verifier và judge đều qua ngay |
-| `revised` | Qua sau khi sửa |
-| `partial` | Bỏ bớt block sai, giữ phần đúng |
-| `clarify` | Thiếu giá hoặc tên món: hỏi lại người dùng (cần session) |
-| `template` | LLM lỗi hoặc hết ngân sách |
-| `handoff` | Lừa đảo nguy cơ cao hoặc câu ngoài phạm vi: chặn, đưa hotline |
+| `answered` | Both verifier and judge pass immediately |
+| `revised` | Passes after revision |
+| `partial` | Drop invalid blocks, keep the valid parts |
+| `clarify` | Missing item price or name: ask the user to clarify (requires session) |
+| `template` | LLM error or budget exhausted |
+| `handoff` | High-risk scam or out-of-scope query: block, provide hotline |
 
-### 2.2 Mức tự chủ theo rủi ro
-Trợ lý **không bao giờ tự làm hành động có tiền**. Nó trả về `pending_action`, và **code** xếp mức theo luật trong `backend/alune/policy.yaml`:
+### 2.2 Risk-based autonomy levels
+The assistant **never executes a money-moving action on its own**. It returns a `pending_action`, and **code** assigns the level according to rules in `backend/alune/policy.yaml`:
 
-| Mức | Điều kiện | Xử lý |
+| Level | Condition | Handling |
 |---|---|---|
-| **A. Tự động** | Chỉ đọc dữ liệu; nạp heo đất ≤ 200.000đ vào heo của chính mình | Làm luôn, hiện nút **Hoàn tác** trong 10 giây |
-| **B. Xác nhận 1 chạm** | Chuyển cho người đã từng nhận ≤ 2.000.000đ; trả góp trong hạn mức | Thẻ xác nhận: số tiền, người nhận, phí, kỳ hạn |
-| **C. Xác nhận tăng cường** | Người nhận lần đầu; số tiền > 3 lần mức chuyển thường lệ; scam `medium` | Hỏi lý do chuyển tiền, đếm ngược 10 giây, nhập mã xác nhận giả lập |
-| **D. Chặn** | Scam `high`; tài khoản trong danh sách bị báo cáo | Không cho làm; hiện dấu hiệu, hotline, lựa chọn an toàn |
+| **A. Automatic** | Read-only data; top up own piggy bank ≤ 200.000đ | Execute immediately, show **Hoàn tác** (Undo) button for 10 seconds |
+| **B. 1-tap confirmation** | Transfer to a previous recipient ≤ 2.000.000đ; installments within limit | Confirmation card: amount, recipient, fee, term |
+| **C. Enhanced confirmation** | First-time recipient; amount > 3x usual transfer size; scam `medium` | Ask transfer reason, 10-second countdown, enter simulated confirmation PIN |
+| **D. Block** | Scam `high`; account on reported list | Do not allow; show warning signs, hotline, safe options |
 
-- `pending_action` gồm `action_id`, `type`, `amount`, `recipient`, `level`, `expires_at` (5 phút), `reasons_vi`.
-- Bấm xác nhận thì gọi `POST /api/actions/{action_id}/confirm`. **Backend xếp mức lại từ đầu**, không tin dữ liệu frontend gửi. Mỗi `action_id` chỉ dùng được 1 lần (idempotency).
-- Cần sửa `schemas.py`: thêm `pending_action` vào `ChatResponse`; thêm `exit` và `steps` (danh sách bước: tên agent, trạng thái, thời gian, đã có sẵn trong `TurnState.timeline`) vào `ChatMeta`, để bảng "Cách Alune hoạt động" và dòng "Đang kiểm tra…" của DESIGN.md có dữ liệu. **Đã chốt trong file này**, Kiên sửa trong 1 PR kèm `types.gen.ts`.
+- `pending_action` contains `action_id`, `type`, `amount`, `recipient`, `level`, `expires_at` (5 minutes), `reasons_vi`.
+- Clicking confirm calls `POST /api/actions/{action_id}/confirm`. **The backend re-evaluates the level from scratch**, never trusting frontend data. Each `action_id` can only be used once (idempotency).
+- Update `schemas.py`: add `pending_action` to `ChatResponse`; add `exit` and `steps` (list of steps: agent name, status, duration, already available in `TurnState.timeline`) to `ChatMeta`, so the "Cách Alune hoạt động" (How Alune works) panel and the "Đang kiểm tra…" ("Checking…") row in DESIGN.md have data. **Finalized in this file**, Kiên will update in 1 PR along with `types.gen.ts`.
 
-### 2.3 Khuôn thông báo
-Mọi thông báo và câu trả lời quan trọng có 4 phần:
-1. **Chuyện gì:** 1 câu, nói quyết định trước.
-2. **Vì sao:** 1–3 dấu hiệu hoặc số liệu, có chip bằng chứng.
-3. **Nên làm gì:** đúng 1 nút chính.
-4. **Lối thoát:** lựa chọn an toàn, hoặc Hoàn tác.
+### 2.3 Notification template
+Every notification and important response has 4 parts:
+1. **What happened:** 1 sentence, decision first.
+2. **Why:** 1–3 signs or figures, with evidence chips.
+3. **What to do:** exactly 1 primary button.
+4. **Way out:** safe alternative, or Undo.
 
-3 mức hiển thị, Tài làm UI:
+3 display levels, Tài builds the UI:
 
-| Mức | Dùng khi | Màu |
+| Level | Used when | Color |
 |---|---|---|
-| Thông tin | Kết quả, mẹo | Trung tính |
-| Cảnh báo | Mức C; vượt ngưỡng chi trả | Vàng |
-| Nguy hiểm | Mức D | Đỏ |
+| Info | Results, tips | Neutral |
+| Warning | Level C; over affordability threshold | Amber/Yellow |
+| Danger | Level D | Red |
 
-Mức đỏ chỉ dùng cho mức D, để người dùng không bị mệt cảnh báo mà bỏ qua. Câu chữ mô tả hành vi bằng số, không chê người dùng (luật R8 của judge).
+Red is reserved exclusively for Level D so users do not suffer alert fatigue and ignore it. Copy describes behavior with numbers and never judges the user (judge rule R8).
 
 ### 2.4 Judge
-Xem [judge_rules.md](judge_rules.md): 9 luật R1–R9, mức Critical/Major/Minor, cách kiểm định bằng nhãn tay, ngưỡng phát hành. Đã cài vào `judge.py` (rubric v2).
+See [judge_rules.md](judge_rules.md): 9 rules R1–R9, Critical/Major/Minor severities, manual-label validation procedure, release gates. Already implemented in `judge.py` (rubric v2).
 
-### 2.5 Model và dữ liệu (Tu)
+### 2.5 Models and data (Tu)
 
-| Bài toán | Dataset | Model | Vào app |
+| Problem | Dataset | Model | Ships in app |
 |---|---|---|---|
-| Credit | Home Credit (Kaggle) | Logistic regression (scorecard) so với LightGBM; calibration isotonic; TreeSHAP | LightGBM nếu tốt hơn rõ ràng, nếu không thì scorecard |
-| Credit, đối chứng | UCI Taiwan, Berka (P2) | Cùng bộ model | Không, chỉ lên slide |
-| Scam | SMS tiếng Việt 2026 (CC BY 4.0) + bộ 2017 + tin tự viết theo 6 kịch bản | Rule, TF-IDF + SVM, LLM; PhoBERT int8 nếu kịp | Rule + TF-IDF/SVM + LLM khi chưa chắc |
+| Credit | Home Credit (Kaggle) | Logistic regression (scorecard) vs. LightGBM; isotonic calibration; TreeSHAP | LightGBM if clearly better, otherwise scorecard |
+| Credit, benchmark | UCI Taiwan, Berka (P2) | Same model suite | No, slides only |
+| Scam | Vietnamese SMS 2026 (CC BY 4.0) + 2017 set + custom messages across 6 scenarios | Rule, TF-IDF + SVM, LLM; PhoBERT int8 if time permits | Rule + TF-IDF/SVM + LLM when uncertain |
 
-- Persona An/Bình/Chi: sinh 9 tháng giao dịch, **khớp các con số đang có trong `DemoToolbox`**, để graph và test không lệch.
-- Model thật vào app qua `MLToolbox` (cùng interface `Toolbox`). Chọn bằng `ML_IMPL=real`. Giữ `DemoToolbox` cho test.
-- Mọi lần train đều ghi bằng MLflow chạy local: cùng cách chia dữ liệu, cùng seed, cùng chỉ số (AUC, PR-AUC, KS, Brier).
+- Personas An/Bình/Chi: generate 9 months of transactions, **matching the numbers currently in `DemoToolbox`**, so the graph and tests do not drift.
+- Real models plug into the app via `MLToolbox` (same `Toolbox` interface). Selected with `ML_IMPL=real`. Keep `DemoToolbox` for tests.
+- Every training run is logged with local MLflow: same data split, same seed, same metrics (AUC, PR-AUC, KS, Brier).
 
 ### 2.6 Monitoring
-Viết `backend/alune/ml/monitoring.py` + script xuất báo cáo.
+Write `backend/alune/ml/monitoring.py` + a script to export reports.
 
-| Chỉ số | Báo động khi |
+| Metric | Alert when |
 |---|---|
-| PSI từng feature (so với dữ liệu train) | > 0,2 |
-| Phân bố bậc T0/T1/T2 | Lệch > 10 điểm % |
+| Per-feature PSI (vs. training data) | > 0.2 |
+| T0/T1/T2 tier distribution | Shift > 10 percentage points |
 | Grounding rate | < 95% |
 | Judge pass | < 90% |
 | Fallback | > 10% |
-| Latency p95 | > 15 giây |
-| Chi phí | > 80% `DAILY_BUDGET_USD` |
-| Recall scam trên tập test | < 90% |
+| Latency p95 | > 15 seconds |
+| Cost | > 80% `DAILY_BUDGET_USD` |
+| Scam recall on test set | < 90% |
 
 ### 2.7 Deploy
 - **Backend:**
-  1. Ưu tiên **AWS Free plan** cho tài khoản mới (credit 100–200$, không bị trừ tiền nếu không nâng cấp): EC2 2 GB ở Singapore, Docker, Caddy cho `https`.
-  2. Dự phòng **Render Starter** (7$/tháng, tính theo giây, khoảng 2–3$ cho đợt thi).
-  3. **Chỉ 1 backend.** Không dùng Render free (ngủ sau 15 phút, 750 giờ/tháng cho cả workspace).
+  1. Prefer **AWS Free plan** for new accounts ($100–200 credits, no charge unless upgraded): 2 GB EC2 in Singapore, Docker, Caddy for `https`.
+  2. Fallback **Render Starter** ($7/month, billed per second, ~$2–3 for the competition period).
+  3. **Only 1 backend.** Do not use Render free (sleeps after 15 minutes, 750 hours/month across the workspace).
 - **Frontend:** Vercel.
-- **LLM:** gateway hiện tại. Thử thêm Bedrock làm provider nếu tài khoản AWS dùng được Claude.
-- Giữ 1 cơ chế giới hạn đồng thời: `MAX_CONCURRENT_CHATS` của graph. Semaphore LLM trong nhánh của Tài chỉ giữ nếu đo được là cần.
-- **Hạn chót:** tối 30/11 phải có URL chạy thật. Không xong AWS thì chuyển ngay sang Render Starter.
+- **LLM:** current gateway. Try adding Bedrock as a provider if the AWS account has access to Claude.
+- Keep 1 concurrency-limiting mechanism: the graph's `MAX_CONCURRENT_CHATS`. Only keep the LLM semaphore from Tài's branch if measurements show it is needed.
+- **Hard deadline:** live URL must be up by the evening of 30/11. If AWS is not ready, switch immediately to Render Starter.
 
-### 2.8 Thiết kế giao diện
-- Hệ thiết kế nằm ở [web/DESIGN.md](../web/DESIGN.md), theo định dạng DESIGN.md (tham khảo awesome-design-md, MIT): màu, chữ, khoảng cách, component, mức xác nhận A–D, khuôn thông báo, giọng văn tiếng Việt.
-- Token đã nối vào `web/app/globals.css` (Tailwind v4 `@theme`). Component dùng class (`bg-brand`, `bg-danger-bg`...), **không viết mã màu trực tiếp**.
-- `web/AGENTS.md` trỏ tới DESIGN.md, nên khi Tài nhờ AI sinh màn hình, giao diện tự giữ một phong cách.
-- Màu thương hiệu là xanh ngọc (jade), **không dùng hồng MoMo và logo MoMo**, để tránh bị coi là mạo danh.
-- Desktop chia 2 cột: app bên trái, bảng "Cách Alune hoạt động" bên phải (các agent đã chạy, tool đã gọi, bằng chứng, kết quả verifier), để giám khảo xem trên laptop thấy được AI đang làm gì.
+### 2.8 UI design
+- Design system lives at [web/DESIGN.md](../web/DESIGN.md), following the DESIGN.md format (inspired by awesome-design-md, MIT): colors, typography, spacing, components, confirmation levels A–D, notification template, Vietnamese tone.
+- Tokens are wired into `web/app/globals.css` (Tailwind v4 `@theme`). Components use utility classes (`bg-brand`, `bg-danger-bg`...), **never hard-code hex colors**.
+- `web/AGENTS.md` points to DESIGN.md, so when Tài asks AI to generate screens, the UI automatically stays consistent.
+- Brand color is jade green, **no MoMo pink and no MoMo logo**, to avoid being seen as impersonation.
+- Desktop uses a 2-column layout: the app on the left, the "Cách Alune hoạt động" (How Alune works) panel on the right (agents that ran, tools called, evidence, verifier result), so judges reviewing on laptops can see what the AI is doing.
 
-## 3. Phân việc và lịch
+## 3. Task assignments and schedule
 
-| Ngày | Kiên | Tu | Tài |
+| Date | Kiên | Tu | Tài |
 |---|---|---|---|
-| **28/11** | Sửa xung đột với nhánh Tài, merge graph; bắt đầu session + `/api/chat` | Review và merge graph của Kiên; sinh giao dịch 3 persona; tải Home Credit | **Chuyển sang frontend**: chọn persona, ví (dữ liệu giả), khung chat |
-| **29/11** | Xong `/api/chat`; sửa schema (`pending_action`, `exit`); thang thoát | Features + `tx_ids`; scorecard + LightGBM + calibration + SHAP | Chat gọi `/api/chat` thật; chip bằng chứng; các thẻ (credit, plan, scam, what-if) |
-| **30/11** | Mức tự chủ A–D + `/api/actions/.../confirm`; Scam Guard (rule + classifier); **deploy** | `MLToolbox` (decide, what-if); TF-IDF + SVM; dataset scam 6 kịch bản | Màn chuyển tiền + Scam Guard; thẻ xác nhận A–D; khuôn thông báo |
-| **01/12** | Sửa lỗi tích hợp; chạy thử với key thật | **Chạy eval thật** + kiểm định judge; PSI; model card | Responsive, hoàn thiện UX; quay thử video |
-| **02/12** | README kỹ thuật, khai báo công cụ AI | Slide phần ML/AI, số liệu eval | Slide, guide 1 trang, **video** |
-| **03/12** | Release gate (judge_rules.md mục 5), **đóng băng deploy**, nộp trước 18:00 | | |
+| **28/11** | Resolve conflicts with Tài's branch, merge graph; start session + `/api/chat` | Review and merge Kiên's graph; generate transactions for 3 personas; download Home Credit | **Switch to frontend**: persona picker, wallet (mock data), chat shell |
+| **29/11** | Finish `/api/chat`; update schema (`pending_action`, `exit`); exit ladder | Features + `tx_ids`; scorecard + LightGBM + calibration + SHAP | Chat calling real `/api/chat`; evidence chips; cards (credit, plan, scam, what-if) |
+| **30/11** | Autonomy levels A–D + `/api/actions/.../confirm`; Scam Guard (rule + classifier); **deploy** | `MLToolbox` (decide, what-if); TF-IDF + SVM; 6-scenario scam dataset | Transfer screen + Scam Guard; A–D confirmation cards; notification template |
+| **01/12** | Fix integration bugs; test with real keys | **Run real eval** + judge validation; PSI; model card | Responsive polish, UX refinement; test video recording |
+| **02/12** | Technical README, AI tool disclosure | ML/AI slides, eval numbers | Slides, 1-page guide, **video** |
+| **03/12** | Release gate (judge_rules.md section 5), **freeze deploy**, submit before 18:00 | | |
 
-**Luật làm việc trong 5 ngày này:**
-- Sửa `schemas.py` phải báo nhóm và đi kèm `types.gen.ts` mới trong cùng PR.
-- PR nhỏ, review trong vòng 2 giờ. Người review không trả lời kịp thì tác giả tự merge nếu CI xanh và đã nhắn nhóm.
-- Đúng 21:00 mỗi tối sync 15 phút: mỗi người nói đã xong gì, mai làm gì, đang kẹt gì.
-- Bị kẹt hơn 1 giờ thì hỏi ngay, không ngồi một mình.
+**Working rules for these 5 days:**
+- Any change to `schemas.py` must be announced to the team and include the regenerated `types.gen.ts` in the same PR.
+- Keep PRs small, review within 2 hours. If the reviewer does not respond in time, the author may self-merge provided CI is green and the team was notified.
+- Daily 15-minute sync at 21:00 sharp: each person shares what they finished, what they will do tomorrow, and any blockers.
+- If blocked for more than 1 hour, ask immediately—do not sit on it alone.
 
-## 4. Việc cần người thật làm
+## 4. Tasks requiring a human
 
-- [ ] Một người chưa từng có tài khoản AWS đăng ký **Free plan** (bước nhập thẻ và OTP phải tự làm).
-- [ ] Tu đăng nhập Kaggle và **chấp nhận điều khoản** Home Credit trước khi tải.
-- [ ] Cả nhóm chốt kịch bản của Chi: giữ "phí hồ sơ vay" hay đổi sang "giả danh công an" (D5 trong painpoint_analysis.md). **Mặc định nếu tối nay chưa chốt: giữ "phí hồ sơ vay"**, vì code và test đã chạy theo kịch bản này; "giả danh công an" đưa vào bộ eval.
-- [ ] Gửi khảo sát người dùng nếu còn kịp, để có bằng chứng cho P6 (người dùng không tin AI).
+- [ ] Someone who has never had an AWS account signs up for the **Free plan** (card entry and OTP must be done manually).
+- [ ] Tu logs into Kaggle and **accepts the rules** for Home Credit before downloading.
+- [ ] Team finalizes Chi's scenario: keep "phí hồ sơ vay" ("loan application fee") or switch to "giả danh công an" ("police impersonation", D5 in painpoint_analysis.md). **Default if not finalized tonight: keep "phí hồ sơ vay"**, since code and tests already run on this scenario; put "giả danh công an" into the eval set.
+- [ ] Send out the user survey if there is still time, to gather evidence for P6 (users not trusting AI).

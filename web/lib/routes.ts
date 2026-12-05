@@ -1,11 +1,11 @@
 /**
- * Mọi màn hình trong điều hướng, khai báo một lần (ARCHITECTURE.md D19).
+ * All navigation screens, declared once (ARCHITECTURE.md D19).
  *
- * Mỗi route nói nó xuất hiện ở đâu:
- * - `tab`: thanh tab dưới (điện thoại) và nhóm chính của sidebar (tablet, desktop);
- * - `sidebar`: nhóm "Thêm" của sidebar desktop;
- * - `more`: danh sách ở trang /more.
- * `also`: các trang con làm mục này sáng lên (vd. /piggy thuộc "Mục tiêu").
+ * Each route declares where it appears:
+ * - `tab`: bottom tab bar (mobile) and primary sidebar group (tablet, desktop);
+ * - `sidebar`: "More" group in the desktop sidebar;
+ * - `more`: list on the /more page.
+ * `also`: subpages that highlight this item (e.g. /piggy belongs to "Goals").
  */
 
 export type NavIcon =
@@ -21,14 +21,14 @@ export type NavIcon =
   | "user"
   | "more";
 
-/** [tiếng Việt, tiếng Anh] */
+/** [Vietnamese, English] */
 type Copy = readonly [string, string];
 
 export interface AppRoute {
   href: string;
   label: Copy;
   icon?: NavIcon;
-  /** Tiêu đề và mô tả ở trang /more (mặc định: label) */
+  /** Title and description on the /more page (defaults to label) */
   title?: Copy;
   description?: Copy;
   tab?: boolean;
@@ -43,7 +43,7 @@ export const ROUTES: readonly AppRoute[] = [
     label: ["Tổng quan", "Overview"],
     icon: "home",
     tab: true,
-    // Trên điện thoại các trang này mở từ màn Tổng quan
+    // On mobile these pages open from the Overview screen
     also: ["/credit", "/transfer", "/analytics", "/profile", "/about"],
   },
   {
@@ -159,12 +159,12 @@ export const TAB_ROUTES = ROUTES.filter((r) => r.tab);
 export const SIDEBAR_ROUTES = ROUTES.filter((r) => r.sidebar);
 export const MORE_PAGE_ROUTES = ROUTES.filter((r) => r.more);
 
-/** Chữ theo ngôn ngữ đang dùng. */
+/** Text for the active language. */
 export function copy(pair: Copy, en: boolean): string {
   return en ? pair[1] : pair[0];
 }
 
-/** Đang ở route này (hoặc ở một trang con của nó; `withAlso` tính cả `also`). */
+/** Whether currently on this route (or one of its subpages; `withAlso` includes `also`). */
 export function isActive(pathname: string, route: AppRoute, withAlso = true): boolean {
   return [route.href, ...(withAlso ? (route.also ?? []) : [])].some(
     (p) => pathname === p || pathname.startsWith(`${p}/`),

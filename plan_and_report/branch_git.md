@@ -1,72 +1,72 @@
-Từ nhánh main sẽ chứa các khuôn mẫu có sẵn, nhiệm vụ của từng thành viên là pull về và điền theo khuôn mẫu (có thể thêm, chỉnh sửa các file, folder cần thiết, liên quan)
+The `main` branch contains the starter templates; each member's task is to pull it and fill in the templates (adding or editing necessary/related files and folders as needed).
 
-Quy tắc đặt tên nhánh phải tuân theo nguyên tắc sau:
-
-
-<loại-nhánh>/<tên-thành-viên> / <tên-tính-năng>
-Các tiền tố loại nhánh:
-feat/: Phát triển thuật toán hoặc tính năng mới (ví dụ: feat/nam/bfs-solver, feat/hiep/core-state, feat/hung/pygame-ui).
-fix/: Sửa lỗi logic hoặc thuật toán (ví dụ: fix/tuan/visited-cycle-dfs).
-docs/: Viết báo cáo, cập nhật README (ví dụ: docs/an/heuristic-proof).
-perf/: Tối ưu thời gian chạy hoặc bộ nhớ (ví dụ: perf/tuan/priority-queue-ucs).
-test/: Viết bộ dữ liệu test case hoặc script benchmark (ví dụ: test/an/benchmark-script).
-
-Quy tắc commit message phải tuân theo nguyên tắc sau:
-<type>(<scope>): <mô tả ngắn gọn hành động đã làm> 
-
-Các thành phần:
-type (Bắt buộc):
-feat: Thêm tính năng/thuật toán mới.
-fix: Sửa lỗi.
-refactor: Viết lại code cho sạch/tối ưu hơn mà không đổi logic hay thêm tính năng.
-perf: Tối ưu hiệu năng (giảm RAM, tăng tốc độ chạy).
-docs: Cập nhật tài liệu, docstring, file Markdown.
-test: Thêm map mới, test case mới.
-chore: Cấu hình môi trường, thư viện trong requirements.txt.
-scope (Không bắt buộc nhưng nên có): Tên module hoặc thuật toán chịu tác động (ví dụ: core, bfs, astar, gui, state, metrics).
-mô tả: Ngắn gọn dưới 72 ký tự, dùng thể mệnh lệnh hoặc mô tả trực tiếp hành động.
-
-Atomic Commits: Chia nhỏ công việc. Mỗi commit chỉ giải quyết đúng 1 vấn đề nhỏ (ví dụ: commit 1 cài đặt queue, commit 2 xử lý backtrack đường đi).
-Không commit code lỗi: Trước khi bấm commit, hãy đảm bảo file đó không chứa lỗi cú pháp làm crash chương trình.
+Branch naming must follow this convention:
 
 
-Note: nguyên tắc đánh giá sẽ dựa thêm vào cách thức commit của từng thành viên
+<branch-type>/<member-name> / <feature-name>
+Branch type prefixes:
+feat/: Developing a new algorithm or feature (e.g., feat/nam/bfs-solver, feat/hiep/core-state, feat/hung/pygame-ui).
+fix/: Fixing a logic or algorithm bug (e.g., fix/tuan/visited-cycle-dfs).
+docs/: Writing reports, updating README (e.g., docs/an/heuristic-proof).
+perf/: Optimizing runtime or memory (e.g., perf/tuan/priority-queue-ucs).
+test/: Writing test case datasets or benchmark scripts (e.g., test/an/benchmark-script).
+
+Commit messages must follow this convention:
+<type>(<scope>): <short description of the action taken>
+
+Components:
+type (Required):
+feat: Add a new feature/algorithm.
+fix: Fix a bug.
+refactor: Rewrite code to be cleaner/more optimal without changing logic or adding features.
+perf: Performance optimization (reduce RAM, speed up execution).
+docs: Update documentation, docstrings, Markdown files.
+test: Add new maps, new test cases.
+chore: Environment configuration, libraries in requirements.txt.
+scope (Optional but recommended): Name of the affected module or algorithm (e.g., core, bfs, astar, gui, state, metrics).
+description: Concise, under 72 characters, using imperative mood or directly describing the action.
+
+Atomic Commits: Break work into small pieces. Each commit should solve exactly 1 small issue (e.g., commit 1 implements the queue, commit 2 handles path backtracking).
+Do not commit broken code: Before committing, make sure the file has no syntax errors that would crash the program.
 
 
-Quy trình làm mẫu (tham khảo):
-Mỗi khi bắt đầu làm một nhiệm vụ mới, các thành viên thực hiện chuẩn chỉnh chuỗi lệnh sau:
-Bước 1: Đồng bộ mã nguồn từ main mới nhất
+Note: Evaluation criteria will also consider each member's commit practices.
+
+
+Sample Workflow (Reference):
+Whenever starting a new task, members should follow this exact sequence of commands:
+Step 1: Sync source code from the latest `main`
 Bash
 git checkout main
 git pull origin main
 
-Bước 2: Tạo nhánh mới cho tính năng được giao
+Step 2: Create a new branch for the assigned feature
 Bash
 git checkout -b feat/ten-thuat-toan
 
-Bước 3: Code và Commit cục bộ trên máy
-Sau khi hoàn thiện một hàm hoặc một chức năng nhỏ:
+Step 3: Code and commit locally on your machine
+After completing a function or a small feature:
 Bash
 git status
 git add src/solvers/bfs.py
 git commit -m "feat(bfs): implement queue exploration logic"
 
-Bước 4: Cập nhật nhánh của mình theo main mới nhất trước khi nộp
-(Nhằm phát hiện và giải quyết xung đột mã nguồn - Conflict ngay trên máy mình trước khi tạo PR)
+Step 4: Update your branch with the latest `main` before submitting
+(To detect and resolve source code conflicts locally before creating a PR)
 Bash
 git fetch origin
 git merge origin/main
-# Nếu có conflict, mở file bị xung đột lên resolve, sau đó git commit
+# If there is a conflict, open the conflicted file to resolve it, then git commit
 
-Bước 5: Đẩy nhánh lên GitHub
+Step 5: Push the branch to GitHub
 Bash
 git push -u origin feat/ten-thuat-toan
 
-Bước 6: Tạo Pull Request (PR) và tag Mentor
-Vào giao diện GitHub của repository, ấn New Pull Request:
+Step 6: Create a Pull Request (PR) and tag your Mentor
+Go to the GitHub repository UI and click New Pull Request:
 Base branch: main
 Compare branch: feat/ten-thuat-toan
-Điền mô tả theo mẫu PR (Phần 5 bên dưới).
-Mục Reviewers: Chọn đúng thành viên là Mentor chỉ định rà soát của mình.
+Fill out the description using the PR template (Section 5 below).
+Reviewers: Select the exact member assigned as your reviewing Mentor.
 
-Không có dòng co-authored by Claude
+No co-authored by Claude line

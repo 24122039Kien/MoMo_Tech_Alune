@@ -1,1 +1,1 @@
-"""HTTP routers. Mỗi file là một nhóm endpoint (xem implementation_plan.md mục 3.6). Owner: Kiên."""
+"""HTTP routers. Each file is an endpoint group (implementation_plan.md sec. 3.6). Owner: Kiên."""

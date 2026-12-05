@@ -58,18 +58,18 @@ class Borrower:
     tier: Tier
     pd: float
     points: int
-    # Ngữ cảnh tài chính mở rộng (giá trị mặc định giữ tương thích ngược 100%)
+    # Extended financial context (defaults preserve 100% backward compatibility)
     piggy_total: Money = 0
     upcoming_bills: Money = 0
     monthly_expense_avg: Money = 0
     monthly_income_avg: Money = 0
     existing_installments: Money = 0
     active_goals: tuple[tuple[str, Money, Money], ...] = ()  # (goal_name, saved, target)
-    fee_rate: float | None = None  # None = chưa có dữ liệu lãi suất/phí
+    fee_rate: float | None = None  # None = no interest/fee rate data available
 
 
 def financial_snapshot(u: Borrower) -> dict:
-    """Tóm tắt tài chính chuẩn hóa để tách biệt tính toán khỏi LLM."""
+    """Normalized financial summary to keep calculations separate from the LLM."""
     spendable_cash = max(0, u.balance - u.upcoming_bills)
     total_assets = u.balance + u.piggy_total
     has_cashflow = u.monthly_income_avg > 0 and u.monthly_expense_avg > 0
@@ -105,7 +105,7 @@ def financial_snapshot(u: Borrower) -> dict:
 
 
 def financial_context_evidence(u: Borrower) -> Evidence:
-    """Bằng chứng tổng hợp số dư khả dụng, heo đất, hóa đơn và dòng tiền để verifier kiểm chứng."""
+    """Aggregated evidence of balance, piggy banks, bills, and cashflow for the verifier."""
     snap = financial_snapshot(u)
     parts = [f"Số dư khả dụng {format_vnd(snap['available_balance'])}"]
     if snap["piggy_total"] > 0:
@@ -306,7 +306,7 @@ class PlanningToolbox(ABC):
                                      value=value, unit="VND", detail=detail))  # fmt: skip
 
         ratio = (amount / u.income_min) if u.income_min > 0 else 99.0
-        # Chỉ tính tiền khả dụng sau hóa đơn — KHÔNG mặc định rút tiền trong heo đất
+        # Count only cash available after bills — NEVER withdraw from piggy banks by default
         add(
             PlanOption(
                 option_id="pay_now",

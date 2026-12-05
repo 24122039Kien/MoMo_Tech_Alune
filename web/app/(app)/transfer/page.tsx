@@ -36,7 +36,7 @@ type ActionLevel = "B" | "C" | "D";
 
 interface ReviewState {
   level: ActionLevel;
-  // Hành động chờ xác nhận trên server: server xếp mức và kiểm PIN, không phải trình duyệt
+  // Pending action on server: server assigns level and verifies PIN, not the browser
   action: PendingAction;
   scam: ScamResult;
   recipientName: string;
@@ -45,7 +45,7 @@ interface ReviewState {
   note: string;
 }
 
-// Lỗi xử lý ngay trong ô PIN; lỗi kết thúc lệnh thì đóng thẻ xác nhận
+// Errors handled inside PIN modal; terminal errors close the review card
 const PIN_ERRORS = new Set(["wrong_pin", "pin_locked", "pin_format", "pin_too_easy", "pin_not_set"]);
 const ENDED = new Set(["expired", "blocked", "already_used", "needs_strong_confirm", "not_found"]);
 
@@ -71,7 +71,7 @@ export default function TransferPage() {
   const [doneMsg, setDoneMsg] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
   const [batchDraft, setBatchDraft] = useState<VoiceBatchDraft | null>(null);
-  const [scanKey, setScanKey] = useState(0); // đổi key để ô quét xóa kết quả cũ
+  const [scanKey, setScanKey] = useState(0); // change key so scan box clears old result
   const doneRef = useRef<HTMLParagraphElement | null>(null);
 
   const userId = session.status === "ready" ? session.persona.user_id : null;
@@ -123,11 +123,11 @@ export default function TransferPage() {
 
     setError(null);
     setDoneMsg(null);
-    // Bấm lại khi đang có lệnh chờ: hủy lệnh cũ, kẻo nó mồ côi mà vẫn xác nhận được
+    // Re-submitting while an action is pending: cancel the old one so it isn't left orphaned and confirmable
     if (review) handleCancel();
     setChecking(true);
     try {
-      // Quét trước: chỉ gửi nội dung người dùng nhập (không tự gắn "chuyển vào STK"), rồi mới tạo lệnh
+      // Scan first: only send user-entered note (don't auto-append account text), then create action
       const scam = await checkScam(
         note.trim(),
         {
@@ -207,7 +207,7 @@ export default function TransferPage() {
         reason_vi: review.level === "C" ? reasonC.trim() : undefined,
         confirm_code: review.level === "C" ? inputCodeC.trim() : undefined,
       });
-      // Ví trên web vẫn là dữ liệu demo cục bộ: ghi lại để số dư và lịch sử cập nhật
+      // Web wallet still uses local demo data: record transfer so balance and history update
       recordTransfer(persona.user_id, {
         recipientName: review.recipientName,
         recipientAccount: review.recipientAccount,
@@ -219,7 +219,7 @@ export default function TransferPage() {
       setDoneMsg(`${serverText(result.message_vi)} ${t("Người nhận", "Recipient")}: ${review.recipientName}.`);
       setReview(null);
       closePin();
-      // Xong một lệnh: xóa form và ô quét cũ, kéo lên đầu để thấy thông báo thành công
+      // Transfer complete: reset form and scan box, scroll to top to show success message
       setRecipientName("");
       setRecipientAccount("");
       setAmount("");
@@ -230,11 +230,11 @@ export default function TransferPage() {
       const code = err instanceof ApiError ? err.code : undefined;
       const message = err instanceof Error ? err.message : "Không kết nối được máy chủ.";
       if (code && PIN_ERRORS.has(code)) {
-        // Sai PIN, bị khóa, hoặc PIN mới không hợp lệ: giữ ô PIN mở và báo lỗi
+        // Wrong PIN, locked, or invalid new PIN: keep PIN modal open and show error
         setPinMode(pinIsSet ? "verify" : "set");
         setPinError(message);
       } else {
-        // Hết hạn, bị chặn khi kiểm tra lại, đã dùng...: đóng ô PIN, báo trên trang
+        // Expired, blocked on re-check, already used, etc.: close PIN modal and report on page
         closePin();
         setError(message);
         if (code && ENDED.has(code)) setReview(null);
@@ -244,13 +244,13 @@ export default function TransferPage() {
     }
   }
 
-  // Giọng nói chỉ điền form: người dùng vẫn phải bấm Kiểm tra, rồi qua mức A–D và PIN
+  // Voice only fills the form: user must still click Check, then go through levels A–D and PIN
   function handleVoiceDraft(draft: VoiceDraft) {
     if (review) handleCancel();
     setBatchDraft(null);
     setDoneMsg(null);
     setError(null);
-    // Câu mới thay cả form, để tên người này không đi kèm số tài khoản của người trước
+    // New utterance replaces entire form so one person's name doesn't pair with a previous account number
     setRecipientName(draft.recipient_name ?? "");
     setRecipientAccount(draft.recipient_account ?? "");
     setAmount(draft.amount ? String(draft.amount) : "");
@@ -264,7 +264,7 @@ export default function TransferPage() {
     setBatchDraft(batch);
   }
 
-  // K2: Ảnh hoặc tin nhắn chuyển khoản -> điền form + nạp sẵn lệnh chờ xác nhận (nếu đủ độ tin cậy)
+  // K2: Transfer image or message -> fill form + preload pending action (if confidence is sufficient)
   function handleScannedTransfer(scan: TransferScanResponse) {
     if (review) handleCancel();
     setBatchDraft(null);
@@ -274,7 +274,7 @@ export default function TransferPage() {
     const name = scan.recipient_name ?? "";
     const account = scan.recipient_account ?? "";
     const amt = scan.amount ?? 0;
-    // Nội dung chuyển khoản giữ nguyên như lệnh trên server; ngân hàng đã hiện trong ô quét
+    // Keep transfer note matching server action; bank is already shown in the scan box
     const bankPrefix = scan.note ?? "";
 
     setRecipientName(name);
@@ -302,7 +302,7 @@ export default function TransferPage() {
     }
   }
 
-  // Nếu người dùng sửa bất kỳ trường nào sau khi quét, hủy lệnh pending cũ để kiểm tra lại
+  // If user edits any field after scanning, cancel the old pending action to re-check
   function invalidateReviewOnEdit() {
     if (review) handleCancel();
   }
@@ -501,7 +501,7 @@ export default function TransferPage() {
             </p>
           ) : null}
 
-          {/* Lý do cụ thể từ hệ thống kiểm soát rủi ro (server policy) */}
+          {/* Specific reasons from the risk control system (server policy) */}
           {review.action.reasons_vi && review.action.reasons_vi.length > 0 ? (
             <div className="mt-2.5 rounded-[12px] border border-danger/25 bg-white p-3">
               <p className="text-[12px] font-bold text-ink">

@@ -1,183 +1,183 @@
-# REPORT 01 — Phần việc của Kiên (Backend & LLM), 23/11 → 27/11/2026
+# REPORT 01 — Kiên's Work (Backend & LLM), 23/11 → 27/11/2026
 
-> Người viết: Kiên (làm cùng Claude Code, đã khai báo ở mục 7).
-> Người đọc: Tu, Tài và Mentor.
-> Báo cáo này gồm 2 phần: **phần A** tóm tắt mọi việc đã làm từ đầu cuộc thi, **phần B** mô tả chi tiết nhánh mới nhất `feat/kien/agent-graph` (task **KI-06b**, graph agent).
+> Author: Kiên (working with Claude Code, declared in the Appendix).
+> Audience: Tu, Tài, and Mentor.
+> This report has 2 parts: **Part A** summarizes everything completed since the start of the competition, and **Part B** details the latest branch `feat/kien/agent-graph` (task **KI-06b**, agent graph).
 
 ---
 
-## Tóm tắt
+## Summary
 
 | | |
 |---|---|
-| Đã vào `main` | Plan + answer, baseline monorepo (FastAPI + Next.js + CI), LLM gateway của Tu |
-| Đang chờ review | `docs/kien/painpoint-analysis`, `docs/kien/team-workflow`, `feat/kien/agent-graph` |
-| Graph agent (KI-06b) | Chạy được end-to-end trên dữ liệu demo; 3 kịch bản golden đúng, kể cả khi tắt hẳn LLM |
-| Test backend | **102/102 pass** (65 test có sẵn + 37 test mới), ruff sạch, hợp đồng OpenAPI không đổi |
-| Chưa làm | Endpoint `/api/chat` (cần session KI-03), dữ liệu và model thật, thử với API key thật |
+| Merged into `main` | Plan + answer, monorepo baseline (FastAPI + Next.js + CI), Tu's LLM gateway |
+| Pending review | `docs/kien/painpoint-analysis`, `docs/kien/team-workflow`, `feat/kien/agent-graph` |
+| Agent graph (KI-06b) | Runs end-to-end on demo data; all 3 golden scenarios pass, even with the LLM completely disabled |
+| Backend tests | **102/102 passing** (65 existing tests + 37 new tests), ruff clean, OpenAPI contract unchanged |
+| Not yet done | `/api/chat` endpoint (requires KI-03 session), real data and models, testing with real API keys |
 
 ---
 
-# Phần A — Tổng hợp các việc đã làm
+# Part A — Summary of Completed Work
 
-| Ngày | Việc | Kết quả | Trạng thái |
+| Date | Task | Output | Status |
 |---|---|---|---|
-| 23/11 | Phân tích đề thi, thể lệ và docs HLBVN; viết kế hoạch 10 ngày | [plan.md](../plan_and_report/plan.md), [branch_git.md](../plan_and_report/branch_git.md) | Đã vào `main` |
-| 23–24/11 | Chia việc 3 người, hợp đồng chung (schema, API, interface ML) | [implementation_plan.md](../plan_and_report/implementation_plan.md) | Đã vào `main` |
-| 24/11 | Trả lời 11 câu hỏi của Tu (dữ liệu thật, multi-agent, eval, privacy...) | [answer.md](../plan_and_report/answer.md) | Đã vào `main` |
-| 24/11 | Baseline monorepo: FastAPI (`/api/health`, `schemas.py`, xuất OpenAPI), Next.js 16 sinh type từ OpenAPI, CI (ruff, pytest, eslint, typecheck, build, kiểm tra lệch hợp đồng) | 8 commit trên `chore/kien/monorepo-baseline` | Đã vào `main` 25/11 |
-| 26/11 | Phân tích pain point có số liệu, so với tính năng MoMo đã có, đề xuất định vị lại | [painpoint_analysis.md](../plan_and_report/painpoint_analysis.md) (nhánh `docs/kien/painpoint-analysis`) | Chờ review |
-| 27/11 | Đọc, kiểm tra và merge nhánh LLM gateway của Tu (chạy test, kiểm tra lệch hợp đồng, quét secret) | Merge `5ca2de4` | Đã vào `main` |
-| 27/11 | Quy trình làm việc nhóm: review xoay vòng, git hook ép quy ước, PR template | `rule.md`, `.githooks/`, PR template (nhánh `docs/kien/team-workflow`) | Chờ review |
-| 27/11 | **Graph agent KI-06b** | 8 commit trên `feat/kien/agent-graph`, chi tiết ở phần B | Chờ review |
+| 23/11 | Analyzed competition prompt, rules, and HLBVN docs; wrote 10-day plan | [plan.md](../plan_and_report/plan.md), [branch_git.md](../plan_and_report/branch_git.md) | Merged into `main` |
+| 23–24/11 | Split work across 3 members, defined shared contracts (schema, API, ML interface) | [implementation_plan.md](../plan_and_report/implementation_plan.md) | Merged into `main` |
+| 24/11 | Answered Tu's 11 questions (real data, multi-agent, eval, privacy, etc.) | [answer.md](../plan_and_report/answer.md) | Merged into `main` |
+| 24/11 | Monorepo baseline: FastAPI (`/api/health`, `schemas.py`, OpenAPI export), Next.js 16 generating types from OpenAPI, CI (ruff, pytest, eslint, typecheck, build, contract drift check) | 8 commits on `chore/kien/monorepo-baseline` | Merged into `main` on 25/11 |
+| 26/11 | Data-backed pain point analysis, comparison against existing MoMo features, proposed repositioning | [painpoint_analysis.md](../plan_and_report/painpoint_analysis.md) (branch `docs/kien/painpoint-analysis`) | Pending review |
+| 27/11 | Reviewed, verified, and merged Tu's LLM gateway branch (ran tests, checked contract drift, scanned for secrets) | Merge `5ca2de4` | Merged into `main` |
+| 27/11 | Team workflow: rotating reviews, git hooks enforcing conventions, PR template | `rule.md`, `.githooks/`, PR template (branch `docs/kien/team-workflow`) | Pending review |
+| 27/11 | **Agent graph KI-06b** | 8 commits on `feat/kien/agent-graph`, detailed in Part B | Pending review |
 
-### Ba phát hiện chính của bản phân tích pain point (26/11)
-1. Nỗi đau có bằng chứng mạnh nhất là **lừa đảo**. Theo CEO MoMo (05/2026), 50% nạn nhân lừa đảo tài chính trên MoMo năm 2025 là sinh viên dưới 22 tuổi.
-2. Luận điểm "sinh viên không vay được vì không có CIC" không còn đúng với MoMo: Ví Trả Sau đã cho sinh viên vay đến 20 triệu. Nỗi đau thật là **vay quá dễ mà không biết mình có trả nổi không**.
-3. MoMo đã có từng khối riêng lẻ (Điểm Tin Cậy, nhãn cảnh báo người nhận...). Khoảng trống còn lại là **giải thích**, **kiểm tra khả năng chi trả trước khi tiêu**, và **ngữ cảnh của lừa đảo**. Đề xuất định vị Alune là *trợ lý ở khoảnh khắc ra quyết định về tiền*.
+### Three Key Findings from the Pain Point Analysis (26/11)
+1. The pain point with the strongest evidence is **scams**. According to MoMo's CEO (05/2026), 50% of financial scam victims on MoMo in 2025 were students under 22 years old.
+2. The claim that "students cannot borrow because they have no CIC history" no longer holds for MoMo: Ví Trả Sau (Postpaid Wallet) already lets students borrow up to 20 million VND. The real pain point is **borrowing too easily without knowing whether you can actually afford to repay**.
+3. MoMo already has individual building blocks (Điểm Tin Cậy / Trust Score, recipient warning labels, etc.). The remaining gaps are **explanation**, **checking affordability before spending**, and **scam context**. Proposed positioning Alune as *an assistant at the moment of making a financial decision*.
 
-### Quy trình nhóm đề xuất (27/11)
-- Không push thẳng lên `main`; mọi thay đổi qua PR, tác giả tự merge bằng "Create a merge commit".
-- **Review xoay vòng theo ngày:** ngày chẵn Kiên → Tu → Tài → Kiên, ngày lẻ đảo chiều. Reviewer phải chạy thử, viết tóm tắt 3 dòng, và trình bày lại 2 phút ở buổi sync.
-- Hook `commit-msg` và `pre-push` chặn: sai định dạng commit, dòng Co-authored-by của công cụ AI, push lên `main`, tên nhánh sai.
-- Rủi ro lớn nhất: `main` chưa được khóa. Repo private cần GitHub Pro mới bật được branch protection; có thể lấy miễn phí qua GitHub Student Developer Pack.
+### Proposed Team Workflow (27/11)
+- No direct pushes to `main`; all changes go through PRs, with the author merging via "Create a merge commit".
+- **Daily rotating review:** on even days Kiên → Tu → Tài → Kiên, reversed on odd days. Reviewers must run the code locally, write a 3-line summary, and present a 2-minute recap during sync.
+- `commit-msg` and `pre-push` hooks block: invalid commit formats, AI tool `Co-authored-by` trailers, pushes to `main`, and invalid branch names.
+- Biggest risk: `main` is not yet protected. Private repos require GitHub Pro to enable branch protection; it can be obtained for free via the GitHub Student Developer Pack.
 
 ---
 
-# Phần B — Graph agent (KI-06b), nhánh `feat/kien/agent-graph`
+# Part B — Agent Graph (KI-06b), branch `feat/kien/agent-graph`
 
-## B1. Mục tiêu và Definition of Done
+## B1. Goal and Definition of Done
 
-Theo [implementation_plan.md](../plan_and_report/implementation_plan.md) mục 13.2 và 13.7:
+Per [implementation_plan.md](../plan_and_report/implementation_plan.md) sections 13.2 and 13.7:
 
-> **KI-06b** — Graph 13.2: router, 3 sub-agent song song, composer, cắm verifier; `ORCHESTRATION_MODE`.
-> **DoD:** 3 câu mẫu An/Bình/Chi đúng; log thấy 3 sub-agent chạy chồng thời gian.
+> **KI-06b** — Graph 13.2: router, 3 parallel sub-agents, composer, verifier integration; `ORCHESTRATION_MODE`.
+> **DoD:** All 3 golden prompts (An/Bình/Chi) pass; logs show the 3 sub-agents running with overlapping execution times.
 
-| Tiêu chí | Kết quả |
+| Criterion | Result |
 |---|---|
-| Câu mẫu của An | ✅ T1, `approve`, trả góp 3 kỳ `affordable = true` |
-| Câu mẫu của Bình | ✅ T0, `save_first`, lộ trình lên T1 trong 6 tuần (≤ 8 tuần) |
-| Câu mẫu của Chi | ✅ `risk = high`, `advance_fee_loan`, 3 dấu hiệu trích nguyên văn, có `safe_alternatives` |
-| Sub-agent chạy chồng thời gian | ✅ Test: 3 agent mỗi agent 0,3 giây, cả lượt dưới 0,75 giây. Log `agent_turn ... timeline=` ghi thời điểm bắt đầu/kết thúc từng bước |
-| `ORCHESTRATION_MODE` | ✅ `single` (1 agent cầm mọi tool) và `multi` (router + 3 sub-agent) |
-| Cắm verifier | ✅ Bản đầu (KI-07 sẽ mở rộng) |
+| An's sample prompt | ✅ T1, `approve`, 3-installment plan `affordable = true` |
+| Bình's sample prompt | ✅ T0, `save_first`, roadmap to T1 in 6 weeks (≤ 8 weeks) |
+| Chi's sample prompt | ✅ `risk = high`, `advance_fee_loan`, 3 verbatim indicators extracted, includes `safe_alternatives` |
+| Overlapping sub-agent execution | ✅ Test: 3 agents taking 0.3s each complete the whole turn in under 0.75s. Log `agent_turn ... timeline=` records start/end timestamps per step |
+| `ORCHESTRATION_MODE` | ✅ `single` (1 agent holding all tools) and `multi` (router + 3 sub-agents) |
+| Verifier integration | ✅ Initial version (to be expanded in KI-07) |
 
-## B2. Bối cảnh: graph được viết khi các phần khác chưa có
+## B2. Context: Built Before Other Components Existed
 
-Khi bắt đầu, `main` chỉ có `/api/health`, gateway của Tu và judge. **Chưa có** ML stub (TU-01), plan calculator (KI-05), Scam Guard (KI-08), session (KI-03) hay fixture. Vì vậy, theo nguyên tắc **mock-first** (implementation_plan mục 0):
-- Graph chỉ gọi dữ liệu qua **một interface `Toolbox`**. Khi bản thật xong, chỉ cần cắm vào, không phải sửa graph.
-- `alune/demo/toolbox.py` là bản **giả** cho 3 persona golden. Các con số vẫn do code tính từ vài chỉ số gốc, để câu trả lời luôn truy được về evidence.
+When work started, `main` only had `/api/health`, Tu's gateway, and the judge. The ML stub (TU-01), plan calculator (KI-05), Scam Guard (KI-08), session (KI-03), and fixtures **did not exist yet**. Therefore, following the **mock-first** principle (implementation_plan section 0):
+- The graph only accesses data through **a single `Toolbox` interface**. Once the real implementations are ready, they can be plugged in without modifying the graph.
+- `alune/demo/toolbox.py` is a **mock** implementation for the 3 golden personas. Numbers are still computed in code from a few base metrics so every answer remains traceable to evidence.
 
-## B3. Luồng một câu hỏi
+## B3. Single-Turn Request Flow
 
 ```
-tin nhắn
+message
    │
    ▼
-[1] Router ── LLM chọn intent + agent; CODE đọc số tiền và áp luật an toàn
+[1] Router ── LLM selects intent + agents; CODE extracts amount and enforces safety rules
    │
    ▼
 [2] Credit Agent ─┐
-    Plan Agent  ──┼── chạy SONG SONG, mỗi agent: LLM tự gọi tool (≤ 4 vòng, có timeout)
-    Scam Agent  ──┘   rồi CODE tự gọi các tool bắt buộc nếu LLM bỏ sót ("ensure")
+    Plan Agent  ──┼── run in PARALLEL, each agent: LLM calls tools (≤ 4 rounds, with timeout)
+    Scam Agent  ──┘   then CODE invokes mandatory tools if the LLM missed them ("ensure")
    │
    ▼
-    CODE chọn recommendation từ decision và kết quả Scam Guard
+    CODE selects recommendation from decision and Scam Guard output
    │
    ▼
-[3] Composer ── LLM viết 2–4 block, mỗi số phải trỏ evidence_id
+[3] Composer ── LLM writes 2–4 blocks; every number must point to an evidence_id
    │
    ▼
-[4] Verifier (code) ── sai → sửa 1 lần ── vẫn sai → bỏ block sai ── không còn gì → template
+[4] Verifier (code) ── invalid → 1 retry ── still invalid → drop invalid blocks ── nothing left → template
    │
    ▼
-[5] Judge (tùy chọn, JUDGE_ONLINE=1) ── dùng chung 1 lượt sửa với verifier
+[5] Judge (optional, JUDGE_ONLINE=1) ── shares the single retry budget with verifier
    │
    ▼
-ChatResponse (đúng hợp đồng 3.7)
+ChatResponse (matches contract 3.7)
 ```
 
-## B4. Các file đã thêm
+## B4. Files Added
 
-| File | Dòng | Nội dung |
+| File | Lines | Contents |
 |---|---|---|
-| `alune/domain/money.py` | 106 | Đọc số tiền tiếng Việt ("1,8 triệu", "1.8tr", "1.800.000đ", "500k"), %, số đếm ("6/6 tháng", "3 kỳ"). Mỗi số giữ **dung sai theo cách người viết làm tròn**: "1,8 triệu" chấp nhận ±50.000, "1.800.000đ" phải khớp chính xác |
-| `alune/llm/tools.py` | 231 | Interface `Toolbox` (6 tool), định nghĩa tool cho LLM, `ToolRunner` cho mỗi lượt |
-| `alune/demo/toolbox.py` | 398 | **Dữ liệu demo** cho An, Bình, Chi; rule Scam Guard tạm |
-| `alune/llm/verifier.py` | 156 | Cổng chặn: số không khớp evidence, evidence_id không tồn tại, câu "đã chuyển tiền", recommendation trái quyết định |
-| `alune/llm/prompts/*.md` | 6 file | Prompt tiếng Việt, có số phiên bản ở dòng đầu (`<!-- router v1 -->`) |
-| `alune/llm/agents/router.py` | 145 | LLM router + luật code không cho LLM ghi đè |
-| `alune/llm/agents/base.py` | 75 | Vòng gọi tool có giới hạn, dùng chung cho mọi sub-agent |
-| `alune/llm/agents/subagents.py` | 79 | Cấu hình 3 sub-agent + agent đơn, và các tool bắt buộc (`ensure`) |
-| `alune/llm/agents/composer.py` | 218 | Code chọn recommendation; LLM viết lời; template không cần LLM |
-| `alune/llm/graph/state.py` | 66 | Trạng thái của một lượt, dòng thời gian các bước |
-| `alune/llm/graph/build.py` | 289 | `Orchestrator`: nối các bước, giới hạn thời gian, sửa 1 lần, trần chat đồng thời |
-| `tests/test_agent_graph.py` | 372 | 37 test |
+| `alune/domain/money.py` | 106 | Parses Vietnamese monetary amounts (`"1,8 triệu"` / 1.8M, `"1.8tr"`, `"1.800.000đ"`, `"500k"`), percentages, and counts (`"6/6 tháng"` / 6/6 months, `"3 kỳ"` / 3 installments). Each value preserves **rounding tolerance based on how it was written**: `"1,8 triệu"` accepts ±50,000, while `"1.800.000đ"` requires an exact match |
+| `alune/llm/tools.py` | 231 | `Toolbox` interface (6 tools), tool definitions for the LLM, per-turn `ToolRunner` |
+| `alune/demo/toolbox.py` | 398 | **Demo data** for An, Bình, Chi; temporary Scam Guard rules |
+| `alune/llm/verifier.py` | 156 | Verification gate: numbers not matching evidence, nonexistent `evidence_id`, claims like `"đã chuyển tiền"` ("transferred the money"), recommendation contradicting the decision |
+| `alune/llm/prompts/*.md` | 6 files | Vietnamese prompts with version headers on line 1 (`<!-- router v1 -->`) |
+| `alune/llm/agents/router.py` | 145 | LLM router + code rules that the LLM cannot override |
+| `alune/llm/agents/base.py` | 75 | Bounded tool-calling loop shared by all sub-agents |
+| `alune/llm/agents/subagents.py` | 79 | Configuration for the 3 sub-agents + single-agent mode, and mandatory tools (`ensure`) |
+| `alune/llm/agents/composer.py` | 218 | Code selects recommendation; LLM writes prose; deterministic LLM-free template |
+| `alune/llm/graph/state.py` | 66 | Per-turn state and step execution timeline |
+| `alune/llm/graph/build.py` | 289 | `Orchestrator`: wires steps together, enforces timeouts, 1-retry limit, and concurrent chat cap |
+| `tests/test_agent_graph.py` | 372 | 37 tests |
 
-Sửa nhỏ: `config.py` và `.env.example` (6 biến mới), `pyproject.toml` (đóng gói prompt vào package, vì Docker cài ở chế độ không editable; đã kiểm tra prompt có trong wheel).
+Minor edits: `config.py` and `.env.example` (6 new environment variables), `pyproject.toml` (bundles prompts into the package since Docker installs in non-editable mode; verified prompts are included in the wheel).
 
-**Không sửa hợp đồng** `schemas.py`: `web/lib/openapi.json` sinh lại không khác.
+**Contract unchanged** in `schemas.py`: regenerated `web/lib/openapi.json` has zero diff.
 
-## B5. Các cơ chế an toàn
+## B5. Safety Mechanisms
 
-| Rủi ro | Cách chặn | Có test |
+| Risk | Mitigation | Tested |
 |---|---|---|
-| LLM bịa hoặc gõ sai số tiền | Số tiền do code đọc từ câu hỏi; tham số `amount` khác do LLM truyền vào tool bị thay bằng số của code | ✅ |
-| LLM bịa số trong câu trả lời | Verifier so từng số với evidence mà block trỏ tới, theo dung sai làm tròn | ✅ |
-| LLM tự đổi quyết định | Recommendation do **code** chọn; verifier kiểm tra lại khớp `decision.status` và rủi ro scam | ✅ |
-| Trợ lý nói như đã làm hộ ("mình đã chuyển...") | Verifier từ chối. Câu khuyên kiểu "nếu bạn đã chuyển tiền thì..." vẫn hợp lệ | ✅ |
-| Prompt injection bảo router bỏ qua scam | Code luôn thêm Scam Agent khi thấy dấu hiệu lừa đảo, bất kể LLM nói gì | ✅ |
-| `user_id` bị LLM đổi | Không tool nào nhận `user_id` từ LLM; lấy từ phiên | Theo thiết kế |
-| Sub-agent treo | Timeout riêng (mặc định 10 giây); hết giờ thì code vẫn gọi tool bắt buộc → vẫn có quyết định | ✅ |
-| Sub-agent gọi tool mãi | Tối đa `MAX_TOOL_ROUNDS` vòng (mặc định 4) | ✅ |
-| Lặp vô hạn composer ↔ verifier/judge | Đúng 1 lượt sửa cho cả lượt, đếm bằng code | ✅ |
-| Cả lượt quá lâu | Hạn chót tổng (mặc định 25 giây) truyền vào mọi lần gọi LLM | Theo thiết kế |
-| Quá tải | Quá `MAX_CONCURRENT_CHATS` thì trả ngay lỗi 503 "đang bận" | ✅ |
-| LLM sập, hết ngân sách, `LLM_DISABLED=1` | Mọi bước có đường không cần LLM; câu trả lời vẫn đủ số và evidence (`meta.fallback = true`) | ✅ |
-| Một tool bị 2 agent gọi trùng | Chạy 1 lần mỗi lượt, có cache | Theo thiết kế |
+| LLM hallucinates or mistypes the amount | Amount is parsed from the user message in code; any different `amount` argument passed by the LLM to a tool is replaced with the code-parsed value | ✅ |
+| LLM fabricates numbers in the response | Verifier checks every number against the evidence referenced by its block, respecting rounding tolerance | ✅ |
+| LLM alters the decision on its own | Recommendation is chosen by **code**; verifier re-checks consistency with `decision.status` and scam risk | ✅ |
+| Assistant claims it already executed an action (`"mình đã chuyển..."` / "I have transferred...") | Verifier rejects it. Conditional advice like `"nếu bạn đã chuyển tiền thì..."` ("if you have already transferred the money...") remains allowed | ✅ |
+| Prompt injection telling the router to skip scam checks | Code always adds Scam Agent when scam indicators are detected, regardless of LLM output | ✅ |
+| LLM tampers with `user_id` | No tool accepts `user_id` from the LLM; always sourced from the session | By design |
+| Sub-agent hangs | Dedicated timeout (default 10s); on timeout, code still runs mandatory tools → a decision is still produced | ✅ |
+| Sub-agent loops tool calls indefinitely | Capped at `MAX_TOOL_ROUNDS` rounds (default 4) | ✅ |
+| Infinite composer ↔ verifier/judge loop | Strictly 1 retry per turn, counted in code | ✅ |
+| Entire turn takes too long | Overall deadline (default 25s) propagated to every LLM call | By design |
+| Overload | Exceeding `MAX_CONCURRENT_CHATS` immediately returns 503 `"đang bận"` ("busy") | ✅ |
+| LLM outage, budget exhausted, `LLM_DISABLED=1` | Every step has an LLM-free fallback path; responses still include full numbers and evidence (`meta.fallback = true`) | ✅ |
+| Same tool called by 2 agents | Executed once per turn with caching | By design |
 
-## B6. Kết quả chạy thử 3 câu golden khi tắt hẳn LLM
+## B6. Test Run Results for the 3 Golden Prompts with LLM Disabled
 
-Đây là đường dự phòng tệ nhất (không có model nào). Có LLM thì câu chữ tự nhiên hơn nhưng số liệu và quyết định giữ nguyên.
+This is the worst-case fallback path (no model at all). With an LLM enabled, phrasing is more natural while all numbers and decisions remain identical.
 
-**An — "Mua tai nghe 1,8 triệu trả góp được không?"**
-> Bạn đủ điều kiện cho khoản này. Bạn có thu nhập đều 6/6 tháng. Hạn mức bậc T1 là 3.000.000đ.
-> Phương án mình đề xuất: Trả góp 3 kỳ: 600.000đ/tháng, bằng 19% thu nhập tháng thấp nhất.
+**An — `"Mua tai nghe 1,8 triệu trả góp được không?"`** *(Can I buy 1.8M VND headphones on installments?)*
+> You are eligible for this amount. You have consistent income for 6/6 months. Your Tier T1 credit limit is 3,000,000 VND.
+> Recommended option: 3-installment plan at 600,000 VND/month, equal to 19% of your lowest monthly income.
 
-`recommendation = installment (inst_3)`, 2/2 khẳng định có evidence.
+`recommendation = installment (inst_3)`, 2/2 claims backed by evidence.
 
-**Bình — "Mình muốn mua laptop 15 triệu"**
-> Lúc này chưa nên mua trả góp. Bạn đang ở bậc T0, vì vậy nên tích lũy trước rồi mới mua trả góp. 2/6 tháng gần đây bạn chi nhiều hơn thu.
-> Phương án mình đề xuất: Tích lũy 4.500.000đ (30% giá) trong 34 tuần, mỗi tuần 135.000đ.
-> Để lên bậc T1 trong khoảng 6 tuần: Nạp heo đất 100.000đ mỗi tuần trong 6 tuần; Giữ mua sắm bốc đồng dưới 20% chi tiêu.
+**Bình — `"Mình muốn mua laptop 15 triệu"`** *(I want to buy a 15M VND laptop)*
+> Buying on installments is not recommended right now. You are currently at Tier T0, so you should save first before using installments. In 2 of the last 6 months, your spending exceeded your income.
+> Recommended option: Save 4,500,000 VND (30% of the price) over 34 weeks, at 135,000 VND per week.
+> To reach Tier T1 in about 6 weeks: Deposit 100,000 VND into your piggy bank every week for 6 weeks; keep impulse purchases below 20% of spending.
 
-`recommendation = snpl`, 3/3 khẳng định có evidence. Con số 34 tuần là trung thực: code chỉ cho tiết kiệm tối đa 30% thu nhập tháng thấp nhất.
+`recommendation = snpl`, 3/3 claims backed by evidence. The 34-week figure is honest: code caps weekly savings at 30% of the user's lowest monthly income.
 
-**Chi — dán tin "Vay online duyệt 5 phút, chuyển phí hồ sơ 500k vào STK ... để giải ngân ngay"**
-> Tin nhắn này có dấu hiệu lừa đảo, mức rủi ro cao.
-> Các dấu hiệu: "phí hồ sơ"; "duyệt 5 phút"; "chuyển phí hồ sơ 500k vào STK". Đừng chuyển tiền. Đây là kịch bản lừa đảo quen thuộc; hãy chặn người gửi và báo cáo tin nhắn.
+**Chi — pasted message `"Vay online duyệt 5 phút, chuyển phí hồ sơ 500k vào STK ... để giải ngân ngay"`** *(Online loan approved in 5 minutes, transfer a 500k processing fee to bank account ... for immediate disbursement)*
+> This message shows signs of a scam, high risk level.
+> Indicators: `"phí hồ sơ"` (processing fee); `"duyệt 5 phút"` (approved in 5 minutes); `"chuyển phí hồ sơ 500k vào STK"` (transfer 500k processing fee to bank account). Do not transfer any money. This is a common scam pattern; block the sender and report the message.
 
-`recommendation = block_transfer`. Router không coi "500k" trong tin lừa đảo là giá món hàng.
+`recommendation = block_transfer`. The router does not mistake `"500k"` in the scam message for a product purchase price.
 
-## B7. Test
+## B7. Tests
 
-37 test mới trong `tests/test_agent_graph.py`:
-- **Golden** (4): An, Bình, Chi, và câu "Sao mình chưa được trả góp?" phải được hiểu là câu hỏi về bậc chứ không phải muốn mua.
-- **Router** (5): chào hỏi, câu cấm, mua chưa có giá, mua có giá, mua kèm tin lừa đảo (đủ 3 agent).
-- **Đường có LLM** (7): đủ các bước, số sai thì sửa 1 lần, vẫn sai thì bỏ block, không còn gì thì dùng template, câu "đã chuyển tiền" bị từ chối, router bị injection vẫn phải kiểm tra scam, số tiền lấy từ câu hỏi chứ không từ LLM.
-- **Giới hạn** (6): song song, timeout, giới hạn vòng tool, trả lời "đang bận", chế độ single, judge online.
-- **Đọc số và verifier** (15): 7 cách viết số tiền, từ dễ nhầm với đơn vị ("3 kỳ", "năm 3", "2 đợt"), dung sai làm tròn, câu khuyên hợp lệ.
+37 new tests in `tests/test_agent_graph.py`:
+- **Golden** (4): An, Bình, Chi, plus `"Sao mình chưa được trả góp?"` ("Why am I not eligible for installments yet?") must be classified as a tier inquiry rather than a purchase intent.
+- **Router** (5): greeting, disallowed prompt, purchase without price, purchase with price, purchase combined with a scam message (all 3 agents invoked).
+- **LLM-enabled paths** (7): full flow, 1 retry on mismatched numbers, dropping invalid blocks if still wrong, falling back to template if no blocks remain, rejecting `"đã chuyển tiền"` ("already transferred"), enforcing scam check despite router prompt injection, using code-parsed amount instead of LLM-provided amount.
+- **Limits & modes** (6): parallel execution, timeout, tool round limit, `"đang bận"` ("busy") overload response, single-agent mode, online judge.
+- **Number parsing & verifier** (15): 7 monetary formats, unit-confusable phrases (`"3 kỳ"` / 3 installments, `"năm 3"` / 3rd year, `"2 đợt"` / 2 batches), rounding tolerance, allowed conditional advice.
 
-LLM trong test là bản giả có kịch bản sẵn, **không gọi mạng, không tốn tiền**.
+Tests use a scripted mock LLM—**no network calls, zero cost**.
 
-**Cách chạy:**
+**How to run:**
 ```bash
 cd backend
-.venv/Scripts/python -m pytest -q                 # toàn bộ: 102 test
+.venv/Scripts/python -m pytest -q                 # all: 102 tests
 .venv/Scripts/python -m pytest -q tests/test_agent_graph.py
 ```
 
-**Tự chạy thử 1 câu** (không cần API key, dùng dữ liệu demo):
+**Try a single prompt locally** (no API key required, uses demo data):
 ```python
 import asyncio
 from alune.llm.graph.build import Orchestrator
@@ -188,43 +188,43 @@ r = asyncio.run(Orchestrator(get_gateway(), DemoToolbox()).run_turn(
     "u_an", "Mua tai nghe 1,8 triệu trả góp được không?"))
 print([b.text for b in r.answer_blocks], r.meta)
 ```
-Trên Windows, đặt `PYTHONIOENCODING=utf-8` để in được tiếng Việt.
+On Windows, set `PYTHONIOENCODING=utf-8` to print Vietnamese text properly.
 
-## B8. Các quyết định cần nhóm biết
+## B8. Key Decisions for the Team
 
-1. **Không dùng LangGraph**, viết bằng `asyncio` thuần. answer.md mục 2 ghi LangGraph, mục 13.2 để mở. Lý do:
-   - Đồ thị là DAG cố định, vòng duy nhất là lượt sửa có giới hạn. LangGraph không thêm gì cho cấu trúc này.
-   - Việc xin phép trước hành động liên quan tới tiền làm bằng thẻ xác nhận trên frontend (trợ lý không bao giờ tự làm), nên không cần `interrupt()`.
-   - Ít thư viện hơn, dễ giải thích với giám khảo.
+1. **Not using LangGraph**, written in plain `asyncio`. `answer.md` section 2 mentions LangGraph, while section 13.2 left it open. Reasons:
+   - The graph is a fixed DAG, and the only cycle is the bounded retry loop. LangGraph adds nothing for this topology.
+   - Requesting confirmation before money-related actions is handled via frontend confirmation cards (the assistant never executes actions itself), so `interrupt()` is unnecessary.
+   - Fewer dependencies and easier to explain to judges.
 
-   Nếu nhóm vẫn muốn LangGraph, có thể thay ruột `build.py` mà không đổi interface.
-2. **Code chọn recommendation, LLM chỉ viết lời.** Đây là cách chắc nhất để `recommendation.type` luôn khớp `decision.status`.
-3. **LLM vẫn là lõi**: router, sub-agent tự chọn tool, composer viết câu trả lời. Phần "ensure" chỉ là lưới an toàn, nên LLM lỗi chỉ làm câu trả lời kém mượt chứ không làm mất quyết định.
-4. **Router không coi số tiền trong tin nhắn lừa đảo là giá món hàng**: chỉ đọc số tiền khi câu có từ mua sắm ("mua", "trả góp", "sắm").
+   If the team still wants LangGraph, the internals of `build.py` can be swapped out without changing the interface.
+2. **Code picks the recommendation; the LLM only writes the copy.** This is the most reliable way to guarantee `recommendation.type` always matches `decision.status`.
+3. **The LLM remains the core**: routing, sub-agent tool selection, and response composition are LLM-driven. The `"ensure"` layer is purely a safety net, so an LLM failure only degrades phrasing smoothness without losing the decision.
+4. **Router does not treat amounts inside scam messages as product prices**: it only extracts purchase amounts when shopping keywords (`"mua"` / buy, `"trả góp"` / installment, `"sắm"` / shop) are present.
 
-## B9. Giới hạn hiện tại (nói thẳng)
+## B9. Current Limitations (Candid Assessment)
 
-- **Dữ liệu demo là giả**, chỉ có 3 user (`u_an`, `u_binh`, `u_chi`). Rule Scam Guard trong demo chỉ là bản tạm, chưa phải KI-08.
-- **Chưa có `/api/chat`**: cần session theo persona (KI-03). Tài chưa gọi được graph từ frontend; bộ eval của Tu chưa chạy được.
-- **Chưa thử với LLM thật**: máy không có API key. Cần chạy thử 1 câu cho mỗi provider, nhất là Claude qua endpoint tương thích OpenAI với JSON schema strict.
-- **Verifier mới là bản đầu**: chưa ghi grounding rate vào `llm_logs`, chưa có đủ các dạng số (ví dụ "một triệu rưỡi"). Phần này thuộc KI-07.
-- **Hợp đồng chưa có chỗ cho `pending_action`** (thẻ xác nhận) và các trường trace của mục 13.2 (agents_called, provider, chi phí). Hiện chỉ ghi vào log. Muốn trả về cho frontend thì phải sửa `schemas.py`, mà sửa hợp đồng cần cả nhóm đồng ý.
-- **PR lớn**: khoảng 2.250 dòng, vượt nhiều so với mức khoảng 400 dòng đề xuất trong `rule.md`. Đã tách thành 8 commit theo từng lớp để dễ review từng phần.
+- **Demo data is mocked**, covering only 3 users (`u_an`, `u_binh`, `u_chi`). Scam Guard rules in demo mode are temporary, not the real KI-08.
+- **No `/api/chat` endpoint yet**: requires persona-based sessions (KI-03). Tài cannot call the graph from the frontend yet, and Tu's eval suite cannot run against it yet.
+- **Not yet tested against real LLMs**: no API keys on this machine. Needs a smoke test of 1 prompt per provider, especially Claude via the OpenAI-compatible endpoint with strict JSON schema.
+- **Verifier is only v1**: does not yet log grounding rate to `llm_logs` and does not yet cover all Vietnamese number forms (e.g., `"một triệu rưỡi"` / 1.5 million). This belongs to KI-07.
+- **Contract does not yet include `pending_action`** (confirmation card) or the trace fields from section 13.2 (`agents_called`, `provider`, cost). These are currently logged only. Exposing them to the frontend requires editing `schemas.py`, which needs team sign-off.
+- **Large PR**: ~2,250 lines, well above the ~400-line guideline in `rule.md`. Split into 8 layered commits to make incremental review easier.
 
-## B10. Việc tiếp theo
+## B10. Next Steps
 
-| Ưu tiên | Việc | Người |
+| Priority | Task | Owner |
 |---|---|---|
-| 1 | KI-03: session theo persona + `POST /api/chat` gọi graph | Kiên |
-| 2 | Thay `DemoToolbox` bằng ML thật qua `ml/service.py` khi TU-01..07 xong; giữ demo cho test | Tu + Kiên |
-| 3 | KI-05 plan calculator thật, KI-08 Scam Guard thật (rule + classifier + kiểm tra quote) | Kiên |
-| 4 | KI-07: mở rộng verifier, ghi grounding rate | Kiên |
-| 5 | Chạy thử với API key thật; thêm giá Gemini vào `llm_providers.yaml` (hiện bị tính là 0 USD) | Kiên |
-| 6 | Sửa bảng task 13.7: KI-06a (gateway) đã do Tu làm | Cả nhóm |
-| 7 | Chốt các đề xuất D1–D8 trong painpoint_analysis.md (định vị, kịch bản của Chi) | Cả nhóm |
+| 1 | KI-03: persona-based sessions + `POST /api/chat` wired to the graph | Kiên |
+| 2 | Replace `DemoToolbox` with real ML via `ml/service.py` once TU-01..07 are done; keep demo for tests | Tu + Kiên |
+| 3 | Real KI-05 plan calculator, real KI-08 Scam Guard (rules + classifier + quote verification) | Kiên |
+| 4 | KI-07: expand verifier, log grounding rate | Kiên |
+| 5 | Test with real API keys; add Gemini pricing to `llm_providers.yaml` (currently calculated as 0 USD) | Kiên |
+| 6 | Update task table 13.7: KI-06a (gateway) was completed by Tu | Whole team |
+| 7 | Finalize proposals D1–D8 in `painpoint_analysis.md` (positioning, Chi's scenario) | Whole team |
 
 ---
 
-## Phụ lục: công cụ AI đã dùng (cho README, Điều 28.4)
+## Appendix: AI Tools Used (for README, Clause 28.4)
 
-- **Claude Code** (Anthropic): hỗ trợ đọc tài liệu, tra cứu số liệu, viết code, test và tài liệu trong các phần của Kiên. Kiên chịu trách nhiệm toàn bộ nội dung, đã chạy test và đọc lại trước khi commit.
+- **Claude Code** (Anthropic): assisted with reading documentation, looking up statistics, and writing code, tests, and documentation for Kiên's workstreams. Kiên takes full responsibility for all content, ran the tests, and reviewed everything before committing.

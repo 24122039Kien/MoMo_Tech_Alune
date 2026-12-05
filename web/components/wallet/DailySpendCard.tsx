@@ -47,7 +47,7 @@ interface ComputedDailySpend {
 }
 
 interface DailySpendSnapshot {
-  date: string; // YYYY-MM-DD theo ngày hiện tại
+  date: string; // YYYY-MM-DD for the current day
   perDay: number;
   balance: number;
   billsTotal: number;
@@ -78,19 +78,19 @@ function dismissAlertForToday(userId: string): void {
       todayLocalKey(),
     );
   } catch {
-    // Bỏ qua lỗi quota
+    // Ignore storage quota errors
   }
 }
 
-/** Số ngày còn lại từ hôm nay đến hết tháng hiện tại (tính cả hôm nay). */
+/** Remaining days from today through the end of the current month (inclusive). */
 function remainingDaysInCurrentMonth(now: Date = new Date()): number {
   const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   return Math.max(1, lastDay - now.getDate() + 1);
 }
 
 /**
- * Lưu cố định hạn mức mặc định 1 lần mỗi ngày cho từng tài khoản;
- * chỉ tính lại khi sang ngày mới dựa theo số dư hiện tại.
+ * Lock the default daily limit once per day per account;
+ * only recalculate on a new day based on the current balance.
  */
 function getOrCreateDailySnapshot(
   userId: string,
@@ -116,7 +116,7 @@ function getOrCreateDailySnapshot(
         }
       }
     } catch {
-      // Bỏ qua nếu dữ liệu lưu bị lỗi
+      // Ignore corrupted stored data
     }
   }
   const net = Math.max(0, balance - billsTotal);
@@ -132,7 +132,7 @@ function getOrCreateDailySnapshot(
     try {
       window.localStorage.setItem(storageKey, JSON.stringify(fresh));
     } catch {
-      // Bỏ qua lỗi quota
+      // Ignore storage quota errors
     }
   }
   return fresh;
@@ -415,7 +415,7 @@ export function DailySpendCard({
         </p>
       )}
 
-      {/* Cảnh báo khi chi tiêu hôm nay vượt hạn mức mỗi ngày (có nút tắt cho riêng hôm nay) */}
+      {/* Warning when today's spending exceeds the daily limit (with a dismiss button for today only) */}
       {todaySpent > 0 && todaySpent > computed.perDay && !dismissedToday && !hidden ? (
         <div
           role="alert"
@@ -440,7 +440,7 @@ export function DailySpendCard({
         </div>
       ) : null}
 
-      {/* Chỉ hiện thông báo khi có cảnh báo rủi ro; nếu đang ổn thì giữ giao diện gọn */}
+      {/* Only show notice when there is a risk warning; keep the UI clean when on track */}
       {computed.note?.tone === "warn" && !hidden ? (
         <p className="mt-2 rounded-[10px] border border-warning/40 bg-warning-soft px-2.5 py-1.5 text-[11px] leading-snug text-warning">
           ⚠️ {computed.note.text}
@@ -449,7 +449,7 @@ export function DailySpendCard({
 
       {open ? (
         <div className="mt-3 border-t border-hairline pt-3">
-          {/* Công thức tính toán chỉ hiện khi bấm Tùy chỉnh */}
+          {/* Calculation formula is shown only when Customize is clicked */}
           <p className="mb-2.5 rounded-[10px] bg-canvas px-3 py-2 text-[11px] leading-relaxed text-muted">
             <span className="font-semibold text-ink">
               {en ? "Formula: " : "Công thức: "}

@@ -1,546 +1,546 @@
-# Kiến trúc Alune
+# Alune Architecture
 
 | | |
 |---|---|
-| Phạm vi | Toàn bộ repo: web, backend, AI, Scam Guard, ML, dữ liệu, kiểm thử, CI, triển khai |
-| Đối chiếu với | `main` @ `02eabd5` (01/12/2026) |
-| Người đọc | Thành viên nhóm, người bảo trì sau này, giám khảo, công cụ AI viết code |
-| Cập nhật khi | Thêm hoặc bỏ một module, đổi luật ở mục 3, sửa một mục trong sổ nợ kỹ thuật (mục 16) |
+| Scope | Entire repo: web, backend, AI, Scam Guard, ML, data, testing, CI, deployment |
+| Aligned with | `main` @ `02eabd5` (01/12/2026) |
+| Audience | Team members, future maintainers, judges, AI coding tools |
+| Update when | Adding or removing a module, changing a rule in Section 3, or resolving an item in the Technical Debt Register (Section 16) |
 
-Tài liệu mô tả **code đang có**. Chỗ nào ghi **(đích)** là quy ước muốn đạt mà code chưa theo hết; mọi chỗ lệch được ghi trong mục 16.
+This document describes the **existing codebase**. Anything marked **(target)** is a desired convention that the code does not yet fully follow; every deviation is recorded in Section 16.
 
-## Mục lục
+## Table of Contents
 
-1. [Bối cảnh](#1-bối-cảnh)
-2. [Bản đồ repo](#2-bản-đồ-repo)
-3. [Luật không được phá](#3-luật-không-được-phá)
-4. [Thành phần khi chạy](#4-thành-phần-khi-chạy)
-5. [Backend: các lớp](#5-backend-các-lớp)
-6. [Backend: luồng xử lý chính](#6-backend-luồng-xử-lý-chính)
-7. [Hệ AI: graph, agent, prompt, gateway](#7-hệ-ai-graph-agent-prompt-gateway)
+1. [Context](#1-context)
+2. [Repository Map](#2-repository-map)
+3. [Non-Negotiable Rules](#3-non-negotiable-rules)
+4. [Runtime Components](#4-runtime-components)
+5. [Backend: Layers](#5-backend-layers)
+6. [Backend: Core Flows](#6-backend-core-flows)
+7. [AI System: Graph, Agents, Prompts, Gateway](#7-ai-system-graph-agents-prompts-gateway)
 8. [Scam Guard](#8-scam-guard)
-9. [ML: từ notebook tới API](#9-ml-từ-notebook-tới-api)
-10. [Dữ liệu và trạng thái](#10-dữ-liệu-và-trạng-thái)
+9. [ML: From Notebook to API](#9-ml-from-notebook-to-api)
+10. [Data and State](#10-data-and-state)
 11. [Web](#11-web)
-12. [Bảo mật](#12-bảo-mật)
-13. [Vận hành: cấu hình, log, giới hạn tải](#13-vận-hành-cấu-hình-log-giới-hạn-tải)
-14. [Chất lượng: test, eval, CI](#14-chất-lượng-test-eval-ci)
-15. [Thêm thứ mới thì đặt ở đâu](#15-thêm-thứ-mới-thì-đặt-ở-đâu)
-16. [Sổ nợ kỹ thuật](#16-sổ-nợ-kỹ-thuật)
-17. [Tài liệu liên quan và thuật ngữ](#17-tài-liệu-liên-quan-và-thuật-ngữ)
+12. [Security](#12-security)
+13. [Operations: Configuration, Logging, Load Limits](#13-operations-configuration-logging-load-limits)
+14. [Quality: Tests, Eval, CI](#14-quality-tests-eval-ci)
+15. [Where to Put New Things](#15-where-to-put-new-things)
+16. [Technical Debt Register](#16-technical-debt-register)
+17. [Related Documentation and Glossary](#17-related-documentation-and-glossary)
 
 ---
 
-## 1. Bối cảnh
+## 1. Context
 
-Alune là trợ lý tài chính cho sinh viên trong một ví điện tử **demo**. Nó trả lời câu hỏi về tiền của chính người dùng, xét một khoản mua có nên trả góp không, cảnh báo tin nhắn lừa đảo, và **đề xuất** hành động có tiền để người dùng tự xác nhận. Tiền và giao dịch đều là dữ liệu mô phỏng.
+Alune is a financial assistant for students inside a **demo** e-wallet. It answers questions about the user's own money, evaluates whether a purchase should be paid in installments, warns against scam messages, and **proposes** money-moving actions for the user to confirm themselves. All balances and transactions are simulated data.
 
 ```text
-  Người dùng (sinh viên, giám khảo)
-        │ trình duyệt
+  User (student, judge)
+        │ browser
         ▼
   ┌─────────────┐   HTTPS + bearer token   ┌──────────────────┐      ┌───────────────────────┐
   │ Web         │ ───────────────────────> │ API (FastAPI)    │ ───> │ Database              │
   │ Next.js 16  │                          │ backend/alune    │      │ SQLite dev / Postgres │
   └─────────────┘                          └──────────────────┘      └───────────────────────┘
-        │ localStorage (tài khoản tự tạo,           │
-        │ cài đặt, overlay cục bộ)                  ├──> LLM provider (Gemini; Anthropic, OpenAI,
-                                                    │    Groq, Ollama khi cấu hình) qua gateway
-                                                    └──> LangSmith (tùy chọn, tracing)
+        │ localStorage (self-created accounts,      │
+        │ settings, local overlay)                  ├──> LLM provider (Gemini; Anthropic, OpenAI,
+                                                    │    Groq, Ollama when configured) via gateway
+                                                    └──> LangSmith (optional, tracing)
 ```
 
-Hệ thống **không** kết nối ngân hàng, không chuyển tiền thật, không lưu thông tin định danh thật.
+The system **does not** connect to banks, does not move real money, and does not store real identity information.
 
-## 2. Bản đồ repo
+## 2. Repository Map
 
-| Thư mục / file | Nội dung | Deploy? | Phụ trách chính |
+| Directory / file | Contents | Deployed? | Primary owner |
 |---|---|---|---|
-| `backend/alune/` | Mã nguồn API | Có (Docker image) | Kiên; ML và eval: Tú |
-| `backend/tests/` | 30 file pytest | Không | Cả nhóm |
-| `backend/eval/` | Eval agent (`run_eval.py`, `cases.yaml`), benchmark Scam Guard | Không | Tú |
-| `backend/data/` | `personas.json` (3 persona demo) và mô tả `PERSONAS.md` | Có (copy vào image) | Tú |
-| `backend/scripts/` | `export_openapi.py`, `smoke_test.py`, `build_personas.py` | Không | Kiên, Tú |
-| `backend/fixtures/`, `backend/knowledge/` | Đang trống (`.gitkeep`) | Không | |
-| `web/` | Ứng dụng Next.js | Có | Tài |
-| `notebooks/` | Huấn luyện mô hình tín dụng và phân loại tin lừa đảo; chạy trên Kaggle | Không | Tú |
-| `plan_and_report/` | Kế hoạch, quyết định, flow, luật judge, kết quả mô hình, quy ước git | Không | Cả nhóm |
-| `Docs/` | Tài liệu tham khảo và báo cáo tiến độ, chỉ đọc | Không | |
-| `Design/` | Ghi chú tham khảo thiết kế (NerdWallet, Revolut) | Không | Tài |
-| `submission/` | Nơi đặt hồ sơ nộp bài (đang trống) | Không | Cả nhóm |
-| `.github/` | CI, kiểm tra bảo mật phụ thuộc, smoke test chạy tay, mẫu PR | | Kiên |
-| `.githooks/` | Chặn push lên `main`, kiểm tên nhánh và commit message | | |
-| `dev.py` | Chạy backend và web cùng lúc, tự chọn cổng trống | | |
+| `backend/alune/` | API source code | Yes (Docker image) | Kiên; ML and eval: Tú |
+| `backend/tests/` | 30 pytest files | No | Entire team |
+| `backend/eval/` | Agent eval (`run_eval.py`, `cases.yaml`), Scam Guard benchmark | No | Tú |
+| `backend/data/` | `personas.json` (3 demo personas) and `PERSONAS.md` description | Yes (copied into image) | Tú |
+| `backend/scripts/` | `export_openapi.py`, `smoke_test.py`, `build_personas.py` | No | Kiên, Tú |
+| `backend/fixtures/`, `backend/knowledge/` | Currently empty (`.gitkeep`) | No | |
+| `web/` | Next.js application | Yes | Tài |
+| `notebooks/` | Training credit and scam-classification models; run on Kaggle | No | Tú |
+| `plan_and_report/` | Plans, decisions, flows, judge rules, model results, git conventions | No | Entire team |
+| `Docs/` | Reference documents and progress reports, read-only | No | |
+| `Design/` | Design reference notes (NerdWallet, Revolut) | No | Tài |
+| `submission/` | Location for submission package (currently empty) | No | Entire team |
+| `.github/` | CI, dependency security checks, manual smoke test, PR template | | Kiên |
+| `.githooks/` | Blocks pushes to `main`, validates branch names and commit messages | | |
+| `dev.py` | Runs backend and web together, automatically selects free ports | | |
 
-## 3. Luật không được phá
+## 3. Non-Negotiable Rules
 
-Mỗi luật có một nơi giữ bằng code. Sửa nơi đó cần cả nhóm đồng ý.
+Each rule is enforced in code at a single place. Changing that enforcement requires team agreement.
 
-| # | Luật | Nơi giữ | Có test |
+| # | Rule | Enforced in | Tested |
 |---|---|---|---|
-| R1 | Con số trong câu trả lời lấy từ code, không lấy từ model; block nào có số phải dẫn evidence khớp | `llm/verifier.py` | Có |
-| R2 | Khuyến nghị không được trái quyết định của code và Scam Guard | `llm/verifier.py`, `llm/agents/composer.py` | Có |
-| R3 | Trợ lý chỉ đề xuất; tiền chỉ đổi sau khi người dùng xác nhận; lúc xác nhận server xếp mức lại, không tin mức client gửi | `actions.py`, `policy.py`, `policy.yaml` | Có |
-| R4 | Mọi node chạy được khi không có LLM; chuỗi provider nào cũng kết thúc bằng `template` | `llm/providers/`, `llm_providers.yaml` | Có |
-| R5 | Người dùng xác định bằng token phiên, không bằng dữ liệu client gửi; mọi route `/api` cần phiên, trừ 3 route công khai có lý do | `sessions.py` | `test_route_guards.py` |
-| R6 | Chữ người dùng nhập là dữ liệu, không phải lệnh; được bọc trong `<untrusted_data>` trước khi vào prompt | `llm/untrusted.py`, `llm/prompts/__init__.py` | Có |
-| R7 | Regex Scam Guard báo mức cao là kết luận cuối; LLM chỉ được nâng mức rủi ro | `scam/guard.py` | Có |
-| R8 | Dữ liệu gốc của persona không bao giờ bị ghi; thay đổi của một phiên nằm trong overlay của phiên đó | `wallet.py`, bảng `session_events` | Có |
-| R9 | "Hôm nay" của ví demo lấy từ `clock.today()`; phiên, PIN, quota, log dùng giờ thật `clock.now()` | `clock.py`, `DEMO_TODAY` | Có |
-| R10 | API key chỉ ở server (`backend/.env`, biến môi trường); không nằm trong `web/`, git hay log | `config.py`, `observability.py` | Một phần |
-| R11 | Production từ chối chạy với SQLite hoặc mô hình giả | `config.production_problems()` | Có |
+| R1 | Numbers in answers come from code, not from the model; any block containing numbers must cite matching evidence | `llm/verifier.py` | Yes |
+| R2 | Recommendations must never contradict decisions made by code or Scam Guard | `llm/verifier.py`, `llm/agents/composer.py` | Yes |
+| R3 | The assistant only proposes; money only moves after user confirmation; upon confirmation the server re-classifies the tier and does not trust the tier sent by the client | `actions.py`, `policy.py`, `policy.yaml` | Yes |
+| R4 | Every node can run without an LLM; every provider chain ends with `template` | `llm/providers/`, `llm_providers.yaml` | Yes |
+| R5 | The user is identified by session token, never by client-supplied data; every `/api` route requires a session, except 3 justified public routes | `sessions.py` | `test_route_guards.py` |
+| R6 | User-supplied text is data, not instructions; it is wrapped in `<untrusted_data>` before entering a prompt | `llm/untrusted.py`, `llm/prompts/__init__.py` | Yes |
+| R7 | A high-risk Scam Guard regex match is final; the LLM may only escalate the risk level | `scam/guard.py` | Yes |
+| R8 | Base persona data is never mutated; changes within a session live in that session's overlay | `wallet.py`, `session_events` table | Yes |
+| R9 | "Today" for the demo wallet comes from `clock.today()`; sessions, PIN, quota, and logs use real time `clock.now()` | `clock.py`, `DEMO_TODAY` | Yes |
+| R10 | API keys stay strictly on the server (`backend/.env`, environment variables); never in `web/`, git, or logs | `config.py`, `observability.py` | Partial |
+| R11 | Production refuses to start with SQLite or stub models | `config.production_problems()` | Yes |
 
-## 4. Thành phần khi chạy
+## 4. Runtime Components
 
-| Thành phần | Công nghệ | Ghi chú |
+| Component | Technology | Notes |
 |---|---|---|
-| Web | Next.js 16, React, TypeScript, Tailwind 4, Node 24 | Chạy hoàn toàn ở trình duyệt cho phần lớn màn hình (`"use client"`) |
-| API | FastAPI, Python 3.12, uvicorn | `alune/main.py`; 1 worker mặc định |
-| Database | SQLAlchemy 2, Alembic | SQLite khi dev và test, Postgres 16 khi deploy và trong CI |
+| Web | Next.js 16, React, TypeScript, Tailwind 4, Node 24 | Runs entirely in the browser for most screens (`"use client"`) |
+| API | FastAPI, Python 3.12, uvicorn | `alune/main.py`; 1 worker by default |
+| Database | SQLAlchemy 2, Alembic | SQLite in dev and tests, Postgres 16 in deployment and CI |
 | Orchestration | LangGraph `StateGraph` | `llm/graph/build.py` |
-| Mô hình tín dụng | Model Taiwan: LightGBM (5 fold) + calibrator + scorecard | File trong `ml/artifacts/taiwan/` |
-| Phân loại tin lừa đảo | scikit-learn 1.6.1 (ghim phiên bản) | `scam/artifacts/` |
-| Giọng nói | Mặc định VieNeu (`TTS_ENGINE=vieneu`, cần ~700 MB RAM); chưa cài hoặc lỗi thì dùng giọng trình duyệt | `tts.py` |
+| Credit model | Taiwan model: LightGBM (5-fold) + calibrator + scorecard | Files in `ml/artifacts/taiwan/` |
+| Scam classifier | scikit-learn 1.6.1 (pinned version) | `scam/artifacts/` |
+| Voice / TTS | VieNeu by default (`TTS_ENGINE=vieneu`, requires ~700 MB RAM); falls back to browser speech synthesis if not installed or on error | `tts.py` |
 
-**Image Docker** (`backend/Dockerfile`): build 2 tầng, cài bằng `requirements-lock.txt`, chạy bằng user không phải root (uid 10001), có `HEALTHCHECK` gọi `/api/health`, đặt sẵn `APP_ENV=prod` và `ML_IMPL=real`. File không phải Python phải khai báo trong `[tool.setuptools.package-data]` của `pyproject.toml`, nếu không image sẽ thiếu.
+**Docker image** (`backend/Dockerfile`): 2-stage build, installs from `requirements-lock.txt`, runs as a non-root user (uid 10001), includes a `HEALTHCHECK` calling `/api/health`, and sets `APP_ENV=prod` and `ML_IMPL=real` by default. Non-Python files must be declared in `[tool.setuptools.package-data]` in `pyproject.toml`, otherwise they will be missing from the image.
 
-**Môi trường deploy**: cấu hình Render, Dockerfile của web và Docker Compose đang nằm trên nhánh `feat/tai/frontend-ui`, **chưa có trên `main`** (xem D13).
+**Deployment environment**: Render configuration, the web Dockerfile, and Docker Compose are on the `feat/tai/frontend-ui` branch and **not yet on `main`** (see D13).
 
-## 5. Backend: các lớp
+## 5. Backend: Layers
 
-### 5.1 Luật phụ thuộc
+### 5.1 Dependency Rule
 
-**Module chỉ được import module cùng lớp hoặc lớp thấp hơn.** Lớp thấp không biết lớp cao tồn tại.
+**A module may only import modules in the same layer or lower layers.** Lower layers are unaware that higher layers exist.
 
-| Lớp | Tên | Module trong `backend/alune/` |
+| Layer | Name | Modules in `backend/alune/` |
 |---|---|---|
 | 5 | HTTP | `main`, `middleware`, `routers/` |
 | 4 | Use case | `chat`, `actions`, `transfer_scan`, `voice`, `voice_records`, `keepalive` |
-| 3 | Agent | `llm/` trừ `llm/providers/` |
-| 2 | Nghiệp vụ | `intent`, `receipts`, `transfer_read`, `vietqr`, `credit_plan`, `purchase_plan`, `spending`, `piggy_goal`, `policy`, `wallet`, `records`, `sessions`, `pin`, `personas`, `scam/`, `ml/`, `demo/`, `voice_amount`, `tts` |
-| 1 | Cổng LLM | `llm/providers/` |
-| 0 | Nền | `config`, `clock`, `db`, `models`, `migrations/`, `schemas`, `domain/`, `errors`, `sanitize`, `observability`, `concurrency` |
+| 3 | Agent | `llm/` except `llm/providers/` |
+| 2 | Domain / Business | `intent`, `receipts`, `transfer_read`, `vietqr`, `credit_plan`, `purchase_plan`, `spending`, `piggy_goal`, `policy`, `wallet`, `records`, `sessions`, `pin`, `personas`, `scam/`, `ml/`, `demo/`, `voice_amount`, `tts` |
+| 1 | LLM Gateway | `llm/providers/` |
+| 0 | Foundation | `config`, `clock`, `db`, `models`, `migrations/`, `schemas`, `domain/`, `errors`, `sanitize`, `observability`, `concurrency` |
 
-Cổng LLM nằm **dưới** lớp nghiệp vụ vì Scam Guard và quét hóa đơn (tầng 2) được phép gọi model. **Không còn import nào đi ngược chiều**: `tests/test_layers.py` hỏng ngay khi có import mới như vậy.
+The LLM Gateway sits **below** the Business layer because Scam Guard and receipt scanning (Layer 2) are allowed to call models. **There are no remaining upward imports**: `tests/test_layers.py` fails immediately if any new upward import is introduced.
 
-### 5.2 Vai trò từng module
+### 5.2 Role of Each Module
 
-**Lớp 0, nền**
+**Layer 0 — Foundation**
 
-| Module | Vai trò |
+| Module | Role |
 |---|---|
-| `config.py` | Cấu hình duy nhất (pydantic-settings), đọc từ biến môi trường; `production_problems()` chặn cấu hình sai khi prod |
-| `clock.py` | `now()` giờ thật, `today()` ngày demo, `wallet_now()` ngày demo kèm giờ thật |
-| `db.py`, `models.py`, `migrations/` | Engine, session, 5 bảng (mục 10.2), 3 migration Alembic |
-| `schemas.py` | Mọi model pydantic của request và response; **là hợp đồng API** |
-| `domain/money.py` | Đọc và định dạng số tiền tiếng Việt |
-| `domain/text.py` | `normalise`, `fold_vi`: chuẩn hóa và bỏ dấu tiếng Việt cho mọi luật regex |
-| `domain/tool_output.py` | `ToolOutput`: dữ liệu và evidence một công cụ trả về |
-| `domain/categories.py` | Tên hiển thị của danh mục giao dịch (Việt, Anh) |
-| `errors.py` | `AluneError` (mã lỗi, HTTP status) và handler chung |
-| `sanitize.py` | Bỏ ký tự vô hình, chuẩn hóa Unicode cho văn bản người dùng |
-| `observability.py` | Log một dòng mỗi sự kiện, request id, ẩn trường kỹ thuật khi prod |
-| `concurrency.py` | Threadpool cho việc nặng CPU (LightGBM, SHAP) |
+| `config.py` | Single configuration source (pydantic-settings), read from environment variables; `production_problems()` blocks misconfiguration in prod |
+| `clock.py` | `now()` real time, `today()` demo date, `wallet_now()` demo date with real wall-clock time |
+| `db.py`, `models.py`, `migrations/` | Engine, session, 5 tables (Section 10.2), 3 Alembic migrations |
+| `schemas.py` | All Pydantic request and response models; **serves as the API contract** |
+| `domain/money.py` | Parsing and formatting Vietnamese currency amounts |
+| `domain/text.py` | `normalise`, `fold_vi`: Unicode normalization and Vietnamese diacritic folding for all regex rules |
+| `domain/tool_output.py` | `ToolOutput`: structured data and evidence returned by a tool |
+| `domain/categories.py` | Display names for transaction categories (Vietnamese, English) |
+| `errors.py` | `AluneError` (error code, HTTP status) and global error handler |
+| `sanitize.py` | Strips invisible characters and normalizes Unicode for user text |
+| `observability.py` | One-line structured event logging, request ID, hides technical fields in prod |
+| `concurrency.py` | Threadpool for CPU-bound work (LightGBM, SHAP) |
 
-**Lớp 1, cổng LLM** (`llm/providers/`): `gateway.py` chạy chuỗi fallback theo role; `keypool.py` xoay nhiều key và ngắt mạch key lỗi; `failures.py` phân loại lỗi (quota, quá tải, timeout) và tính thời gian chờ; `pricing.py` tính chi phí và chặn khi vượt `DAILY_BUDGET_USD`; `openai_compat.py` gọi mọi provider qua API tương thích OpenAI; `registry.py` dựng gateway từ `llm_providers.yaml`.
+**Layer 1 — LLM Gateway** (`llm/providers/`): `gateway.py` executes per-role fallback chains; `keypool.py` rotates multiple keys and circuit-breaks failing keys; `failures.py` classifies errors (quota, overload, timeout) and computes backoff; `pricing.py` tracks cost and blocks when exceeding `DAILY_BUDGET_USD`; `openai_compat.py` calls providers through OpenAI-compatible APIs; `registry.py` constructs the gateway from `llm_providers.yaml`.
 
-**Lớp 2, nghiệp vụ**
+**Layer 2 — Domain / Business**
 
-| Module | Vai trò |
+| Module | Role |
 |---|---|
-| `intent.py` | Luật bằng code đoán ý tin nhắn (`rules_route`, `Route`): chạy cả khi không có model; router của agent dùng lại để sửa lựa chọn của model |
-| `receipts.py` | Ảnh hóa đơn thành bản nháp giao dịch, gọi model qua gateway (role `vision`); không đọc được thì báo lỗi `receipt_unreadable`, không bịa số |
-| `credit_plan.py` | `PlanningToolbox`: quyết định trả góp, các phương án trả, Scam Guard; dùng chung cho cả hai toolbox |
-| `purchase_plan.py` | Kế hoạch mua trả về trong `ChatResponse.plan`: một kết luận, các bước có mốc ngày, các phương án khác kèm lý do. Tiết kiệm lâu hơn 26 tuần thì hướng sang mẫu rẻ hơn |
-| `transfer_read.py` | Đọc ngân hàng, số tài khoản, tên, số tiền, nội dung từ tin nhắn (luật, không cần model; model chỉ điền phần thiếu và không thấy số tài khoản) hoặc từ ảnh (role `vision`), kèm độ tin cậy từng trường |
-| `vietqr.py` | Đọc chuỗi VietQR (EMVCo/NAPAS) đã giải mã ở trình duyệt: kiểm CRC-16, lấy BIN → ngân hàng, số tài khoản, số tiền, nội dung; sai CRC, sai định dạng hay không phải VND thì báo lỗi, không đoán. Không có tên người nhận |
-| `spending.py` | Trả lời bằng code các câu hỏi về tiền của chính mình: tiêu vào đâu, còn tiêu được bao nhiêu, hóa đơn sắp tới, để dành |
-| `piggy_goal.py` | Đọc câu chat kiểu "Tạo quỹ du lịch 5 triệu" thành tên và mục tiêu heo đất (bằng code, không gọi model) |
-| `policy.py` + `policy.yaml` | Xếp hành động có tiền vào mức xác nhận A–D; ngưỡng nằm trong YAML |
-| `wallet.py` | Ví của một phiên = dữ liệu persona + overlay của phiên |
-| `records.py` | Ghi, sửa, xóa giao dịch tự nhập (vào overlay) |
-| `sessions.py` | Tạo phiên, băm token, dependency `CurrentSession` |
-| `pin.py` | PIN demo: băm scrypt, đếm lần sai, khóa tạm |
-| `personas.py` | Nạp `data/personas.json` |
-| `scam/` | Scam Guard (mục 8) |
-| `ml/` | Mô hình tín dụng (mục 9) |
-| `demo/toolbox.py` | `DemoToolbox`: số liệu, điểm và lộ trình cố định khi `ML_IMPL=stub` và trong test của graph. Chế độ thật không phụ thuộc file này |
-| `voice_amount.py`, `tts.py` | Đọc số tiền trong câu nói; chọn engine giọng đọc |
+| `intent.py` | Code-based intent classification (`rules_route`, `Route`): runs even without a model; reused by the agent router to override model choices |
+| `receipts.py` | Converts receipt images into transaction drafts via the gateway (`vision` role); returns `receipt_unreadable` when unreadable rather than fabricating numbers |
+| `credit_plan.py` | `PlanningToolbox`: installment decision, repayment options, Scam Guard; shared by both toolboxes |
+| `purchase_plan.py` | Purchase plan returned in `ChatResponse.plan`: a single verdict, dated steps, and alternatives with rationale. If saving takes longer than 26 weeks, steers toward a cheaper model |
+| `transfer_read.py` | Extracts bank, account number, recipient name, amount, and note from messages (rule-based, no model needed; model only fills missing fields and never sees the account number) or images (`vision` role), with per-field confidence |
+| `vietqr.py` | Parses VietQR strings (EMVCo/NAPAS) decoded in the browser: verifies CRC-16, maps BIN → bank, account number, amount, note; returns an error on invalid CRC, malformed format, or non-VND currency without guessing. Does not include recipient name |
+| `spending.py` | Deterministic answers to questions about the user's own money: where money went, how much is left to spend, upcoming bills, savings |
+| `piggy_goal.py` | Parses chat requests like `"Tạo quỹ du lịch 5 triệu"` ("Create a 5M travel fund") into a piggy-bank name and target (rule-based, no model call) |
+| `policy.py` + `policy.yaml` | Classifies money-moving actions into confirmation tiers A–D; thresholds live in YAML |
+| `wallet.py` | Session wallet = persona base data + session overlay |
+| `records.py` | Creates, edits, and deletes user-entered transactions (stored in overlay) |
+| `sessions.py` | Session creation, token hashing, `CurrentSession` dependency |
+| `pin.py` | Demo PIN: scrypt hashing, failed-attempt counter, temporary lockout |
+| `personas.py` | Loads `data/personas.json` |
+| `scam/` | Scam Guard (Section 8) |
+| `ml/` | Credit model (Section 9) |
+| `demo/toolbox.py` | `DemoToolbox`: fixed figures, scores, and plans used when `ML_IMPL=stub` and in graph tests. Real mode does not depend on this file |
+| `voice_amount.py`, `tts.py` | Parses monetary amounts in spoken utterances; selects the TTS engine |
 
-**Lớp 3, agent** (`llm/`): xem mục 7.
+**Layer 3 — Agent** (`llm/`): see Section 7.
 
-**Lớp 4, use case**
+**Layer 4 — Use Case**
 
-| Module | Vai trò |
+| Module | Role |
 |---|---|
-| `chat.py` | Bao quanh graph: chuẩn bị lượt, lưu lịch sử, lưu evidence, biến khuyến nghị thành hành động chờ xác nhận |
-| `actions.py` | Vòng đời hành động có tiền: đề xuất, xác nhận, hủy, hoàn tác |
-| `transfer_scan.py` | `POST /api/transfer/scan`: ảnh, tin nhắn hoặc `qr_text` (VietQR) → Scam Guard → lệnh chuyển chờ xác nhận (B, C) hoặc bị chặn (D). Rủi ro của tin nhắn gốc lưu trong `params.source_risk` để lúc xác nhận vẫn tính |
-| `voice.py`, `voice_records.py` | Câu nói thành bản nháp chuyển tiền hoặc bản nháp giao dịch |
-| `keepalive.py` | Ping `/api/health` qua địa chỉ công khai (`RENDER_EXTERNAL_URL`, `KEEPALIVE_URLS`) để gói miễn phí của Render không ngủ |
+| `chat.py` | Wraps the graph: prepares the turn, persists history, stores evidence, turns recommendations into pending actions |
+| `actions.py` | Money-moving action lifecycle: propose, confirm, cancel, undo |
+| `transfer_scan.py` | `POST /api/transfer/scan`: image, message, or `qr_text` (VietQR) → Scam Guard → pending transfer (B, C) or blocked (D). Source message risk is stored in `params.source_risk` so it is still accounted for upon confirmation |
+| `voice.py`, `voice_records.py` | Converts spoken input into a transfer draft or transaction draft |
+| `keepalive.py` | Pings `/api/health` via public URLs (`RENDER_EXTERNAL_URL`, `KEEPALIVE_URLS`) so Render's free tier does not spin down |
 
-**Lớp 5, HTTP**: `main.py` dựng app; `middleware.py` (rate limit, request id, header bảo mật); `routers/` gồm `session`, `wallet`, `assistant`, `actions`, `transfer`, `voice`, `meta`.
+**Layer 5 — HTTP**: `main.py` builds the app; `middleware.py` (rate limiting, request ID, security headers); `routers/` includes `session`, `wallet`, `assistant`, `actions`, `transfer`, `voice`, `meta`.
 
-### 5.3 Quy ước
+### 5.3 Conventions
 
-- **Router mỏng**: đọc request, gọi lớp dưới, trả response. Không viết query hay quy tắc nghiệp vụ trong router (không router nào query database hay gọi provider trực tiếp).
-- Việc chặn I/O (database, LightGBM) chạy qua `run_in_threadpool` để không chặn event loop.
-- Lỗi nghiệp vụ ném `AluneError(code, status)`; client hiển thị theo `code`, không theo câu chữ.
-- Mọi lời gọi LLM đi qua `await get_gateway().chat(role, ChatRequest(...))`.
-- Cấu hình đọc qua `get_settings()`, không đọc `os.environ` rải rác. Ngoại lệ có chủ đích: `llm/providers/registry.py` dò các biến `*_API_KEY_n` theo tên trong `llm_providers.yaml`.
-- Comment và docstring viết vì sao, không lặp lại code làm gì.
+- **Thin routers**: parse request, call a lower layer, return response. No queries or business logic in routers (no router queries the database or calls a provider directly).
+- Blocking I/O (database, LightGBM) runs via `run_in_threadpool` so the event loop is never blocked.
+- Business errors raise `AluneError(code, status)`; clients render messages based on `code`, not raw text.
+- Every LLM call goes through `await get_gateway().chat(role, ChatRequest(...))`.
+- Configuration is read via `get_settings()`, not scattered `os.environ` lookups. Intentional exception: `llm/providers/registry.py` discovers `*_API_KEY_n` variables dynamically from names in `llm_providers.yaml`.
+- Comments and docstrings explain *why*, rather than repeating what the code does.
 
-## 6. Backend: luồng xử lý chính
+## 6. Backend: Core Flows
 
-### 6.1 Một request
+### 6.1 Single Request
 
 ```text
-CORS → header bảo mật → request id → rate limit → router → CurrentSession (token → user)
-     → use case / nghiệp vụ → response (lỗi thành JSON qua errors.py)
+CORS → security headers → request id → rate limit → router → CurrentSession (token → user)
+     → use case / business logic → response (errors converted to JSON via errors.py)
 ```
 
-Middleware thêm sau nằm ngoài cùng, nên CORS bọc cả phản hồi 429 và 500.
+Middleware added later wraps outermost, so CORS wraps 429 and 500 responses as well.
 
-### 6.2 Một lượt chat (`POST /api/chat`)
+### 6.2 Chat Turn (`POST /api/chat`)
 
-1. `chat.prepare`: nếu lượt trước hỏi lại để làm rõ, ghép câu trả lời vào câu hỏi đó.
-2. `chat.answer_spending`: `spending.py` thử trả lời bằng code. Được thì lưu lượt và trả về, **không gọi model**.
-3. `chat.contextualize`: câu hỏi nối tiếp ("thế còn…") mượn chủ đề câu trước.
-4. Graph chạy (mục 7.1), kết thúc ở một trong sáu lối ra: `answered`, `revised`, `partial`, `clarify`, `template`, `handoff`.
-5. `chat.finish`: lưu evidence cho `GET /api/evidence/{id}`, ghi tin lừa đảo đã thấy, biến khuyến nghị thành hành động chờ xác nhận.
-6. `chat.remember_turn`: lưu lượt vào lịch sử hội thoại.
+1. `chat.prepare`: if the previous turn asked a clarifying question, merges the user's reply into that question.
+2. `chat.answer_spending`: `spending.py` attempts to answer deterministically in code. If it can, saves the turn and returns immediately, **without calling a model**.
+3. `chat.contextualize`: follow-up questions (`"thế còn…"` — "what about…") inherit the topic of the previous turn.
+4. The graph runs (Section 7.1), terminating at one of six exits: `answered`, `revised`, `partial`, `clarify`, `template`, `handoff`.
+5. `chat.finish`: stores evidence for `GET /api/evidence/{id}`, logs seen scam messages, and converts recommendations into pending actions.
+6. `chat.remember_turn`: persists the turn to conversation history.
 
-### 6.3 Hành động có tiền
+### 6.3 Money-Moving Actions
 
 ```text
-đề xuất (assistant hoặc người dùng) → xếp mức A–D theo policy.yaml → pending (hết hạn sau 5 phút)
-   A: chạy ngay, hoàn tác được trong 10 giây
-   B: cần PIN
-   C: cần lý do, đếm ngược 10 giây, mã xác nhận, PIN
-   D: chặn (ví dụ rủi ro lừa đảo cao)
-xác nhận → xếp mức LẠI từ yêu cầu đã lưu và trạng thái hiện tại → kiểm PIN → UPDATE có điều kiện
-   (mỗi action id chỉ dùng được một lần) → ghi session_event
+propose (assistant or user) → classify tier A–D via policy.yaml → pending (expires after 5 minutes)
+   A: executes immediately, undoable within 10 seconds
+   B: requires PIN
+   C: requires reason, 10-second countdown, confirmation code, PIN
+   D: blocked (e.g. high scam risk)
+confirm → RE-CLASSIFY tier from stored request and current state → verify PIN → conditional UPDATE
+   (each action id can only be consumed once) → write session_event
 ```
 
-### 6.4 Bản đồ API
+### 6.4 API Map
 
-| Router | Endpoint |
+| Router | Endpoints |
 |---|---|
-| `meta` | `GET /api/health` (công khai) |
-| `session` | `GET /api/personas` (công khai), `POST /api/session` (công khai), `POST /api/session/reset`, `GET`/`POST /api/session/pin` |
+| `meta` | `GET /api/health` (public) |
+| `session` | `GET /api/personas` (public), `POST /api/session` (public), `POST /api/session/reset`, `GET`/`POST /api/session/pin` |
 | `wallet` | `GET /api/wallet`, `GET`/`POST /api/transactions`, `PUT`/`DELETE /api/transactions/{id}`, `GET /api/evidence/{id}` |
 | `assistant` | `POST /api/chat`, `GET /api/credit`, `GET /api/credit/readiness`, `POST /api/plan`, `POST /api/scam/check`, `POST /api/receipt/scan` |
 | `actions` | `POST /api/actions`, `POST /api/actions/{id}/confirm`, `/cancel`, `/undo` |
-| `voice` | `POST /api/voice/parse`, `POST /api/voice/record`, `GET /api/voice/contacts`, `GET /api/voice/speech` (engine đang dùng), `POST /api/voice/speech` (trả file WAV) |
+| `voice` | `POST /api/voice/parse`, `POST /api/voice/record`, `GET /api/voice/contacts`, `GET /api/voice/speech` (active engine), `POST /api/voice/speech` (returns WAV file) |
 
-`/docs` và `/openapi.json` chỉ mở khi không phải prod.
+`/docs` and `/openapi.json` are only enabled outside prod.
 
-## 7. Hệ AI: graph, agent, prompt, gateway
+## 7. AI System: Graph, Agents, Prompts, Gateway
 
 ### 7.1 Graph
 
 ```text
-router ──Send──> credit / plan / scam (song song, vòng tool có giới hạn)
-       └──────> compose ──> check (verifier; judge nếu JUDGE_ONLINE=1)
-                               ├─ đạt ──────────────> finalize
-                               └─ chưa đạt ─> revise (tối đa 2 lần, dừng nếu lỗi không giảm)
+router ──Send──> credit / plan / scam (parallel, bounded tool loop)
+       └──────> compose ──> check (verifier; judge if JUDGE_ONLINE=1)
+                               ├─ pass ─────────────> finalize
+                               └─ fail ─> revise (up to 2 times, stops if error count does not decrease)
 ```
 
-| Phần | File | Ghi chú |
+| Part | File | Notes |
 |---|---|---|
-| Router | `llm/agents/router.py` | Model rẻ, kèm luật bằng code mà model không ghi đè được |
-| Agent con | `llm/agents/subagents.py`, `base.py` | Vòng tool tối đa `MAX_TOOL_ROUNDS`; gọi lặp cùng tool cùng tham số thì nhắc một lần rồi dừng |
-| Tool | `llm/tools.py` | Giao diện `Toolbox`; `user_id` lấy từ phiên, số tiền lấy từ câu người dùng chứ không từ model; trùng lệnh trong một lượt chỉ chạy một lần |
-| Composer | `llm/agents/composer.py` | Code chọn khuyến nghị, model viết câu chữ; không có model thì code tự dựng câu trả lời |
-| Verifier | `llm/verifier.py` | Kiểm tất định R1, R2 và câu nói đã làm việc có tiền |
-| Judge | `llm/judge.py` | Rubric `judge-rubric v5`; dùng trong eval và khi bật `JUDGE_ONLINE` |
-| Trạng thái | `llm/graph/state.py` | `TurnState` của một lượt |
-| Lắp ráp | `llm/graph/build.py` | `Orchestrator`, `build_toolbox` chọn `DemoToolbox` hay `MLToolbox` theo `ML_IMPL` |
+| Router | `llm/agents/router.py` | Cheap model paired with code rules that the model cannot override |
+| Subagents | `llm/agents/subagents.py`, `base.py` | Tool loop capped at `MAX_TOOL_ROUNDS`; repeating the same tool with identical arguments warns once then stops |
+| Tools | `llm/tools.py` | `Toolbox` interface; `user_id` comes from the session, monetary amounts come from the user's text rather than the model; duplicate calls within a turn execute only once |
+| Composer | `llm/agents/composer.py` | Code selects the recommendation, model writes the prose; without a model, code builds the response itself |
+| Verifier | `llm/verifier.py` | Deterministically checks R1, R2, and false claims that a money-moving action was already executed |
+| Judge | `llm/judge.py` | Rubric `judge-rubric v5`; used in eval and when `JUDGE_ONLINE` is enabled |
+| State | `llm/graph/state.py` | `TurnState` for a single turn |
+| Assembly | `llm/graph/build.py` | `Orchestrator`; `build_toolbox` picks `DemoToolbox` or `MLToolbox` based on `ML_IMPL` |
 
-`ORCHESTRATION_MODE=single` thay graph bằng một agent duy nhất, dùng làm baseline khi so sánh trong eval. Giới hạn thời gian: `SUBAGENT_TIMEOUT_S` cho mỗi agent con, `TURN_DEADLINE_S` cho cả lượt.
+`ORCHESTRATION_MODE=single` replaces the graph with a single agent, used as a baseline for eval comparisons. Time limits: `SUBAGENT_TIMEOUT_S` per subagent, `TURN_DEADLINE_S` for the whole turn.
 
-### 7.2 System prompt
+### 7.2 System Prompts
 
-| File trong `llm/prompts/` | Dùng cho |
+| File in `llm/prompts/` | Used for |
 |---|---|
-| `router.md` | Phân loại ý định và chọn agent |
-| `composer.md` | Viết câu trả lời: giọng văn, luật về số và evidence |
-| `credit_agent.md`, `plan_agent.md`, `scam_agent.md` | Ba agent con |
-| `single_agent.md` | Chế độ một agent |
+| `router.md` | Intent classification and agent selection |
+| `composer.md` | Writing the answer: tone, number and evidence rules |
+| `credit_agent.md`, `plan_agent.md`, `scam_agent.md` | The three subagents |
+| `single_agent.md` | Single-agent mode |
 
-Quy ước:
+Conventions:
 
-- Dòng đầu là version, ví dụ `<!-- composer v3 -->`; `prompt_version()` đọc nó cho log và báo cáo eval. **Đổi nội dung thì tăng version.**
-- `load_prompt()` tự nối luật về dữ liệu không tin cậy (R6) vào cuối mỗi prompt.
-- Prompt là hướng dẫn, **không phải lớp bảo vệ**. Luật nào quan trọng phải có code kiểm lại (verifier, policy, Scam Guard).
-- Đổi prompt thì chạy eval và so với bản trước (mục 14.2).
-- Prompt viết bằng tiếng Việt; câu trả lời theo `language` của request (`vi` hoặc `en`).
+- The first line is the version tag, e.g. `<!-- composer v3 -->`; `prompt_version()` reads it for logs and eval reports. **Bump the version whenever you change content.**
+- `load_prompt()` automatically appends the untrusted-data rule (R6) to the end of every prompt.
+- Prompts are guidance, **not a security boundary**. Any critical rule must be re-checked in code (verifier, policy, Scam Guard).
+- After changing a prompt, run eval and compare against the previous run (Section 14.2).
+- Prompts are authored in Vietnamese; replies follow the request's `language` (`vi` or `en`).
 
-Ngoài app, repo có hướng dẫn cho công cụ AI viết code: `web/AGENTS.md` (lưu ý về phiên bản Next.js) và chính tài liệu này. File `CLAUDE.md` và `.claude/` đang bị `.gitignore` nên chỉ có trên máy từng người (D14).
+Outside the app itself, the repo contains instructions for AI coding tools: `web/AGENTS.md` (notes on Next.js version specifics) and this document. `CLAUDE.md` and `.claude/` are currently in `.gitignore`, so they only exist on individual machines (D14).
 
-### 7.3 Gateway và role
+### 7.3 Gateway and Roles
 
-`llm/llm_providers.yaml` khai báo provider, key (`GEMINI_API_KEY_1..10`, …), cách ép JSON, và chuỗi fallback theo role:
+`llm/llm_providers.yaml` declares providers, keys (`GEMINI_API_KEY_1..10`, …), JSON enforcement mode, and per-role fallback chains:
 
-| Role | Chuỗi hiện tại |
+| Role | Current chain |
 |---|---|
 | `router`, `subagent`, `composer`, `scam` | `gemini-3.5-flash-lite` → `gemini-3.1-flash-lite` → `template` |
 | `judge` | `gemini-4-hydrogen` → `gemini-3.1-flash-lite` → `template` |
 
-Ghi đè một role bằng `LLM_ROLE_<ROLE>=...`. Bảng giá trong cùng file dùng để tính chi phí. Log của gateway không chứa prompt, câu trả lời hay key.
+Override a role via `LLM_ROLE_<ROLE>=...`. The pricing table in the same file is used for cost accounting. Gateway logs never contain prompts, completions, or keys.
 
 ## 8. Scam Guard
 
-| Tầng | File | Hành vi |
+| Layer | File | Behavior |
 |---|---|---|
-| 1. Luật | `scam/rules.py`, `scam/rules.yaml` | Regex trên văn bản đã bỏ dấu và bỏ ký tự vô hình; mức cao là kết luận cuối, không gọi LLM |
-| 2. LLM | `scam/llm.py` | Đọc các tin còn lại; chỉ được nâng mức rủi ro |
-| 3. Mô hình nhỏ | `scam/classifier.py` | Khi không LLM nào trả lời, được nâng mức thấp lên trung bình |
+| 1. Rules | `scam/rules.py`, `scam/rules.yaml` | Regex over diacritic-folded, sanitized text; high risk is final and skips the LLM |
+| 2. LLM | `scam/llm.py` | Reads remaining messages; may only escalate the risk level |
+| 3. Lightweight model | `scam/classifier.py` | When no LLM responds, may escalate low risk to medium |
 
-Lắp ráp ở `scam/guard.py`. Kết quả luôn kèm tín hiệu trích nguyên văn từ tin nhắn và evidence. Tài khoản "bị cộng đồng báo cáo" là danh sách giả trong `policy.yaml`. Số liệu đánh giá: [plan_and_report/model_results/SCAM_GUARD.md](plan_and_report/model_results/SCAM_GUARD.md).
+Assembled in `scam/guard.py`. Results always include verbatim signal excerpts from the message and evidence. "Community-reported" accounts come from a mock list in `policy.yaml`. Evaluation metrics: [plan_and_report/model_results/SCAM_GUARD.md](plan_and_report/model_results/SCAM_GUARD.md).
 
-## 9. ML: từ notebook tới API
+## 9. ML: From Notebook to API
 
 ```text
-notebooks/ (Kaggle) ──huấn luyện──> artifacts (LightGBM 5 fold, calibrator, danh sách feature)
-        │                                   │ copy tay vào backend/alune/ml/artifacts/<bộ dữ liệu>/
-        └──> plan_and_report/model_results/ (báo cáo, metric, hình)
+notebooks/ (Kaggle) ──train──> artifacts (5-fold LightGBM, calibrator, feature list)
+        │                                   │ manually copied into backend/alune/ml/artifacts/<dataset>/
+        └──> plan_and_report/model_results/ (reports, metrics, plots)
                                             ▼
-     ml/features/core.py ──> ml/scoring/credit.py ──> ml/toolbox.py (MLToolbox) ──> tool của agent
-                             (artifacts/taiwan + 3 điều kiện chính sách ──> bậc T0 / T1)
+     ml/features/core.py ──> ml/scoring/credit.py ──> ml/toolbox.py (MLToolbox) ──> agent tools
+                             (artifacts/taiwan + 3 policy conditions ──> tier T0 / T1)
 ```
 
-- Backend gọi ML qua giao diện `Toolbox` (`llm/tools.py`). `ML_IMPL=stub` dùng `DemoToolbox`, `ML_IMPL=real` dùng `MLToolbox`; prod bắt buộc `real` (R11). `decide` và `plan_purchase` nằm ở `credit_plan.py`, dùng chung cho hai chế độ.
-- **Model đang chạy là model Taiwan** (hành vi trả hóa đơn). Bậc do luật quyết định: đủ ba điều kiện cho vay có trách nhiệm và xác suất trễ hạn không quá 22,1%.
-- **Model Alfa không chạy trong app**: 16 feature của nó chỉ đo nhịp giao dịch nên ba persona ra gần cùng một xác suất. `ml/features/portable.py` và `ml/artifacts/alfa/` được giữ để đo lại khi có dữ liệu ví thật. Lý do và giới hạn: [plan_and_report/model_results/ML_IN_APP.md](plan_and_report/model_results/ML_IN_APP.md).
-- `ml/datagen/personas.py` và `scripts/build_personas.py` sinh `data/personas.json`.
-- Mỗi lần chạy notebook được ghi trong `notebooks/KAGGLE_RUNS.md`.
-- Hiện **không có** bước tự động kiểm artifact khớp với notebook đã tạo ra nó (D12).
+- The backend calls ML through the `Toolbox` interface (`llm/tools.py`). `ML_IMPL=stub` uses `DemoToolbox`, `ML_IMPL=real` uses `MLToolbox`; prod requires `real` (R11). `decide` and `plan_purchase` live in `credit_plan.py` and are shared across both modes.
+- **The active model is the Taiwan model** (bill repayment behavior). The tier is decided by policy rules: passing all three responsible-lending conditions and having a predicted delinquency probability of at most 22.1%.
+- **The Alfa model is not active in the app**: its 16 features only measure transaction cadence, so all three personas produce nearly identical probabilities. `ml/features/portable.py` and `ml/artifacts/alfa/` are kept for re-evaluation once real wallet data is available. Rationale and limitations: [plan_and_report/model_results/ML_IN_APP.md](plan_and_report/model_results/ML_IN_APP.md).
+- `ml/datagen/personas.py` and `scripts/build_personas.py` generate `data/personas.json`.
+- Every notebook run is logged in `notebooks/KAGGLE_RUNS.md`.
+- There is currently **no** automated check verifying that artifacts match the notebook that produced them (D12).
 
-## 10. Dữ liệu và trạng thái
+## 10. Data and State
 
-### 10.1 Nguồn dữ liệu
+### 10.1 Data Sources
 
-| Dữ liệu | Nằm ở | Ai ghi |
+| Data | Location | Written by |
 |---|---|---|
-| Persona demo (giao dịch, heo đất, hóa đơn) | `backend/data/personas.json` | Script sinh; **chỉ đọc** khi chạy |
-| Thay đổi trong một phiên | Bảng `session_events` (overlay) | `actions.py`, `records.py` |
-| Tài khoản tự tạo trên web | `localStorage` của trình duyệt | `web/lib/profile.ts` |
-| Cài đặt, thông báo, lịch sử chat phía web | `localStorage` | `web/lib/settings.ts`, `actions.ts`, `chatSessions.ts` |
+| Demo personas (transactions, piggy banks, bills) | `backend/data/personas.json` | Generator script; **read-only** at runtime |
+| Per-session changes | `session_events` table (overlay) | `actions.py`, `records.py` |
+| Self-created web accounts | Browser `localStorage` | `web/lib/profile.ts` |
+| Web settings, notifications, chat history | `localStorage` | `web/lib/settings.ts`, `actions.ts`, `chatSessions.ts` |
 
-### 10.2 Bảng database
+### 10.2 Database Tables
 
-| Bảng | Nội dung |
+| Table | Contents |
 |---|---|
-| `sessions` | Phiên (băm sha256 của token), persona, PIN đã băm, số lần sai, thời điểm khóa |
-| `session_events` | Overlay của phiên: giao dịch thêm, nạp heo đất, chuyển tiền đã xác nhận |
-| `actions` | Hành động chờ xác nhận và trạng thái |
-| `conversations` | Lịch sử hội thoại để trả lời câu nối tiếp |
-| `evidence` | Evidence đã đưa ra, để mở lại bằng `GET /api/evidence/{id}` |
+| `sessions` | Session (sha256 hash of token), persona, hashed PIN, failed-attempt count, lockout timestamp |
+| `session_events` | Session overlay: added transactions, piggy-bank top-ups, confirmed transfers |
+| `actions` | Pending actions and their lifecycle state |
+| `conversations` | Conversation history for follow-up turns |
+| `evidence` | Issued evidence records, retrievable via `GET /api/evidence/{id}` |
 
-Phiên sống 2 giờ. `POST /api/session/reset` xóa overlay, hành động, hội thoại và evidence của phiên, nhưng giữ phiên và PIN. Đổi schema: sửa `models.py` và thêm migration trong `migrations/versions/`; ứng dụng tự chạy migration lúc khởi động khi `DB_AUTO_MIGRATE=true`.
+Sessions last 2 hours. `POST /api/session/reset` clears the session's overlay, actions, conversations, and evidence while keeping the session and PIN. Schema changes: update `models.py` and add a migration in `migrations/versions/`; the app runs migrations automatically on startup when `DB_AUTO_MIGRATE=true`.
 
-### 10.3 Thời gian
+### 10.3 Time
 
-Dữ liệu persona kết thúc ngày 30/11/2026, nên backend mặc định `DEMO_TODAY=2026-11-30` và web đọc `NEXT_PUBLIC_DEMO_TODAY` (cùng giá trị) vào `SIM_TODAY`. `/api/health` trả `demo_today`; web so hai giá trị mỗi lần mở app và cảnh báo trong console nếu lệch.
+Persona data ends on 30/11/2026, so the backend defaults to `DEMO_TODAY=2026-11-30` and the web reads `NEXT_PUBLIC_DEMO_TODAY` (same value) into `SIM_TODAY`. `/api/health` returns `demo_today`; the web compares both values on every app load and logs a console warning if they diverge.
 
 ## 11. Web
 
-### 11.1 Cấu trúc hiện tại
+### 11.1 Current Structure
 
-| Thư mục | Nội dung |
+| Directory | Contents |
 |---|---|
-| `app/` | Route. `app/(app)/` là các màn có thanh tab: `wallet`, `transactions`, `transfer`, `chat`, `credit`, `plan`, `goal`, `subscriptions`, `analytics`, `profile`, `more`, `about`, `piggy`. Ngoài ra `app/page.tsx` (đăng nhập), `app/onboarding/` |
-| `components/` | Khung app (`AppFrame`, `ContentColumn`, `TabBar`), dùng chung (`ui.tsx`, `ConfirmDialog`, `PinPad`, `icons`, …) trộn với theo màn (`wallet/`, `chat/`, `profile/`, `TransactionsScreen`) |
-| `lib/` | Thư mục phẳng 18 file: gọi API, lưu trữ, định dạng, i18n và cả logic nghiệp vụ phía web |
+| `app/` | Routes. `app/(app)/` contains screens with the tab bar: `wallet`, `transactions`, `transfer`, `chat`, `credit`, `plan`, `goal`, `subscriptions`, `analytics`, `profile`, `more`, `about`, `piggy`. Outside `(app)`: `app/page.tsx` (login), `app/onboarding/` |
+| `components/` | App shell (`AppFrame`, `ContentColumn`, `TabBar`), shared UI (`ui.tsx`, `ConfirmDialog`, `PinPad`, `icons`, …) mixed with screen-specific components (`wallet/`, `chat/`, `profile/`, `TransactionsScreen`) |
+| `lib/` | Flat folder of 18 files: API client, storage, formatting, i18n, plus web-side business logic |
 
-| File `lib/` | Vai trò |
+| File in `lib/` | Role |
 |---|---|
-| `api.ts` | Client HTTP, gắn token, map lỗi; một phần kiểu dữ liệu lấy từ `types.gen.ts`, phần còn lại viết tay (D8) |
-| `types.gen.ts`, `openapi.json` | Sinh từ backend, không sửa tay |
-| `data.ts` | Chọn nguồn dữ liệu: persona demo đọc từ server, tài khoản tự tạo đọc từ trình duyệt |
-| `actions.ts` | Overlay cục bộ: heo đất, trả góp, nhắc hẹn, thông báo, gói đăng ký (D7) |
-| `session.ts`, `profile.ts` | Persona đang chọn, tài khoản tự tạo (mật khẩu băm PBKDF2 bằng Web Crypto) |
-| `settings.ts`, `i18n.ts`, `serverText.ts` | Cài đặt, hàm `t(vi, en)`, dịch mã lỗi của server |
-| `insights.ts`, `categories.ts`, `format.ts` | Phân tích chi tiêu phía web, danh mục, định dạng tiền và ngày |
-| `useResource.ts`, `useVoice.ts` | Hook tải dữ liệu, hook ghi âm |
+| `api.ts` | HTTP client, attaches token, maps errors; some types come from `types.gen.ts`, the rest are hand-written (D8) |
+| `types.gen.ts`, `openapi.json` | Generated from backend, do not edit by hand |
+| `data.ts` | Selects data source: demo personas read from server, self-created accounts read from browser |
+| `actions.ts` | Local overlay: piggy banks, installments, reminders, notifications, subscriptions (D7) |
+| `session.ts`, `profile.ts` | Active persona, self-created accounts (password hashed with PBKDF2 via Web Crypto) |
+| `settings.ts`, `i18n.ts`, `serverText.ts` | Settings, `t(vi, en)` helper, translation of server error codes |
+| `insights.ts`, `categories.ts`, `format.ts` | Client-side spending insights, categories, currency and date formatting |
+| `useResource.ts`, `useVoice.ts` | Data-fetching hook, audio-recording hook |
 
-**Bố cục theo cỡ màn hình** (breakpoint của Tailwind):
+**Responsive layout by viewport size** (Tailwind breakpoints):
 
-| Cỡ | Khung | Điều hướng | Hộp thoại (sheet) |
+| Size | Frame | Navigation | Dialogs (sheets) |
 |---|---|---|---|
-| Điện thoại (< 768px) | Toàn màn hình, rộng tối đa 430px | `TabBar` 5 tab ở đáy; trang phụ vào từ màn Tổng quan | Trượt lên từ đáy |
-| Tablet (`md`, ≥ 768px) | Toàn màn hình; nội dung trong `ContentColumn` rộng tối đa 720px | `TabBar` thành cột icon bên trái | Hiện giữa màn hình |
-| Desktop (`lg`, ≥ 1024px) | Cột nội dung 780px, riêng `/wallet` 1.040px và chia 2 cột | Sidebar có chữ, thêm nhóm "Thêm" dẫn tới các trang phụ | Như tablet |
+| Mobile (< 768px) | Full screen, max width 430px | 5-tab `TabBar` at the bottom; secondary pages accessed from the Overview screen | Slide up from bottom |
+| Tablet (`md`, ≥ 768px) | Full screen; content inside `ContentColumn` max width 720px | `TabBar` becomes a left icon rail | Centered modal |
+| Desktop (`lg`, ≥ 1024px) | Content column 780px, except `/wallet` at 1,040px in 2 columns | Labeled sidebar, plus a `"Thêm"` ("More") group linking to secondary pages | Same as tablet |
 
-Trang đăng nhập và onboarding nằm ngoài `(app)`, từ tablet trở lên hiện thành một thẻ ở giữa. Mọi màn hình trong điều hướng khai báo một lần ở `lib/routes.ts` (tab, nhóm "Thêm" của sidebar, trang `/more`); thêm trang mới chỉ sửa file này.
+Login and onboarding live outside `(app)` and render as a centered card from tablet up. Every screen in navigation is declared once in `lib/routes.ts` (tabs, sidebar `"Thêm"` group, `/more` page); adding a new page only requires editing this file.
 
-### 11.2 Luật đang giữ được
+### 11.2 Rules Currently Upheld
 
-- Chỉ `lib/` gọi backend; `app/` và `components/` không gọi `fetch`.
-- Chỉ `lib/` đọc ghi `localStorage` / `sessionStorage`.
-- `lib/` không import từ `components/` hay `app/`.
-- Không có `any`, `@ts-ignore`, `console.log`; ESLint và `tsc` sạch.
-- Không có API key nào trong web; web chỉ biết `NEXT_PUBLIC_API_URL`.
+- Only `lib/` calls the backend; `app/` and `components/` never call `fetch`.
+- Only `lib/` reads or writes `localStorage` / `sessionStorage`.
+- `lib/` never imports from `components/` or `app/`.
+- No `any`, `@ts-ignore`, or `console.log`; ESLint and `tsc` are clean.
+- No API keys in the web app; web only knows `NEXT_PUBLIC_API_URL`.
 
-### 11.3 Cấu trúc (đích)
+### 11.3 Structure (target)
 
 ```text
 web/
-  app/                     chỉ route: ghép các feature, mỗi page vài chục dòng
-  features/<tên>/          chat, wallet, transfer, goal, plan, credit, subscriptions, profile, ...
-    components/            giao diện riêng của feature
-    hooks/                 state và tải dữ liệu
-    logic.ts               hàm thuần, không đụng React, test được
-    copy.ts                chữ tiếng Việt và tiếng Anh
-  components/ui/           nút, thẻ, hộp thoại, ô PIN dùng chung
-  lib/                     api, storage, format, i18n: không chứa nghiệp vụ
+  app/                     routes only: compose features, a few dozen lines per page
+  features/<name>/         chat, wallet, transfer, goal, plan, credit, subscriptions, profile, ...
+    components/            feature-specific UI
+    hooks/                 state and data fetching
+    logic.ts               pure functions, no React dependency, unit-testable
+    copy.ts                Vietnamese and English copy
+  components/ui/           shared buttons, cards, dialogs, PIN pad
+  lib/                     api, storage, format, i18n: no business logic
 
-Chiều phụ thuộc: app -> features -> components/ui -> lib
-Feature không import feature khác; cần dùng chung thì đưa xuống components/ui hoặc lib.
+Dependency direction: app -> features -> components/ui -> lib
+Features do not import other features; shared code moves down to components/ui or lib.
 ```
 
-Quy ước cho code mới: một file giao diện không quá ~300 dòng; logic tính toán không nằm trong file `.tsx`; chữ mới thêm vào `copy.ts` của feature thay vì viết `t("…", "…")` tại chỗ.
+Conventions for new code: a UI file should not exceed ~300 lines; calculation logic does not live inside `.tsx` files; new copy goes into the feature's `copy.ts` instead of inline `t("…", "…")` calls.
 
-Cách tách một trang hiện có, mỗi bước một PR nhỏ, xong bước nào chạy `npm run lint && npm run typecheck && npm run build` và bấm thử màn đó:
+How to split an existing page, one small PR per step, running `npm run lint && npm run typecheck && npm run build` and smoke-testing the screen after each step:
 
-1. Chuyển hàm thuần ra `logic.ts`.
-2. Chuyển chữ ra `copy.ts`.
-3. Gom state và tải dữ liệu vào hook.
-4. Chia giao diện thành component.
+1. Extract pure functions to `logic.ts`.
+2. Extract copy to `copy.ts`.
+3. Consolidate state and data fetching into hooks.
+4. Break the UI into components.
 
-Thứ tự nên tách (lớn nhất trước): `components/profile/SettingsAccordion.tsx` (~1.700 dòng), `app/(app)/chat/page.tsx` (~1.500, 18 `useState`), `plan` (~1.030), `goal` (~1.020, 23 `useState`).
+Suggested split order (largest first): `components/profile/SettingsAccordion.tsx` (~1,700 lines), `app/(app)/chat/page.tsx` (~1,500 lines, 18 `useState`), `plan` (~1,030), `goal` (~1,020, 23 `useState`).
 
-Hệ thiết kế, mức xác nhận A–D trên giao diện và giọng văn: [web/DESIGN.md](web/DESIGN.md).
+Design system, UI confirmation tiers A–D, and tone of voice: [web/DESIGN.md](web/DESIGN.md).
 
-## 12. Bảo mật
+## 12. Security
 
-| Mối lo | Biện pháp | Ở đâu |
+| Concern | Mitigation | Where |
 |---|---|---|
-| Giả danh người dùng khác | Token ngẫu nhiên, chỉ lưu sha256, user lấy từ token | `sessions.py` |
-| Gọi route không cần phiên | Test quét toàn bộ OpenAPI | `test_route_guards.py` |
-| Prompt injection qua tin nhắn | Bọc dữ liệu không tin cậy, luật cuối prompt, verifier, router có luật bằng code | `llm/untrusted.py`, `verifier.py` |
-| Ký tự vô hình, chữ fullwidth lách regex | Chuẩn hóa trước khi kiểm | `sanitize.py` |
-| Chuyển tiền ngoài ý muốn | Mức A–D, xếp lại khi xác nhận, PIN, action id dùng một lần, hết hạn 5 phút | `actions.py`, `pin.py` |
-| Dò PIN | Băm scrypt, khóa 5 phút sau 5 lần sai (PIN 6 số chỉ có 1 triệu khả năng; thứ bảo vệ chính là giới hạn số lần) | `pin.py`, `policy.yaml` |
-| Lộ thông tin kỹ thuật | Tắt `/docs` khi prod; ẩn trường debug trừ khi gửi `X-Admin-Key`; log không chứa prompt, key, số tài khoản | `main.py`, `observability.py` |
-| Quét API làm tốn tiền LLM | Rate limit theo IP, giới hạn chat đồng thời, ngân sách ngày | `middleware.py`, `config.py`, `pricing.py` |
-| Header trình duyệt | `SecurityHeadersMiddleware` | `middleware.py` |
-| Phụ thuộc có lỗ hổng | `pip-audit` và `npm audit` trong CI | `.github/workflows/security.yml` |
-| Image bị chiếm quyền | Chạy không phải root, không có pip trong image | `Dockerfile` |
+| Impersonating another user | Random token, only sha256 stored, user derived from token | `sessions.py` |
+| Unauthenticated route access | Test scanning the entire OpenAPI spec | `test_route_guards.py` |
+| Prompt injection via messages | Untrusted-data wrapping, prompt footer rule, verifier, code-enforced router | `llm/untrusted.py`, `verifier.py` |
+| Invisible characters / fullwidth text bypassing regex | Sanitization and normalization before checking | `sanitize.py` |
+| Unintended money transfer | Tiers A–D, re-classification on confirm, PIN, single-use action ID, 5-minute expiry | `actions.py`, `pin.py` |
+| PIN brute-forcing | scrypt hashing, 5-minute lockout after 5 wrong attempts (a 6-digit PIN has only 1M combinations; rate-limiting attempts is the primary defense) | `pin.py`, `policy.yaml` |
+| Technical info disclosure | `/docs` disabled in prod; debug fields hidden unless `X-Admin-Key` is sent; logs exclude prompts, keys, and account numbers | `main.py`, `observability.py` |
+| API scraping draining LLM budget | Per-IP rate limit, concurrent chat cap, daily budget cap | `middleware.py`, `config.py`, `pricing.py` |
+| Browser headers | `SecurityHeadersMiddleware` | `middleware.py` |
+| Vulnerable dependencies | `pip-audit` and `npm audit` in CI | `.github/workflows/security.yml` |
+| Container privilege escalation | Non-root user, no pip in final image | `Dockerfile` |
 
-Giới hạn đã biết: tài khoản tự tạo và mật khẩu của nó chỉ nằm trong trình duyệt, chỉ phục vụ demo; PIN không phải xác thực danh tính thật (không eKYC).
+Known limitations: self-created accounts and their passwords exist only in the browser and are for demo purposes only; the PIN is not real identity verification (no eKYC).
 
-## 13. Vận hành: cấu hình, log, giới hạn tải
+## 13. Operations: Configuration, Logging, Load Limits
 
-**Cấu hình**: mọi biến môi trường được liệt kê trong `backend/.env.example` và đọc qua `alune/config.py`. Nhóm chính: môi trường (`APP_ENV`, `ADMIN_KEY`, `LOG_FORMAT`), database (`DATABASE_URL`, `DB_AUTO_MIGRATE`), CORS (`ALLOWED_ORIGINS`), ML (`ML_IMPL`), LLM (`LLM_DISABLED`, `DAILY_BUDGET_USD`, `LLM_TIMEOUT_S`, `LLM_RETRIES`, các `*_API_KEY_n`), graph (`ORCHESTRATION_MODE`, `SUBAGENT_TIMEOUT_S`, `TURN_DEADLINE_S`, `MAX_TOOL_ROUNDS`, `JUDGE_ONLINE`), tải (`MAX_CONCURRENT_CHATS`, `RATE_LIMIT_*`), demo (`DEMO_TODAY`), giọng (`TTS_ENGINE`).
+**Configuration**: every environment variable is listed in `backend/.env.example` and read via `alune/config.py`. Main groups: environment (`APP_ENV`, `ADMIN_KEY`, `LOG_FORMAT`), database (`DATABASE_URL`, `DB_AUTO_MIGRATE`), CORS (`ALLOWED_ORIGINS`), ML (`ML_IMPL`), LLM (`LLM_DISABLED`, `DAILY_BUDGET_USD`, `LLM_TIMEOUT_S`, `LLM_RETRIES`, `*_API_KEY_n`), graph (`ORCHESTRATION_MODE`, `SUBAGENT_TIMEOUT_S`, `TURN_DEADLINE_S`, `MAX_TOOL_ROUNDS`, `JUDGE_ONLINE`), load (`MAX_CONCURRENT_CHATS`, `RATE_LIMIT_*`), demo (`DEMO_TODAY`), voice (`TTS_ENGINE`).
 
-**Log**: một dòng mỗi sự kiện, JSON khi prod, kèm request id. Mã lỗi người dùng thấy (`#a1b2c3d4`) dẫn tới mọi dòng log của request đó. LangSmith bật bằng `LANGSMITH_TRACING`.
+**Logging**: one line per event, JSON in prod, with request ID. The error code shown to the user (`#a1b2c3d4`) links to every log line for that request. LangSmith is enabled via `LANGSMITH_TRACING`.
 
-**Giới hạn tải**: rate limit, ngân sách LLM và cache đều **nằm trong bộ nhớ của một process**. Chạy nhiều worker hoặc nhiều instance thì mỗi process có giới hạn riêng, tức tổng giới hạn nhân lên. Vì vậy mặc định `WORKERS=1`. Muốn mở rộng ngang cần chuyển các bộ đếm này ra Redis hoặc database. Chi tiết: [Docs/SCALING.md](Docs/SCALING.md).
+**Load limits**: rate limits, LLM budget, and caches all live **in memory within a single process**. Running multiple workers or multiple instances gives each process its own counters, multiplying the effective total limit. Therefore `WORKERS=1` is the default. Horizontal scaling requires moving these counters to Redis or the database. Details: [Docs/SCALING.md](Docs/SCALING.md).
 
-**Sức khỏe**: `GET /api/health` trả version, `ml_impl` và `demo_today`; Docker `HEALTHCHECK` và CI dùng nó. `keepalive.py` chỉ cần cho gói miễn phí của Render.
+**Health**: `GET /api/health` returns version, `ml_impl`, and `demo_today`; used by Docker `HEALTHCHECK` and CI. `keepalive.py` is only needed for Render's free tier.
 
-## 14. Chất lượng: test, eval, CI
+## 14. Quality: Tests, Eval, CI
 
-### 14.1 Test
+### 14.1 Tests
 
-- 30 file trong `backend/tests/`. Mặc định chạy trên SQLite tạm; đặt `TEST_DATABASE_URL` thì chạy trên Postgres (CI làm vậy).
-- Test không được gọi mạng thật; LLM được thay bằng bản giả.
-- Test canh luật toàn cục: `test_route_guards.py` (R5), `test_agent_guards.py` (vòng tool, R6), `test_hardening.py`, `test_security.py`.
-- Web: `npm test` (Vitest) cho hàm thuần trong `lib/` và `features/*/logic.ts`, chạy trong CI cùng lint, typecheck và build. Chưa có test giao diện tự động (Playwright).
+- 30 files in `backend/tests/`. Defaults to temporary SQLite; setting `TEST_DATABASE_URL` runs against Postgres (as CI does).
+- Tests must never make real network calls; LLMs are replaced with fakes.
+- Global invariant tests: `test_route_guards.py` (R5), `test_agent_guards.py` (tool loops, R6), `test_hardening.py`, `test_security.py`.
+- Web: `npm test` (Vitest) for pure functions in `lib/` and `features/*/logic.ts`, run in CI alongside lint, typecheck, and build. No automated UI tests (Playwright) yet.
 
-### 14.2 Eval agent
+### 14.2 Agent Eval
 
-`backend/eval/`: `cases.yaml` (47 case) chạy qua `/api/chat` thật hoặc trong process (`run_inprocess.py`), chấm bằng code (đúng loại khuyến nghị, grounding, đường đi tool, fallback, độ trễ) và LLM judge. Có so sánh hai lần chạy, đo đồng thuận judge với người chấm (Cohen's kappa) và kiểm định McNemar. Luật judge: [plan_and_report/judge_rules.md](plan_and_report/judge_rules.md). Các script `scam_*` đo riêng Scam Guard. Báo cáo ghi vào `eval/reports/`.
+`backend/eval/`: `cases.yaml` (47 cases) runs against live `/api/chat` or in-process (`run_inprocess.py`), scored deterministically (recommendation type, grounding, tool path, fallback, latency) and by an LLM judge. Supports comparing two runs, measuring judge-human agreement (Cohen's kappa), and McNemar's test. Judge rules: [plan_and_report/judge_rules.md](plan_and_report/judge_rules.md). The `scam_*` scripts benchmark Scam Guard separately. Reports are written to `eval/reports/`.
 
 ### 14.3 CI (`.github/workflows/`)
 
-| Workflow | Khi nào | Kiểm |
+| Workflow | Trigger | Checks |
 |---|---|---|
-| `ci.yml`: backend | Mỗi PR và push lên `main` | `ruff check`, `ruff format --check`, `pytest` trên Postgres 16, `openapi.json` khớp code |
-| `ci.yml`: web | Như trên | `npm ci`, lint, typecheck, `types.gen.ts` khớp `openapi.json`, build |
-| `ci.yml`: docker | Như trên | Build image, chạy với Postgres và `LLM_DISABLED=1`, chờ `/api/health`, kiểm không chạy bằng root, smoke test |
-| `security.yml` | PR đổi file lock phụ thuộc, hoặc chạy tay | `pip-audit`, `npm audit` |
-| `smoke-test.yml` | Chạy tay | Luồng demo trên URL đã deploy |
+| `ci.yml`: backend | Every PR and push to `main` | `ruff check`, `ruff format --check`, `pytest` on Postgres 16, `openapi.json` matches code |
+| `ci.yml`: web | Same as above | `npm ci`, lint, typecheck, `types.gen.ts` matches `openapi.json`, build |
+| `ci.yml`: docker | Same as above | Build image, run with Postgres and `LLM_DISABLED=1`, wait for `/api/health`, verify non-root user, smoke test |
+| `security.yml` | PRs touching dependency lockfiles, or manual | `pip-audit`, `npm audit` |
+| `smoke-test.yml` | Manual | Demo flow against a deployed URL |
 
-Git hook (`git config core.hooksPath .githooks`): chặn push thẳng lên `main`, kiểm tên nhánh `<type>/<member>/<feature>` và commit message. Quy ước đầy đủ: [plan_and_report/rule.md](plan_and_report/rule.md).
+Git hooks (`git config core.hooksPath .githooks`): block direct pushes to `main`, validate branch names `<type>/<member>/<feature>` and commit messages. Full conventions: [plan_and_report/rule.md](plan_and_report/rule.md).
 
-**Chưa có**: kiểm chiều phụ thuộc giữa các lớp (mục 5.1 và 11.3), đo coverage. Cho tới khi có, người review tự soát.
+**Not yet in place**: automated checks for layer dependency direction (Sections 5.1 and 11.3) and coverage measurement. Until added, reviewers verify these manually.
 
-## 15. Thêm thứ mới thì đặt ở đâu
+## 15. Where to Put New Things
 
-| Muốn thêm | Làm ở |
+| To add | Where to do it |
 |---|---|
-| Endpoint | Model trong `schemas.py` → hàm ở lớp nghiệp vụ hoặc use case → route trong `routers/`. Route `/api` mới phải đòi phiên, hoặc thêm vào `PUBLIC` của `test_route_guards.py` kèm lý do. Sau đó đồng bộ hợp đồng API (bên dưới) |
-| Câu hỏi về tiền trả lời được bằng code | `spending.py`, thêm case vào `eval/cases.yaml` |
-| Tool cho agent | `Toolbox` và khai báo tool trong `llm/tools.py`; cài đặt ở `ml/`, `scam/` hoặc `demo/` |
-| Agent mới | Prompt mới trong `llm/prompts/` (có dòng version), đăng ký trong `llm/graph/build.py` |
-| Đổi model hoặc provider | `llm/llm_providers.yaml` (chuỗi theo role và bảng giá) |
-| Quy tắc lừa đảo | `scam/rules.yaml`, thêm mẫu vào `eval/scam_sets.json` |
-| Ngưỡng xác nhận hành động | `policy.yaml` |
-| Bảng hoặc cột | `models.py` và migration mới |
-| Biến môi trường | `config.py` và `.env.example` |
-| File dữ liệu đi kèm package | Khai báo trong `pyproject.toml` |
-| Màn hình | Route trong `web/app/(app)/`, phần ruột theo mục 11.3 |
-| Mô hình mới | Notebook trong `notebooks/`, kết quả vào `plan_and_report/model_results/`, artifact vào `ml/artifacts/` |
+| Endpoint | Model in `schemas.py` → function in Business or Use Case layer → route in `routers/`. Any new `/api` route must require a session, or be added to `PUBLIC` in `test_route_guards.py` with a rationale. Then sync the API contract (below) |
+| Code-answerable spending question | `spending.py`, plus a case in `eval/cases.yaml` |
+| Agent tool | `Toolbox` and tool declaration in `llm/tools.py`; implementation in `ml/`, `scam/`, or `demo/` |
+| New agent | New prompt in `llm/prompts/` (with version header), register in `llm/graph/build.py` |
+| Change model or provider | `llm/llm_providers.yaml` (role chains and pricing table) |
+| Scam rule | `scam/rules.yaml`, plus test samples in `eval/scam_sets.json` |
+| Action confirmation threshold | `policy.yaml` |
+| Table or column | `models.py` and a new migration |
+| Environment variable | `config.py` and `.env.example` |
+| Package data file | Declare in `pyproject.toml` |
+| Screen | Route in `web/app/(app)/`, internals following Section 11.3 |
+| New ML model | Notebook in `notebooks/`, results in `plan_and_report/model_results/`, artifacts in `ml/artifacts/` |
 
-Đồng bộ hợp đồng API sau khi sửa `schemas.py` hoặc thêm endpoint (commit cả hai file sinh ra, CI báo lỗi nếu lệch):
+Sync the API contract after editing `schemas.py` or adding an endpoint (commit both generated files; CI fails if out of sync):
 
 ```bash
 cd backend && python scripts/export_openapi.py
 cd ../web && npm run gen:types
 ```
 
-## 16. Sổ nợ kỹ thuật
+## 16. Technical Debt Register
 
-Mức: **Cao** ảnh hưởng người dùng hoặc an toàn; **Vừa** gây lỗi khi bảo trì; **Thấp** làm code khó đọc.
+Severity: **High** affects users or safety; **Medium** causes maintenance bugs; **Low** hurts readability.
 
-| ID | Vấn đề | Mức | Cách xử lý |
+| ID | Issue | Severity | Resolution |
 |---|---|---|---|
-| D1 | `scam/guard.py`, `ml/toolbox.py`, `demo/toolbox.py` import `ToolOutput` từ `llm/tools.py` (lớp 2 → 3) | Vừa | **Đã xử lý 02/12**: `domain/tool_output.py` |
-| D2 | `domain/money.py` và `spending.py` import `normalise`, `fold_vi` từ `llm/text.py` (lớp 0 và 2 → 3) | Vừa | **Đã xử lý 02/12**: `domain/text.py` |
-| D3 | `spending.py` import `rules_route` từ `llm/agents/router.py` (2 → 3) | Vừa | **Đã xử lý 02/12**: `intent.py` (lớp nghiệp vụ) |
-| D4 | `spending.py` import `CATEGORY_VI` từ `voice_records.py` (2 → 4) | Thấp | **Đã xử lý 02/12**: `domain/categories.py` |
-| D5 | Quét hóa đơn gọi thẳng Gemini từ router: bỏ qua gateway (không tính ngân sách, không xoay key, lỗi bị nuốt không log) và trả **số liệu dựng sẵn** khi không đọc được ảnh | Cao | **Đã xử lý 02/12**: `receipts.py`, role `vision`; lỗi `receipt_unreadable` (422) |
-| D6 | `main.py` (rate limit), `keepalive.py`, `routers/assistant.py` đọc `os.environ` trực tiếp; `KEEPALIVE_ENABLED` không có trong `.env.example` | Vừa | **Đã xử lý 02/12**: rate limit, keepalive, `PORT` trong `config.py` và `.env.example` |
-| D7 | Web có hai nguồn sự thật: overlay ở server (`session_events`) và overlay ở `localStorage` (`lib/actions.ts`, ~970 dòng); heo đất, trả góp, gói đăng ký chỉ có ở trình duyệt nên chat không biết | Cao | Chuyển dần sang API của server; web chỉ giữ cài đặt giao diện |
-| D8 | `lib/api.ts` có 22 interface viết tay song song với `types.gen.ts`; backend đổi schema thì TypeScript không báo | Vừa | **Đã xử lý 02/12**: alias của `types.gen.ts`; response đánh dấu trường có mặc định là bắt buộc (`schemas.Model`) |
-| D9 | Web chưa có test tự động | Vừa | **Một phần 02/12**: Vitest cho hàm thuần (`web/tests/`), chạy trong CI; còn thiếu test luồng bằng Playwright |
-| D10 | Danh sách persona viết tay trong `web/lib/data.ts` trùng `GET /api/personas`; `SIM_TODAY` trùng `DEMO_TODAY` | Thấp | **Một phần 02/12**: ngày demo từ env + kiểm tra với `/api/health`; danh sách persona vẫn ở web vì `usePersona()` đồng bộ |
-| D11 | Trang web quá lớn, logic trộn giao diện, ~600 lời gọi `t(vi, en)` tại chỗ | Vừa | **Bắt đầu 02/12**: `features/credit/logic.ts` (bước 1 cho trang Tín dụng); các trang khác chưa tách |
-| D12 | Artifact ML được copy tay, không có kiểm tra khớp với notebook | Thấp | Ghi hash artifact và commit notebook vào `KAGGLE_RUNS.md`, test kiểm hash |
-| D13 | Cấu hình deploy (Render, Docker web, Compose) chưa vào `main` | Cao | **Đã xử lý 02/12**: `render.yaml`, `docker-compose.prod.yml`, `Caddyfile`, `web/Dockerfile`, `DEPLOY.md` vào `main` |
-| D14 | Hướng dẫn cho công cụ AI (`CLAUDE.md`, `.claude/`) bị gitignore; mỗi người một bản | Thấp | Thống nhất một bản và commit, hoặc dựa vào tài liệu này |
-| D15 | Hàm quá phức tạp: `gateway.chat` (86 câu lệnh), `composer.template_blocks`, `verifier.verify`, `policy.classify`, `scam/rules.fold` | Thấp | **Đã xử lý 02/12**: tách `gateway.chat`, `policy.classify`, `rules.fold`, `composer.template_blocks` (mỗi loại khối một hàm), `verifier.verify` (`_block_problems`, `_number_problems`, `_recommendation_problems`) |
-| D16 | Tài liệu lệch code: `ml/service.py` nhắc `service_stub.py` không tồn tại; `main.py` dẫn `docs/SCALING.md` trong khi file ở `Docs/`; luật trong `composer.md` đánh số lộn xộn | Thấp | **Một phần 02/12**: `ml/service.py` đã bỏ, đường dẫn `Docs/SCALING.md` đã sửa; còn số thứ tự luật trong `composer.md` |
-| D17 | Rate limit, ngân sách LLM, cache nằm trong bộ nhớ process | Thấp (với demo) | Chỉ cần xử lý khi chạy nhiều worker |
-| D18 | `README.md` vẫn ghi trạng thái "baseline" | Vừa | Viết lại trước khi nộp |
-| D19 | Danh sách điều hướng khai báo ở nhiều nơi: `TABS` và `MORE_LINKS` trong `TabBar.tsx`, trang `/more`, mảng `also` quyết định tab nào sáng | Thấp | **Đã xử lý 02/12**: `web/lib/routes.ts` |
-| D20 | `MLService` (`ml/service.py`) không được dùng, trong khi `ml/__init__.py` ghi backend chỉ gọi ML qua nó; `MLToolbox` kế thừa `DemoToolbox` nên chế độ thật phụ thuộc code demo | Vừa | **Đã xử lý 02/12**: bỏ `ml/service.py`; phần chung ở `credit_plan.py` |
-| D21 | `active_week_ratio` trong `portable.py` đếm cặp (năm, tuần), notebook đếm số tuần; lệch ở 84/2.000 ví ngẫu nhiên. Test hiện chỉ so 6/16 feature trên dữ liệu đều | Thấp (app không dùng feature này) | Đếm theo số tuần; thêm test so trực tiếp với hàm của notebook |
+| D1 | `scam/guard.py`, `ml/toolbox.py`, `demo/toolbox.py` imported `ToolOutput` from `llm/tools.py` (Layer 2 → 3) | Medium | **Resolved 02/12**: `domain/tool_output.py` |
+| D2 | `domain/money.py` and `spending.py` imported `normalise`, `fold_vi` from `llm/text.py` (Layers 0 and 2 → 3) | Medium | **Resolved 02/12**: `domain/text.py` |
+| D3 | `spending.py` imported `rules_route` from `llm/agents/router.py` (2 → 3) | Medium | **Resolved 02/12**: `intent.py` (Business layer) |
+| D4 | `spending.py` imported `CATEGORY_VI` from `voice_records.py` (2 → 4) | Low | **Resolved 02/12**: `domain/categories.py` |
+| D5 | Receipt scanning called Gemini directly from the router: bypassed gateway (no budget tracking, no key rotation, errors swallowed unlogged) and returned **hardcoded mock figures** when unreadable | High | **Resolved 02/12**: `receipts.py`, `vision` role; `receipt_unreadable` (422) error |
+| D6 | `main.py` (rate limit), `keepalive.py`, `routers/assistant.py` read `os.environ` directly; `KEEPALIVE_ENABLED` missing from `.env.example` | Medium | **Resolved 02/12**: rate limit, keepalive, `PORT` in `config.py` and `.env.example` |
+| D7 | Web has two sources of truth: server overlay (`session_events`) and `localStorage` overlay (`lib/actions.ts`, ~970 lines); piggy banks, installments, and subscriptions exist only in the browser so chat cannot see them | High | Gradually migrate to server APIs; keep only UI settings on web |
+| D8 | `lib/api.ts` had 22 hand-written interfaces duplicating `types.gen.ts`; backend schema changes went undetected by TypeScript | Medium | **Resolved 02/12**: aliases of `types.gen.ts`; response models mark fields with defaults as required (`schemas.Model`) |
+| D9 | Web had no automated tests | Medium | **Partial 02/12**: Vitest for pure functions (`web/tests/`), running in CI; still missing Playwright flow tests |
+| D10 | Hand-written persona list in `web/lib/data.ts` duplicates `GET /api/personas`; `SIM_TODAY` duplicates `DEMO_TODAY` | Low | **Partial 02/12**: demo date from env + validated against `/api/health`; persona list remains on web because `usePersona()` is synchronous |
+| D11 | Oversized web pages mixing logic and UI, ~600 inline `t(vi, en)` calls | Medium | **Started 02/12**: `features/credit/logic.ts` (step 1 for the Credit page); other pages not yet split |
+| D12 | ML artifacts copied manually with no check that they match the notebook | Low | Record artifact hashes and notebook commits in `KAGGLE_RUNS.md`, add hash-verification test |
+| D13 | Deployment config (Render, web Docker, Compose) not yet merged into `main` | High | **Resolved 02/12**: `render.yaml`, `docker-compose.prod.yml`, `Caddyfile`, `web/Dockerfile`, `DEPLOY.md` merged into `main` |
+| D14 | AI coding tool instructions (`CLAUDE.md`, `.claude/`) are gitignored; each member has their own copy | Low | Standardize and commit one copy, or rely on this document |
+| D15 | Overly complex functions: `gateway.chat` (86 statements), `composer.template_blocks`, `verifier.verify`, `policy.classify`, `scam/rules.fold` | Low | **Resolved 02/12**: split `gateway.chat`, `policy.classify`, `rules.fold`, `composer.template_blocks` (one function per block type), `verifier.verify` (`_block_problems`, `_number_problems`, `_recommendation_problems`) |
+| D16 | Docs out of sync with code: `ml/service.py` referenced non-existent `service_stub.py`; `main.py` linked `docs/SCALING.md` while the file is in `Docs/`; rules in `composer.md` numbered out of order | Low | **Partial 02/12**: `ml/service.py` removed, `Docs/SCALING.md` path fixed; rule numbering in `composer.md` still pending |
+| D17 | Rate limits, LLM budget, and caches live in process memory | Low (for demo) | Only needs addressing when running multiple workers |
+| D18 | `README.md` still reports status as "baseline" | Medium | Rewrite before submission |
+| D19 | Navigation list declared in multiple places: `TABS` and `MORE_LINKS` in `TabBar.tsx`, `/more` page, `also` array controlling active tab highlight | Low | **Resolved 02/12**: `web/lib/routes.ts` |
+| D20 | `MLService` (`ml/service.py`) was unused while `ml/__init__.py` claimed the backend only called ML through it; `MLToolbox` inherited from `DemoToolbox` so real mode depended on demo code | Medium | **Resolved 02/12**: removed `ml/service.py`; shared logic moved to `credit_plan.py` |
+| D21 | `active_week_ratio` in `portable.py` counts `(year, week)` pairs while the notebook counts week numbers; diverges on 84/2,000 random wallets. Current test only checks 6/16 features on uniform data | Low (unused by app) | Count by week numbers; add test comparing directly against the notebook function |
 
-## 17. Tài liệu liên quan và thuật ngữ
+## 17. Related Documentation and Glossary
 
-| Tài liệu | Nội dung |
+| Document | Contents |
 |---|---|
-| [README.md](README.md) | Cài đặt và chạy local |
-| [plan_and_report/flows.md](plan_and_report/flows.md) | Sơ đồ flow và kịch bản kiểm thử |
-| [plan_and_report/decisions_2811.md](plan_and_report/decisions_2811.md) | Quyết định kỹ thuật và phạm vi |
-| [plan_and_report/judge_rules.md](plan_and_report/judge_rules.md) | Luật và ngưỡng của LLM judge |
-| [plan_and_report/backlog.md](plan_and_report/backlog.md) | Việc để sau và việc không làm, kèm lý do |
-| [plan_and_report/rule.md](plan_and_report/rule.md) | Quy ước git và làm việc nhóm |
-| [plan_and_report/model_results/](plan_and_report/model_results/ML_IN_APP.md) | Kết quả mô hình và cách dùng trong app |
-| [backend/data/PERSONAS.md](backend/data/PERSONAS.md) | Ba persona demo |
-| [web/DESIGN.md](web/DESIGN.md) | Hệ thiết kế giao diện |
-| [web/AGENTS.md](web/AGENTS.md) | Lưu ý cho công cụ AI khi sửa web |
+| [README.md](README.md) | Local setup and running instructions |
+| [plan_and_report/flows.md](plan_and_report/flows.md) | Flow diagrams and test scenarios |
+| [plan_and_report/decisions_2811.md](plan_and_report/decisions_2811.md) | Technical decisions and scope |
+| [plan_and_report/judge_rules.md](plan_and_report/judge_rules.md) | LLM judge rules and thresholds |
+| [plan_and_report/backlog.md](plan_and_report/backlog.md) | Deferred and out-of-scope items with rationale |
+| [plan_and_report/rule.md](plan_and_report/rule.md) | Git and team workflow conventions |
+| [plan_and_report/model_results/](plan_and_report/model_results/ML_IN_APP.md) | Model results and how they are used in the app |
+| [backend/data/PERSONAS.md](backend/data/PERSONAS.md) | The three demo personas |
+| [web/DESIGN.md](web/DESIGN.md) | UI design system |
+| [web/AGENTS.md](web/AGENTS.md) | Notes for AI tools editing the web app |
 
-| Thuật ngữ | Nghĩa |
+| Term | Meaning |
 |---|---|
-| Persona | Một sinh viên giả lập với lịch sử giao dịch (An, Bình, Chi) |
-| Phiên | Một lần chọn persona; có token riêng, sống 2 giờ |
-| Overlay | Những gì một phiên thay đổi, chồng lên dữ liệu gốc mà không sửa nó |
-| Evidence | Một sự thật do code tính, có id, được câu trả lời dẫn tới |
-| Mức A–D | Mức xác nhận của hành động có tiền, từ chạy ngay có hoàn tác (A) tới bị chặn (D) |
-| Template | Câu trả lời code tự dựng khi không có LLM |
-| Lối ra (exit) | Cách một lượt chat kết thúc: `answered`, `revised`, `partial`, `clarify`, `template`, `handoff` |
-| Grounding | Tỉ lệ con số trong câu trả lời khớp evidence |
+| Persona | A simulated student with transaction history (An, Bình, Chi) |
+| Session | One selection of a persona; has its own token, lives for 2 hours |
+| Overlay | Changes made within a session, layered on top of base data without mutating it |
+| Evidence | A fact computed by code, with an ID, cited by an answer |
+| Tier A–D | Confirmation tier for a money-moving action, from immediate execution with undo (A) to blocked (D) |
+| Template | A response built deterministically by code when no LLM is available |
+| Exit | How a chat turn ends: `answered`, `revised`, `partial`, `clarify`, `template`, `handoff` |
+| Grounding | Proportion of numbers in an answer that match cited evidence |

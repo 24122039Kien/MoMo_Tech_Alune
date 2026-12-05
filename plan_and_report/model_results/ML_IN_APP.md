@@ -1,38 +1,38 @@
-# Model nào chạy trong app, và vì sao (29/11/2026)
+# Which Models Run in the App, and Why (29/11/2026)
 
-Bật bằng `ML_IMPL=real`. Code ở `backend/alune/ml/toolbox.py` và `backend/alune/ml/scoring/credit.py`.
+Enabled via `ML_IMPL=real`. Code is in `backend/alune/ml/toolbox.py` and `backend/alune/ml/scoring/credit.py`.
 
-## Chấm điểm tín dụng
+## Credit Scoring
 
-| Bước | Ai quyết định | Nội dung |
+| Step | Decided By | Details |
 |---|---|---|
-| Feature | Code | 6 feature hành vi (`ml/features/core.py`) và 7 feature trả hóa đơn, mỗi feature kèm giao dịch làm ra nó |
-| Xác suất trễ hạn | Model Taiwan `lgbm_portable` (5 fold, monotone, isotonic) | Chỉ dùng lịch sử trả hóa đơn |
-| Điểm | Scorecard Taiwan (WoE) | `scorecard_points` |
-| Bậc | Luật (`credit.py`) | T1 khi đủ 3 điều kiện cho vay có trách nhiệm **và** xác suất ≤ 22,1% (tỷ lệ vỡ nợ của dữ liệu Taiwan). T2 cần lịch sử trả góp trên Alune, chưa persona nào có |
+| Features | Code | 6 behavioral features (`ml/features/core.py`) and 7 bill-payment features, each paired with the transactions that produced it |
+| Delinquency probability | Taiwan `lgbm_portable` model (5-fold, monotone, isotonic) | Uses bill-payment history only |
+| Score | Taiwan Scorecard (WoE) | `scorecard_points` |
+| Tier | Rules (`credit.py`) | T1 when all 3 responsible-lending conditions are met **and** probability ≤ 22.1% (default rate of the Taiwan dataset). T2 requires installment repayment history on Alune, which no persona has yet |
 
-Ba điều kiện: có thu nhập làm thêm ít nhất 5/6 tháng; tối đa 1/6 tháng chi nhiều hơn thu; tối đa 1 hóa đơn trễ.
+The three conditions: part-time income in at least 5/6 months; at most 1/6 months with spending exceeding income; at most 1 late bill.
 
-| Persona | Bậc | Xác suất | Điểm | Lý do |
+| Persona | Tier | Probability | Score | Reason |
 |---|---|---|---|---|
-| An | T1 | 10,7% | 554 | Đủ cả 3 điều kiện, không tháng nào trả trễ |
-| Bình | T0 | 17,1% | 538 | 4/6 tháng có thu nhập, 2/6 tháng chi quá thu; 1 tháng trả trễ |
-| Chi | T1 | 10,7% | 554 | Như An. Khoản trả góp vẫn bị chặn nếu vượt 30% thu nhập thấp nhất |
+| An | T1 | 10.7% | 554 | Meets all 3 conditions, zero late-payment months |
+| Bình | T0 | 17.1% | 538 | 4/6 months with income, 2/6 months spending over income; 1 late-payment month |
+| Chi | T1 | 10.7% | 554 | Same as An. Installments are still blocked if they exceed 30% of minimum monthly income |
 
-## Vì sao không dùng model Alfa trong app
+## Why the Alfa Model Is Not Used in the App
 
-Model Alfa portable (AUC 0,702 trên dữ liệu Alfa) cho ba persona gần như **cùng một xác suất** (1,28–1,31%):
+The portable Alfa model (AUC 0.702 on Alfa data) gives all three personas nearly **the exact same probability** (1.28–1.31%):
 
-- 16 feature của nó chỉ đo **nhịp và giờ giao dịch** (tần suất, khoảng cách, giờ trong ngày). Ba persona được sinh với nhịp giống nhau, nên model không thấy khác biệt.
-- Điều phân biệt ba persona (thu nhập đều hay không, chi quá thu, trả hóa đơn trễ) **không có** trong 16 feature đó.
-- `amnt_cv` của cả ba nằm **ngoài vùng train** (khoảng 2,0–2,9, model chỉ thấy tối đa 1,58): ví Alune có cả tiền vào lẫn tiền ra, còn Alfa là giao dịch thẻ.
+- Its 16 features only measure **transaction cadence and timing** (frequency, inter-transaction gaps, hour of day). The three personas were generated with the same cadence, so the model sees no difference.
+- What actually distinguishes the three personas (regular vs. irregular income, overspending, late bill payments) is **not present** in those 16 features.
+- `amnt_cv` for all three falls **outside the training range** (around 2.0–2.9, while the model only saw up to 1.58): an Alune wallet contains both inflows and outflows, whereas Alfa is card transactions.
 
-Kết quả Alfa vẫn có giá trị cho báo cáo (GRU học từ chuỗi thô ngang LightGBM), nhưng không dùng để xếp bậc. Code tính 16 feature ở `ml/features/portable.py` để đo lại khi có dữ liệu ví thật.
+The Alfa results remain valuable for the report (GRU learning from raw sequences matches LightGBM), but are not used for tier assignment. The 16-feature computation code remains in `ml/features/portable.py` so it can be re-evaluated once real wallet data is available.
 
-## Giới hạn phải nói rõ
+## Limitations That Must Be Stated Clearly
 
-- Model Taiwan học từ chủ thẻ tín dụng Đài Loan năm 2005, nên xác suất là **tín hiệu xếp hạng**, không phải xác suất thật của sinh viên Việt Nam. Bằng chứng `ev_score` ghi rõ điều này.
-- Taiwan tính trễ theo **tháng**, còn Alune trễ vài ngày cũng bị tính là một tháng trễ, nên khắt khe hơn dữ liệu train.
-- Hóa đơn Alune hoặc trả đủ hoặc không trả, nên ba feature tỷ lệ trả gần như luôn bằng 1. Model chủ yếu phân biệt qua số tháng trả trễ.
-- Ngưỡng 5/6, 1/6 và 1 hóa đơn là **luật chính sách do nhóm đặt**, không học từ dữ liệu.
-- `what_if` giữ nguyên xác suất: lộ trình đổi bậc nhờ các điều kiện được đáp ứng, còn đầu vào của model chỉ đổi khi có hóa đơn mới.
+- The Taiwan model was trained on Taiwanese credit card holders from 2005, so its probability is a **ranking signal**, not the true default probability of Vietnamese students. The `ev_score` evidence explicitly states this.
+- Taiwan measures delinquency in **months**, whereas Alune counts even a few days late as one late month, making it stricter than the training data.
+- Alune bills are either paid in full or unpaid, so the three payment-ratio features are almost always equal to 1. The model differentiates mainly via the number of late-payment months.
+- The 5/6, 1/6, and 1-bill thresholds are **policy rules set by the team**, not learned from data.
+- `what_if` holds probability constant: the roadmap changes tier by satisfying the policy conditions, while the model's inputs only change when new bills arrive.

@@ -28,7 +28,7 @@ function readCookie(name: string): string | null {
       }
     }
   } catch {
-    // Bỏ qua nếu cookie không khả dụng.
+    // Ignore if cookies are unavailable.
   }
   return null;
 }
@@ -41,7 +41,7 @@ function writeCookie(name: string, value: string | null): void {
       document.cookie = `${encodeURIComponent(name)}=; path=/; max-age=0; SameSite=Lax`;
     }
   } catch {
-    // Bỏ qua nếu cookie bị chặn.
+    // Ignore if cookies are blocked.
   }
 }
 
@@ -50,36 +50,36 @@ function readPersonaId(): string | null {
     const fromLocal = window.localStorage.getItem(STORAGE_KEY);
     if (fromLocal) return fromLocal;
   } catch {
-    // Fallback sang sessionStorage/cookie bên dưới.
+    // Fallback to sessionStorage/cookie below.
   }
   try {
     const fromSession = window.sessionStorage.getItem(STORAGE_KEY);
     if (fromSession) return fromSession;
   } catch {
-    // Fallback sang cookie.
+    // Fallback to cookie.
   }
   return readCookie(STORAGE_KEY);
 }
 
-/** Lưu nhân vật đang dùng (localStorage + sessionStorage + cookie để chạy ổn định trên mọi điện thoại). */
+/** Persist the active persona (localStorage + sessionStorage + cookie for reliability across mobile browsers). */
 export function setPersonaId(id: string | null): void {
   try {
     if (id) window.localStorage.setItem(STORAGE_KEY, id);
     else window.localStorage.removeItem(STORAGE_KEY);
   } catch {
-    // Trình duyệt chặn localStorage.
+    // Browser blocked localStorage.
   }
   try {
     if (id) window.sessionStorage.setItem(STORAGE_KEY, id);
     else window.sessionStorage.removeItem(STORAGE_KEY);
   } catch {
-    // Trình duyệt chặn sessionStorage.
+    // Browser blocked sessionStorage.
   }
   writeCookie(STORAGE_KEY, id);
   listeners.forEach((listener) => listener());
 }
 
-/** `undefined` khi chưa biết (server hoặc đang hydrate), `null` khi chưa chọn. */
+/** `undefined` while unknown (SSR or hydrating), `null` when none is selected. */
 export function usePersonaId(): string | null | undefined {
   return useSyncExternalStore(subscribe, readPersonaId, () => undefined);
 }

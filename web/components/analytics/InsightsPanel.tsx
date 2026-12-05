@@ -23,7 +23,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
 
   return (
     <div className="flex flex-col gap-4">
-      {/* 1. Đường chi lũy kế so với dự báo cuối tháng (dải 7/10) */}
+      {/* 1. Cumulative spending line vs month-end forecast (7/10 band) */}
       <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
         <div className="flex items-start justify-between gap-2">
           <div>
@@ -68,7 +68,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
           {formatForecastBandText(forecast)}
         </p>
 
-        {/* Biểu đồ SVG: đường thực tế (đậm), đường thường lệ (nét đứt), dải dự báo 7/10 */}
+        {/* SVG chart: actual line (solid), usual pace (dashed), 7/10 forecast band */}
         {data.daily.length > 0 ? (
           <div className="mt-3">
             <svg
@@ -103,12 +103,12 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
                 </g>
               ))}
 
-              {/* Dải 7/10 khả năng */}
+              {/* 7/10 probability band */}
               {geo.forecastBandPath ? (
                 <path d={geo.forecastBandPath} fill="#E58BAF" fillOpacity="0.22" />
               ) : null}
 
-              {/* Đường mức thường lệ */}
+              {/* Usual pace line */}
               {geo.usualPath ? (
                 <path
                   d={geo.usualPath}
@@ -119,7 +119,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
                 />
               ) : null}
 
-              {/* Đường dự báo mức giữa */}
+              {/* Midpoint forecast line */}
               {geo.forecastMidPath ? (
                 <path
                   d={geo.forecastMidPath}
@@ -130,7 +130,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
                 />
               ) : null}
 
-              {/* Đường chi thực tế lũy kế */}
+              {/* Cumulative actual spending line */}
               {geo.actualPath ? (
                 <path
                   d={geo.actualPath}
@@ -167,7 +167,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
               ))}
             </svg>
 
-            {/* Chú thích màu đường */}
+            {/* Chart legend */}
             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-muted">
               <span className="inline-flex items-center gap-1.5">
                 <span className="inline-block h-0.5 w-4 rounded bg-[#E58BAF]" />
@@ -216,7 +216,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
         ) : null}
       </section>
 
-      {/* 2. Biểu đồ cơ cấu chi tiêu tháng này (Donut + so với thường lệ) */}
+      {/* 2. This month's spending structure chart (donut + vs usual) */}
       {by_category.length > 0 ? (
         <SpendingStructureChart
           title={t("Biểu đồ cơ cấu chi tiêu tháng này", "This month's spending structure")}
@@ -235,7 +235,7 @@ export function InsightsPanel({ data }: { data: InsightsResponse }) {
         />
       ) : null}
 
-      {/* 3. Khoản chi bất thường (từ backend Insights) */}
+      {/* 3. Unusual spending (from Insights backend) */}
       <section className="rounded-[20px] border border-hairline bg-white p-4 shadow-sm">
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-[14px] font-bold text-ink">

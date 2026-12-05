@@ -1,6 +1,6 @@
-"""Xuất OpenAPI của backend ra web/lib/openapi.json để Frontend sinh type.
+"""Export backend OpenAPI spec to web/lib/openapi.json for Frontend type generation.
 
-Chạy trong thư mục backend/:  python scripts/export_openapi.py [đường_dẫn_ra]
+Run from backend/:  python scripts/export_openapi.py [output_path]
 """
 
 import json

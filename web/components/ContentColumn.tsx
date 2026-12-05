@@ -3,10 +3,10 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
-// Trang Tổng quan chia 2 cột trên desktop nên cần cột rộng hơn; các trang khác giữ cột đọc dễ.
+// The Overview page uses a 2-column desktop layout so it needs a wider column; other pages keep a readable width.
 const WIDE = ["/wallet"];
 
-/** Cột nội dung căn giữa trên tablet/desktop; trên điện thoại chiếm hết chiều ngang. */
+/** Centered content column on tablet/desktop; full width on mobile. */
 export function ContentColumn({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const wide = WIDE.some((p) => pathname === p || pathname.startsWith(`${p}/`));

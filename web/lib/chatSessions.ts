@@ -18,7 +18,7 @@ export interface ChatTurn {
   time?: string;
   response?: ChatResponse;
   quickDraft?: QuickExpenseDraft;
-  /** Heo đất đã tạo từ thẻ đề xuất "tạo quỹ" của lượt này (để thẻ hiện "Đã tạo") */
+  /** Piggy bank created from this turn's "create fund" suggestion card (so the card shows "Created") */
   createdPiggyId?: string;
   error?: string;
 }
@@ -70,7 +70,7 @@ export function loadChatSessions(userId: string): ChatSession[] {
           .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
       }
     }
-    // Tự động chuyển dữ liệu chat cũ từ sessionStorage (nếu có) sang danh sách phiên
+    // Automatically migrate legacy chat data from sessionStorage (if present) into the sessions list
     const legacyRaw = window.sessionStorage.getItem(`alune.chat.${userId}`);
     if (legacyRaw) {
       const legacy = JSON.parse(legacyRaw) as {

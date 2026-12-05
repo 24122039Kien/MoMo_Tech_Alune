@@ -1,8 +1,8 @@
 import { currentLanguage } from "@/lib/i18n";
 
-// Câu tiếng Việt do backend trả về (lý do quyết định, yếu tố tín dụng, tên phương án, cảnh báo
-// lừa đảo, lý do xếp mức hành động...). Ở chế độ tiếng Anh, đổi sang tiếng Anh theo câu cố định
-// hoặc theo mẫu có số; câu chưa biết thì giữ nguyên. Nguồn câu: alune/ml/scoring/credit.py,
+// Vietnamese strings returned by the backend (decision reasons, credit factors, option names,
+// scam warnings, action tier reasons, etc.). In English mode, translate via exact match or
+// numeric regex patterns; unknown strings are kept as-is. Sources: alune/ml/scoring/credit.py,
 // alune/ml/features/core.py, alune/ml/toolbox.py, alune/demo/toolbox.py, alune/policy.py,
 // alune/actions.py, alune/scam/rules.yaml, alune/scam/guard.py.
 
@@ -11,7 +11,7 @@ const EXACT: Record<string, string> = {
   "Kiểm tra lại người nhận trước khi chuyển": "Double-check the recipient before transferring",
   "Mình chưa nghe rõ số tiền. Ví dụ: “ăn trưa ba mươi lăm nghìn”.":
     "I didn't catch the amount. Say it in Vietnamese, e.g. “ăn trưa ba mươi lăm nghìn”.",
-  // ghi chú giao dịch trong dữ liệu demo
+  // transaction notes in demo data
   "Thu nhập làm thêm": "Part-time income",
   "Thanh toán hóa đơn": "Bill payment",
   "Đi ăn cùng bạn": "Meal with friends",
@@ -24,7 +24,7 @@ const EXACT: Record<string, string> = {
   "Thu nhập": "Income",
   "Chi tiêu": "Spending",
   "Mục tiêu tài chính": "Financial goals",
-  // lựa chọn trong hồ sơ (lib/profile.ts), lưu bằng tiếng Việt
+  // profile options (lib/profile.ts), stored in Vietnamese
   "Sinh viên": "Student",
   "Nhân viên văn phòng": "Office worker",
   "Kinh doanh tự do": "Self-employed",
@@ -42,7 +42,7 @@ const EXACT: Record<string, string> = {
   "Du lịch": "Travel",
   "Xây dựng quỹ khẩn cấp": "Build an emergency fund",
   "Thành viên mới": "New member",
-  // mức đánh giá (lib/insights.ts)
+  // rating grades (lib/insights.ts)
   "Tốt": "Good",
   "Trung bình": "Fair",
   "Cần cải thiện": "Needs work",
@@ -53,7 +53,7 @@ const EXACT: Record<string, string> = {
   "Tuân thủ ngân sách": "Budget adherence",
   "Chi tiêu ổn định": "Steady spending",
   "Kỷ luật heo đất": "Piggy bank habit",
-  // tên danh mục (lib/categories.ts, ngân sách trong hồ sơ)
+  // category names (lib/categories.ts, profile budgets)
   "Làm thêm": "Part-time income",
   "Gia đình gửi": "Family support",
   "Cước điện thoại": "Phone & Data",
@@ -74,7 +74,7 @@ const EXACT: Record<string, string> = {
   "Viễn thông": "Telecom",
   "Lưu trữ": "Storage",
   "Tiện ích": "Utilities",
-  // tên trong dữ liệu nhân vật demo (backend/data/personas.json): tên chung, không phải tên riêng
+  // names in demo persona data (backend/data/personas.json): generic names, not proper nouns
   "Vé xe buýt": "Bus ticket",
   "Xe ôm công nghệ": "Ride-hailing bike",
   "Quán cơm sinh viên": "Student rice shop",
@@ -108,7 +108,7 @@ const EXACT: Record<string, string> = {
   "Kiểm tra hóa đơn điện nước & nhà mạng": "Check utility & phone bills",
   "Chủ nhật · 20:00": "Sunday · 20:00",
   "Hàng ngày · 09:00": "Daily · 09:00",
-  // credit.py: yếu tố từ lịch sử trả hóa đơn
+  // credit.py: factors from bill payment history
   "Không có tháng nào trả hóa đơn trễ.": "No month with a late bill.",
   "Có tháng trả hóa đơn trễ hạn.": "Some months had a late bill.",
   "Tháng gần nhất bạn trả hóa đơn đúng hạn.": "You paid last month's bills on time.",
@@ -129,7 +129,7 @@ const EXACT: Record<string, string> = {
   "Tháng gần nhất trả hóa đơn đúng hạn": "Last month's bills paid on time",
   "Trả trễ nhiều hơn trước": "Paying late more often than before",
   "Trả trễ ít hơn hoặc bằng trước": "Paying late no more than before",
-  // lộ trình lên bậc
+  // tier upgrade path
   "Trả đúng hạn 3 kỳ trả góp đầu tiên": "Pay your first 3 installments on time",
   "Trả mọi hóa đơn đúng hạn trong 6 tháng tới": "Pay every bill on time for the next 6 months",
   "Giữ mua sắm bốc đồng dưới 20% chi tiêu": "Keep impulse shopping under 20% of spending",
@@ -139,12 +139,12 @@ const EXACT: Record<string, string> = {
   "Hóa đơn trễ hạn": "Late bills",
   "Nạp heo đất": "Piggy bank deposits",
   "Chi tiêu bốc đồng": "Impulse spending",
-  // quyết định và phương án
+  // decisions and options
   "Bạn đang ở bậc T0, vì vậy nên tích lũy trước rồi mới mua trả góp.":
     "You are at tier T0, so it is safer to save first before buying on installments.",
   "Tích lũy trước rồi mới mua": "Save first, then buy",
   "Hoãn mua, giữ quỹ dự phòng": "Wait and keep your emergency fund",
-  // lý do xếp mức hành động (policy.py)
+  // action tier reasons (policy.py)
   "Nạp vào heo đất của chính bạn, hoàn tác được.": "Deposit into your own piggy bank, can be undone.",
   "Rút tiền tiết kiệm từ heo đất về ví cần xác nhận bằng PIN.":
     "Moving savings from a piggy bank back to the wallet needs your PIN.",
@@ -168,7 +168,7 @@ const EXACT: Record<string, string> = {
     "If you suspect a scam, call your wallet's or bank's official hotline and report it to the police (113).",
   "Đã chặn: rủi ro tăng khi kiểm tra lại.": "Blocked: the risk went up when checked again.",
   "Đã ghi nhận đăng ký trả góp (mô phỏng).": "Installment plan recorded (simulated).",
-  // lời khuyên lừa đảo (guard.py)
+  // scam advice (guard.py)
   "Đừng chuyển tiền. Đây là kịch bản lừa đảo quen thuộc; hãy chặn người gửi và báo cáo tin nhắn.":
     "Do not transfer money. This is a well-known scam script; block and report the sender.",
   "Chưa nên chuyển tiền. Hãy tự kiểm tra lại người gửi qua kênh chính thức trước.":
@@ -188,7 +188,7 @@ const EXACT: Record<string, string> = {
   "Hứa lãi cao bất thường.": "Promises unusually high returns.",
   "Tin quảng cáo từ nguồn chưa rõ.": "Advertisement from an unknown source.",
   "Mô hình đánh giá tin nhắn đáng ngờ.": "The model rates this message as suspicious.",
-  // lý do của từng luật lừa đảo (rules.yaml)
+  // per-rule scam reasons (rules.yaml)
   "Bên cho vay hoặc trao thưởng hợp pháp không thu phí trước khi giải ngân hay trả thưởng.":
     "Legitimate lenders or prize givers never charge a fee before paying out.",
   "Yêu cầu chuyển tiền vào một số tài khoản do người nhắn đưa ra.":
@@ -284,13 +284,13 @@ const PATTERNS: [RegExp, string][] = [
   [/^Đã rút (.+) từ heo đất về ví \(mô phỏng\)\.$/, "Moved $1 from the piggy bank to the wallet (simulated)."],
 ];
 
-/** Câu backend trả về, theo ngôn ngữ đang chọn. */
+/** Backend message translated to the active language. */
 export function serverText(text: string | null | undefined): string {
   if (!text) return "";
   if (currentLanguage() !== "en") return text;
   const piggy = text.match(/^Heo đất:? (.+)$/);
   if (piggy) return `Piggy bank: ${serverText(piggy[1])}`;
-  // alune/voice.py: hỏi lại phần chưa nghe rõ
+  // alune/voice.py: ask again for the unheard part
   const heard = text.match(/^Mình chưa nghe rõ (.+?)\. Bạn nói lại hoặc gõ vào ô nhé\./);
   if (heard) {
     const what: Record<string, string> = {
@@ -309,7 +309,7 @@ export function serverText(text: string | null | undefined): string {
   return text;
 }
 
-// Thông báo lỗi tiếng Anh theo mã lỗi của backend (alune/errors.py và các AluneError).
+// English error messages keyed by backend error codes (alune/errors.py and AluneError subclasses).
 const ERROR_EN: Record<string, string> = {
   already_used: "This action has already been handled.",
   bad_bill_payment: "This bill payment is not valid.",
@@ -349,7 +349,7 @@ const ERROR_EN: Record<string, string> = {
   internal_error: "Something went wrong on the server. Please try again.",
 };
 
-/** Câu lỗi để hiển thị: tiếng Anh theo mã khi đang ở chế độ tiếng Anh. */
+/** Displayable error message: mapped to English by code when in English mode. */
 export function errorText(code: string | undefined, message: string): string {
   if (currentLanguage() !== "en" || !code) return message;
   const en = ERROR_EN[code];

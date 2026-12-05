@@ -581,7 +581,7 @@ export interface components {
     schemas: {
         /**
          * ActionBatchRequest
-         * @description Vài khoản chuyển trong một câu nói: mỗi người một hành động, xét như chuyển riêng.
+         * @description Multiple transfers in one utterance: one action per recipient, evaluated separately.
          */
         ActionBatchRequest: {
             /** Transfers */
@@ -663,7 +663,7 @@ export interface components {
         };
         /**
          * Band
-         * @description Một con số dự báo: giữa là khả năng nhất, 7 trên 10 khả năng nằm trong [low, high].
+         * @description A forecast figure: mid is most likely, 7 in 10 chance of falling within [low, high].
          */
         Band: {
             /** Low */
@@ -788,7 +788,7 @@ export interface components {
         };
         /**
          * ChatStep
-         * @description Một bước của graph, cho bảng "Cách Alune hoạt động" (decisions_2811.md 2.2).
+         * @description A single graph step, for the "How Alune works" panel (decisions_2811.md 2.2).
          */
         ChatStep: {
             /** Name */
@@ -851,7 +851,7 @@ export interface components {
         };
         /**
          * DailyPoint
-         * @description Chi lũy kế tới hết ngày `day` của tháng. actual có tới as_of, band có từ as_of.
+         * @description Cumulative spend through the end of `day`. actual up to as_of, band from as_of onward.
          */
         DailyPoint: {
             /** Day */
@@ -952,7 +952,7 @@ export interface components {
         };
         /**
          * ForecastCard
-         * @description Thẻ model dự báo: dữ liệu huấn luyện, số đo, giới hạn.
+         * @description Forecast model card: training data, metrics, and limitations.
          */
         ForecastCard: {
             /** Active Impl */
@@ -1021,7 +1021,7 @@ export interface components {
         };
         /**
          * InstalmentOdds
-         * @description Lời khuyên, không phải cổng chặn: khả năng tháng nào cũng còn đủ tiền trả một kỳ.
+         * @description Advice, not a hard gate: chance of having enough money each month for one installment.
          */
         InstalmentOdds: {
             /** Amount */
@@ -1229,7 +1229,7 @@ export interface components {
         };
         /**
          * PurchaseAlternative
-         * @description Một phương án khác, hiện sau nút "Xem phương án khác".
+         * @description An alternative option, shown behind the "See other options" button.
          */
         PurchaseAlternative: {
             /** Option Id */
@@ -1247,9 +1247,9 @@ export interface components {
         };
         /**
          * PurchasePlan
-         * @description Kế hoạch mua do code tính: một kết luận, các bước có mốc ngày, các phương án khác.
+         * @description Code-computed purchase plan: one conclusion, dated steps, and alternatives.
          *
-         *     Web chỉ hiển thị, không tự tính số (chia_viec_02_12.md mục 3, K1).
+         *     Web only displays this and never calculates numbers itself (chia_viec_02_12.md section 3, K1).
          */
         PurchasePlan: {
             /** Option Id */
@@ -1368,7 +1368,7 @@ export interface components {
         };
         /**
          * SafeToSpend
-         * @description Còn được tiêu bao nhiêu mỗi ngày: (số dư - hóa đơn đến hạn) / số ngày.
+         * @description How much is left to spend per day: (balance - upcoming bills) / days.
          */
         SafeToSpend: {
             /** Per Day */
@@ -1453,7 +1453,7 @@ export interface components {
         };
         /**
          * SpendForecastResponse
-         * @description Chi tiêu N ngày tới (không gồm hóa đơn): 7 trên 10 khả năng nằm trong [low, high].
+         * @description Spend over the next N days (ex-bills): 7 in 10 chance of falling within [low, high].
          */
         SpendForecastResponse: {
             /** Horizon */
@@ -1556,7 +1556,7 @@ export interface components {
         };
         /**
          * TransferConfidence
-         * @description Độ tin cậy 0–1 của từng trường; 0 khi không đọc được trường đó.
+         * @description Confidence 0-1 per field; 0 when that field could not be read.
          */
         TransferConfidence: {
             /**
@@ -1587,7 +1587,7 @@ export interface components {
         };
         /**
          * TransferScanRequest
-         * @description Ảnh chụp, tin nhắn dán vào, hoặc chuỗi đã giải mã từ mã VietQR: đúng một trong ba.
+         * @description Photo, pasted message, or decoded VietQR string: exactly one of the three.
          */
         TransferScanRequest: {
             /** Image Base64 */
@@ -1604,11 +1604,11 @@ export interface components {
         };
         /**
          * TransferScanResponse
-         * @description Các trường AI đọc được để người dùng kiểm tra và sửa. Không bao giờ tự chuyển.
+         * @description Fields read by AI for the user to review and edit. Never transfers automatically.
          *
-         *     `action` là lệnh chuyển đang chờ xác nhận (mức B, C) hoặc bị chặn (D), xét y như lệnh
-         *     chuyển người dùng tự tạo. Người dùng sửa một trường thì web hủy lệnh này và gọi
-         *     POST /api/actions với các trường đã sửa.
+         *     `action` is a transfer waiting for confirmation (levels B, C) or blocked (D), evaluated
+         *     just like a user-created transfer. If the user edits a field, the web cancels this action
+         *     and calls POST /api/actions with the edited fields.
          */
         TransferScanResponse: {
             /**
@@ -1672,7 +1672,7 @@ export interface components {
         };
         /**
          * VoiceBatchDraft
-         * @description Một câu nói cho một hay nhiều người: mỗi người một bản nháp. Không bao giờ tự chuyển.
+         * @description One utterance for 1+ recipients: one draft per person. Never transfers automatically.
          */
         VoiceBatchDraft: {
             /** Transcript */
@@ -1697,7 +1697,7 @@ export interface components {
         };
         /**
          * VoiceDraft
-         * @description Bản nháp điền vào form chuyển tiền. Không bao giờ tự chuyển.
+         * @description Draft to pre-fill the transfer form. Never transfers automatically.
          */
         VoiceDraft: {
             /** Transcript */

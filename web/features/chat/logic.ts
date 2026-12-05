@@ -1,6 +1,6 @@
 /**
- * Hàm thuần cho trang Trò chuyện (W1 — chia_viec_02_12.md).
- * Tách riêng khỏi React để dễ test tự động ở web/tests/chatLogic.test.ts.
+ * Pure functions for the Chat page (W1 — chia_viec_02_12.md).
+ * Separated from React for easy automated testing in web/tests/chatLogic.test.ts.
  */
 
 import type { PlanOption } from "@/lib/api";
@@ -17,7 +17,7 @@ export function foldVi(text: string): string {
     .replace(/đ/g, "d");
 }
 
-// Câu hỏi, ý định mua trong tương lai hoặc kiểm tra lừa đảo — KHÔNG được bật thẻ "Ghi nhanh vào sổ giao dịch"
+// Questions, future purchase intent, or scam checks — MUST NOT trigger the "Quick-log to ledger" card
 const NON_RECORD_INTENT =
   /\?|tra\s*gop|duoc khong|dc ko|khong\b|nen mua|co nen|co the|muon mua|dinh mua|se mua|du tinh|ke hoach|tich luy|tiet kiem|duyet|phi ho so|stk|lua dao|vay|tin dung|han muc|can bao nhieu|gia bao nhieu|tu van|hoi ve/;
 
@@ -25,8 +25,8 @@ const PAST_OR_SPENT_CUE =
   /\b(vua|moi|da|hom nay|sang nay|trua nay|toi nay|vua roi|ghi chi|ghi so|ghi lai|chi|an|uong|ca phe|cafe|tra sua|do xang|grab|be|xem phim|nhan luong|luong|me gui|bo gui|gia dinh gui|thuong|nhan tien)\b/;
 
 /**
- * Chỉ gợi ý "Ghi nhanh vào sổ giao dịch" khi người dùng mô tả khoản đã thu/chi thật,
- * tuyệt đối không hiện khi người dùng mới hỏi mua (ví dụ "mua laptop 50 triệu").
+ * Only suggest "Quick-log to ledger" when the user describes an actual completed income/expense,
+ * never when the user is only asking about buying (e.g., "buy a 50M laptop").
  */
 export function parseQuickTransaction(text: string): QuickExpenseDraft | null {
   const lower = foldVi(text).trim();
@@ -34,8 +34,8 @@ export function parseQuickTransaction(text: string): QuickExpenseDraft | null {
     return null;
   }
 
-  // Nếu câu có từ "mua" mà không kèm dấu hiệu đã chi ("vừa", "mới", "đã", "hôm nay"...),
-  // coi như đang cân nhắc/hỏi mua chứ chưa phát sinh giao dịch.
+  // If the sentence contains "mua" (buy) without a spent cue ("vừa", "mới", "đã", "hôm nay"...),
+  // treat it as considering/asking about a purchase rather than a completed transaction.
   const hasExplicitAction = PAST_OR_SPENT_CUE.test(lower);
   if (!hasExplicitAction) {
     return null;
@@ -87,7 +87,7 @@ export function parseQuickTransaction(text: string): QuickExpenseDraft | null {
 }
 
 /**
- * Tách 1 phương án ưu tiên nhất để hiện ngay, phần còn lại ẩn sau nút "Xem phương án khác".
+ * Split out the single top-priority option to display immediately; hide the rest behind "View other options".
  */
 export function splitPlanOptions(options: PlanOption[]): {
   primary: PlanOption | null;
@@ -106,7 +106,7 @@ export function splitPlanOptions(options: PlanOption[]): {
 }
 
 /**
- * Hiển thị áp lực trả góp dễ hiểu cho sinh viên, tránh chuỗi vô nghĩa kiểu "1563% thu nhập min".
+ * Format installment pressure in student-friendly terms, avoiding nonsensical strings like "1563% min income".
  */
 export function formatPlanMonthlySummary(opt: PlanOption): string {
   if (opt.monthly_payment <= 0) {
@@ -126,15 +126,15 @@ export function formatPlanMonthlySummary(opt: PlanOption): string {
 }
 
 /**
- * Làm mềm các thuật ngữ nội bộ ("bậc T0/T1/T2", "(Mức A–D)", "1563% thu nhập min",
- * "642 điểm scorecard") trong lời thoại Chat để AI nói chuyện tự nhiên với sinh viên.
- * Thông số kỹ thuật gốc vẫn được giữ nguyên trong mục thu gọn "Chi tiết kỹ thuật".
+ * Soften internal jargon ("bậc T0/T1/T2", "(Mức A–D)", "1563% thu nhập min",
+ * "642 điểm scorecard") in Chat replies so the AI speaks naturally with students.
+ * Original technical details are still preserved in the collapsible "Technical details" section.
  */
 export function humanizeChatText(text: string): string {
   if (!text) return text;
   let out = text;
 
-  // 1. Cụm mục tiêu "lên bậc T1/T2" -> nói tự nhiên về hạn mức trả góp
+  // 1. Target phrases "lên bậc T1/T2" -> speak naturally about installment limits
   out = out
     .replace(/(?:để\s+)?lên\s+bậc\s+T1\b/gi, (m) =>
       m.toLowerCase().startsWith("để")
@@ -147,7 +147,7 @@ export function humanizeChatText(text: string): string {
         : "nâng lên hạn mức trả góp cao hơn",
     );
 
-  // 2. Cụm trạng thái "ở bậc T0/T1/T2" hoặc "bậc T0/T1/T2"
+  // 2. Status phrases "ở bậc T0/T1/T2" or "bậc T0/T1/T2"
   out = out
     .replace(/đang\s+ở\s+bậc\s+T0\b/gi, "chưa đủ điều kiện mở hạn mức trả góp")
     .replace(/ở\s+bậc\s+T0\b/gi, "chưa đủ điều kiện mở hạn mức trả góp")
@@ -158,10 +158,10 @@ export function humanizeChatText(text: string): string {
     .replace(/đang\s+ở\s+bậc\s+T2\b/gi, "đang có hạn mức trả góp tốt")
     .replace(/ở\s+bậc\s+T2\b/gi, "có hạn mức trả góp tốt")
     .replace(/bậc\s+T2\b/gi, "mức hạn mức cao")
-    // Trường hợp đứng lẻ "T0", "T1", "T2" kèm dấu ngoặc hoặc điểm scorecard
+    // Standalone "T0", "T1", "T2" with parentheses or scorecard points
     .replace(/\(\s*bậc\s*T[012][^)]*\)/gi, "")
     .replace(/\b(T0|T1|T2)\s*·\s*\d+\s*điểm\b/gi, "hồ sơ tín dụng hiện tại")
-    // Tiếng Anh
+    // English
     .replace(/\bin\s+tier\s+T0\b/gi, "not yet eligible for installments")
     .replace(/\bin\s+tier\s+T1\b/gi, "eligible for a starter installment limit")
     .replace(/\bin\s+tier\s+T2\b/gi, "eligible for a higher installment limit")
@@ -169,7 +169,7 @@ export function humanizeChatText(text: string): string {
     .replace(/\bto\s+tier\s+T2\b/gi, "to unlock a higher installment limit")
     .replace(/\btier\s+T[012]\b/gi, "your current installment limit");
 
-  // 3. Bỏ nhãn "(Mức A/B/C/D)" và chuỗi tỷ lệ vô nghĩa kiểu "1563% thu nhập min"
+  // 3. Strip "(Mức A/B/C/D)" labels and nonsensical ratios like "1563% thu nhập min"
   out = out
     .replace(/\s*\(\s*Mức\s+[ABCD]\s*\)/gi, "")
     .replace(/\s*\(\s*Level\s+[ABCD]\s*\)/gi, "")
@@ -178,7 +178,7 @@ export function humanizeChatText(text: string): string {
     .replace(/\b([1-9]\d{2,})%\s*thu\s*nhập\s*min\b/gi, "vượt quá thu nhập hàng tháng")
     .replace(/\bthu\s*nhập\s*min\b/gi, "thu nhập tháng thấp nhất");
 
-  // 4. Dọn khoảng trắng thừa
+  // 4. Clean up extra whitespace
   return out
     .replace(/[ \t]{2,}/g, " ")
     .replace(/\s+([,.;:!?])/g, "$1")

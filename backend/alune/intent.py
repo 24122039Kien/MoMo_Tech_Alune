@@ -31,8 +31,8 @@ class Route:
     third_party: bool = False
 
 
-# Tất cả regex chạy trên văn bản đã bỏ dấu (fold_vi) để nhận diện tốt khi người dùng gõ thiếu dấu,
-# thiếu dấu câu hoặc viết tắt phổ biến (dc, ko, tragop, ck, stk...).
+# All regexes run on accent-folded text (fold_vi) to match reliably when users omit diacritics,
+# punctuation, or use common abbreviations (dc, ko, tragop, ck, stk...).
 _SCAM = re.compile(
     r"phi\s+(?:ho\s+so|giai\s+ngan)|giai\s+ngan|duyet\s+(?:trong\s+)?\d+\s+phut|\bstk\b|"
     r"so\s+tai\s+khoan|cong\s+an|vien\s+kiem\s+sat|toa\s+an|viec\s+nhe\s+luong\s+cao|"

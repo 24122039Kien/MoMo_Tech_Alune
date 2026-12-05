@@ -27,7 +27,7 @@ _PING_TIMEOUT_S = 5.0
 async def _ping_loop(urls: list[str], interval_s: float) -> None:
     """Forever: sleep, then ping each URL. A failed ping is logged, never raised."""
     try:
-        import httpx  # lazy import: httpx có sẵn trong venv/Docker, bỏ qua khi test local
+        import httpx  # lazy import: httpx is available in venv/Docker, skipped in local tests
     except ModuleNotFoundError:
         logger.warning("keepalive httpx_not_installed — task exits")
         return
@@ -54,16 +54,16 @@ def targets(port: int | None = None) -> list[str]:
 
 def start_keepalive(port: int | None = None) -> asyncio.Task[None] | None:
     """
-    Khởi động background task keepalive.
+    Start the keepalive background task.
 
-    Tự động bật khi: APP_ENV=prod VÀ KEEPALIVE_ENABLED != '0'.
-    Tắt khi: local dev (tránh nhiễu log) hoặc Render Starter (không cần).
+    Automatically enabled when: APP_ENV=prod AND KEEPALIVE_ENABLED != '0'.
+    Disabled in: local dev (avoids log noise) or Render Starter (not needed).
 
-    Trả về asyncio.Task để app có thể cancel khi shutdown, hoặc None nếu không bật.
+    Returns an asyncio.Task so the app can cancel it on shutdown, or None if disabled.
     """
     settings = get_settings()
     enabled = settings.keepalive_enabled
-    # Mặc định: bật trên prod, tắt trên dev/test
+    # Default: enabled in prod, disabled in dev/test
     if enabled is False or (enabled is None and settings.app_env != "prod"):
         logger.debug("keepalive disabled app_env=%s", settings.app_env)
         return None

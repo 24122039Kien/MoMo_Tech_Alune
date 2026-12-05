@@ -8,7 +8,7 @@ import { formatVND } from "@/lib/format";
 import { t, useLanguage } from "@/lib/i18n";
 import { serverText } from "@/lib/serverText";
 
-/** Nén ảnh nhẹ (tối đa 1280px, JPEG 0.82) để gửi lên endpoint vision nhanh hơn. */
+/** Lightly compress image (max 1280px, JPEG 0.82) for faster upload to the vision endpoint. */
 async function compressImageFile(
   file: File,
 ): Promise<{ dataUrl: string; mimeType: string }> {
@@ -51,8 +51,8 @@ const SAMPLE_MSG_VI =
   "Nhờ bạn chuyển 250k tiền sách cho Nguyễn Minh Khoa, Vietcombank 0987654320 nhé";
 const SAMPLE_MSG_EN =
   "Please transfer 250k for books to Nguyen Minh Khoa, Vietcombank 0987654320";
-// Chuỗi VietQR mẫu hợp lệ (Vietcombank · 0987654320 · 250.000đ · tien sach, đúng CRC-16).
-// Không dùng 0123456789: số đó nằm trong danh sách tài khoản bị báo cáo, ca mẫu sẽ luôn bị chặn.
+// Valid sample VietQR payload (Vietcombank · 0987654320 · 250,000 VND · tien sach, valid CRC-16).
+// Do not use 0123456789: that number is on the reported accounts list, so the sample would always be blocked.
 const SAMPLE_VIETQR =
   "00020101021238540010A00000072701240006970436011009876543200208QRIBFTTA530370454062500005802VN62130809tien sach630462F8";
 
@@ -87,9 +87,9 @@ interface Props {
 }
 
 /**
- * Quét ảnh, mã VietQR hoặc dán tin nhắn chuyển khoản (K2 ↔ W3 + VietQR):
- * AI/VietQR điền ngân hàng, số tài khoản, tên, số tiền, nội dung kèm độ tin cậy từng trường;
- * luôn qua Scam Guard, mức B–D và PIN — không bao giờ tự chuyển tiền.
+ * Scan a photo, VietQR code, or pasted transfer message (K2 ↔ W3 + VietQR):
+ * AI/VietQR fills bank, account number, name, amount, and note with per-field confidence;
+ * always goes through Scam Guard, levels B–D, and PIN — never transfers money automatically.
  */
 export function TransferScanBox({ userId, onScanned, onScanStart, pendingActionId }: Props) {
   const en = useLanguage() === "en";
@@ -281,7 +281,7 @@ export function TransferScanBox({ userId, onScanned, onScanStart, pendingActionI
         </div>
       </div>
 
-      {/* Chọn chế độ Ảnh / Tin nhắn / VietQR */}
+      {/* Select Photo / Message / VietQR mode */}
       <div className="mb-3 grid grid-cols-3 gap-1 rounded-full border border-hairline bg-canvas p-1">
         <button
           type="button"

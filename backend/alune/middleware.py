@@ -1,13 +1,14 @@
 """
-Middleware tầng HTTP cho Alune:
-  1. RequestID  — gán ID duy nhất mỗi request để trace log xuyên suốt. Lỗi bất ngờ cũng
-     được trả ở đây (500 cùng ID, đi qua CORS), để trình duyệt đọc được mã hỗ trợ.
-  2. RateLimit  — giới hạn request theo IP, bảo vệ khỏi spam và lạm dụng LLM quota.
-  3. SecurityHeaders — header bảo mật OWASP cho một API JSON (không cache, không nhúng
-     khung, không đoán kiểu nội dung).
+HTTP-layer middleware for Alune:
+  1. RequestID  — assigns a unique ID per request for end-to-end log tracing. Unexpected
+     errors are also returned here (500 with the same ID, going through CORS) so the
+     browser can read the support code.
+  2. RateLimit  — per-IP request rate limiting to protect against spam and LLM quota abuse.
+  3. SecurityHeaders — OWASP security headers for a JSON API (no caching, no framing,
+     no MIME sniffing).
 
-Render Free: rate limit chạy in-process (không cần Redis).
-Render Standard/Scale: thay _IPStore bằng Redis store (interface giống nhau).
+Render Free: rate limiting runs in-process (no Redis needed).
+Render Standard/Scale: replace _IPStore with a Redis store (same interface).
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ logger = logging.getLogger("alune.middleware")
 
 
 class RequestIDMiddleware(BaseHTTPMiddleware):
-    """Thêm X-Request-ID vào request (nếu chưa có) và response."""
+    """Add X-Request-ID to the request (if absent) and response."""
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         req_id = observability.new_request_id(request.headers.get("X-Request-ID"))
@@ -75,16 +76,16 @@ class _Window:
 
 class _IPStore:
     """
-    Lưu sliding window cho từng IP trong memory.
-    Render Free: không cần Redis, đơn giản và đủ dùng.
-    Scale-out (nhiều pod): thay bằng RedisStore với cùng interface (get/record).
+    Store a per-IP sliding window in memory.
+    Render Free: no Redis needed, simple and sufficient.
+    Scale-out (multiple pods): replace with RedisStore using the same interface (get/record).
     """
 
     def __init__(self) -> None:
         self._data: dict[str, _Window] = defaultdict(_Window)
 
     def count(self, ip: str, window_s: float) -> int:
-        """Số hit của IP trong cửa sổ `window_s` giây gần nhất. Không tạo khóa mới."""
+        """Number of hits for an IP in the last `window_s` seconds (no new key created)."""
         win = self._data.get(ip)
         if win is None:
             return 0
@@ -99,7 +100,7 @@ class _IPStore:
         self._data[ip].hits.append(time.monotonic())
 
     def cleanup(self, window_s: float) -> None:
-        """Xóa IP không còn activity để tránh memory leak."""
+        """Remove IPs with no recent activity to prevent memory leaks."""
         cutoff = time.monotonic() - window_s
         dead = [ip for ip, w in self._data.items() if not any(t > cutoff for t in w.hits)]
         for ip in dead:
@@ -108,15 +109,15 @@ class _IPStore:
 
 _store = _IPStore()
 
-# Giới hạn mặc định: 120 request / phút / IP cho mọi endpoint,
-# và 20 request / phút / IP cho các đường gọi LLM (/api/chat, quét hóa đơn, quét chuyển khoản).
-# Giám khảo hay khán giả demo thường dùng chung một IP (wifi hội trường, NAT): 10 lần/phút
-# chặn họ sau vài câu hỏi. Tiền LLM vẫn bị chặn bởi DAILY_BUDGET_USD và MAX_CONCURRENT_CHATS.
+# Default limits: 120 requests / minute / IP across all endpoints,
+# and 20 requests / minute / IP for LLM endpoints (/api/chat, receipt scan, transfer scan).
+# Judges or demo audiences often share one IP (venue Wi-Fi, NAT): 10/min would block them
+# after a few questions. LLM spend is still capped by DAILY_BUDGET_USD and MAX_CONCURRENT_CHATS.
 _GLOBAL_LIMIT = 120
 _CHAT_LIMIT = 20
 _WINDOW_S = 60.0
-# Mỗi chừng ấy request thì xóa IP đã im lặng hết một cửa sổ: không thì mỗi IP từng ghé
-# (một lần quét từ nhiều IP) nằm trong RAM tới khi server khởi động lại
+# Every N requests, evict IPs that have been idle for a full window; otherwise every IP
+# that ever visited (e.g. a distributed scan) stays in RAM until server restart
 _CLEANUP_EVERY = 256
 _LLM_PATHS = ("/api/chat", "/api/receipt/scan", "/api/transfer/scan")
 
@@ -125,14 +126,14 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     """
     Sliding window rate limit per IP.
 
-    Render Free:  limits thấp hơn để tránh hết tiền LLM khi bị quét.
-    Render Paid:  tăng limits qua env RATE_LIMIT_GLOBAL / RATE_LIMIT_CHAT.
-    Production:   kết hợp với Cloudflare WAF hoặc Nginx rate_limit phía trước.
+    Render Free:  lower limits to avoid burning LLM budget under scans.
+    Render Paid:  raise limits via env RATE_LIMIT_GLOBAL / RATE_LIMIT_CHAT.
+    Production:   combine with Cloudflare WAF or Nginx rate_limit in front.
 
     Env vars:
-      RATE_LIMIT_GLOBAL (default 120): request/min toàn app per IP
-      RATE_LIMIT_CHAT   (default 20): request/min riêng các đường gọi LLM per IP
-      RATE_LIMIT_WINDOW (default 60): cửa sổ tính theo giây
+      RATE_LIMIT_GLOBAL (default 120): app-wide requests/min per IP
+      RATE_LIMIT_CHAT   (default 20): LLM-endpoint requests/min per IP
+      RATE_LIMIT_WINDOW (default 60): window size in seconds
     """
 
     def __init__(
@@ -152,7 +153,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         ip = request.client.host if request.client else "unknown"
         path = request.url.path
 
-        # Preflight của trình duyệt không phải một yêu cầu của người dùng
+        # Browser preflight requests are not user requests
         if request.method == "OPTIONS":
             return await call_next(request)
 
@@ -160,8 +161,8 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         if self._seen % _CLEANUP_EVERY == 0:
             _store.cleanup(self.window_s)
 
-        # Các đường gọi LLM (chat, quét hóa đơn bằng Gemini Vision) đếm riêng với giới hạn
-        # chat: mở vài màn hình không làm hết lượt hỏi, và quét ảnh không đốt quota không giới hạn
+        # LLM endpoints (chat, receipt scanning via Gemini Vision) are counted separately under
+        # the chat limit: opening screens won't exhaust chat quota, and image scans stay capped
         buckets = [(ip, self.global_limit)]
         if path.startswith(_LLM_PATHS):
             buckets = [(f"{ip}|chat", self.chat_limit)]

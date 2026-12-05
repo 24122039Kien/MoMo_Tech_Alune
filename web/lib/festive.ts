@@ -1,7 +1,7 @@
 /**
- * Hệ thống hiệu ứng ngày lễ Việt Nam & Sinh nhật cá nhân.
- * Lưu trong localStorage (alune.festive_settings) và phát sự kiện `alune:festive-changed`
- * để thay đổi ở trang Cài đặt có hiệu lực tức thì trên toàn ứng dụng.
+ * Vietnamese holiday & personal birthday effects system.
+ * Stored in localStorage (alune.festive_settings) and dispatches `alune:festive-changed`
+ * so changes on the Settings page take effect immediately across the app.
  */
 
 export type FestiveTheme =
@@ -17,9 +17,9 @@ export type FestiveMode = "auto" | "off" | FestiveTheme;
 
 export interface FestiveSettings {
   mode: FestiveMode;
-  /** Định dạng YYYY-MM-DD (dùng ngày/tháng MM-DD để tự kích hoạt đúng sinh nhật) */
+  /** YYYY-MM-DD format (uses MM-DD to auto-trigger on the user's birthday) */
   birthday: string;
-  /** Bật/tắt hiệu ứng các hạt rơi xuống màn hình (tuyết, hoa, pháo giấy...) */
+  /** Toggle falling particle effects on screen (snow, petals, confetti...) */
   fallingParticles: boolean;
 }
 
@@ -32,7 +32,7 @@ export interface FestiveThemeConfig {
   lightColors: string[];
   borderColor: string;
   glowColor: string;
-  /** 4 cụm trang trí ở 4 góc màn hình: [trên-trái, trên-phải, dưới-trái, dưới-phải] */
+  /** 4 corner ornament clusters: [top-left, top-right, bottom-left, bottom-right] */
   corners: [string, string, string, string];
   flakeColorLight: string;
   flakeColorDark: string;
@@ -184,18 +184,18 @@ export function saveFestiveSettings(next: FestiveSettings): void {
     window.localStorage.setItem(FESTIVE_STORAGE_KEY, JSON.stringify(next));
     window.dispatchEvent(new CustomEvent(FESTIVE_EVENT));
   } catch {
-    // bỏ qua
+    // ignore
   }
 }
 
 /**
- * Tự động nhận diện ngày lễ theo ngày hiện tại và ngày sinh nhật người dùng đã nhập.
+ * Automatically detect the festival for the current date and user's configured birthday.
  */
 export function detectFestivalForDate(now: Date, birthday?: string): FestiveTheme | null {
   const month = now.getMonth() + 1; // 1..12
   const day = now.getDate(); // 1..31
 
-  // 1. Ưu tiên cao nhất: đúng ngày/tháng sinh nhật người dùng nhập (YYYY-MM-DD)
+  // 1. Highest priority: matches the user's entered birthday month/day (YYYY-MM-DD)
   if (birthday && /^\d{4}-\d{2}-\d{2}$/.test(birthday)) {
     const bMonth = Number(birthday.slice(5, 7));
     const bDay = Number(birthday.slice(8, 10));
@@ -204,7 +204,7 @@ export function detectFestivalForDate(now: Date, birthday?: string): FestiveThem
     }
   }
 
-  // 2. Các ngày lễ cố định & mùa lễ hội lớn tại Việt Nam
+  // 2. Fixed holidays & major festive seasons in Vietnam
   if ((month === 1 && day >= 20) || (month === 2 && day <= 12) || (month === 1 && day <= 3)) {
     return "tet";
   }

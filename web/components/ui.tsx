@@ -13,7 +13,7 @@ const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
   outline: "border border-hairline-strong text-ink active:bg-blush-50",
 };
 
-/** Dùng cho cả <Link> và <button> để nút luôn đồng nhất. */
+/** Shared by both <Link> and <button> to keep button styling consistent. */
 export function buttonClass(variant: ButtonVariant = "primary"): string {
   return `${BUTTON_BASE} ${BUTTON_VARIANTS[variant]}`;
 }

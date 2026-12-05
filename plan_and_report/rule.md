@@ -1,279 +1,279 @@
-# RULE — Quy trình làm việc của nhóm Alune
+# RULE — The Alune team's workflow
 
-> Áp dụng từ 26/11/2026 cho cả 3 thành viên: **Kiên** (Backend & LLM), **Tu** (ML & Data), **Tài** (Frontend & Product).
-> File này **bổ sung** cho [branch_git.md](branch_git.md) (quy ước nhánh và commit). Phần nào hai file nói khác nhau thì làm theo file này, và sửa branch_git.md cho khớp.
-> Phân tích vì sao chọn cách làm này nằm ở [Phụ lục A](#phụ-lục-a--phân-tích-vì-sao-chọn-cách-này).
-
----
-
-## 0. Bảy quy tắc cần nhớ
-
-1. **Không ai push thẳng lên `main`.** Mọi thay đổi vào `main` đều qua Pull Request (PR), kể cả sửa 1 dòng tài liệu.
-2. **Mỗi PR có 1 reviewer theo lịch xoay vòng** (mục 4). Ngày xuôi: Kiên → Tu → Tài → Kiên. Ngày ngược: Kiên → Tài → Tu → Kiên.
-3. **Reviewer phải chạy thử và giải thích lại được** phần code mình duyệt. Không duyệt suông.
-4. **Tác giả tự merge** khi có approve và CI xanh, bằng **"Create a merge commit"**. Không squash.
-5. **Commit đúng `type(scope): mô tả`**, không có dòng `Co-authored-by` hay "Generated with" của công cụ AI.
-6. **PR nhỏ**: tối đa khoảng 400 dòng thay đổi (không tính file sinh tự động). Ít nhất 1 PR mỗi ngày mỗi người, không để dồn.
-7. **Cài git hook một lần** sau khi clone: `git config core.hooksPath .githooks`. Hook sẽ chặn những lỗi ở quy tắc 1 và 5 trước khi lỗi lên GitHub.
+> Effective 26/11/2026 for all 3 members: **Kiên** (Backend & LLM), **Tu** (ML & Data), **Tài** (Frontend & Product).
+> This file **supplements** [branch_git.md](branch_git.md) (branch and commit conventions). Where the two files disagree, follow this file and update branch_git.md to match.
+> The analysis of why we chose this approach is in [Appendix A](#appendix-a--analysis-why-we-chose-this-approach).
 
 ---
 
-## 1. Vòng đời của một task
+## 0. Seven rules to remember
 
-Làm đúng theo 6 bước trong [branch_git.md](branch_git.md), cộng thêm phần **in đậm**.
+1. **Nobody pushes directly to `main`.** Every change to `main` goes through a Pull Request (PR), even a one-line documentation fix.
+2. **Each PR has 1 reviewer, assigned by a rotating schedule** (section 4). Forward day: Kiên → Tu → Tài → Kiên. Reverse day: Kiên → Tài → Tu → Kiên.
+3. **The reviewer must run the code and be able to explain it back.** No rubber-stamp approvals.
+4. **The author merges themselves** once there is an approval and CI is green, using **"Create a merge commit"**. No squash.
+5. **Commits must follow `type(scope): description`**, with no `Co-authored-by` or "Generated with" line from an AI tool.
+6. **Small PRs**: at most about 400 changed lines (excluding auto-generated files). At least 1 PR per person per day; don't let work pile up.
+7. **Install the git hook once** after cloning: `git config core.hooksPath .githooks`. The hook blocks violations of rules 1 and 5 before they reach GitHub.
 
-| Bước | Việc | Lệnh |
+---
+
+## 1. Lifecycle of a task
+
+Follow the 6 steps in [branch_git.md](branch_git.md), plus the parts in **bold**.
+
+| Step | Action | Command |
 |---|---|---|
-| 0 | **Nhận task có ID** (KI-xx, TU-xx, TA-xx trong [implementation_plan.md](implementation_plan.md) mục 5). Chưa có ID thì nhắn nhóm trước khi làm | |
-| 1 | Đồng bộ `main` | `git checkout main` rồi `git pull origin main` |
-| 2 | Tạo nhánh từ `main` mới nhất | `git checkout -b feat/tu/feature-store` |
-| 3 | Code, commit nhỏ, mỗi commit một việc | `git add <file cụ thể>` rồi `git commit -m "feat(ml): add income stability features"` |
-| 4 | Cập nhật theo `main` trước khi mở PR | `git fetch origin` rồi `git merge origin/main` |
-| **4b** | **Chạy kiểm tra ở máy** (mục 3.2). Phải pass hết | |
-| 5 | Push nhánh | `git push -u origin feat/tu/feature-store` |
-| 6 | **Mở PR, điền template, gắn reviewer theo lịch hôm nay** (mục 4) | GitHub → New pull request |
-| **7** | **Sửa theo review**: commit thêm trên cùng nhánh, không force push | |
-| **8** | **Tác giả merge** khi đủ điều kiện (mục 3.4). Sau đó có thể xóa nhánh trên GitHub | |
+| 0 | **Pick up a task with an ID** (KI-xx, TU-xx, TA-xx in [implementation_plan.md](implementation_plan.md) section 5). If there is no ID yet, message the team before starting | |
+| 1 | Sync `main` | `git checkout main` then `git pull origin main` |
+| 2 | Create a branch from the latest `main` | `git checkout -b feat/tu/feature-store` |
+| 3 | Code, make small commits, one thing per commit | `git add <specific file>` then `git commit -m "feat(ml): add income stability features"` |
+| 4 | Update from `main` before opening the PR | `git fetch origin` then `git merge origin/main` |
+| **4b** | **Run local checks** (section 3.2). All must pass | |
+| 5 | Push the branch | `git push -u origin feat/tu/feature-store` |
+| 6 | **Open the PR, fill in the template, assign the reviewer per today's schedule** (section 4) | GitHub → New pull request |
+| **7** | **Address review feedback**: add commits on the same branch, no force push | |
+| **8** | **The author merges** once the conditions are met (section 3.4). Afterwards the branch can be deleted on GitHub | |
 
 ---
 
-## 2. Nhánh và commit
+## 2. Branches and commits
 
-### 2.1 Tên nhánh: `<type>/<member>/<feature>`
-- **type:** `feat`, `fix`, `docs`, `perf`, `test` (theo branch_git.md), cộng thêm **`refactor`** và **`chore`**. Hai loại này đã có trong danh sách type của commit, và baseline đã dùng `chore/`.
-- **member:** `kien`, `tu`, `tai` (viết thường, không dấu).
-- **feature:** chữ thường, số, gạch ngang. Ví dụ: `feat/tai/transfer-scam-card`, `fix/kien/verifier-rounding`, `test/tu/scam-eval-set`.
+### 2.1 Branch name: `<type>/<member>/<feature>`
+- **type:** `feat`, `fix`, `docs`, `perf`, `test` (per branch_git.md), plus **`refactor`** and **`chore`**. These two types are already in the commit type list, and the baseline already used `chore/`.
+- **member:** `kien`, `tu`, `tai` (lowercase, no diacritics).
+- **feature:** lowercase letters, digits, hyphens. Examples: `feat/tai/transfer-scam-card`, `fix/kien/verifier-rounding`, `test/tu/scam-eval-set`.
 
-### 2.2 Commit message: `type(scope): mô tả`
-- **type:** `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, cộng thêm `style` và `ci`.
-- **scope** nên có: `chat`, `scam`, `ml`, `credit`, `plan`, `api`, `db`, `web`, `ui`, `ci`, `deploy`...
-- **mô tả:** tiếng Anh, thể mệnh lệnh, tiêu đề dưới 72 ký tự. Ví dụ: `fix(scam): quote exact message span in signals`.
-- **Không hợp lệ:** `add 1 sentence`, `update`, `fix bug`, `Feat: Add thing`.
-- **Không có dòng ghi công cho công cụ AI** (`Co-authored-by: Claude/Copilot/...`, `Generated with ...`). Đây là quy tắc của nhóm. Hook `commit-msg` sẽ chặn.
+### 2.2 Commit message: `type(scope): description`
+- **type:** `feat`, `fix`, `refactor`, `perf`, `docs`, `test`, `chore`, plus `style` and `ci`.
+- **scope** should be present: `chat`, `scam`, `ml`, `credit`, `plan`, `api`, `db`, `web`, `ui`, `ci`, `deploy`...
+- **description:** in English, imperative mood, subject line under 72 characters. Example: `fix(scam): quote exact message span in signals`.
+- **Invalid:** `add 1 sentence`, `update`, `fix bug`, `Feat: Add thing`.
+- **No attribution line for AI tools** (`Co-authored-by: Claude/Copilot/...`, `Generated with ...`). This is a team rule. The `commit-msg` hook blocks it.
 
-### 2.3 Danh tính commit (ảnh hưởng điểm của từng người)
-Ban tổ chức chấm cả cách commit của **từng thành viên**. Commit chỉ được tính cho bạn khi **email commit đã được thêm vào tài khoản GitHub** của bạn.
-- Kiểm tra: `git config user.name` và `git config user.email` trong repo.
-- Trên GitHub, mở một commit của bạn: phải thấy avatar và tên tài khoản. Nếu chỉ thấy tên chữ xám thì vào **Settings → Emails** thêm email đó, hoặc đổi sang email noreply mà GitHub cấp.
+### 2.3 Commit identity (affects each person's score)
+The organizers also grade the commit practices of **each individual member**. A commit only counts for you when the **commit email has been added to your GitHub account**.
+- Check: `git config user.name` and `git config user.email` in the repo.
+- On GitHub, open one of your commits: you must see your avatar and account name. If you only see a gray plain-text name, go to **Settings → Emails** and add that email, or switch to the noreply email that GitHub provides.
 
 ---
 
-## 3. Pull Request
+## 3. Pull Requests
 
-### 3.1 Kích thước và nhịp
-- Khoảng 400 dòng thay đổi là tối đa. Không tính `web/lib/types.gen.ts`, `web/lib/openapi.json`, lockfile, output của notebook.
-- Lớn hơn thì tách: ví dụ PR 1 là hợp đồng và stub, PR 2 là logic, PR 3 là UI.
-- Mỗi người **ít nhất 1 PR merge mỗi ngày**. Việc chưa xong thì merge phần đã chạy được, phần còn lại để sau feature flag hoặc stub.
+### 3.1 Size and cadence
+- About 400 changed lines is the maximum. This excludes `web/lib/types.gen.ts`, `web/lib/openapi.json`, lockfiles, and notebook output.
+- If larger, split it: for example PR 1 is the contract and stubs, PR 2 is the logic, PR 3 is the UI.
+- Each person merges **at least 1 PR per day**. For unfinished work, merge the part that already works and leave the rest behind a feature flag or stub.
 
-### 3.2 Bắt buộc pass ở máy trước khi mở PR
-| Phần | Lệnh |
+### 3.2 Must pass locally before opening a PR
+| Area | Command |
 |---|---|
-| Backend (trong `backend/`, dùng `.venv`) | `ruff check .` · `ruff format --check .` · `pytest -q` |
-| Web (trong `web/`) | `npm run lint` · `npm run typecheck` · `npm run build` |
-| Nếu sửa `schemas.py` | `python scripts/export_openapi.py` (trong `backend/`), rồi `npm run gen:types` (trong `web/`), commit cả 2 file sinh ra |
+| Backend (in `backend/`, using `.venv`) | `ruff check .` · `ruff format --check .` · `pytest -q` |
+| Web (in `web/`) | `npm run lint` · `npm run typecheck` · `npm run build` |
+| If you changed `schemas.py` | `python scripts/export_openapi.py` (in `backend/`), then `npm run gen:types` (in `web/`), and commit both generated files |
 
-### 3.3 Mô tả PR
-GitHub tự điền template từ [.github/pull_request_template.md](../.github/pull_request_template.md). Điền đủ: PR làm gì, task ID, cách kiểm tra, ảnh chụp màn hình nếu là UI, có đụng hợp đồng không, reviewer theo lịch.
+### 3.3 PR description
+GitHub auto-fills the template from [.github/pull_request_template.md](../.github/pull_request_template.md). Fill it in completely: what the PR does, task ID, how to verify, screenshots if it is UI, whether it touches the contract, and the scheduled reviewer.
 
-### 3.4 Điều kiện để merge
-- [ ] Có **approve** của reviewer theo lịch (PR sửa hợp đồng cần **2 approve**, xem mục 5).
-- [ ] **CI xanh** trên GitHub.
-- [ ] Nhánh đã merge `origin/main` mới nhất, không còn conflict.
-- [ ] Mọi comment của reviewer đã được trả lời: sửa, hoặc giải thích vì sao không sửa.
+### 3.4 Merge conditions
+- [ ] **Approval** from the scheduled reviewer (a PR that changes the contract needs **2 approvals**, see section 5).
+- [ ] **CI is green** on GitHub.
+- [ ] The branch has merged the latest `origin/main`, with no remaining conflicts.
+- [ ] Every reviewer comment has been answered: either fixed, or explained why not.
 
-**Ai merge:** tác giả, bằng nút **"Create a merge commit"**. Không dùng "Squash and merge". Lịch sử commit chi tiết là bằng chứng sản phẩm được làm trong thời gian thi (Điều 12.5 và 31.1).
+**Who merges:** the author, using the **"Create a merge commit"** button. Do not use "Squash and merge". A detailed commit history is the evidence that the product was built during the competition period (Articles 12.5 and 31.1).
 
 ---
 
-## 4. Review xoay vòng
+## 4. Rotating review
 
-### 4.1 Hai chiều xoay
-Gọi **A = Kiên, B = Tu, C = Tài**.
+### 4.1 Two directions of rotation
+Let **A = Kiên, B = Tu, C = Tài**.
 
-| Chiều | PR của Kiên | PR của Tu | PR của Tài |
+| Direction | Kiên's PR | Tu's PR | Tài's PR |
 |---|---|---|---|
-| **Xuôi** (A → B → C → A) | Tu review | Tài review | Kiên review |
-| **Ngược** (A → C → B → A) | Tài review | Kiên review | Tu review |
+| **Forward** (A → B → C → A) | Tu reviews | Tài reviews | Kiên reviews |
+| **Reverse** (A → C → B → A) | Tài reviews | Kiên reviews | Tu reviews |
 
-Sau 2 ngày, mỗi người đã review code của **cả 2 người còn lại**, và mỗi người nhận review từ cả 2 người.
+After 2 days, each person has reviewed the code of **both other people**, and each person has received reviews from both.
 
-### 4.2 Lịch (tính theo ngày mở PR, giờ Việt Nam)
-| Ngày | 26/11 T4 | 27/11 T5 | 28/11 T6 | 29/11 T7 | 30/11 CN | 01/12 T2 | 02/12 T3 | 03/12 T4 |
+### 4.2 Schedule (by the day the PR is opened, Vietnam time)
+| Day | 26/11 Wed | 27/11 Thu | 28/11 Fri | 29/11 Sat | 30/11 Sun | 01/12 Mon | 02/12 Tue | 03/12 Wed |
 |---|---|---|---|---|---|---|---|---|
-| Chiều | Xuôi | Ngược | Xuôi | Ngược | Xuôi | Ngược | Xuôi | Ngược |
+| Direction | Forward | Reverse | Forward | Reverse | Forward | Reverse | Forward | Reverse |
 
-Quy tắc dễ nhớ: **ngày chẵn xuôi, ngày lẻ ngược.** Ngày 01/12 là ngày lẻ nên chạy ngược. PR **giữ nguyên reviewer đã gắn lúc mở**, kể cả khi sang ngày mới.
+Easy-to-remember rule: **even days forward, odd days reverse.** 01/12 is an odd day, so it runs in reverse. A PR **keeps the reviewer assigned when it was opened**, even after the day changes.
 
-### 4.3 Thời gian phản hồi
-| Giai đoạn | PR thường | PR đang chặn người khác |
+### 4.3 Response time
+| Period | Regular PR | PR blocking others |
 |---|---|---|
-| 26–29/11 | Trong ngày (PR mở trước 21:00) | 2 giờ |
-| 30/11 – 03/12 (sát freeze và nộp bài) | 2 giờ | 1 giờ |
+| 26–29/11 | Same day (PR opened before 21:00) | 2 hours |
+| 30/11 – 03/12 (close to freeze and submission) | 2 hours | 1 hour |
 
-Reviewer bận thì **nói ngay** trong nhóm. Quá hạn mà chưa có phản hồi thì tác giả chuyển PR sang người thứ ba và ghi lý do trong PR.
+If a reviewer is busy, **say so immediately** in the group. If the deadline passes with no response, the author reassigns the PR to the third person and states the reason in the PR.
 
-### 4.4 Reviewer phải làm gì
-Mục tiêu của review ở đây có 2 phần: bắt lỗi, và **mỗi người hiểu được code của người khác**. Vì vậy approve chỉ khi làm đủ 4 việc:
+### 4.4 What the reviewer must do
+The goal of review here has 2 parts: catching bugs, and **making sure everyone understands the others' code**. So approve only after completing all 4 tasks:
 
-1. **Chạy thử:** checkout nhánh về máy (`git fetch` rồi `git checkout <nhánh>`), chạy test, mở app nếu là UI.
-2. **Đọc theo checklist:**
-   - *Quy trình:* tên nhánh, commit message, không có secret hay `.env`, CI xanh.
-   - *Hợp đồng:* response đúng `schemas.py`; tiền là số nguyên VND; thời gian ISO 8601.
-   - *Nguyên tắc sản phẩm:* LLM không tự tính số; mọi khẳng định có `evidence_id`; AI không tự thực hiện hành động liên quan tới tiền; không gửi PII lên LLM.
-   - *Chất lượng:* có test cho phần mới; xử lý lỗi; không còn code chết hay `print` gỡ lỗi.
-3. **Hỏi những gì mình chưa hiểu.** Câu hỏi "đoạn này để làm gì" là câu hỏi hợp lệ. Tác giả nên trả lời bằng comment trong code nếu câu trả lời có ích cho người đọc sau.
-4. **Viết tóm tắt review** (bắt buộc, kể cả khi không có góp ý):
+1. **Run it:** check out the branch locally (`git fetch` then `git checkout <branch>`), run the tests, and open the app if it is UI.
+2. **Read against the checklist:**
+   - *Process:* branch name, commit messages, no secrets or `.env`, CI green.
+   - *Contract:* responses match `schemas.py`; money is an integer VND; time is ISO 8601.
+   - *Product principles:* the LLM does not compute numbers itself; every claim has an `evidence_id`; the AI does not carry out money-related actions on its own; no PII is sent to the LLM.
+   - *Quality:* tests exist for the new code; errors are handled; no dead code or debug `print` left.
+3. **Ask about whatever you don't understand.** "What is this part for?" is a valid question. The author should answer with a code comment if the answer would help later readers.
+4. **Write a review summary** (mandatory, even when there is no feedback):
    ```
-   Tóm tắt: PR này <làm gì, 1–2 câu bằng lời của reviewer>.
-   Đã kiểm tra: <chạy test gì, thử tay gì>.
-   Còn lo: <rủi ro hoặc câu hỏi còn mở, hoặc "không">.
+   Summary: This PR <does what, 1–2 sentences in the reviewer's own words>.
+   Checked: <which tests were run, what was tried by hand>.
+   Concerns: <open risks or questions, or "none">.
    ```
 
-**Không yêu cầu reviewer phải là chuyên gia mảng đó.** Tài review code ML của Tu không cần đánh giá thuật toán. Tài cần hiểu input, output, cách chạy, có test không, và có giải thích lại được không. Nếu cần ý kiến chuyên môn sâu, reviewer gắn thêm chủ mảng làm **reviewer phụ** (không bắt buộc approve).
+**The reviewer is not required to be an expert in that area.** When Tài reviews Tu's ML code, he doesn't need to evaluate the algorithm. Tài needs to understand the input, output, how to run it, whether there are tests, and whether he can explain it back. If deeper expertise is needed, the reviewer adds the area owner as a **secondary reviewer** (approval not required).
 
-### 4.5 Trình bày lại (teach-back) ở buổi sync 21:00
-Mỗi người dành **2 phút** trình bày **1 PR của người khác** mà mình đã review hôm đó. Chủ PR chỉ bổ sung khi có chỗ sai. Tổng cộng 6 phút.
+### 4.5 Teach-back at the 21:00 sync
+Each person spends **2 minutes** presenting **1 PR by someone else** that they reviewed that day. The PR owner only adds something if there is a mistake. Total 6 minutes.
 
-Lý do: ở chung kết (11/12), giám khảo kỹ thuật có thể hỏi **bất kỳ ai** về **bất kỳ phần nào**. Sau khoảng 8 ngày, mỗi người sẽ đã tự giải thích code của cả hai người kia nhiều lần.
+Reason: at the finals (11/12), the technical judges may ask **anyone** about **any part**. After about 8 days, everyone will have explained both others' code themselves many times.
 
-### 4.6 Ngoại lệ
-| Trường hợp | Cách làm |
+### 4.6 Exceptions
+| Case | What to do |
 |---|---|
-| PR sửa **hợp đồng** (mục 5) | Cần approve của **cả 2 người còn lại** |
-| PR chỉ sửa tài liệu trong `plan_and_report/` | 1 người bất kỳ approve. Nếu thay đổi phạm vi hay quyết định thì báo ở buổi sync |
-| Sự cố gấp (CI của `main` đỏ, URL sập) | PR `fix/...`, ai đang online review trong 30 phút. Reviewer theo lịch xem lại sau và để lại tóm tắt |
-| Reviewer vắng quá thời hạn | Chuyển sang người thứ ba, ghi lý do trong PR |
+| PR that changes the **contract** (section 5) | Needs approval from **both other people** |
+| PR that only changes docs in `plan_and_report/` | Approval from any 1 person. If it changes scope or decisions, report it at the sync |
+| Urgent incident (`main` CI red, URL down) | `fix/...` PR, whoever is online reviews within 30 minutes. The scheduled reviewer looks again afterwards and leaves a summary |
+| Reviewer absent past the deadline | Reassign to the third person, state the reason in the PR |
 
 ---
 
-## 5. Vùng dùng chung và hợp đồng
+## 5. Shared areas and contracts
 
-Mỗi người sở hữu thư mục của mình (implementation_plan.md mục 1). **Các file sau là hợp đồng**, đụng tới là ảnh hưởng cả nhóm:
+Each person owns their own directory (implementation_plan.md section 1). **The following files are contracts**; touching them affects the whole team:
 
-| File | Vì sao |
+| File | Why |
 |---|---|
-| `backend/alune/schemas.py` | Hình dạng JSON giữa backend và web |
-| `backend/alune/ml/service.py` | Interface giữa backend và ML |
-| Model DB và migration | Cấu trúc dữ liệu chung |
-| `web/lib/openapi.json`, `web/lib/types.gen.ts` | Sinh tự động từ `schemas.py`, **không sửa tay** |
-| `.github/workflows/`, `.githooks/` | Quy trình chung |
-| `plan_and_report/implementation_plan.md` mục 3 | Bản mô tả hợp đồng |
+| `backend/alune/schemas.py` | The JSON shape between backend and web |
+| `backend/alune/ml/service.py` | The interface between backend and ML |
+| DB models and migrations | Shared data structure |
+| `web/lib/openapi.json`, `web/lib/types.gen.ts` | Auto-generated from `schemas.py`, **do not edit by hand** |
+| `.github/workflows/`, `.githooks/` | Shared process |
+| `plan_and_report/implementation_plan.md` section 3 | The description of the contract |
 
-**Quy trình sửa hợp đồng:**
-1. Nhắn nhóm trước: sửa gì, vì sao.
-2. Làm PR riêng (`refactor/<member>/contract-...`) chỉ chứa thay đổi hợp đồng, cộng fixture và stub tương ứng.
-3. Cần **2 approve**.
-4. Merge xong thì báo nhóm để mọi người `git merge origin/main`.
+**Process for changing a contract:**
+1. Message the team first: what to change, and why.
+2. Make a separate PR (`refactor/<member>/contract-...`) containing only the contract change, plus the corresponding fixtures and stubs.
+3. Needs **2 approvals**.
+4. After merging, notify the team so everyone runs `git merge origin/main`.
 
-**Không sửa file thuộc thư mục của người khác** khi chưa hỏi. Cần sửa gấp thì nhắn chủ thư mục trước và gắn họ làm reviewer.
-
----
-
-## 6. Dùng công cụ AI (Claude, ChatGPT, Copilot...)
-
-- **Được dùng.** Ghi tên công cụ vào danh sách để đưa vào README mục "Công cụ AI đã dùng" (Điều 28.4 của thể lệ).
-- **Không có dòng ghi công cho AI** trong commit hay mô tả PR. Một số công cụ tự thêm dòng này, nên phải kiểm tra trước khi commit. Hook sẽ chặn nếu còn.
-- **Người commit chịu trách nhiệm** cho code AI sinh ra. Reviewer review như code bình thường.
-- **Không dán** API key, file `.env`, `kaggle.json`, dữ liệu thô có điều khoản hạn chế, hay dữ liệu cá nhân thật vào công cụ AI.
-- Ai dùng Claude Code có thể tự tạo `CLAUDE.md` ở máy mình (đã có trong `.gitignore`) và trỏ tới file này.
+**Do not edit files in someone else's directory** without asking. If you urgently need to, message the directory owner first and assign them as reviewer.
 
 ---
 
-## 7. Công cụ ép quy tắc
+## 6. Using AI tools (Claude, ChatGPT, Copilot...)
 
-| Lớp | Chặn được gì | Trạng thái |
+- **Allowed.** Record the tool name in the list that goes into the README section "AI tools used" (Article 28.4 of the rules).
+- **No AI attribution line** in commits or PR descriptions. Some tools add this line automatically, so check before committing. The hook blocks it if it remains.
+- **The committer is responsible** for AI-generated code. Reviewers review it like normal code.
+- **Do not paste** API keys, `.env` files, `kaggle.json`, raw data with restrictive terms, or real personal data into AI tools.
+- Anyone using Claude Code can create their own `CLAUDE.md` locally (already in `.gitignore`) and point it at this file.
+
+---
+
+## 7. Rule-enforcement tools
+
+| Layer | What it blocks | Status |
 |---|---|---|
-| **Hook `commit-msg`** ([.githooks/commit-msg](../.githooks/commit-msg)) | Tiêu đề sai định dạng hoặc dài quá 72 ký tự; dòng ghi công AI | Có sẵn, **mỗi người cài 1 lần** |
-| **Hook `pre-push`** ([.githooks/pre-push](../.githooks/pre-push)) | Push lên `main`; tên nhánh sai; nhánh chứa commit sai quy ước | Có sẵn, cài cùng lệnh trên |
-| **PR template** | Thiếu mô tả, thiếu cách kiểm tra, quên reviewer | Có sẵn, GitHub tự điền |
-| **CI** ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) | Lint, test, build, lệch hợp đồng | Đang chạy |
-| **Branch protection cho `main`** | Merge khi chưa có approve hoặc CI đỏ; push thẳng lên `main` từ máy chưa cài hook | **Chưa bật**, xem Phụ lục A3 |
+| **`commit-msg` hook** ([.githooks/commit-msg](../.githooks/commit-msg)) | Subject with wrong format or longer than 72 characters; AI attribution line | Available, **each person installs once** |
+| **`pre-push` hook** ([.githooks/pre-push](../.githooks/pre-push)) | Push to `main`; wrong branch name; branch containing commits that violate the convention | Available, installed with the same command |
+| **PR template** | Missing description, missing verification steps, forgotten reviewer | Available, auto-filled by GitHub |
+| **CI** ([.github/workflows/ci.yml](../.github/workflows/ci.yml)) | Lint, tests, build, contract drift | Running |
+| **Branch protection for `main`** | Merging without approval or with red CI; direct push to `main` from a machine without the hook | **Not enabled yet**, see Appendix A3 |
 
-**Cài hook** (chạy một lần trong thư mục repo, Windows dùng Git Bash hoặc PowerShell đều được):
+**Install the hook** (run once in the repo directory; on Windows, Git Bash or PowerShell both work):
 ```bash
 git config core.hooksPath .githooks
 ```
-Thử: `git commit --allow-empty -m "test"` phải bị chặn. Hook có thể bị bỏ qua bằng `--no-verify`. **Không dùng `--no-verify`** trừ khi cả nhóm đồng ý.
+Test: `git commit --allow-empty -m "test"` must be blocked. The hook can be bypassed with `--no-verify`. **Do not use `--no-verify`** unless the whole team agrees.
 
 ---
 
-## 8. Mốc thời gian và quy tắc theo giai đoạn
+## 8. Milestones and phase rules
 
-| Giai đoạn | Được merge gì |
+| Phase | What can be merged |
 |---|---|
-| Tới 22:00 30/11 | Mọi loại PR |
-| 22:00 30/11 → 18:00 03/12 (**feature freeze**) | Chỉ `fix/`, `docs/`, `test/`, `perf/`. PR `feat/` cần cả nhóm đồng ý |
-| Từ 18:00 03/12 (**đã nộp**) | **Không merge, không deploy** (Điều 31.4). Gắn tag `submission`, tắt auto-deploy |
-| 04/12 → 11/12 | Chỉ theo dõi uptime và ngân sách LLM. Không sửa code |
+| Until 22:00 30/11 | Any kind of PR |
+| 22:00 30/11 → 18:00 03/12 (**feature freeze**) | Only `fix/`, `docs/`, `test/`, `perf/`. `feat/` PRs need the whole team's agreement |
+| From 18:00 03/12 (**submitted**) | **No merging, no deploying** (Article 31.4). Add the `submission` tag, turn off auto-deploy |
+| 04/12 → 11/12 | Only monitor uptime and the LLM budget. No code changes |
 
 ---
 
-## 9. Khi có sự cố
+## 9. When something goes wrong
 
-| Sự cố | Làm gì |
+| Incident | What to do |
 |---|---|
-| Conflict khi `git merge origin/main` | Tự sửa ở máy. Conflict trong file của người khác thì gọi họ cùng sửa |
-| CI đỏ trên PR | Tác giả sửa trước khi nhờ review. Không merge khi CI đỏ |
-| Lỡ push lên `main` | **Không force push.** Báo nhóm ngay. Nếu cần gỡ thì làm PR `git revert` |
-| Lỡ commit secret (API key, `.env`) | **Thu hồi key ngay** ở trang của nhà cung cấp, rồi báo Kiên. Xóa commit không đủ, vì key đã nằm trong lịch sử |
-| Kẹt quá 1 giờ | Hỏi trong nhóm, không ngồi một mình |
+| Conflict on `git merge origin/main` | Resolve it locally. For conflicts in someone else's file, call them to fix it together |
+| Red CI on a PR | The author fixes it before asking for review. Do not merge when CI is red |
+| Accidentally pushed to `main` | **Do not force push.** Tell the team immediately. If it needs to be undone, make a `git revert` PR |
+| Accidentally committed a secret (API key, `.env`) | **Revoke the key immediately** on the provider's page, then tell Kiên. Deleting the commit is not enough, because the key is already in the history |
+| Stuck for more than 1 hour | Ask in the group; don't sit alone |
 
 ---
 
-## Phụ lục A — Phân tích: vì sao chọn cách này
+## Appendix A — Analysis: why we chose this approach
 
-### A1. Hiện trạng repo (27/11)
-- **`main` chưa được bảo vệ.** Đã có 4 lần `main` thay đổi không qua PR: 3 lần merge thẳng (2 nhánh dựng nền của Kiên và nhánh LLM gateway của Tu, nhóm quyết định để kịp tiến độ) và 1 commit đẩy thẳng lên `main`. Lúc đó chưa có công cụ nào chặn.
-- **3/24 commit trên `main` chưa đúng định dạng** (`add 1 sentence`, `more clarity about this app`, `add plan_and_report/project_overview.md`). Nguyên nhân là chưa có hook nhắc, không phải do cố ý.
-- **Cặp review cũ dồn việc cho Kiên.** Theo implementation_plan.md mục 1, Kiên review PR của cả Tu và Tài, còn Tài không review ai. Kết quả: Tài không đọc code backend và ML, còn Kiên thành điểm nghẽn.
-- **branch_git.md còn vài chỗ hở:**
-  - Danh sách type của nhánh thiếu `chore` và `refactor`, dù có trong type của commit và baseline đã dùng `chore/`.
-  - Mẫu tên nhánh có khoảng trắng thừa (`<tên-thành-viên> / <tên-tính-năng>`).
-  - Nhắc "mẫu PR (Phần 5 bên dưới)" nhưng không có Phần 5.
-  - Ví dụ lấy từ dự án khác (`bfs-solver`, `pygame-ui`).
-  - Chưa nói ai merge, merge kiểu gì, cần CI hay không.
+### A1. Current state of the repo (27/11)
+- **`main` is not protected.** `main` has changed 4 times without a PR: 3 direct merges (Kiên's 2 foundation branches and Tu's LLM gateway branch, which the team decided to do to keep up with the schedule) and 1 commit pushed directly to `main`. At that time no tool blocked it.
+- **3/24 commits on `main` do not follow the format** (`add 1 sentence`, `more clarity about this app`, `add plan_and_report/project_overview.md`). The cause was the lack of a hook as a reminder, not intent.
+- **The old review pairing piled work onto Kiên.** Per implementation_plan.md section 1, Kiên reviewed both Tu's and Tài's PRs, while Tài reviewed no one. Result: Tài did not read backend and ML code, and Kiên became a bottleneck.
+- **branch_git.md still has some gaps:**
+  - The branch type list lacks `chore` and `refactor`, even though they are in the commit types and the baseline already used `chore/`.
+  - The branch name template has extra spaces (`<member-name> / <feature-name>`).
+  - It mentions "the PR template (Section 5 below)" but there is no Section 5.
+  - The examples come from another project (`bfs-solver`, `pygame-ui`).
+  - It doesn't say who merges, how to merge, or whether CI is required.
 
-  File này và PR template lấp các chỗ đó. Nên sửa luôn branch_git.md cho khớp.
+  This file and the PR template fill those gaps. branch_git.md should also be updated to match.
 
-### A2. So sánh các cách review
-| Cách | Ưu | Nhược |
+### A2. Comparison of review approaches
+| Approach | Pros | Cons |
 |---|---|---|
-| Cặp cố định (cách cũ) | Reviewer đúng chuyên môn, nhanh | Dồn tải, kiến thức không lan ra cả nhóm, có người không bao giờ review |
-| **Xoay vòng xuôi/ngược theo ngày (chọn)** | Mỗi người đọc code của cả 2 người kia; tải đều; nhóm không phụ thuộc 1 người | Reviewer có thể không đủ chuyên môn để bắt lỗi sâu; đổi ngày làm đứt mạch ngữ cảnh |
-| Mọi PR cần 2 reviewer | Phủ kiến thức nhiều nhất | Gấp đôi thời gian review, chậm đúng lúc gấp nhất |
-| Cả nhóm cùng review (mob) | Hiểu chung tốt nhất | Khó sắp lịch chung với lịch học |
+| Fixed pairs (old approach) | Reviewer has the right expertise, fast | Concentrates load, knowledge doesn't spread across the team, some people never review |
+| **Forward/reverse rotation by day (chosen)** | Each person reads both others' code; even load; the team doesn't depend on 1 person | Reviewer may lack the expertise to catch deep bugs; switching days breaks context continuity |
+| Every PR needs 2 reviewers | Widest knowledge coverage | Double the review time, slow exactly when time is tightest |
+| Whole team reviews together (mob) | Best shared understanding | Hard to schedule alongside class schedules |
 
-**Bù cho nhược điểm của xoay vòng:**
-- Không đủ chuyên môn → checklist yêu cầu "hiểu và chạy được" chứ không yêu cầu "đánh giá thuật toán", và có reviewer phụ chuyên môn khi cần (4.4).
-- PR hợp đồng là nơi lỗi đắt nhất → bắt buộc 2 approve (4.6).
-- Đứt mạch ngữ cảnh → PR giữ reviewer lúc mở (4.2); buổi teach-back 21:00 nối lại (4.5).
+**Compensating for the drawbacks of rotation:**
+- Lack of expertise → the checklist requires "understand and be able to run it" rather than "evaluate the algorithm", and there is a secondary expert reviewer when needed (4.4).
+- Contract PRs are where bugs are most expensive → 2 approvals are mandatory (4.6).
+- Broken context continuity → a PR keeps the reviewer assigned when opened (4.2); the 21:00 teach-back reconnects it (4.5).
 
-**Vì sao đổi chiều theo ngày mà không theo mốc:** chỉ còn 8 ngày. Đổi theo mốc (M2, M3...) thì mỗi chiều chỉ chạy 1–2 lần, và một người có thể không đọc code của người kia trong 3–4 ngày liền.
+**Why switch direction by day rather than by milestone:** only 8 days remain. Switching by milestone (M2, M3...) would mean each direction runs only 1–2 times, and one person might not read the other's code for 3–4 days in a row.
 
-### A3. Khoảng trống lớn nhất: `main` chưa được khóa
-- Hook chỉ chạy ở máy đã cài, và có thể bỏ qua bằng `--no-verify`. Lớp chặn thật phải nằm trên GitHub.
-- Theo tài liệu của GitHub, **branch protection và ruleset cho repo private cần gói GitHub Pro trở lên**. Repo này đang private, nên gói Free không bật được.
-- Cách gỡ: chủ repo (Kiên) đăng ký **GitHub Student Developer Pack** (miễn phí cho sinh viên, có kèm GitHub Pro). Sau đó bật cho `main`:
-  - Bắt buộc PR, 1 approve (PR hợp đồng thì nhắc nhau 2).
-  - CI phải xanh.
-  - Cấm force push, cấm xóa nhánh.
-  - Không cho admin bỏ qua.
-- Nếu chưa có Pro: dựa vào hook cộng kỷ luật nhóm. Có thể thêm 1 bước CI kiểm tra commit message của mọi PR để lỗi hiện đỏ trên GitHub (chưa làm, cần nhóm đồng ý).
-- Kiểm tra lại trong **Settings → Branches** của repo, vì gói và tính năng của GitHub có thể thay đổi.
+### A3. The biggest gap: `main` is not locked
+- Hooks only run on machines where they are installed, and can be bypassed with `--no-verify`. The real barrier must be on GitHub.
+- According to GitHub's documentation, **branch protection and rulesets for private repos require the GitHub Pro plan or higher**. This repo is private, so the Free plan cannot enable them.
+- The fix: the repo owner (Kiên) signs up for the **GitHub Student Developer Pack** (free for students, includes GitHub Pro). Then enable for `main`:
+  - Require PRs, 1 approval (for contract PRs, remind each other to get 2).
+  - CI must be green.
+  - Forbid force push, forbid branch deletion.
+  - Do not let admins bypass.
+- If there is no Pro yet: rely on hooks plus team discipline. We could add a CI step that checks the commit messages of every PR so that errors show red on GitHub (not done yet, needs team agreement).
+- Re-check in the repo's **Settings → Branches**, because GitHub's plans and features may change.
 
-### A4. Chi phí thời gian
-Nếu mỗi người mở 2–3 PR/ngày, mỗi người cũng review khoảng 2–3 PR/ngày. Với PR dưới 400 dòng, mỗi PR mất 20–30 phút, tức khoảng **1–1,5 giờ/ngày/người**, cộng 6 phút teach-back. Khoảng 15% thời gian làm việc. Đổi lại:
-- Lỗi tích hợp bị bắt sớm (đây là rủi ro lớn nhất của 3 người làm song song trên hợp đồng chung).
-- Không ai là điểm nghẽn duy nhất: một người ốm 1 ngày thì 2 người kia vẫn hiểu phần đó.
-- Cả nhóm trả lời được câu hỏi chung kết về mọi phần của sản phẩm.
-- Lịch sử commit sạch và đều cho cả 3 người, đúng tiêu chí ban tổ chức nói sẽ xét.
+### A4. Time cost
+If each person opens 2–3 PRs/day, each person also reviews about 2–3 PRs/day. With PRs under 400 lines, each PR takes 20–30 minutes, i.e. about **1–1.5 hours/day/person**, plus 6 minutes of teach-back. About 15% of working time. In return:
+- Integration bugs are caught early (this is the biggest risk of 3 people working in parallel on a shared contract).
+- No one is the single bottleneck: if one person is sick for 1 day, the other 2 still understand that part.
+- The whole team can answer finals questions about every part of the product.
+- A clean, even commit history for all 3 people, matching the criteria the organizers said they would consider.
 
-**Cách giữ chi phí thấp:** PR nhỏ là đòn bẩy lớn nhất. Review 3 PR × 150 dòng nhanh và kỹ hơn review 1 PR 450 dòng.
+**How to keep the cost low:** small PRs are the biggest lever. Reviewing 3 PRs × 150 lines is faster and more thorough than reviewing 1 PR of 450 lines.
 
-### A5. Rủi ro còn lại
-| Rủi ro | Dấu hiệu | Xử lý |
+### A5. Remaining risks
+| Risk | Sign | Response |
 |---|---|---|
-| Review cho có (approve không đọc) | Tóm tắt review chung chung, approve sau 2 phút | Teach-back lộ ra ngay; nhắc ở buổi sync |
-| Review thành nút thắt sát hạn | PR chờ quá thời hạn ở mục 4.3 | Chuyển người thứ ba; tách PR nhỏ hơn |
-| Hook không được cài | Commit sai định dạng xuất hiện trên PR | Reviewer nhắc; bật branch protection (A3) |
-| Đổi quy trình giữa chừng gây rối | Hỏi "hôm nay ai review" | Lịch cố định ở mục 4.2, ghi luôn vào PR template |
+| Perfunctory review (approving without reading) | Generic review summary, approval after 2 minutes | Teach-back exposes it immediately; remind at the sync |
+| Review becomes a bottleneck near the deadline | PR waits past the deadline in section 4.3 | Reassign to the third person; split into smaller PRs |
+| Hook not installed | Commits with wrong format show up in a PR | Reviewer reminds; enable branch protection (A3) |
+| Changing the process midway causes confusion | Asking "who reviews today" | Fixed schedule in section 4.2, also written into the PR template |

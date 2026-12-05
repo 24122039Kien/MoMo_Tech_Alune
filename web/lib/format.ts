@@ -2,9 +2,9 @@ import { t } from "@/lib/i18n";
 import { getActiveDisplayPrefs, TIMEZONE_OFFSETS } from "@/lib/settings";
 
 /**
- * "Hôm nay" của dữ liệu demo, phải trùng DEMO_TODAY của backend (lịch sử persona kết thúc
- * ngày này). Đặt lúc build bằng NEXT_PUBLIC_DEMO_TODAY (web/.env.example); khi app mở, web
- * so với /api/health và cảnh báo trong console nếu lệch (lib/api.ts checkDemoToday).
+ * Demo "today" date; must match backend's DEMO_TODAY (persona history ends on this date).
+ * Set at build time via NEXT_PUBLIC_DEMO_TODAY (web/.env.example); on app load, web compares
+ * against /api/health and logs a console warning if mismatched (lib/api.ts checkDemoToday).
  */
 export const SIM_TODAY = process.env.NEXT_PUBLIC_DEMO_TODAY || "2026-11-30";
 
@@ -28,7 +28,7 @@ export function formatNumber(amount: number): string {
   return numberFormat.format(Math.abs(amount));
 }
 
-/** 1800000 -> "1.800.000đ" (tự quy đổi nếu người dùng chọn USD/EUR trong Cài đặt chung). */
+/** 1800000 -> "1.800.000đ" (auto-converts if user selects USD/EUR in General Settings). */
 export function formatVND(amount: number): string {
   const { currency } = getActiveDisplayPrefs();
   const abs = Math.abs(amount);
@@ -47,7 +47,7 @@ export function formatSignedVND(amount: number): string {
   return `${sign}${formatVND(amount)}`;
 }
 
-/** Số ngày từ `fromIso` đến `toIso` (chỉ tính phần ngày YYYY-MM-DD). */
+/** Number of days from `fromIso` to `toIso` (date part YYYY-MM-DD only). */
 export function dayDiff(fromIso: string, toIso: string): number {
   const from = Date.parse(`${fromIso.slice(0, 10)}T00:00:00Z`);
   const to = Date.parse(`${toIso.slice(0, 10)}T00:00:00Z`);
@@ -60,7 +60,7 @@ export function formatDayMonth(iso: string): string {
   return `${day}/${month}`;
 }
 
-/** Định dạng giờ HH:mm theo múi giờ người dùng chọn trong Cài đặt chung. */
+/** Format time as HH:mm in the timezone selected by the user in General Settings. */
 export function formatTimeInTimezone(iso: string): string {
   try {
     const ms = Date.parse(iso);
@@ -74,7 +74,7 @@ export function formatTimeInTimezone(iso: string): string {
   }
 }
 
-/** "Hôm nay", "Hôm qua", hoặc ngày theo định dạng đã chọn so với SIM_TODAY. */
+/** "Today", "Yesterday", or formatted date relative to SIM_TODAY. */
 export function dayLabel(iso: string): string {
   const diff = dayDiff(iso, SIM_TODAY);
   if (diff === 0) return t("Hôm nay", "Today");

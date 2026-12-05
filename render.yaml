@@ -1,5 +1,5 @@
-# Render Blueprint — deploy 1-click toàn bộ Alune (PostgreSQL + FastAPI + Next.js)
-# Hướng dẫn chi tiết: xem DEPLOY.md
+# Render Blueprint — 1-click deploy for the full Alune stack (PostgreSQL + FastAPI + Next.js)
+# Detailed guide: see DEPLOY.md
 
 databases:
   - name: alune-db
@@ -36,20 +36,20 @@ services:
         value: "1"
       - key: MAX_CONCURRENT_CHATS
         value: "1"
-      # Theo IP: giám khảo dùng chung wifi là chung IP. Tiền LLM có DAILY_BUDGET_USD chặn.
+      # Per-IP: judges on shared Wi-Fi share one IP. LLM spend is capped by DAILY_BUDGET_USD.
       - key: RATE_LIMIT_GLOBAL
         value: "120"
       - key: RATE_LIMIT_CHAT
         value: "20"
       - key: KEEPALIVE_ENABLED
         value: "1"
-      # Ping thêm web (Render Free ngủ sau 15 phút không có khách). API tự ping chính nó
-      # qua RENDER_EXTERNAL_URL do Render đặt. Điền URL alune-web sau khi tạo.
+      # Also ping web (Render Free sleeps after 15 minutes of inactivity). API pings itself
+      # via RENDER_EXTERNAL_URL set by Render. Fill in the alune-web URL after creation.
       - key: KEEPALIVE_URLS
         sync: false
       - key: LANGSMITH_TRACING
         value: "false"
-      # Nhập trên Render Dashboard sau khi tạo Blueprint:
+      # Enter in the Render Dashboard after creating the Blueprint:
       - key: ALLOWED_ORIGINS
         sync: false
       - key: ADMIN_KEY
@@ -73,9 +73,9 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      # Nhập URL public của alune-api (vd: https://alune-api.onrender.com)
+      # Enter the public URL of alune-api (e.g. https://alune-api.onrender.com)
       - key: NEXT_PUBLIC_API_URL
         sync: false
-      # Trùng DEMO_TODAY của backend (mặc định 2026-11-30 ở cả hai)
+      # Match backend DEMO_TODAY (defaults to 2026-11-30 on both)
       - key: NEXT_PUBLIC_DEMO_TODAY
         value: "2026-11-30"

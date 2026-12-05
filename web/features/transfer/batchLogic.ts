@@ -1,6 +1,6 @@
 /**
- * Hàm thuần cho luồng chuyển tiền nhiều người từ một câu nói (T3 ↔ W3, PR #22).
- * Test ở web/tests/batchTransfer.test.ts.
+ * Pure functions for the multi-recipient transfer flow from a single utterance (T3 ↔ W3, PR #22).
+ * Tested in web/tests/batchTransfer.test.ts.
  */
 
 import type { TransferRequest, VoiceDraft } from "@/lib/api";

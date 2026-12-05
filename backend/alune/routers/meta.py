@@ -1,4 +1,4 @@
-"""Endpoint hệ thống: health check."""
+"""System endpoints: health check."""
 
 from fastapi import APIRouter
 

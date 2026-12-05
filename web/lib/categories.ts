@@ -45,7 +45,7 @@ export const TX_FILTERS: {
   id: FilterId;
   label: string;
   labelEn: string;
-  /** null nghĩa là không lọc. */
+  /** null means no filter. */
   categories: Category[] | null;
 }[] = [
   { id: "all", label: "Tất cả", labelEn: "All", categories: null },

@@ -1,21 +1,21 @@
 """
 FastAPI entrypoint.
 
-Chạy local:
+Local dev:
   uvicorn alune.main:app --reload
 
-Chạy production (Render / Railway) — cấu hình trong render.yaml / Dockerfile:
+Production (Render / Railway) — configured in render.yaml / Dockerfile:
   uvicorn alune.main:app --host 0.0.0.0 --port $PORT --workers $WORKERS
-  Render Free:     WORKERS=1 (mặc định, 0.1 vCPU chia sẻ)
+  Render Free:     WORKERS=1 (default, 0.1 shared vCPU)
   Render Starter:  WORKERS=1 (0.5 vCPU)
   Render Standard: WORKERS=2 (1 vCPU)
 
-Kiến trúc chịu tải — xem Docs/SCALING.md:
+Load-handling architecture — see Docs/SCALING.md:
   - Middleware: RequestID, RateLimit (in-process sliding window)
-  - Concurrency: LLM Semaphore (giới hạn request LLM đồng thời)
-  - Threadpool: CPU-bound ML (LightGBM, SHAP) không chặn event loop
-  - Cache: TTL in-memory cho demo persona (không cần Redis)
-  - Keepalive: self-ping để Render Free không bị cold start
+  - Concurrency: LLM Semaphore (limits concurrent LLM requests)
+  - Threadpool: CPU-bound ML (LightGBM, SHAP) does not block the event loop
+  - Cache: in-memory TTL for demo personas (no Redis needed)
+  - Keepalive: self-ping to prevent Render Free cold starts
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     problems = get_settings().production_problems()
     if problems:
         raise RuntimeError("; ".join(problems))
-    # Keepalive: giữ Render Free sống, tắt tự động trên Render Starter+
+    # Keepalive: keeps Render Free awake, automatically disabled on Render Starter+
     _keepalive_task = start_keepalive()
     # Database: apply the Alembic migrations (a fresh server or SQLite file is ready)
     if get_settings().db_auto_migrate:
@@ -58,11 +58,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if _keepalive_task is not None:
         _keepalive_task.cancel()
 
-    # Đóng HTTP connections của LLM provider pool
+    # Close HTTP connections of the LLM provider pool
     if get_gateway.cache_info().currsize:
         await get_gateway().aclose()
 
-    # Dừng CPU threadpool (LightGBM, SHAP)
+    # Shut down the CPU threadpool (LightGBM, SHAP)
     shutdown_cpu_pool()
 
 
@@ -81,20 +81,20 @@ def create_app() -> FastAPI:
         openapi_url="/openapi.json" if public_docs else None,
     )
 
-    # ── Middleware: cái thêm SAU nằm NGOÀI cùng ──────────────────────────────
-    # 1. Rate Limit — RATE_LIMIT_* để chỉnh theo gói Render (alune/config.py)
+    # ── Middleware: added LAST wraps OUTERMOST ───────────────────────────────
+    # 1. Rate Limit — tune RATE_LIMIT_* per Render tier (alune/config.py)
     app.add_middleware(
         RateLimitMiddleware,
         global_limit=settings.rate_limit_global,
         chat_limit=settings.rate_limit_chat,
         window_s=settings.rate_limit_window,
     )
-    # 2. Request ID — gán X-Request-ID cho mọi request (trace log)
+    # 2. Request ID — assign X-Request-ID to every request (log tracing)
     app.add_middleware(RequestIDMiddleware)
-    # 3. Header bảo mật — bọc cả 429 và 500 ở trên (alune/middleware.py)
+    # 3. Security headers — wraps 429 and 500 responses above too (alune/middleware.py)
     app.add_middleware(SecurityHeadersMiddleware)
-    # 4. CORS thêm cuối để bọc ngoài cùng: cả phản hồi 429 cũng có header CORS,
-    # nếu không trình duyệt chỉ báo "Failed to fetch"
+    # 4. CORS added last to wrap outermost: even 429 responses get CORS headers,
+    # otherwise the browser only reports "Failed to fetch"
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

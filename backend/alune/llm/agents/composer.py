@@ -470,7 +470,7 @@ def _option_blocks(state: TurnState, recommendation: Recommendation | None) -> l
             else f"Phương án mình đề xuất: {label}.",
             evidence_ids=option.evidence_ids[:1],
         ))  # fmt: skip
-    # Nếu đang có mục tiêu tiết kiệm trong heo đất, nhắc ngắn gọn tác động đến mục tiêu đó
+    # If there is an active piggy bank savings goal, briefly note the impact on that goal
     ctx_ev = r.evidence.get("ev_financial_context")
     goals = (ctx_ev.detail.get("active_goals") if ctx_ev and isinstance(ctx_ev.detail, dict)
              else None) or []  # fmt: skip

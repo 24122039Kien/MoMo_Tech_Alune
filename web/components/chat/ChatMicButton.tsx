@@ -7,11 +7,11 @@ import { t } from "@/lib/i18n";
 interface Props {
   userId: string;
   disabled?: boolean;
-  /** Câu đã nghe xong (cuối lượt nói): trang chat gửi luôn cho Alune. */
+  /** Final recognized sentence (end of utterance): sent directly to Alune by the chat page. */
   onSentence: (text: string) => void;
 }
 
-/** Nút micro cạnh ô chat: nói tiếng Việt để hỏi Alune, thấy chữ hiện dần lúc đang nghe. */
+/** Microphone button next to the chat input: speak Vietnamese to ask Alune, showing live transcript while listening. */
 export function ChatMicButton({ userId, disabled, onSentence }: Props) {
   const voice = useVoice(userId, onSentence);
   const unsupported = voice.supported === false;

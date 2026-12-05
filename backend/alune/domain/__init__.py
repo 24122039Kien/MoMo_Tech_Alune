@@ -1,4 +1,4 @@
-"""Logic nghiệp vụ thuần Python, không gọi LLM (plan calculator, affordability).
+"""Pure Python business logic with no LLM calls (plan calculator, affordability).
 
-Owner: Kiên (KI-05).
+Owner: Kien (KI-05).
 """

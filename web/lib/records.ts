@@ -7,18 +7,18 @@ import { SIM_TODAY } from "@/lib/format";
 import type { Category, CounterpartyType, Transaction } from "@/lib/types";
 
 import { t } from "@/lib/i18n";
-// Ghi chép thu chi. Nhân vật demo lưu ở server (ví, chat và danh sách cùng thấy);
-// tài khoản tự tạo chưa có ở server nên vẫn lưu trong trình duyệt.
+// Income/expense recording. Demo personas persist on the server (shared by wallet, chat, and list);
+// self-registered accounts do not exist on the server yet, so they stay in browser storage.
 
 export interface NewRecord {
-  /** Dương là thu, âm là chi. */
+  /** Positive for income, negative for expense. */
   amount: number;
   category: Category;
   counterparty: string;
   note?: string;
-  /** "cash": chỉ ghi chép; "wallet": trừ hoặc cộng số dư ví. */
+  /** "cash": record only; "wallet": deduct from or add to wallet balance. */
   source?: "cash" | "wallet";
-  /** YYYY-MM-DD, trống = bây giờ. */
+  /** YYYY-MM-DD, empty = now. */
   date?: string | null;
 }
 
@@ -37,7 +37,7 @@ function toBody(record: TransactionEdit | NewRecord): Omit<RecordCreate, "source
   };
 }
 
-/** Trả về tx_id của khoản vừa ghi (để hoàn tác). */
+/** Returns the tx_id of the newly recorded transaction (for undo). */
 export async function saveRecord(userId: string, record: NewRecord): Promise<string> {
   if (!isServerUser(userId)) {
     const tx: Omit<Transaction, "tx_id"> = {

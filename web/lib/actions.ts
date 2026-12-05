@@ -48,7 +48,7 @@ export interface ReminderItem {
   schedule: string;
   time?: string; // "HH:mm"
   repeatType?: ReminderRepeat;
-  weekdays?: number[]; // 0 = CN, 1 = T2 ... 6 = T7
+  weekdays?: number[]; // 0 = Sun, 1 = Mon ... 6 = Sat
   monthDays?: number[]; // 1..31
   onceDate?: string; // YYYY-MM-DD
   enabled: boolean;
@@ -292,7 +292,7 @@ export function clearNotifications(userId: string): void {
   emitNotify();
 }
 
-/** Kiểm tra các lịch nhắc đang bật có trùng giờ hiện tại (HH:mm) chưa. */
+/** Check if any enabled reminders match the current time (HH:mm). */
 export function checkDueReminders(userId: string): AppNotification | null {
   const overlay = loadOverlay(userId);
   const now = new Date();
@@ -311,7 +311,7 @@ export function checkDueReminders(userId: string): AppNotification | null {
       rem.time === hhmm || (!rem.time && rem.schedule.includes(hhmm));
     if (!matchTime) continue;
 
-    // Kiểm tra thêm đúng ngày / thứ nếu có cấu hình chi tiết
+    // Also check exact date / day of week if detailed schedule is configured
     if (rem.repeatType === "weekly" && rem.weekdays && rem.weekdays.length > 0) {
       if (!rem.weekdays.includes(now.getDay())) continue;
     } else if (
@@ -643,7 +643,7 @@ export function payBill(
   });
 }
 
-// ---------- Nhắc nhở ----------
+// ---------- Reminders ----------
 
 export function addReminder(
   userId: string,
@@ -697,7 +697,7 @@ export function deleteReminder(userId: string, id: string): void {
   });
 }
 
-/** Áp lớp phủ hành động mô phỏng (nạp heo, chuyển tiền, thu/chi tự ghi) lên số dư & danh sách heo đất. */
+/** Apply simulated action overlay (piggy top-ups, transfers, manual income/expenses) to wallet balance & piggy banks. */
 export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
   const overlay = loadOverlay(userId);
   const totalTopups = Object.values(overlay.piggyTopups).reduce(
@@ -745,8 +745,8 @@ export function applyOverlayToWallet(userId: string, base: Wallet): Wallet {
 }
 
 /**
- * Ví của server đã gồm mọi khoản chuyển, ghi chép, nạp và rút heo. Tiền thật của mọi heo đất
- * nằm trong heo của server; heo tạo thêm trên trình duyệt chỉ chia phần tiền đó ra theo mục tiêu.
+ * The server wallet already includes all transfers, records, and piggy deposits/withdrawals. All real
+ * piggy money lives in the server's piggy bank; browser-created piggies only partition that amount by goal.
  */
 export function applyLocalPiggies(userId: string, server: Wallet): Wallet {
   const overlay = loadOverlay(userId);
@@ -764,7 +764,7 @@ export function applyLocalPiggies(userId: string, server: Wallet): Wallet {
       saved_amount: Math.max(0, p.saved_amount - movedOut),
     })),
   ]
-    // Heo đã xóa nhưng lại có tiền (ví dụ nạp từ AI Chat) thì hiện lại, để tiền không bị ẩn
+    // Re-show a deleted piggy if it received funds again (e.g., deposited via AI Chat) so money isn't hidden
     .filter((p) => !deletedPiggies.has(p.piggy_id) || p.saved_amount > 0)
     .map((p) => ({ ...p, ...overlay.piggyEdits[p.piggy_id] }));
 
@@ -825,7 +825,7 @@ export function saveDailySpendConfig(
   });
 }
 
-/** Chèn giao dịch mới, áp chỉnh sửa và lọc bỏ các giao dịch đã xóa. */
+/** Insert new transactions, apply edits, and filter out deleted transactions. */
 export function applyOverlayToTransactions(
   userId: string,
   base: Transaction[],
@@ -887,7 +887,7 @@ export function applyOverlayToTransactions(
     });
 }
 
-// ---------- Subscription Tracker (Quản lý đăng ký định kỳ) ----------
+// ---------- Subscription Tracker ----------
 
 export function addSubscription(
   userId: string,

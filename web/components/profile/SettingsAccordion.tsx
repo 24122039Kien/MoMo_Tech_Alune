@@ -327,7 +327,7 @@ export function SettingsAccordion({
       nextEn ? "General settings saved." : "Đã cập nhật cài đặt chung.",
     );
     if (key === "language" && val !== settings.general.language) {
-      // Tự động tải lại trang để toàn bộ màn hình đồng bộ ngôn ngữ mới ngay lập tức
+      // Reload the page automatically so all screens sync to the new language immediately
       setTimeout(() => window.location.reload(), 120);
     }
   }
@@ -492,7 +492,7 @@ export function SettingsAccordion({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* 1. Cài đặt chung */}
+      {/* 1. General settings */}
       <GroupCard
         icon="⚙️"
         title={en ? "1. General Settings" : "1. Cài đặt chung"}
@@ -519,7 +519,7 @@ export function SettingsAccordion({
           onSelect={(v) => updateGeneral("theme", v)}
         />
 
-        {/* Hiệu ứng lễ hội & Ngày đặc biệt */}
+        {/* Festive & holiday effects */}
         <div className="my-2 border-y border-hairline py-2.5">
           <p className="text-[12px] font-semibold text-ink">
             🎉 {en ? "Festive & Holiday Effects" : "Hiệu ứng lễ hội & Ngày đặc biệt"}
@@ -599,7 +599,7 @@ export function SettingsAccordion({
         </p>
       </GroupCard>
 
-      {/* 2. Cài đặt thông báo */}
+      {/* 2. Notification settings */}
       <GroupCard
         icon="🔔"
         title={en ? "2. Notifications" : "2. Cài đặt thông báo"}
@@ -755,7 +755,7 @@ export function SettingsAccordion({
         </div>
       </GroupCard>
 
-      {/* 3. Bảo mật và quyền riêng tư */}
+      {/* 3. Security and privacy */}
       <GroupCard
         icon="🔐"
         title={en ? "3. Security & Privacy" : "3. Bảo mật và quyền riêng tư"}
@@ -780,7 +780,7 @@ export function SettingsAccordion({
         onToggle={() => toggleGroup("security")}
       >
         <div className="divide-y divide-hairline">
-          {/* Đổi mật khẩu */}
+          {/* Change password */}
           <div className="py-2.5">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -888,7 +888,7 @@ export function SettingsAccordion({
             ) : null}
           </div>
 
-          {/* Khóa ứng dụng bằng PIN + PIN giao dịch server */}
+          {/* App PIN lock + server transaction PIN */}
           <div className="py-2.5">
             <ToggleRow
               label={en ? "App PIN lock" : "Khóa ứng dụng bằng mã PIN"}
@@ -947,7 +947,7 @@ export function SettingsAccordion({
             {showChangePinForm ? pinFormSlot : null}
           </div>
 
-          {/* Quản lý thiết bị đăng nhập */}
+          {/* Logged-in device management */}
           <div className="py-2.5">
             <p className="text-[13px] font-medium text-ink">
               {en ? "Logged-in devices" : "Quản lý thiết bị đăng nhập"}
@@ -1000,7 +1000,7 @@ export function SettingsAccordion({
             </div>
           </div>
 
-          {/* Quản lý phiên đăng nhập */}
+          {/* Login session management */}
           <div className="py-2.5">
             <p className="text-[13px] font-medium text-ink">
               {en ? "Session management" : "Quản lý phiên đăng nhập"}
@@ -1077,7 +1077,7 @@ export function SettingsAccordion({
         </div>
       </GroupCard>
 
-      {/* 4. Cài đặt trợ lý AI (Nổi bật) */}
+      {/* 4. AI assistant settings (Featured) */}
       <GroupCard
         icon="✨"
         title={en ? "4. AI Assistant Settings" : "4. Cài đặt trợ lý AI"}
@@ -1279,7 +1279,7 @@ export function SettingsAccordion({
         </div>
       </GroupCard>
 
-      {/* 5. Cài đặt ngân sách */}
+      {/* 5. Budget settings */}
       <GroupCard
         icon="💰"
         title={en ? "5. Budget Settings" : "5. Cài đặt ngân sách"}
@@ -1429,7 +1429,7 @@ export function SettingsAccordion({
         </div>
       </GroupCard>
 
-      {/* 6. Cài đặt hiển thị tài chính */}
+      {/* 6. Financial display settings */}
       <GroupCard
         icon="👁️"
         title={en ? "6. Financial Display" : "6. Cài đặt hiển thị tài chính"}
@@ -1538,7 +1538,7 @@ export function SettingsAccordion({
         </div>
       </GroupCard>
 
-      {/* 7. Hỗ trợ và thông tin */}
+      {/* 7. Support and info */}
       <GroupCard
         icon="🛟"
         title={en ? "7. Support & Info" : "7. Hỗ trợ và thông tin"}

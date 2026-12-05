@@ -1,31 +1,31 @@
-# Model dự báo chi tiêu (Alfa): kết luận 03/12/2026
+# Spending Forecast Model (Alfa): Conclusion 03/12/2026
 
-Artifact: `backend/alune/ml/artifacts/forecast/` (phiên bản 20261202, sha256 khớp `spend_forecast.json`). Chạy full trên Kaggle CPU, 197.911 người, 2.328.396 mẫu, chia train/valid/test theo người.
+Artifacts: `backend/alune/ml/artifacts/forecast/` (version 20261202, sha256 matches `spend_forecast.json`). Full run on Kaggle CPU, 197,911 users, 2,328,396 samples, train/valid/test split by user.
 
-## Trên dữ liệu thật (Alfa, tập test, h = 30 ngày)
+## On Real Data (Alfa, Test Set, h = 30 Days)
 
-| | LightGBM | Bootstrap các tuần (cách app đang dùng) | Trung vị các kỳ trước |
+| | LightGBM | Weekly Bootstrap (current app method) | Median of Prior Periods |
 |---|---|---|---|
-| Pinball loss | 0,301 | 0,344 | 0,420 (chỉ q50) |
-| Độ phủ khoảng 15–85 (mục tiêu 70%) | **71%** | 49% | – |
-| WAPE | 57,8% | 61,3% | 61,5% |
+| Pinball loss | 0.301 | 0.344 | 0.420 (q50 only) |
+| 15–85 interval coverage (target 70%) | **71%** | 49% | – |
+| WAPE | 57.8% | 61.3% | 61.5% |
 
-LightGBM hơn trung vị các kỳ trước khoảng 3,75 điểm WAPE (95% CI [-4,02; -3,49], paired bootstrap theo người). Lợi thế rõ nhất là khoảng tin cậy: bootstrap các tuần chỉ phủ 49% ở h = 30, model phủ 71%. Sai số vẫn lớn (MAPE 61%): chi tiêu thẻ từng ngày của một người rất nhiễu.
+LightGBM beats the median of prior periods by ~3.75 WAPE points (95% CI [-4.02, -3.49], paired bootstrap by user). The clearest advantage is the prediction interval: weekly bootstrap only covers 49% at h = 30, while the model covers 71%. Error remains high (MAPE 61%): an individual's day-to-day card spending is very noisy.
 
-## Trên 3 persona demo (backtest 120 lần, `INSIGHTS_backtest_lgbm.md`)
+## On the 3 Demo Personas (120-Run Backtest, `INSIGHTS_backtest_lgbm.md`)
 
-| | stats (đang dùng) | lgbm |
+| | stats (currently active) | lgbm |
 |---|---|---|
-| Trong khoảng "7 trên 10" | 79% | 82% |
-| MAPE số giữa | **8,3%** | 10,2% |
-| Trung vị các tháng trước (105 lần) | 5,1% | 5,1% |
+| Inside `"7 trên 10"` ("7 out of 10") interval | 79% | 82% |
+| Median MAPE | **8.3%** | 10.2% |
+| Median of prior months (105 runs) | 5.1% | 5.1% |
 
-## Quyết định
+## Decision
 
-`FORECAST_IMPL` **giữ `stats`**. Quy tắc đã ghi: chỉ bật `lgbm` khi không tệ hơn stats trên cả độ phủ lẫn MAPE; trên persona, MAPE tệ hơn (10,2% so với 8,3%). Persona là dữ liệu giả, đều và có hóa đơn cố định, nên thống kê đơn giản khớp tốt; Alfa là thẻ thật, nhiễu hơn nhiều.
+`FORECAST_IMPL` **stays `stats`**. Per our documented rule, `lgbm` is only enabled when it is no worse than `stats` on both coverage and MAPE; on the personas, MAPE is worse (10.2% vs. 8.3%). The personas are synthetic, regular, and have fixed bills, so simple statistics fit well; Alfa is real card data and much noisier.
 
-## Giới hạn cần nói thật
+## Limitations to State Honestly
 
-- Trong Alfa, `amnt` đã được chuẩn hóa (p1–p99: 0,18–0,64), không phải số tiền thật; model học trên đơn vị "chi so với mức bình thường của chính người đó", nên không chứng minh gì về số tiền VND.
-- Đây là khách hàng ngân hàng, không phải sinh viên.
-- Vì vậy lgbm được giữ làm bản có thể bật bằng một biến môi trường (và làm bằng chứng cho kiến trúc đổi model được), không làm mặc định.
+- In Alfa, `amnt` is normalized (p1–p99: 0.18–0.64), not real currency amounts; the model learns in units of "spending relative to that person's own normal," so it proves nothing about VND amounts.
+- These are bank customers, not students.
+- Therefore `lgbm` is kept as an option toggled via an environment variable (and as proof of the swappable-model architecture), not as the default.

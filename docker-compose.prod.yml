@@ -1,11 +1,11 @@
-# Production stack cho Oracle Cloud VM (hoặc bất kỳ VPS Ubuntu/Debian nào có Docker)
-# Chạy 1 lệnh:
+# Production stack for Oracle Cloud VM (or any Ubuntu/Debian VPS with Docker)
+# Run with 1 command:
 #   docker compose -f docker-compose.prod.yml up -d --build
 #
-# Chuẩn bị trước (DEPLOY.md, phương án B):
-#   1. cp backend/.env.example backend/.env  → điền key LLM, ADMIN_KEY
-#   2. cp .env.example .env                  → điền POSTGRES_PASSWORD, APP_DOMAIN, ALLOWED_ORIGINS
-# Không có giá trị mặc định cho mật khẩu và origin: thiếu thì compose dừng và báo tên biến.
+# Preparation (DEPLOY.md, option B):
+#   1. cp backend/.env.example backend/.env  → fill in LLM keys, ADMIN_KEY
+#   2. cp .env.example .env                  → fill in POSTGRES_PASSWORD, APP_DOMAIN, ALLOWED_ORIGINS
+# No default values for password and origin: if missing, compose stops and reports the variable name.
 
 services:
   postgres:
@@ -36,10 +36,10 @@ services:
       DB_AUTO_MIGRATE: "1"
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-alune}:${POSTGRES_PASSWORD:?đặt POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-alune}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:?đặt ALLOWED_ORIGINS (URL web, vd. https://alune.example.com)}
-      # api không mở cổng ra ngoài, chỉ Caddy gọi tới được: tin X-Forwarded-For của nó
+      # api does not expose external ports, only Caddy can reach it: trust its X-Forwarded-For
       FORWARDED_ALLOW_IPS: "*"
       TTS_ENGINE: browser
-      # Rate limit và ngân sách LLM nằm trong bộ nhớ mỗi process: nhiều worker = giới hạn nhân lên
+      # Rate limits and LLM budget are stored in-memory per process: multiple workers multiply the limits
       WORKERS: "1"
       MAX_CONCURRENT_CHATS: ${MAX_CONCURRENT_CHATS:-5}
       KEEPALIVE_ENABLED: "0"
@@ -53,7 +53,7 @@ services:
       context: ./web
       dockerfile: Dockerfile
       args:
-        # Dùng chung domain qua Caddy (/api/* -> api:8000), để rỗng hoặc điền https://your-domain
+        # Share the same domain via Caddy (/api/* -> api:8000), leave empty or set https://your-domain
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
         NEXT_PUBLIC_DEMO_TODAY: ${DEMO_TODAY:-2026-11-30}
     restart: unless-stopped

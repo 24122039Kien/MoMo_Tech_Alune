@@ -1,6 +1,6 @@
 /**
- * Hàm thuần dựng tọa độ biểu đồ chi tiêu lũy kế + dải dự báo 7/10 từ GET /api/insights (W2).
- * Test ở web/tests/insightsChart.test.ts với dữ liệu mẫu web/tests/fixtures/insights_*.json.
+ * Pure functions building coordinates for the cumulative spending chart + 7/10 forecast band from GET /api/insights (W2).
+ * Tested in web/tests/insightsChart.test.ts with sample fixtures web/tests/fixtures/insights_*.json.
  */
 
 import type {
@@ -57,7 +57,7 @@ export function buildCumulativeChartGeometry(
       if (pt.band.mid > maxRaw) maxRaw = pt.band.mid;
     }
   }
-  // Làm tròn nhẹ lên trên để đường cao nhất không sát mép trên
+  // Round up slightly so the highest line does not touch the top edge
   const maxY = Math.ceil((maxRaw * 1.08) / 100_000) * 100_000;
 
   const totalDays = Math.max(daily.length, 1);
@@ -92,7 +92,7 @@ export function buildCumulativeChartGeometry(
 
   const lastActualPoint = actualCoords.length > 0 ? actualCoords[actualCoords.length - 1] : null;
 
-  // Nối điểm thực tế cuối cùng với đường dự báo để không bị đứt đoạn
+  // Connect the last actual point to the forecast line to avoid a visual gap
   const midPoints =
     bandCoords.length > 0
       ? [
@@ -152,7 +152,7 @@ export function buildCumulativeChartGeometry(
 }
 
 /**
- * Chuỗi mô tả khoảng dự báo dễ hiểu cho sinh viên: "7 trên 10 khả năng nằm giữa X và Y".
+ * Student-friendly forecast range description: "7 in 10 chance it lands between X and Y".
  */
 export function formatForecastBandText(forecast: InsightsForecast): string {
   const band = forecast.end_of_month;
@@ -172,7 +172,7 @@ export function formatForecastBandText(forecast: InsightsForecast): string {
 }
 
 /**
- * So sánh mức chi hiện tại của 1 danh mục với mức thường lệ cùng thời điểm.
+ * Compare current spending in a category against its usual level at the same point in the month.
  */
 export function categoryDeltaLabel(cat: InsightsCategorySpend): {
   tone: "rose" | "success" | "muted";

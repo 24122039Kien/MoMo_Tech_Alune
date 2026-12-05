@@ -17,7 +17,7 @@ import {
 
 type IconProps = { className?: string };
 
-/** Tổng quan: Ngôi nhà sắc nét */
+/** Overview: crisp house icon */
 function IconHome({ className }: IconProps): ReactElement {
   return (
     <svg
@@ -36,7 +36,7 @@ function IconHome({ className }: IconProps): ReactElement {
   );
 }
 
-/** Giao dịch: Tờ biên lai / lịch sử giao dịch (không giống icon 4G) */
+/** Transactions: receipt / transaction history icon (distinct from signal bars) */
 function IconReceipt({ className }: IconProps): ReactElement {
   return (
     <svg
@@ -57,7 +57,7 @@ function IconReceipt({ className }: IconProps): ReactElement {
   );
 }
 
-/** Ngân sách: Chiếc ví tài chính rõ nét */
+/** Budgets: crisp finance wallet icon */
 function IconBudgetWallet({ className }: IconProps): ReactElement {
   return (
     <svg
@@ -77,7 +77,7 @@ function IconBudgetWallet({ className }: IconProps): ReactElement {
   );
 }
 
-/** Mục tiêu: Con heo đất tiết kiệm */
+/** Goals: savings piggy bank icon */
 function IconPiggyBank({ className }: IconProps): ReactElement {
   return (
     <svg
@@ -99,7 +99,7 @@ function IconPiggyBank({ className }: IconProps): ReactElement {
   );
 }
 
-/** AI Chat: Bong bóng trò chuyện kèm sao AI */
+/** AI Chat: chat bubble with AI sparkle */
 function IconAIChat({ className }: IconProps): ReactElement {
   return (
     <svg
@@ -118,7 +118,7 @@ function IconAIChat({ className }: IconProps): ReactElement {
   );
 }
 
-/** Báo cáo: biểu đồ cột */
+/** Reports: bar chart icon */
 function IconChart({ className }: IconProps): ReactElement {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -130,7 +130,7 @@ function IconChart({ className }: IconProps): ReactElement {
   );
 }
 
-/** Chuyển tiền: mũi tên gửi đi */
+/** Transfer: send arrow icon */
 function IconSend({ className }: IconProps): ReactElement {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -140,7 +140,7 @@ function IconSend({ className }: IconProps): ReactElement {
   );
 }
 
-/** Cá nhân: người dùng */
+/** Profile: user icon */
 function IconUser({ className }: IconProps): ReactElement {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -173,7 +173,7 @@ export function TabBar() {
   const pathname = usePathname();
   const lang = useLanguage();
   const en = lang === "en";
-  // Trên desktop trang phụ có mục riêng ở sidebar, nên "Tổng quan" không sáng theo nữa.
+  // On desktop, secondary pages have their own sidebar items, so "Overview" shouldn't stay highlighted.
   const onMoreLink = SIDEBAR_ROUTES.some((l) => isActive(pathname, l));
 
   return (
@@ -194,7 +194,7 @@ export function TabBar() {
         {TAB_ROUTES.map((tab) => {
           const exact = isActive(pathname, tab, false);
           const active = isActive(pathname, tab);
-          // Sáng ở mọi cỡ màn hình, trừ khi chỉ sáng "ké" theo trang phụ đã có mục riêng trên desktop.
+          // Active at all screen sizes, unless only highlighted as a fallback for a secondary page with its own desktop sidebar item.
           const desktopOff = active && !exact && onMoreLink;
           return (
             <li key={tab.href}>

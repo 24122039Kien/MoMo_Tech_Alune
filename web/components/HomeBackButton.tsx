@@ -5,7 +5,7 @@ import Link from "next/link";
 import { t } from "@/lib/i18n";
 
 /**
- * Nút icon ngôi nhà (đồng bộ với tab Tổng quan trên TabBar) để quay nhanh về `/wallet`.
+ * Home icon button (matching the Overview tab on TabBar) for quickly returning to `/wallet`.
  */
 export function HomeBackButton({ className = "" }: { className?: string }) {
   const label = t("Về trang tổng quan", "Back to Overview");

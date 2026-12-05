@@ -1,13 +1,13 @@
 """
-Chạy đồng thời Backend (FastAPI) và Frontend (Next.js) trên 1 terminal.
+Run Backend (FastAPI) and Frontend (Next.js) concurrently in a single terminal.
 
-Cách dùng (ở thư mục gốc repo):
+Usage (from the repo root):
     python dev.py
     python dev.py --web-port 3001 --api-port 8000
 
-Nếu port mặc định (3000 / 8000) đang bận, script tự tìm port trống kế tiếp và
-tự đồng bộ ALLOWED_ORIGINS + NEXT_PUBLIC_API_URL cho quá trình chạy dev.
-Bấm Ctrl+C để dừng cả hai server.
+If the default ports (3000 / 8000) are busy, the script automatically finds the next free
+port and syncs ALLOWED_ORIGINS + NEXT_PUBLIC_API_URL for the dev session.
+Press Ctrl+C to stop both servers.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ def _is_port_in_use(port: int, host: str = "127.0.0.1") -> bool:
 
 
 def _get_lan_ip() -> str | None:
-    """Tìm địa chỉ IPv4 mạng LAN để truy cập từ điện thoại cùng Wi-Fi."""
+    """Find the LAN IPv4 address for accessing from a phone on the same Wi-Fi."""
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
             sock.connect(("8.8.8.8", 80))
@@ -55,7 +55,7 @@ def _pick_free_port(preferred: int, max_tries: int = 20) -> int:
 
 
 def _find_backend_python() -> str:
-    """Ưu tiên Python trong backend/.venv (hỗ trợ cả Windows Scripts/ và Unix/MSYS bin/)."""
+    """Prefer Python inside backend/.venv (supports both Windows Scripts/ and Unix/MSYS bin/)."""
     candidates = [
         BACKEND_DIR / ".venv" / "Scripts" / "python.exe",
         BACKEND_DIR / ".venv" / "bin" / "python.exe",
@@ -68,7 +68,7 @@ def _find_backend_python() -> str:
 
 
 def _ensure_env_files() -> None:
-    """Tự copy .env / .env.local từ file .example nếu chưa có."""
+    """Auto-copy .env / .env.local from .example files if missing."""
     pairs = [
         (BACKEND_DIR / ".env.example", BACKEND_DIR / ".env"),
         (WEB_DIR / ".env.example", WEB_DIR / ".env.local"),
@@ -119,7 +119,7 @@ def _stop_process(proc: subprocess.Popen[str] | None, name: str) -> None:
 
 
 def _cleanup_existing_next_dev() -> None:
-    """Tự động tắt tiến trình `next dev` cũ của chính thư mục `web` nếu đang giữ file lock."""
+    """Automatically stop an old `next dev` process for this `web` directory if it holds the lock file."""
     lock_file = WEB_DIR / ".next" / "dev" / "lock"
     if not lock_file.exists():
         return
@@ -179,7 +179,7 @@ def main() -> int:
 
     lan_ip = _get_lan_ip()
 
-    # Đồng bộ ALLOWED_ORIGINS để backend không chặn CORS nếu frontend chạy ở port khác 3000 hoặc LAN IP
+    # Sync ALLOWED_ORIGINS so the backend does not block CORS if the frontend runs on a port other than 3000 or a LAN IP
     base_origins = os.environ.get("ALLOWED_ORIGINS") or _read_dotenv_value(
         BACKEND_DIR / ".env", "ALLOWED_ORIGINS"
     )

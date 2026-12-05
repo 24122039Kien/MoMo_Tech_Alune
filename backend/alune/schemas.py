@@ -1,9 +1,10 @@
-"""HỢP ĐỒNG CHUNG giữa ML, Backend và Frontend (implementation_plan.md mục 3).
+"""SHARED CONTRACT between ML, Backend, and Frontend (implementation_plan.md section 3).
 
-Quy tắc:
-- Tiền luôn là số nguyên VND (`Money`). Không dùng float cho tiền.
-- Thời gian là ISO 8601, múi giờ Asia/Ho_Chi_Minh.
-- Sửa file này = sửa hợp đồng: báo cả nhóm, sinh lại web/lib/openapi.json trong cùng PR.
+Rules:
+- Money is always an integer in VND (`Money`). Never use float for money.
+- Timestamps are ISO 8601, Asia/Ho_Chi_Minh timezone.
+- Editing this file = editing the contract: notify the team and regenerate
+  web/lib/openapi.json in the same PR.
 """
 
 from datetime import date, datetime
@@ -35,11 +36,11 @@ class HealthResponse(Model):
     ok: bool
     version: str
     ml_impl: Literal["stub", "real"]
-    # "Hôm nay" của ví demo (DEMO_TODAY): web so với NEXT_PUBLIC_DEMO_TODAY của nó
+    # "Today" of the demo wallet (DEMO_TODAY): web compares against its NEXT_PUBLIC_DEMO_TODAY
     demo_today: Day
 
 
-# ---------- Persona, ví, giao dịch ----------
+# ---------- Persona, wallet, transactions ----------
 class Persona(Model):
     persona_id: str
     user_id: str
@@ -52,17 +53,17 @@ class Persona(Model):
 class Transaction(Model):
     tx_id: str
     ts: datetime
-    amount: Money  # dương = tiền vào, âm = tiền ra
+    amount: Money  # positive = money in, negative = money out
     category: str
     counterparty: str
     counterparty_type: Literal["employer", "family", "merchant", "biller", "p2p", "piggy"]
     note: str | None = None
-    cash: bool = False  # khoản ghi tay trả bằng tiền mặt: không trừ số dư ví
+    cash: bool = False  # manual cash entry: does not deduct from wallet balance
 
 
-# ---------- Evidence: đơn vị của "proof" ----------
+# ---------- Evidence: unit of "proof" ----------
 class Evidence(Model):
-    evidence_id: str  # ổn định, không sinh ngẫu nhiên
+    evidence_id: str  # stable, not randomly generated
     kind: Literal["feature", "transactions", "calculation", "model_factor", "scam_signal"]
     label_vi: str
     value: float | int | str | None = None
@@ -71,7 +72,7 @@ class Evidence(Model):
     detail: dict[str, Any] = Field(default_factory=dict)
 
 
-# ---------- ML (mục 3.3) ----------
+# ---------- ML (section 3.3) ----------
 class FeatureValue(Model):
     name: str
     label_vi: str
@@ -128,7 +129,7 @@ class WhatIfPath(Model):
     resulting_pd: float = Field(ge=0, le=1)
 
 
-# ---------- Plan calculator (mục 3.4) ----------
+# ---------- Plan calculator (section 3.4) ----------
 class CashflowMonth(Model):
     month: str  # "2026-12"
     income_min: Money
@@ -172,9 +173,10 @@ class PurchasePlanStep(Model):
 
 
 class PurchaseAlternative(Model):
-    """Một phương án khác, hiện sau nút "Xem phương án khác"."""
+    """An alternative option, shown behind the "See other options" button."""
 
-    option_id: str  # trỏ tới PlanOption cùng option_id trong `alternatives` của câu trả lời
+    # Points to the PlanOption with the same option_id in the response's `alternatives`
+    option_id: str
     title_vi: str
     title_en: str
     description_vi: str
@@ -183,12 +185,12 @@ class PurchaseAlternative(Model):
 
 
 class PurchasePlan(Model):
-    """Kế hoạch mua do code tính: một kết luận, các bước có mốc ngày, các phương án khác.
+    """Code-computed purchase plan: one conclusion, dated steps, and alternatives.
 
-    Web chỉ hiển thị, không tự tính số (chia_viec_02_12.md mục 3, K1).
+    Web only displays this and never calculates numbers itself (chia_viec_02_12.md section 3, K1).
     """
 
-    option_id: str  # phương án được chọn, trùng recommendation.option_id
+    option_id: str  # chosen option, matches recommendation.option_id
     summary_vi: str
     summary_en: str
     steps: list[PurchasePlanStep]
@@ -196,7 +198,7 @@ class PurchasePlan(Model):
     evidence_ids: list[str] = Field(default_factory=list)
 
 
-# ---------- Session, ví (mục 3.6, flows.md mục 11) ----------
+# ---------- Session, wallet (section 3.6, flows.md section 11) ----------
 class SessionCreate(Model):
     persona_id: str = Field(min_length=1, max_length=40)
 
@@ -227,7 +229,7 @@ class UpcomingBill(Model):
 
 
 class SafeToSpend(Model):
-    """Còn được tiêu bao nhiêu mỗi ngày: (số dư - hóa đơn đến hạn) / số ngày."""
+    """How much is left to spend per day: (balance - upcoming bills) / days."""
 
     per_day: Money
     days: int
@@ -241,7 +243,7 @@ class WalletResponse(Model):
     piggybanks: list[Piggybank] = Field(default_factory=list)
     upcoming_bills: list[UpcomingBill] = Field(default_factory=list)
     safe_to_spend: SafeToSpend | None = None
-    simulated: bool = True  # dữ liệu mô phỏng, không phải tiền thật
+    simulated: bool = True  # simulated data, not real money
 
 
 class TransactionPage(Model):
@@ -249,9 +251,9 @@ class TransactionPage(Model):
     next_cursor: str | None = None
 
 
-# ---------- Phân tích chi tiêu (alune/insights) ----------
+# ---------- Spending insights (alune/insights) ----------
 class Band(Model):
-    """Một con số dự báo: giữa là khả năng nhất, 7 trên 10 khả năng nằm trong [low, high]."""
+    """A forecast figure: mid is most likely, 7 in 10 chance of falling within [low, high]."""
 
     low: Money
     mid: Money
@@ -260,14 +262,15 @@ class Band(Model):
 
 class MonthForecast(Model):
     month: str  # "2026-11"
-    as_of: Day  # tính tới hết ngày này
+    as_of: Day  # computed through the end of this day
     days_passed: int
     days_in_month: int
     spent_so_far: Money
-    bills_left: Money  # hóa đơn còn đến hạn trong tháng, cộng đúng số tiền
-    end_of_month: Band | None  # None khi chưa đủ 4 tuần lịch sử
-    usual_month: Money | None  # trung vị tổng chi các tháng trọn trước đó
-    # Ai tính phần còn lại của tháng: "stats/1", "lgbm/<version>", "stats/1 (thay lgbm: ...)"
+    bills_left: Money  # remaining bills due this month, added at exact amount
+    end_of_month: Band | None  # None when fewer than 4 weeks of history
+    usual_month: Money | None  # median total spend of prior full months
+    # Which model computed the rest of the month:
+    # "stats/1", "lgbm/<version>", "stats/1 (thay lgbm: ...)"
     model: str = "stats/1"
     explain_vi: str
     method_vi: str
@@ -276,13 +279,13 @@ class MonthForecast(Model):
 class CategorySpend(Model):
     category: str
     label_vi: str
-    spent: Money  # tháng này, tới as_of
-    usual_by_now: Money | None  # các tháng trước, tới cùng ngày (trung vị)
-    share: float  # phần của tổng chi tháng này, 0..1
+    spent: Money  # this month, through as_of
+    usual_by_now: Money | None  # prior months, through the same day of month (median)
+    share: float  # share of this month's total spend, 0..1
 
 
 class DailyPoint(Model):
-    """Chi lũy kế tới hết ngày `day` của tháng. actual có tới as_of, band có từ as_of."""
+    """Cumulative spend through the end of `day`. actual up to as_of, band from as_of onward."""
 
     day: int
     actual: Money | None = None
@@ -296,7 +299,7 @@ class Anomaly(Model):
     category: str
     label_vi: str
     amount: Money
-    usual: Money  # một khoản thường (transaction) hoặc mức thường tới cùng ngày (category_month)
+    usual: Money  # typical single amount (tx) or typical level by this day (category_month)
     ratio: float  # amount / usual
     day: Day
     tx_ids: list[str] = Field(default_factory=list)
@@ -313,19 +316,19 @@ class InsightsResponse(Model):
 
 
 class SpendForecastResponse(Model):
-    """Chi tiêu N ngày tới (không gồm hóa đơn): 7 trên 10 khả năng nằm trong [low, high]."""
+    """Spend over the next N days (ex-bills): 7 in 10 chance of falling within [low, high]."""
 
     horizon: int
     low: Money
     median: Money
     high: Money
-    model: str  # "stats/1", "lgbm/20261202", hoặc "stats/1 (thay lgbm: ...)"
+    model: str  # "stats/1", "lgbm/20261202", or "stats/1 (thay lgbm: ...)"
     fallback_from: str | None = None
     explain_vi: str
 
 
 class ForecastCard(Model):
-    """Thẻ model dự báo: dữ liệu huấn luyện, số đo, giới hạn."""
+    """Forecast model card: training data, metrics, and limitations."""
 
     active_impl: str
     artifact_ok: bool
@@ -334,26 +337,26 @@ class ForecastCard(Model):
     target_vi: str
     features: list[str]
     horizons: list[int]
-    metrics: dict[str, dict[str, dict[str, float]]]  # "h30" -> phương pháp -> chỉ số
+    metrics: dict[str, dict[str, dict[str, float]]]  # "h30" -> method -> metric
     limits_vi: list[str]
 
 
 class InstalmentOdds(Model):
-    """Lời khuyên, không phải cổng chặn: khả năng tháng nào cũng còn đủ tiền trả một kỳ."""
+    """Advice, not a hard gate: chance of having enough money each month for one installment."""
 
     amount: Money
     months: int
     instalment: Money
-    monthly_income: Money | None  # trung vị thu nhập các tháng trước
+    monthly_income: Money | None  # median income of prior months
     bills_next_30d: Money
-    spend: Band | None  # chi tiêu 30 ngày tới (không gồm hóa đơn)
+    spend: Band | None  # spending over the next 30 days (excluding bills)
     probability: float | None = Field(default=None, ge=0, le=1)
-    suggested_months: int | None = None  # số kỳ ít nhất mà khả năng từ 8 trên 10
+    suggested_months: int | None = None  # fewest months where likelihood is at least 8 in 10
     model: str | None = None
     explain_vi: str
 
 
-# ---------- Ghi chép thu chi (alune/records.py) ----------
+# ---------- Income & expense records (alune/records.py) ----------
 RecordKind = Literal["expense", "income"]
 RecordCategory = Literal[
     "income_parttime", "income_family", "p2p_in", "food", "shopping", "transport",
@@ -370,9 +373,9 @@ class TransactionUpdate(Model):
 
 
 class TransactionCreate(TransactionUpdate):
-    # "cash": chỉ ghi chép; "wallet": trừ/cộng số dư ví mô phỏng
+    # "cash": record only; "wallet": debit/credit the simulated wallet balance
     source: Literal["cash", "wallet"] = "cash"
-    date: Day | None = None  # trống = bây giờ
+    date: Day | None = None  # omitted = now
     bill_id: str | None = Field(default=None, max_length=80)
 
 
@@ -384,7 +387,7 @@ class CreditResponse(CreditResult):
     what_if_next: list[WhatIfPath] = Field(default_factory=list)
 
 
-# ---------- Hành động có tiền, mức A–D (decisions_2811.md 2.2, flows.md mục 9) ----------
+# ---------- Money actions, levels A-D (decisions_2811.md 2.2, flows.md section 9) ----------
 ActionType = Literal["transfer", "installment", "piggy_deposit", "piggy_withdraw", "piggy_create"]
 ActionLevel = Literal["A", "B", "C", "D"]
 ActionStatus = Literal["pending", "done", "cancelled", "expired", "blocked", "undone"]
@@ -397,14 +400,14 @@ class ActionRequest(Model):
     recipient_name: CleanNote | None = Field(default=None, max_length=80)
     note: CleanNote | None = Field(default=None, max_length=500)
     piggy_id: str | None = Field(default=None, max_length=80)
-    # trả góp: phương án do /plan hoặc /chat đưa ra
+    # installment: option returned by /plan or /chat
     option_id: str | None = Field(default=None, max_length=80)
-    # trả góp: tên món hàng; piggy_create: tên quỹ (amount là số tiền mục tiêu)
+    # installment: item name; piggy_create: goal name (amount is the target amount)
     item: CleanNote | None = Field(default=None, max_length=80)
 
 
 class ActionBatchRequest(Model):
-    """Vài khoản chuyển trong một câu nói: mỗi người một hành động, xét như chuyển riêng."""
+    """Multiple transfers in one utterance: one action per recipient, evaluated separately."""
 
     transfers: list[ActionRequest] = Field(min_length=2, max_length=5)
 
@@ -418,29 +421,30 @@ class PendingAction(Model):
     expires_at: datetime
     reasons_vi: list[str] = Field(default_factory=list)
     status: ActionStatus = "pending"
-    requires_reason: bool = False  # mức C: phải trả lời lý do chuyển tiền
-    confirm_after: datetime | None = None  # mức C: hết đếm ngược mới được xác nhận
-    confirm_code: str | None = None  # mức C: mã xác nhận giả lập người dùng phải nhập lại
-    undo_until: datetime | None = None  # mức A: còn Hoàn tác được tới lúc này
-    requires_pin: bool = False  # mức B, C: xác nhận phải kèm PIN demo của phiên
-    params: dict[str, Any] = Field(default_factory=dict)  # kỳ hạn, piggy_id, option_id...
+    requires_reason: bool = False  # level C: must provide a reason for the transfer
+    confirm_after: datetime | None = None  # level C: can only confirm after countdown ends
+    confirm_code: str | None = None  # level C: simulated confirmation code the user must re-enter
+    undo_until: datetime | None = None  # level A: Undo remains available until this time
+    requires_pin: bool = False  # levels B, C: confirmation must include the session demo PIN
+    params: dict[str, Any] = Field(default_factory=dict)  # tenor, piggy_id, option_id...
 
 
 class ActionConfirm(Model):
     reason_vi: CleanNote | None = Field(default=None, max_length=300)
     confirm_code: str | None = Field(default=None, max_length=12)
-    pin: str | None = Field(default=None, max_length=6)  # PIN demo, mức B và C
+    pin: str | None = Field(default=None, max_length=6)  # demo PIN, levels B and C
 
 
 class PinStatus(Model):
     pin_set: bool
-    locked_until: datetime | None = None  # sai quá số lần: khóa xác nhận tới lúc này
+    # Too many failed attempts: confirmation locked until this time
+    locked_until: datetime | None = None
     attempts_left: int
 
 
 class PinSet(Model):
     pin: str = Field(max_length=6)
-    current_pin: str | None = Field(default=None, max_length=6)  # bắt buộc khi đổi PIN
+    current_pin: str | None = Field(default=None, max_length=6)  # required when changing PIN
 
 
 class ActionResult(Model):
@@ -449,11 +453,11 @@ class ActionResult(Model):
     transaction: Transaction | None = None
 
 
-# ---------- Chat (mục 3.7) ----------
+# ---------- Chat (section 3.7) ----------
 class ChatRequest(Model):
     conversation_id: str | None = Field(default=None, max_length=40)
     message: CleanText = Field(min_length=1, max_length=2000)
-    language: Literal["vi", "en"] = "vi"  # ngôn ngữ của câu trả lời
+    language: Literal["vi", "en"] = "vi"  # response language
 
 
 class AnswerBlock(Model):
@@ -476,7 +480,7 @@ ChatExit = Literal["answered", "revised", "partial", "clarify", "template", "han
 
 
 class ChatStep(Model):
-    """Một bước của graph, cho bảng "Cách Alune hoạt động" (decisions_2811.md 2.2)."""
+    """A single graph step, for the "How Alune works" panel (decisions_2811.md 2.2)."""
 
     name: str
     status: str
@@ -493,8 +497,8 @@ class ChatMeta(Model):
     fallback: bool = False
     tools_called: list[str] = Field(default_factory=list)
     latency_ms: int = Field(default=0, json_schema_extra={"default": 0})
-    exit: ChatExit = "answered"  # lối ra của thang thoát (decisions_2811.md 2.1)
-    revisions: int = 0  # số lần composer phải sửa (tối đa 2)
+    exit: ChatExit = "answered"  # exit path on the fallback ladder (decisions_2811.md 2.1)
+    revisions: int = 0  # number of times the composer had to revise (max 2)
     steps: list[ChatStep] = Field(default_factory=list)
 
     # Technical fields are for engineers: blanked in a public prod answer
@@ -516,16 +520,16 @@ class ChatResponse(Model):
     answer_blocks: list[AnswerBlock]
     recommendation: Recommendation | None = None
     alternatives: list[PlanOption] = Field(default_factory=list)
-    # Kế hoạch cho câu hỏi mua sắm; None khi không có món nào để tính
+    # Plan for shopping questions; None when there is no item to calculate
     plan: PurchasePlan | None = None
     cards: list[Card] = Field(default_factory=list)
     evidence: dict[str, Evidence] = Field(default_factory=dict)
     meta: ChatMeta = Field(default_factory=ChatMeta)
-    # Hành động trợ lý đề xuất; chỉ thực hiện khi người dùng xác nhận qua /api/actions
+    # Action proposed by the assistant; only executed when the user confirms via /api/actions
     pending_action: PendingAction | None = None
 
 
-# ---------- Scam Guard (mục 3.8) ----------
+# ---------- Scam Guard (section 3.8) ----------
 ScamType = Literal[
     "advance_fee_loan",
     "job_scam",
@@ -546,7 +550,7 @@ class CreditReadinessResponse(Model):
     evidence: dict[str, Evidence] = Field(default_factory=dict)
 
 
-# ---- Quét hóa đơn (alune/receipts.py) ----
+# ---- Receipt scanning (alune/receipts.py) ----
 
 
 class ReceiptScanRequest(Model):
@@ -581,7 +585,7 @@ class ScamCheckRequest(Model):
 class ScamSignal(Model):
     source: Literal["rule", "llm"]
     code: str
-    quote: str  # phải là chuỗi con nguyên văn của input
+    quote: str  # must be a verbatim substring of the input
     reason_vi: str
 
 
@@ -610,19 +614,19 @@ class TransferRequest(Model):
     confirmed_after_warning: bool = False
 
 
-# ---------- Chuyển tiền bằng giọng nói (alune/voice.py) ----------
+# ---------- Voice transfer (alune/voice.py) ----------
 class VoiceParseRequest(Model):
-    # Câu trình duyệt nghe được (Web Speech API), không phải file âm thanh
+    # Transcript heard by the browser (Web Speech API), not an audio file
     text: CleanText = Field(min_length=1, max_length=300)
 
 
 class VoiceSpeakRequest(Model):
-    # Câu đọc lại (spoken_vi), không quá dài để một lần đọc không giữ CPU quá lâu
+    # Read-back sentence (spoken_vi), kept short so one synthesis does not hold the CPU too long
     text: CleanText = Field(min_length=1, max_length=300)
 
 
 class VoiceEngine(Model):
-    # "vieneu": server đọc bằng VieNeu-TTS; "browser": trình duyệt tự đọc
+    # "vieneu": server speaks with VieNeu-TTS; "browser": browser speaks natively
     engine: Literal["vieneu", "browser"]
 
 
@@ -636,12 +640,12 @@ class VoiceRecordDraft(Model):
 
     transcript: str
     kind: Literal["expense", "income", "split", "transfer", "unknown"]
-    amount: Money | None = None  # khoản sẽ ghi; chia tiền: phần của người dùng
+    amount: Money | None = None  # amount to record; for bill split: the user's share
     category: str | None = None
     counterparty: str | None = None
     source: Literal["cash", "wallet"] = "cash"
     date: Day | None = None
-    total: Money | None = None  # chia tiền: cả hóa đơn
+    total: Money | None = None  # for bill split: the full bill
     shares: list[VoiceShare] = Field(default_factory=list)
     missing: list[str] = Field(default_factory=list)
     readback_vi: str
@@ -654,42 +658,43 @@ class VoiceContact(Model):
 
 
 class VoiceDraft(Model):
-    """Bản nháp điền vào form chuyển tiền. Không bao giờ tự chuyển."""
+    """Draft to pre-fill the transfer form. Never transfers automatically."""
 
     transcript: str
     amount: Money | None = None
     recipient_name: str | None = None
     recipient_account: str | None = None
     note: str | None = None
-    known_contact: bool = False  # khớp đúng một người trong danh bạ demo
-    candidates: list[VoiceContact] = Field(default_factory=list)  # nhiều người trùng tên
+    known_contact: bool = False  # matched exactly one person in the demo contacts
+    # Multiple contacts with the same name
+    candidates: list[VoiceContact] = Field(default_factory=list)
     missing: list[Literal["amount", "recipient", "account"]] = Field(default_factory=list)
-    readback_vi: str  # hiển thị trên thẻ
-    spoken_vi: str  # để trình duyệt đọc lại
+    readback_vi: str  # displayed on the card
+    spoken_vi: str  # for the browser to read aloud
 
 
 class VoiceBatchDraft(Model):
-    """Một câu nói cho một hay nhiều người: mỗi người một bản nháp. Không bao giờ tự chuyển."""
+    """One utterance for 1+ recipients: one draft per person. Never transfers automatically."""
 
     transcript: str
-    transfers: list[VoiceDraft] = Field(default_factory=list)  # rỗng khi chưa hiểu
-    total: Money | None = None  # tổng các khoản; None khi còn khoản thiếu số tiền
-    issue_vi: str | None = None  # vì sao không điền gì
+    transfers: list[VoiceDraft] = Field(default_factory=list)  # empty when not understood
+    total: Money | None = None  # sum of amounts; None when any transfer is missing an amount
+    issue_vi: str | None = None  # why nothing was filled
     readback_vi: str
     spoken_vi: str
 
 
-# ---------- Chuyển tiền từ ảnh hoặc tin nhắn (K2, alune/transfer_scan.py) ----------
+# ---------- Transfer from image or message (K2, alune/transfer_scan.py) ----------
 TransferField = Literal["bank", "recipient_account", "recipient_name", "amount", "note"]
 
 
 class TransferScanRequest(Model):
-    """Ảnh chụp, tin nhắn dán vào, hoặc chuỗi đã giải mã từ mã VietQR: đúng một trong ba."""
+    """Photo, pasted message, or decoded VietQR string: exactly one of the three."""
 
     image_base64: str | None = Field(default=None, min_length=20, max_length=8_000_000)
     mime_type: str = Field(default="image/jpeg", max_length=64)
     text: CleanNote | None = Field(default=None, max_length=2000)
-    qr_text: str | None = Field(default=None, min_length=1, max_length=1000)  # VietQR đã giải mã
+    qr_text: str | None = Field(default=None, min_length=1, max_length=1000)  # decoded VietQR
 
     @model_validator(mode="after")
     def _one_source(self) -> "TransferScanRequest":
@@ -704,7 +709,7 @@ class TransferScanRequest(Model):
 
 
 class TransferConfidence(Model):
-    """Độ tin cậy 0–1 của từng trường; 0 khi không đọc được trường đó."""
+    """Confidence 0-1 per field; 0 when that field could not be read."""
 
     bank: float = Field(default=0, ge=0, le=1)
     recipient_account: float = Field(default=0, ge=0, le=1)
@@ -714,15 +719,15 @@ class TransferConfidence(Model):
 
 
 class TransferScanResponse(Model):
-    """Các trường AI đọc được để người dùng kiểm tra và sửa. Không bao giờ tự chuyển.
+    """Fields read by AI for the user to review and edit. Never transfers automatically.
 
-    `action` là lệnh chuyển đang chờ xác nhận (mức B, C) hoặc bị chặn (D), xét y như lệnh
-    chuyển người dùng tự tạo. Người dùng sửa một trường thì web hủy lệnh này và gọi
-    POST /api/actions với các trường đã sửa.
+    `action` is a transfer waiting for confirmation (levels B, C) or blocked (D), evaluated
+    just like a user-created transfer. If the user edits a field, the web cancels this action
+    and calls POST /api/actions with the edited fields.
     """
 
     source: Literal["image", "text", "qr"]
-    # model: AI đọc; rules: luật bằng code; qr: giải mã mã VietQR, không gọi AI
+    # model: AI reading; rules: code rules; qr: VietQR decoding without calling AI
     reader: Literal["model", "rules", "qr"]
     bank: str | None = None
     recipient_account: str | None = None
@@ -731,7 +736,8 @@ class TransferScanResponse(Model):
     note: str | None = None
     confidence: TransferConfidence
     missing: list[Literal["amount", "recipient"]] = Field(default_factory=list)
-    unsure: list[TransferField] = Field(default_factory=list)  # độ tin cậy dưới ngưỡng
+    unsure: list[TransferField] = Field(default_factory=list)  # confidence below threshold
     scam: ScamResult
     action: PendingAction | None = None
-    issue_vi: str | None = None  # vì sao chưa tạo lệnh chuyển; với QR: lời nhắc kiểm tra tên
+    # Why no transfer action was created; for QR: reminder to check the name
+    issue_vi: str | None = None

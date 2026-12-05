@@ -15,9 +15,9 @@ import { t } from "@/lib/i18n";
 import { serverText } from "@/lib/serverText";
 interface Props {
   userId: string;
-  // Bản nháp chỉ điền form; trang chuyển tiền vẫn bắt bấm Kiểm tra và nhập PIN
+  // Draft only fills the form; the transfer page still requires clicking Check and entering PIN
   onDraft: (draft: VoiceDraft) => void;
-  // Khi câu nói có 2–5 người nhận -> chuyển sang màn xác nhận từng người
+  // When the utterance has 2–5 recipients -> switch to the per-recipient confirmation screen
   onBatchDraft?: (batch: VoiceBatchDraft) => void;
 }
 

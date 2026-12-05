@@ -2,11 +2,11 @@ import { currentLanguage, t } from "./i18n";
 import { errorText } from "./serverText";
 import type { components } from "./types.gen";
 
-// Type lấy từ types.gen.ts (sinh tự động từ OpenAPI của backend: `npm run gen:types`).
+// Types from types.gen.ts (auto-generated from backend OpenAPI: `npm run gen:types`).
 export type HealthResponse = components["schemas"]["HealthResponse"];
 
-// Địa chỉ backend, đặt lúc build (web/.env.example). Chuỗi rỗng = cùng domain với web: reverse
-// proxy (Caddy, docker-compose.prod.yml) chuyển /api/* sang backend.
+// Backend URL, set at build time (web/.env.example). Empty string = same origin as web: reverse
+// proxy (Caddy, docker-compose.prod.yml) forwards /api/* to the backend.
 const ENV_API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "");
 
 function isLocalHost(host: string): boolean {
@@ -15,7 +15,7 @@ function isLocalHost(host: string): boolean {
 
 export function getApiUrl(): string {
   if (!ENV_API_URL) return "";
-  // Thử trên điện thoại cùng mạng LAN: web mở bằng IP máy dev, backend localhost đổi sang IP đó
+  // Testing on a phone over LAN: web is opened via the dev machine's IP, so rewrite localhost backend to that IP
   if (typeof window !== "undefined" && !isLocalHost(window.location.hostname)) {
     try {
       const parsed = new URL(ENV_API_URL);
@@ -24,19 +24,19 @@ export function getApiUrl(): string {
         return parsed.toString().replace(/\/$/, "");
       }
     } catch {
-      // URL sai cấu hình: dùng nguyên giá trị để lỗi hiện rõ trong tab Network
+      // Misconfigured URL: keep original value so the error is visible in the Network tab
     }
   }
   return ENV_API_URL;
 }
 
-/** Để hiển thị (HealthBadge): chuỗi rỗng nghĩa là cùng domain với web. */
+/** For display (HealthBadge): empty string means same origin as web. */
 export const API_URL = ENV_API_URL || "/api (cùng domain)";
 
 let demoTodayChecked = false;
 
-/** Một lần mỗi lần mở app: ngày demo của web phải trùng của backend, nếu không "tháng này",
- * "hôm nay" và hóa đơn đến hạn hiện khác nhau giữa các màn hình. */
+/** Once per app load: web demo date must match backend's, otherwise "this month",
+ * "today", and due bills will differ across screens. */
 export function checkDemoToday(simToday: string): void {
   if (demoTodayChecked || typeof window === "undefined") return;
   demoTodayChecked = true;
@@ -49,11 +49,11 @@ export function checkDemoToday(simToday: string): void {
       }
     })
     .catch(() => {
-      // Backend chưa chạy: các màn hình tự báo lỗi kết nối
+      // Backend not running yet: screens report connection errors themselves
     });
 }
 
-/** Lỗi API có mã của backend (errors.py), ví dụ "wrong_pin", để giao diện xử lý theo mã. */
+/** API error carrying a backend error code (errors.py), e.g. "wrong_pin", so the UI can handle it by code. */
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -90,10 +90,10 @@ async function extractErrorMessage(res: Response, fallback: string): Promise<str
   return (await errorFrom(res, fallback)).message;
 }
 
-// ── Phiên backend (flows.md mục 11) ──────────────────────────────────────────
-// Backend lấy người dùng từ Bearer token của phiên, không tin header do client gửi.
-// Mỗi nhân vật demo có 1 phiên, xin tự động ở lần gọi đầu và lưu trong sessionStorage
-// (mỗi tab một phiên, nên 2 giám khảo không thấy hành động của nhau). Hết hạn thì xin lại.
+// ── Backend sessions (flows.md section 11) ───────────────────────────────────
+// Backend resolves the user from the session Bearer token, never trusting client-sent headers.
+// Each demo persona gets 1 session, requested automatically on first call and stored in sessionStorage
+// (one session per tab so 2 judges don't see each other's actions). Re-requested when expired.
 const SESSION_STORAGE_PREFIX = "alune.session.";
 const DEFAULT_USER_ID = "u_an";
 const pendingSessions = new Map<string, Promise<string>>();
@@ -118,7 +118,7 @@ function storeToken(userId: string, token: string, expiresAt: string): void {
       JSON.stringify({ token, expiresAt }),
     );
   } catch {
-    // Trình duyệt chặn sessionStorage: vẫn dùng được token trong bộ nhớ của tab.
+    // Browser blocked sessionStorage: token can still be used in tab memory.
   }
 }
 
@@ -127,11 +127,11 @@ function forgetToken(userId: string): void {
   try {
     window.sessionStorage.removeItem(SESSION_STORAGE_PREFIX + userId);
   } catch {
-    // bỏ qua
+    // ignore
   }
 }
 
-/** persona_id của một user_id demo (u_an → p_an), lấy từ /api/personas. */
+/** persona_id for a demo user_id (u_an → p_an), fetched from /api/personas. */
 async function personaIdFor(userId: string): Promise<string> {
   personaIdsPromise ??= fetch(`${getApiUrl()}/api/personas`, {
     headers: { Accept: "application/json" },
@@ -172,7 +172,7 @@ async function sessionToken(userId: string): Promise<string> {
   return pending;
 }
 
-/** Gọi API kèm Bearer token của nhân vật; token hết hạn (401) thì xin phiên mới 1 lần. */
+/** Call API with the persona's Bearer token; if expired (401), request a new session once. */
 async function authorizedFetch(path: string, init: RequestInit, userId?: string): Promise<Response> {
   const who = userId ?? lastUserId ?? DEFAULT_USER_ID;
   if (userId) lastUserId = userId;
@@ -224,7 +224,7 @@ export async function apiPost<T>(
 }
 
 export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
-  // Công khai: không cần phiên
+  // Public: no session required
   const res = await fetch(`${getApiUrl()}/api/health`, {
     headers: { Accept: "application/json" },
     signal,
@@ -236,8 +236,8 @@ export async function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
 }
 
 // ---------- Backend contract types (alune/schemas.py) ----------
-// Sinh từ OpenAPI (`npm run gen:types`): backend đổi schema thì TypeScript báo lỗi ở đây.
-// Tên cũ của web được giữ làm alias để các màn hình không phải đổi import.
+// Generated from OpenAPI (`npm run gen:types`): if backend schema changes, TypeScript flags it here.
+// Legacy web names are kept as aliases so screens don't need to update imports.
 type Schemas = components["schemas"];
 
 export type EvidenceItem = Schemas["Evidence"];
@@ -311,14 +311,14 @@ export function getCreditReadiness(userId: string): Promise<CreditReadinessRespo
   return apiGet<CreditReadinessResponse>("/api/credit/readiness", undefined, userId);
 }
 
-// ---------- Hành động có tiền và PIN demo (alune/actions.py, alune/pin.py) ----------
-// Server xếp mức A–D và kiểm PIN; giao diện chỉ hiển thị. Tiền là tiền mô phỏng.
+// ---------- Money actions and demo PIN (alune/actions.py, alune/pin.py) ----------
+// Server classifies levels A–D and verifies PIN; UI only displays. Money is simulated.
 
 export type PendingAction = components["schemas"]["PendingAction"];
 export type ActionResult = components["schemas"]["ActionResult"];
 export type PinStatus = components["schemas"]["PinStatus"];
 
-/** Phần của ActionRequest mà màn chuyển tiền gửi (type luôn là "transfer"). */
+/** Subset of ActionRequest sent by the transfer screen (type is always "transfer"). */
 export type TransferRequest = Pick<
   Schemas["ActionRequest"],
   "amount" | "recipient_name" | "recipient_account" | "note"
@@ -328,7 +328,7 @@ export function createTransfer(userId: string, body: TransferRequest): Promise<P
   return apiPost<PendingAction>("/api/actions", { type: "transfer", ...body }, userId);
 }
 
-/** 2–5 lệnh chuyển tiền từ một câu nói: tất cả hoặc không gì (PR #22). */
+/** 2–5 transfers from a single utterance: all or nothing (PR #22). */
 export function createTransferBatch(
   userId: string,
   transfers: TransferRequest[],
@@ -351,7 +351,7 @@ export function createPiggyDeposit(
   );
 }
 
-/** Rút tiền heo đất về ví: mức B, cần PIN. Server ghi khoản "Rút heo đất", không tính là thu nhập. */
+/** Withdraw from piggy bank to wallet: level B, requires PIN. Server logs "Rút heo đất", not counted as income. */
 export function createPiggyWithdraw(userId: string, amount: number): Promise<PendingAction> {
   return apiPost<PendingAction>("/api/actions", { type: "piggy_withdraw", amount }, userId);
 }
@@ -414,13 +414,13 @@ export function scanReceipt(
   });
 }
 
-// ---------- Chuyển tiền từ ảnh hoặc tin nhắn (K2, backend alune/transfer_scan.py) ----------
+// ---------- Transfer from image or message (K2, backend alune/transfer_scan.py) ----------
 export type TransferScanResponse = Schemas["TransferScanResponse"];
 
 /**
- * AI đọc ngân hàng, số tài khoản, tên, số tiền, nội dung (kèm độ tin cậy từng trường) và tạo
- * lệnh chuyển ĐANG CHỜ xác nhận (mức B/C) hoặc bị chặn (D). Không bao giờ tự chuyển.
- * Người dùng sửa một trường: hủy `action` rồi gọi POST /api/actions với các trường đã sửa.
+ * AI extracts bank, account number, name, amount, and note (with per-field confidence) and creates
+ * a PENDING transfer awaiting confirmation (level B/C) or blocked (D). Never auto-transfers.
+ * If the user edits a field: cancel `action` then call POST /api/actions with the edited fields.
  */
 export function scanTransfer(
   input: { text: string } | { qrText: string } | { imageBase64: string; mimeType: string },
@@ -432,7 +432,7 @@ export function scanTransfer(
       : "qrText" in input
         ? { qr_text: input.qrText }
         : { image_base64: input.imageBase64, mime_type: input.mimeType };
-  // Ảnh qua model có thể chậm, nhưng không để người dùng chờ mãi khi mạng hoặc server treo
+  // Image inference can be slow, but don't leave the user waiting forever if network or server hangs
   return apiPost<TransferScanResponse>(
     "/api/transfer/scan",
     body,
@@ -451,7 +451,7 @@ export function scanTransfer(
   });
 }
 
-// ---------- Ví và ghi chép thu chi (lưu theo phiên ở server) ----------
+// ---------- Wallet and income/expense records (stored per session on server) ----------
 export type WalletResponse = components["schemas"]["WalletResponse"];
 export type TransactionPage = components["schemas"]["TransactionPage"];
 export type ServerTransaction = components["schemas"]["Transaction"];
@@ -511,9 +511,9 @@ export function parseVoiceRecord(userId: string, text: string): Promise<VoiceRec
   return apiPost<VoiceRecordDraft>("/api/voice/record", { text }, userId);
 }
 
-// ---------- Chuyển tiền bằng giọng nói ----------
-// Trình duyệt nghe và đổi thành chữ; server chỉ đọc câu đó thành bản nháp cho form.
-// Bản nháp không bao giờ tự chuyển: vẫn qua Scam Guard, mức A–D và PIN như gõ tay.
+// ---------- Voice transfers ----------
+// Browser listens and transcribes to text; server only parses that sentence into a form draft.
+// Drafts never auto-transfer: they still go through Scam Guard, levels A–D, and PIN just like typing.
 export type VoiceDraft = components["schemas"]["VoiceDraft"];
 export type VoiceBatchDraft = components["schemas"]["VoiceBatchDraft"];
 export type VoiceContact = components["schemas"]["VoiceContact"];
@@ -522,12 +522,12 @@ export function parseVoice(userId: string, text: string): Promise<VoiceDraft> {
   return apiPost<VoiceDraft>("/api/voice/parse", { text }, userId);
 }
 
-/** Đọc một câu nói có thể chứa 1–5 người nhận; luôn qua bước xác nhận trước khi gửi. */
+/** Parse an utterance that may contain 1–5 recipients; always goes through confirmation before sending. */
 export function parseVoiceMany(userId: string, text: string): Promise<VoiceBatchDraft> {
   return apiPost<VoiceBatchDraft>("/api/voice/parse-many", { text }, userId);
 }
 
-// ---------- Phân tích & dự báo chi tiêu (/api/insights, PR #23) ----------
+// ---------- Spending analytics & forecast (/api/insights, PR #23) ----------
 export type InsightsResponse = components["schemas"]["InsightsResponse"];
 export type InsightsForecast = components["schemas"]["MonthForecast"];
 export type InsightsCategorySpend = components["schemas"]["CategorySpend"];
@@ -544,14 +544,14 @@ export function getVoiceContacts(userId: string): Promise<VoiceContact[]> {
   return apiGet<VoiceContact[]>("/api/voice/contacts", undefined, userId);
 }
 
-// Ai đọc lại câu xác nhận: server (VieNeu-TTS, chỉ bật khi chạy local) hay trình duyệt.
+// Who reads back the confirmation prompt: server (VieNeu-TTS, only enabled locally) or browser.
 export type VoiceEngine = components["schemas"]["VoiceEngine"];
 
 export function getVoiceEngine(userId: string): Promise<VoiceEngine> {
   return apiGet<VoiceEngine>("/api/voice/speech", undefined, userId);
 }
 
-/** File WAV của câu đọc lại; lỗi (503 khi server tắt VieNeu) thì trình duyệt tự đọc. */
+/** WAV file for the read-back prompt; on error (503 when VieNeu is off on server), browser speaks it. */
 export async function fetchSpeech(userId: string, text: string, signal?: AbortSignal): Promise<Blob> {
   const res = await authorizedFetch(
     "/api/voice/speech",

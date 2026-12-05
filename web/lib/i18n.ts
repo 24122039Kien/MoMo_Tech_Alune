@@ -4,14 +4,14 @@ import { createContext, useContext } from "react";
 
 import type { AppLanguage } from "@/lib/settings";
 
-// Ngôn ngữ hiển thị. LanguageProvider (components/LanguageProvider.tsx) giữ giá trị này:
-// lần vẽ đầu luôn là tiếng Việt như server, nên không lệch hydration; đọc xong lựa chọn đã lưu
-// mới chuyển sang tiếng Anh.
+// Display language. LanguageProvider (components/LanguageProvider.tsx) owns this value:
+// initial render is always Vietnamese to match the server and avoid hydration mismatch;
+// once the saved preference is read, it switches to English.
 let current: AppLanguage = "vi";
 
 export const LanguageContext = createContext<AppLanguage>("vi");
 
-/** Chỉ LanguageProvider gọi, trước khi vẽ các component con. */
+/** Called only by LanguageProvider, before rendering child components. */
 export function setCurrentLanguage(lang: AppLanguage): void {
   current = lang;
 }
@@ -20,7 +20,7 @@ export function currentLanguage(): AppLanguage {
   return current;
 }
 
-/** Chọn câu theo ngôn ngữ hiện tại. Dùng được ở cả hàm ngoài component (thông báo, gợi ý). */
+/** Pick text for the current language. Works outside components too (notifications, suggestions). */
 export function t(vi: string, en: string): string {
   return current === "en" ? en : vi;
 }

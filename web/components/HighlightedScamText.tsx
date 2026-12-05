@@ -12,8 +12,8 @@ interface Span {
 }
 
 /**
- * Tô đậm trực tiếp các đoạn `signal.quote` nguyên văn ngay trong tin nhắn gốc
- * để người dùng thấy rõ chính xác cụm từ nào có dấu hiệu lừa đảo.
+ * Highlights verbatim `signal.quote` substrings directly inside the original message
+ * so the user can clearly see which exact phrases indicate a scam.
  */
 export function HighlightedScamText({
   text,
@@ -45,7 +45,7 @@ export function HighlightedScamText({
     return <p className={className}>{text}</p>;
   }
 
-  // Sắp xếp theo vị trí bắt đầu, ưu tiên đoạn dài hơn nếu trùng đầu, rồi loại chồng lấn
+  // Sort by start index, preferring longer spans on ties, then drop overlaps
   rawSpans.sort((a, b) => a.start - b.start || b.end - a.end);
   const merged: Span[] = [];
   for (const span of rawSpans) {

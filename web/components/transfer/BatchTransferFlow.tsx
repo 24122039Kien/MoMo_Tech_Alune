@@ -47,10 +47,10 @@ interface Props {
 }
 
 /**
- * Luồng chuyển tiền cho 2–5 người nhận trong một câu nói (T3 ↔ W3):
- * 1. Kiểm tra & chỉnh sửa từng người nhận, gọi POST /api/actions/batch.
- * 2. Nhập PIN 1 lần (chỉ giữ trong state bộ nhớ trang, xóa ngay khi xong — không lưu localStorage).
- * 3. Xác nhận từng người bằng nút vân tay mô phỏng -> gọi POST /api/actions/{id}/confirm riêng lẻ.
+ * Multi-recipient transfer flow for 2–5 recipients from a single voice utterance (T3 ↔ W3):
+ * 1. Review & edit each recipient, then call POST /api/actions/batch.
+ * 2. Enter PIN once (kept only in page memory state, cleared immediately when done — never stored in localStorage).
+ * 3. Confirm each recipient with the simulated fingerprint button -> call POST /api/actions/{id}/confirm individually.
  */
 export function BatchTransferFlow({
   userId,
@@ -66,14 +66,14 @@ export function BatchTransferFlow({
   const [error, setError] = useState<string | null>(null);
   const [steps, setSteps] = useState<ActionStepState[] | null>(null);
 
-  // PIN chỉ giữ trong bộ nhớ tạm của trang cho lượt xác nhận này, xóa ngay khi hoàn tất/đóng
+  // PIN is kept only in temporary page memory for this confirmation batch, cleared immediately on completion/close
   const [sessionPin, setSessionPin] = useState<string | null>(null);
   const [pinMode, setPinMode] = useState<"set" | "verify" | null>(null);
   const [pinBusy, setPinBusy] = useState(false);
   const [pinError, setPinError] = useState<string | null>(null);
   const [queuedActionId, setQueuedActionId] = useState<string | null>(null);
 
-  // Đếm ngược cho các khoản bậc C trong batch
+  // Countdown timer for level-C transfers in the batch
   useEffect(() => {
     if (!steps || !steps.some((s) => s.status === "pending" && s.countdown > 0)) return;
     const timer = setTimeout(() => {
@@ -149,7 +149,7 @@ export function BatchTransferFlow({
     const target = steps?.find((s) => s.action.action_id === actionId);
     if (!target || target.status !== "pending") return;
 
-    // Hiệu ứng quét vân tay mô phỏng (~550ms) trước khi gửi xác nhận PIN lên server
+    // Simulated fingerprint scan effect (~550ms) before sending PIN confirmation to the server
     setSteps((prev) =>
       prev
         ? prev.map((s) =>
@@ -194,7 +194,7 @@ export function BatchTransferFlow({
       const code = err instanceof ApiError ? err.code : undefined;
       const msg = err instanceof Error ? err.message : t("Không xác nhận được giao dịch.", "Could not confirm transfer.");
       if (code && PIN_ERRORS.has(code)) {
-        // PIN sai -> xóa PIN tạm và yêu cầu nhập lại
+        // Wrong PIN -> clear temporary PIN and prompt again
         setSessionPin(null);
         setSteps((prev) =>
           prev
@@ -320,7 +320,7 @@ export function BatchTransferFlow({
         </div>
       ) : null}
 
-      {/* Bước 1: Chỉnh sửa danh sách trước khi tạo lệnh batch */}
+      {/* Step 1: Edit recipient list before creating the batch */}
       {!steps ? (
         <div className="flex flex-col gap-3">
           {items.map((item, idx) => (
@@ -423,7 +423,7 @@ export function BatchTransferFlow({
           </button>
         </div>
       ) : (
-        /* Bước 2: Xác nhận riêng từng người bằng vân tay mô phỏng */
+        /* Step 2: Confirm each recipient individually with simulated fingerprint */
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between rounded-[12px] bg-canvas px-3 py-2 text-[11.5px]">
             <span className="text-muted">

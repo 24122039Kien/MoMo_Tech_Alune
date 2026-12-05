@@ -1,60 +1,60 @@
-# REPORT 04 — Chuyển graph agent sang LangGraph (30/11/2026)
+# REPORT 04 — Migrating the Agent Graph to LangGraph (30/11/2026)
 
-> Người viết: Kiên (làm cùng Claude Code).
-> Người đọc: Tu, Tài và Mentor.
-> Nhánh: `feat/kien/langgraph`. Tiếp theo [report03.md](report03.md).
+> Author: Kiên (working with Claude Code).
+> Audience: Tu, Tài, and Mentor.
+> Branch: `feat/kien/langgraph`. Follow-up to [report03.md](report03.md).
 
 ---
 
-## Tóm tắt
+## Summary
 
 | | |
 |---|---|
-| Đã làm | Viết lại graph trong `backend/alune/llm/graph/build.py` thành **LangGraph `StateGraph`** |
-| Hành vi | **Giữ nguyên**: 6 lối ra, tự sửa tối đa 2 lần và dừng sớm, timeout từng agent, hạn chót cả lượt, `ensure`, trần chat đồng thời |
-| Interface | Không đổi: `Orchestrator.run()` / `run_turn()`. API, router, frontend không phải sửa |
-| Hợp đồng `schemas.py` | Không đổi (`openapi.json` sinh lại giống hệt) |
-| Test | **463/463 pass**: 460 test cũ pass mà không sửa dòng nào, cộng 3 test mới riêng cho LangGraph |
-| Chi phí thêm | Khoảng **3 ms mỗi lượt** (trung vị 1,3 ms → 4,6 ms), không đáng kể so với vài giây của LLM |
-| Thư viện mới | `langgraph 1.2.24` (+ 23 gói đi kèm, đã ghim phiên bản trong `requirements-lock.txt`) |
+| What was done | Rewrote the graph in `backend/alune/llm/graph/build.py` as a **LangGraph `StateGraph`** |
+| Behavior | **Unchanged**: 6 exit paths, up to 2 self-revisions with early stopping, per-agent timeouts, overall turn deadline, `ensure`, concurrent chat cap |
+| Interface | Unchanged: `Orchestrator.run()` / `run_turn()`. No changes needed in API, router, or frontend |
+| `schemas.py` contract | Unchanged (regenerated `openapi.json` is identical) |
+| Tests | **463/463 passing**: all 460 existing tests pass without changing a single line, plus 3 new tests specifically for LangGraph |
+| Additional overhead | About **3 ms per turn** (median 1.3 ms → 4.6 ms), negligible compared to several seconds of LLM latency |
+| New library | `langgraph 1.2.24` (+ 23 transitive packages, version-pinned in `requirements-lock.txt`) |
 
 ---
 
-## 1. Vì sao làm
+## 1. Rationale
 
-- answer.md mục 2 (24/11) đề xuất LangGraph cho graph có giới hạn vòng lặp. Đến 28/11, decisions_2811 tạm cắt việc này vì lo không kịp. Ngày 30/11, Kiên quyết định làm, vì:
-  - Đồ thị trở thành **khai báo rõ ràng**: node, cạnh, cạnh có điều kiện. Người đọc code và giám khảo nhìn ra luồng ngay, và **xuất được sơ đồ Mermaid tự động** từ chính code chạy thật (mục 3).
-  - Dùng công cụ chuẩn của ngành cho hệ multi-agent (fan-out bằng `Send`, `recursion_limit`), thay vì tự viết điều phối.
-  - Mở đường cho các bước sau: stream tiến trình từng node lên UI (dòng "Đang kiểm tra…", UI-04) bằng `astream`, và checkpointer nếu cần nhớ hội thoại dài.
-- Đã cập nhật [decisions_2811.md](../plan_and_report/decisions_2811.md) (bỏ LangGraph khỏi dòng "Cắt", thêm ghi chú có ngày) và [flows.md](../plan_and_report/flows.md) (mục 2).
+- Section 2 of `answer.md` (24/11) proposed LangGraph for a bounded-loop graph. On 28/11, `decisions_2811` temporarily cut this item out of concern about schedule constraints. On 30/11, Kiên decided to implement it because:
+  - The graph becomes **explicitly declarative**: nodes, edges, and conditional edges. Code readers and judges can immediately see the flow, and a **Mermaid diagram can be auto-exported** directly from the live production code (Section 3).
+  - It uses an industry-standard tool for multi-agent systems (fan-out via `Send`, `recursion_limit`) instead of hand-rolled orchestration.
+  - It paves the way for next steps: streaming per-node progress to the UI (the `"Đang kiểm tra…"` ("Checking…") status line, UI-04) via `astream`, and a checkpointer if long-term conversation memory is needed.
+- Updated [decisions_2811.md](../plan_and_report/decisions_2811.md) (removed LangGraph from the `"Cắt"` ("Cut") line and added a dated note) and [flows.md](../plan_and_report/flows.md) (Section 2).
 
 ---
 
-## 2. Cấu trúc graph
+## 2. Graph Structure
 
-| Node | Việc | Cạnh ra |
+| Node | Responsibility | Outgoing Edges |
 |---|---|---|
-| `router` | LLM chọn intent và agent; code giữ các luật LLM không được ghi đè (số tiền, luôn kiểm scam, thiếu giá thì hỏi lại) | Có agent: **`Send`** một lần cho mỗi agent tới `subagent`, chạy song song. Không có agent (chào hỏi, câu cấm): thẳng tới `compose` |
-| `subagent` | Một lần chạy cho mỗi agent (credit, plan, scam, hoặc `single` ở chế độ 1 agent): vòng gọi tool tối đa 4 vòng, có timeout, rồi `ensure` | `compose`; LangGraph **chờ đủ mọi agent** rồi mới sang bước sau |
-| `compose` | Code chọn recommendation; LLM viết các block (hoặc template nếu không có LLM) | Template: `finalize`. Có block: `check` |
-| `check` | Verifier (code), rồi judge nếu bật `JUDGE_ONLINE` và verifier đã qua | Hết lỗi, đã sửa 2 lần, hoặc lần sửa không giảm lỗi: `finalize`. Còn lại: `revise` |
-| `revise` | Composer viết lại theo danh sách lỗi | Có bản mới: `check`. LLM không trả lời: `finalize` |
-| `finalize` | Chọn câu trả lời (`revised` / `partial` / `template`…), tính `meta.exit`, ghép thẻ, thêm hotline khi scam cao | `END` |
+| `router` | LLM selects intent and agents; code enforces rules the LLM cannot override (amounts, always checking for scams, asking follow-up questions if price is missing) | With agents: **`Send`** once per agent to `subagent`, running in parallel. Without agents (greetings, prohibited queries): straight to `compose` |
+| `subagent` | Runs once per agent (credit, plan, scam, or `single` in single-agent mode): tool-calling loop of up to 4 rounds, with timeout, followed by `ensure` | `compose`; LangGraph **waits for all agents to finish** before proceeding to the next step |
+| `compose` | Code selects the recommendation; LLM writes the blocks (or uses a template if no LLM is available) | Template: `finalize`. Blocks generated: `check` |
+| `check` | Verifier (code), then judge if `JUDGE_ONLINE` is enabled and the verifier passed | No errors left, already revised twice, or revision did not reduce errors: `finalize`. Otherwise: `revise` |
+| `revise` | Composer rewrites based on the list of errors | New version produced: `check`. No LLM response: `finalize` |
+| `finalize` | Selects the final response (`revised` / `partial` / `template`…), computes `meta.exit`, attaches cards, adds hotline when scam risk is high | `END` |
 
-**State của graph** (`GraphState`, TypedDict):
-- `findings` được gộp từ các agent chạy song song bằng reducer `operator.add`.
-- `TurnState` và `ToolResults` là object dùng chung, các node cập nhật trực tiếp. **Không dùng checkpointer**, nên không có dữ liệu người dùng nào bị ghi ra ngoài.
+**Graph State** (`GraphState`, TypedDict):
+- `findings` are merged from parallel-running agents using the `operator.add` reducer.
+- `TurnState` and `ToolResults` are shared objects updated in place by the nodes. **No checkpointer is used**, so no user data is persisted externally.
 
-**Giới hạn:**
-- Vòng sửa do cạnh có điều kiện kiểm soát (đếm `revisions`, dừng sớm).
-- `recursion_limit = 12` là lưới an toàn cuối: một lượt thường đi tối đa 9 super-step. Nếu chạm giới hạn thì vẫn trả lời bằng template, không lỗi 500 (có test).
-- Timeout từng agent và hạn chót cả lượt nằm trong node, như trước.
+**Bounds:**
+- The revision loop is controlled by conditional edges (counting `revisions`, early stopping).
+- `recursion_limit = 12` serves as the final safety net: a normal turn takes at most 9 super-steps. If the limit is reached, the system still responds with a template rather than returning a 500 error (covered by tests).
+- Per-agent timeouts and the overall turn deadline remain inside the nodes, just as before.
 
-**Không dùng `interrupt()`:** trợ lý không bao giờ tự làm hành động có tiền. Việc xác nhận nằm ở `/api/actions/{id}/confirm`, nơi backend xếp mức lại và mỗi action chỉ dùng được 1 lần (report02). `interrupt()` chỉ dừng rồi chạy tiếp graph, không thay được các kiểm tra đó.
+**Not using `interrupt()`:** The assistant never executes monetary actions on its own. Confirmation lives at `/api/actions/{id}/confirm`, where the backend re-evaluates the risk tier and each action is single-use (report02). `interrupt()` only pauses and resumes the graph and cannot replace those checks.
 
 ---
 
-## 3. Sơ đồ (xuất tự động bằng `Orchestrator.mermaid()`)
+## 3. Diagram (Auto-exported via `Orchestrator.mermaid()`)
 
 ```mermaid
 graph TD;
@@ -79,47 +79,47 @@ graph TD;
 	finalize --> __end__;
 ```
 
-Nét đứt là cạnh có điều kiện. Cạnh `router -.-> subagent` là `Send`, chạy song song 1–3 lần tùy câu hỏi.
+Dashed lines represent conditional edges. The `router -.-> subagent` edge uses `Send`, executing 1–3 times in parallel depending on the query.
 
 ---
 
-## 4. Kiểm tra
+## 4. Verification
 
-| Kiểm tra | Kết quả |
+| Check | Result |
 |---|---|
-| 460 test cũ (graph, API, action, ML, gateway…) | **Pass, không sửa test nào** |
-| 3 test mới (`tests/test_langgraph.py`) | Đúng node và cạnh như flows.md; xuất được Mermaid; chạm `recursion_limit` vẫn trả lời và giữ đúng quyết định |
-| Chạy song song (AG-01) | 3 agent mỗi agent 0,3 giây, cả bước dưới 0,75 giây, giống như trước |
-| `ruff check`, `ruff format --check` | Sạch |
-| Hợp đồng API | Không đổi |
-| Cài lại theo `requirements-lock.txt` | Đủ, không xung đột |
+| 460 existing tests (graph, API, action, ML, gateway…) | **Pass, zero tests modified** |
+| 3 new tests (`tests/test_langgraph.py`) | Nodes and edges match `flows.md`; Mermaid export works; hitting `recursion_limit` still produces a response and preserves the decision |
+| Parallel execution (AG-01) | 3 agents taking 0.3 s each complete the whole step in under 0.75 s, same as before |
+| `ruff check`, `ruff format --check` | Clean |
+| API contract | Unchanged |
+| Clean install from `requirements-lock.txt` | Complete, no conflicts |
 
-**Đo chi phí điều phối** (200 lượt, không gọi LLM, trên máy Kiên):
+**Orchestration overhead benchmark** (200 turns, no LLM calls, on Kiên's machine):
 
-| Graph | Trung vị | p95 |
+| Graph | Median | p95 |
 |---|---|---|
-| `asyncio` (bản trên `main`) | 1,33 ms | 1,90 ms |
-| LangGraph | 4,59 ms | 5,66 ms |
+| `asyncio` (version on `main`) | 1.33 ms | 1.90 ms |
+| LangGraph | 4.59 ms | 5.66 ms |
 
-Compile graph chỉ chạy **một lần** khi tạo `Orchestrator` (3,5 ms). Một lượt chat thật tốn vài giây cho LLM, nên phần chênh khoảng 3 ms không ảnh hưởng tới độ trễ người dùng cảm nhận.
-
----
-
-## 5. Những điều nhóm cần biết
-
-1. **Thêm 24 gói phụ thuộc** (`langgraph`, `langchain-core`, `langsmith`…). CI và Docker cài theo `requirements-lock.txt` nên phiên bản đã cố định. Ai làm backend thì chạy lại `pip install -c requirements-lock.txt -e ".[dev]"`.
-2. **LangSmith tracing phải tắt** (`LANGSMITH_TRACING=false`, đã ghi trong `.env.example`). Nếu bật, trace sẽ gửi nội dung hội thoại ra dịch vụ bên ngoài, trái với nguyên tắc privacy (answer.md mục 7).
-3. **Code ở các module khác không phải đổi:** router, sub-agent, composer, verifier, judge, ToolRunner, Scam Guard vẫn là các hàm cũ; LangGraph chỉ thay phần điều phối.
-4. Đây là thay đổi **sát feature freeze (22:00 30/11)**. Mức rủi ro thấp vì hành vi được 460 test giữ nguyên, nhưng vẫn nên cả nhóm chạy thử 3 kịch bản demo sau khi merge.
+Graph compilation runs only **once** when instantiating `Orchestrator` (3.5 ms). A real chat turn takes several seconds for the LLM, so the ~3 ms difference has no impact on user-perceived latency.
 
 ---
 
-## 6. Việc có thể làm tiếp (nếu còn giờ, sau khi đã có URL thật)
+## 5. What the Team Needs to Know
 
-| Việc | Lợi ích |
+1. **24 new dependencies added** (`langgraph`, `langchain-core`, `langsmith`…). CI and Docker install from `requirements-lock.txt`, so versions are pinned. Anyone working on the backend should re-run `pip install -c requirements-lock.txt -e ".[dev]"`.
+2. **LangSmith tracing must remain disabled** (`LANGSMITH_TRACING=false`, already set in `.env.example`). If enabled, traces would send conversation contents to an external service, violating the privacy principle (`answer.md` Section 7).
+3. **No changes required in other modules:** router, sub-agent, composer, verifier, judge, ToolRunner, and Scam Guard remain the same functions; LangGraph only replaces the orchestration layer.
+4. This change lands **close to feature freeze (22:00 30/11)**. Risk is low since behavior is locked down by 460 passing tests, but the team should still run through the 3 demo scenarios after merging.
+
+---
+
+## 6. Possible Follow-ups (if time permits, after the live URL is up)
+
+| Task | Benefit |
 |---|---|
-| `POST /api/chat/stream` (SSE) dùng `graph.astream(stream_mode="updates")` | Dòng "Đang kiểm tra…" theo từng node thật (UI-04), không phải chờ cả lượt |
-| Đưa sơ đồ Mermaid ở mục 3 vào slide kiến trúc | Giám khảo thấy được graph chạy thật |
+| `POST /api/chat/stream` (SSE) using `graph.astream(stream_mode="updates")` | Real per-node `"Đang kiểm tra…"` ("Checking…") status updates (UI-04) without waiting for the entire turn |
+| Include the Mermaid diagram from Section 3 in the architecture slide | Lets judges see the actual live graph |
 
-## Phụ lục: công cụ AI đã dùng
-- **Claude Code** (Anthropic): hỗ trợ viết lại graph, viết test, đo hiệu năng và viết báo cáo. Kiên đã chạy toàn bộ test trước khi commit.
+## Appendix: AI Tools Used
+- **Claude Code** (Anthropic): assisted with rewriting the graph, writing tests, benchmarking performance, and drafting this report. Kiên ran the full test suite before committing.

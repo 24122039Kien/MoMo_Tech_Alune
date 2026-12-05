@@ -74,7 +74,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
       setTimeout(() => setSavedNotice(null), 2500);
     }
   }
-  // Mã PIN giao dịch trên server (/api/session/pin)
+  // Server-side transaction PIN (/api/session/pin)
   const [pinTick, setPinTick] = useState(0);
   const pinStatus = useResource(`${persona.user_id}:pin:${pinTick}`, () =>
     getPinStatus(persona.user_id),
@@ -227,7 +227,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
       ) : null}
 
       <div className="flex flex-col gap-3">
-        {/* Thẻ hồ sơ tóm tắt */}
+        {/* Profile summary card */}
         <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
@@ -276,7 +276,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
 
         {showProfileDetails || editing ? (
           <>
-        {/* 1. Thông tin cơ bản */}
+        {/* 1. Basic info */}
         <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
           <h2 className="mb-3 text-[15px] font-bold text-ink">
             {t("1. Thông tin cơ bản", "1. Basic info")}
@@ -403,7 +403,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
           )}
         </section>
 
-        {/* 2. Thu nhập */}
+        {/* 2. Income */}
         <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
           <h2 className="mb-3 text-[15px] font-bold text-ink">{t("2. Thu nhập", "2. Income")}</h2>
 
@@ -508,7 +508,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
           )}
         </section>
 
-        {/* 3. Chi tiêu */}
+        {/* 3. Spending */}
         <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
           <h2 className="mb-3 text-[15px] font-bold text-ink">{t("3. Chi tiêu", "3. Spending")}</h2>
 
@@ -594,7 +594,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
           )}
         </section>
 
-        {/* 4. Mục tiêu tài chính */}
+        {/* 4. Financial goals */}
         <section className="rounded-[18px] border border-hairline bg-white p-4 shadow-sm">
           <h2 className="mb-3 text-[15px] font-bold text-ink">
             {t("4. Mục tiêu tài chính", "4. Financial goals")}
@@ -692,7 +692,7 @@ function ProfileContent({ persona }: { persona: Persona }) {
           </>
         ) : null}
 
-        {/* 7 nhóm cài đặt */}
+        {/* 7 settings groups */}
         <SettingsAccordion
           persona={persona}
           settings={settings}

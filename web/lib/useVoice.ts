@@ -5,8 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { fetchSpeech, getVoiceEngine } from "@/lib/api";
 
 import { t } from "@/lib/i18n";
-// Web Speech API: Chrome và Edge có (tên webkitSpeechRecognition), Firefox chưa có.
-// Khai báo tối thiểu ở đây vì lib.dom của TypeScript chưa có SpeechRecognition.
+// Web Speech API: available in Chrome and Edge (as webkitSpeechRecognition), not yet in Firefox.
+// Minimal declarations here because TypeScript's lib.dom does not include SpeechRecognition.
 interface RecognitionResultList {
   length: number;
   [index: number]: { isFinal: boolean; 0: { transcript: string } };
@@ -44,7 +44,7 @@ const MIC_ERRORS: Record<string, () => string> = {
   network: () => t("Nhận giọng nói cần có mạng. Bạn kiểm tra kết nối rồi thử lại.", "Voice input needs the internet. Check your connection and try again."),
 };
 
-/** Nghe một câu tiếng Việt và đọc lại câu trả lời; dùng chung cho các ô giọng nói. */
+/** Listen for a Vietnamese sentence and read the reply aloud; shared across voice inputs. */
 export function useVoice(userId: string, onSentence: (text: string) => void) {
   const [supported, setSupported] = useState<boolean | null>(null);
   const [listening, setListening] = useState(false);
@@ -52,22 +52,22 @@ export function useVoice(userId: string, onSentence: (text: string) => void) {
   const [micError, setMicError] = useState<string | null>(null);
   const [readAloud, setReadAloud] = useState(true);
   const [noVietnameseVoice, setNoVietnameseVoice] = useState(false);
-  // "vieneu": server đọc bằng VieNeu-TTS (bật khi chạy local); mặc định trình duyệt tự đọc
+  // "vieneu": server-side VieNeu-TTS (enabled when running locally); defaults to browser speech
   const [serverVoice, setServerVoice] = useState(false);
   const recognition = useRef<Recognition | null>(null);
   const playing = useRef<{ audio: HTMLAudioElement; url: string } | null>(null);
   const speechRequest = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    // Chỉ kiểm tra sau khi vào trình duyệt, để HTML lúc render server và client giống nhau
+    // Check only after mounting in the browser so SSR and client HTML match
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSupported(recognitionCtor() !== null);
-    // Danh sách giọng đọc tải chậm: gọi một lần để trình duyệt bắt đầu nạp
+    // Voice list loads lazily: call once so the browser starts loading it
     if ("speechSynthesis" in window) window.speechSynthesis.getVoices();
     let alive = true;
     getVoiceEngine(userId)
       .then((r) => alive && setServerVoice(r.engine === "vieneu"))
-      .catch(() => undefined); // không hỏi được thì dùng giọng trình duyệt
+      .catch(() => undefined); // fall back to browser voice if unavailable
     return () => {
       alive = false;
       recognition.current?.abort();
@@ -106,7 +106,7 @@ export function useVoice(userId: string, onSentence: (text: string) => void) {
         return;
       } catch {
         if (request.signal.aborted) return;
-        // Server lỗi hoặc tắt VieNeu: đọc bằng giọng trình duyệt bên dưới
+        // Server error or VieNeu disabled: fall back to browser speech below
       }
     }
     speakInBrowser(text);
@@ -118,7 +118,7 @@ export function useVoice(userId: string, onSentence: (text: string) => void) {
       .getVoices()
       .find((v) => v.lang.toLowerCase().replace("_", "-").startsWith("vi"));
     if (!voice) {
-      // Không có giọng tiếng Việt thì thôi, đọc bằng giọng tiếng Anh sẽ sai hết
+      // Skip if no Vietnamese voice is installed; an English voice would mispronounce everything
       setNoVietnameseVoice(true);
       return;
     }
@@ -131,7 +131,7 @@ export function useVoice(userId: string, onSentence: (text: string) => void) {
   function start() {
     const Ctor = recognitionCtor();
     if (!Ctor) return;
-    stopSpeaking(); // không để micro nghe lại chính giọng đọc của app
+    stopSpeaking(); // prevent the microphone from picking up the app's own speech
     const rec = new Ctor();
     rec.lang = "vi-VN";
     rec.interimResults = true;
