@@ -65,7 +65,7 @@ Backend (Python 3.12):
 cd backend
 python -m venv .venv          # then activate it
 pip install -c requirements-lock.txt -e ".[dev]"
-cp .env.example .env          # LLM_DISABLED=1 runs without any API key
+cp .env.example .env          # set LLM_DISABLED=1 to run without any API key
 uvicorn alune.main:app --reload
 pytest -q && ruff check .
 ```
