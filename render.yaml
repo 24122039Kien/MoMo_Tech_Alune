@@ -12,7 +12,7 @@ services:
   - type: web
     name: alune-api
     runtime: docker
-    plan: standard
+    plan: free
     rootDir: backend
     dockerfilePath: ./Dockerfile
     healthCheckPath: /api/health
@@ -31,7 +31,7 @@ services:
       - key: FORWARDED_ALLOW_IPS
         value: "*"
       - key: TTS_ENGINE
-        value: vieneu
+        value: browser  # VieNeu needs ~700 MB; the free plan has 512 MB
       - key: WORKERS
         value: "1"
       - key: MAX_CONCURRENT_CHATS
@@ -42,7 +42,7 @@ services:
       - key: RATE_LIMIT_CHAT
         value: "20"
       - key: KEEPALIVE_ENABLED
-        value: "1"
+        value: "0"  # let it sleep: free hours are shared by all services
       # Ping thêm web (Render Free ngủ sau 15 phút không có khách). API tự ping chính nó
       # qua RENDER_EXTERNAL_URL do Render đặt. Điền URL alune-web sau khi tạo.
       - key: KEEPALIVE_URLS

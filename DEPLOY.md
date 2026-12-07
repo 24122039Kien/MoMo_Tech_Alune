@@ -39,7 +39,7 @@ Các file `.env*` (trừ `.env.example`) đã nằm trong `.gitignore`. Đừng 
 | `DAILY_BUDGET_USD` | Không | `5` | Vượt thì LLM dừng, app trả template |
 | `RATE_LIMIT_GLOBAL`, `RATE_LIMIT_CHAT` | Không | `120`, `20` | Số request/phút mỗi IP. Nhiều người dùng chung wifi là chung một IP: đừng đặt thấp hơn. `RATE_LIMIT_CHAT` tính chung chat, quét hóa đơn và quét chuyển khoản |
 | `MAX_CONCURRENT_CHATS` | Không | Render Free: `1` | Số lượt chat chạy cùng lúc |
-| `KEEPALIVE_ENABLED` | Không | Render Free: `1`; máy ảo: `0` | |
+| `KEEPALIVE_ENABLED` | Không | `0` | Bật `1` giữ service thức nhưng tốn giờ chạy miễn phí |
 | `KEEPALIVE_URLS` | Không | URL của web trên Render | API tự ping chính nó qua `RENDER_EXTERNAL_URL` (Render đặt sẵn) |
 | `DEMO_TODAY` | Không | `2026-11-30` | "Hôm nay" của dữ liệu demo; phải trùng `NEXT_PUBLIC_DEMO_TODAY` của web |
 | `LANGSMITH_TRACING` | Không | `false` | Giữ tắt: dữ liệu người dùng không rời server |
