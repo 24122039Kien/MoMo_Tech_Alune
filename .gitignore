@@ -72,3 +72,4 @@ learning/
 backend/.venv-mlops/
 backend/mlops/mlflow.db
 backend/mlops/mlartifacts/
+backend/data/*.jsonl

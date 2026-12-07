@@ -15,9 +15,9 @@ from pathlib import Path
 import mlflow
 from mlflow import MlflowClient
 from sklearn.metrics import accuracy_score, f1_score
-from sklearn.model_selection import StratifiedKFold, cross_val_score
+from sklearn.model_selection import StratifiedGroupKFold, cross_val_score
 
-from mlops.common import CONFIGS, build, eval_set, training_set
+from mlops.common import CONFIGS, build, eval_set, groups, training_set
 
 HERE = Path(__file__).resolve().parent
 TRACKING_URI = f"sqlite:///{(HERE / 'mlflow.db').as_posix()}"
@@ -33,11 +33,14 @@ def main() -> None:
 
     texts, labels, stats = training_set()
     test_texts, test_labels = eval_set()
-    folds = StratifiedKFold(n_splits=5, shuffle=True, random_state=0)
+    folds = StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=0)
+    item_of = groups(texts)
     results = []
     for name, params in CONFIGS.items():
         with mlflow.start_run(run_name=name):
-            cv = cross_val_score(build(**params), texts, labels, cv=folds, scoring="f1_macro")
+            cv = cross_val_score(
+                build(**params), texts, labels, cv=folds, groups=item_of, scoring="f1_macro"
+            )
             model = build(**params).fit(texts, labels)
             predicted = model.predict(test_texts)
             metrics = {
