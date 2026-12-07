@@ -117,6 +117,6 @@ if __name__ == "__main__":
     print(text)
     if args.report:
         name = "INSIGHTS_backtest" + ("" if args.impl == "stats" else f"_{args.impl}")
-        out = ROOT.parent / "plan_and_report" / "model_results" / f"{name}.md"
+        out = ROOT.parent / "docs" / "model_results" / f"{name}.md"
         out.write_text(text + "\n", encoding="utf-8")
         print(f"\nwrote {out}")

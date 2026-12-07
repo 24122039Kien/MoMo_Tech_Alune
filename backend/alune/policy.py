@@ -1,5 +1,5 @@
 """
-Which level an action with money gets (decisions_2811.md 2.2, flows.md 9). Pure code over
+Which level an action with money gets (flows.md 9). Pure code over
 alune/policy.yaml; the assistant only proposes, this decides.
 
 | Level | When |

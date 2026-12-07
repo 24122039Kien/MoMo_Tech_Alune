@@ -1,4 +1,4 @@
-"""Agent graph: router, parallel sub-agents, composer, verifier (implementation_plan.md 13.2).
+"""Agent graph: router, parallel sub-agents, composer, verifier.
 
-Owner: Kiên. Entry point: `get_orchestrator().run_turn(user_id, message)`.
+Entry point: `get_orchestrator().run_turn(user_id, message)`.
 """

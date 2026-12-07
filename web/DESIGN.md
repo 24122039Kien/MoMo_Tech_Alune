@@ -141,7 +141,7 @@ All text/background pairs above meet WCAG AA (contrast ≥ 4.5:1; checked 28/11)
 | `QuickReplies` | Persona's `suggested_questions` as chips under the input |
 
 ### 6.4 Actions with money: confirmation by level
-The assistant never acts on its own. Each `pending_action` has a level (decided by code, decisions_2811.md 2.2):
+The assistant never acts on its own. Each `pending_action` has a level (decided by code):
 
 | Level | Component | Content |
 |---|---|---|

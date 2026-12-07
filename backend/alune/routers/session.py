@@ -1,4 +1,4 @@
-"""Personas and sessions (implementation_plan.md 3.6, flows.md 11)."""
+"""Personas and sessions (flows.md 11)."""
 
 from fastapi import APIRouter
 

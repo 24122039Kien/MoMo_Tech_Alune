@@ -1,4 +1,4 @@
-"""The demo personas (implementation_plan.md 3.9): the history gives exactly the numbers the
+"""The demo personas: the history gives exactly the numbers the
 agent graph's demo toolbox uses, and the data is consistent and reproducible."""
 
 import json

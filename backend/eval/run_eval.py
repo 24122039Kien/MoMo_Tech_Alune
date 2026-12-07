@@ -1,5 +1,5 @@
 """
-Measures the chat answers end to end (implementation_plan.md 13.3, 13.6, TU-14).
+Measures the chat answers end to end.
 
     cd backend
     python -m eval.run_eval --url http://localhost:8000 --label sonnet-multi

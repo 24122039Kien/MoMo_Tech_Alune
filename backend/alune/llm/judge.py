@@ -1,5 +1,5 @@
 """
-LLM judge (implementation_plan.md 13.3; rules in plan_and_report/judge_rules.md), used
+LLM judge (rules in docs/judge_rules.md), used
 online (each answer, cheap model) and offline (eval/run_eval.py, stronger model). Same
 rubric in both places.
 

@@ -1,5 +1,5 @@
 """
-The tool-calling loop every sub-agent runs (implementation_plan.md 13.2 step 2, 13.4).
+The tool-calling loop every sub-agent runs.
 
 Bounded on purpose: at most `max_rounds` rounds of tool calls, a deadline handed to every
 model call, and no tool that starts another agent. A sub-agent cannot loop forever, wait

@@ -1,6 +1,6 @@
 # Deploy Alune
 
-Hướng dẫn đưa Alune lên mạng cho Ban Giám Khảo dùng thử. Có hai cách, cả hai đều chạy đủ ba phần: Postgres, API (FastAPI, `backend/`), Web (Next.js, `web/`).
+Hướng dẫn đưa Alune lên mạng cho người khác dùng thử. Có hai cách, cả hai đều chạy đủ ba phần: Postgres, API (FastAPI, `backend/`), Web (Next.js, `web/`).
 
 | | A. Render (Blueprint) | B. Máy ảo + Docker Compose |
 |---|---|---|
@@ -9,9 +9,7 @@ Hướng dẫn đưa Alune lên mạng cho Ban Giám Khảo dùng thử. Có hai
 | Ngủ khi không có khách | Có, sau 15 phút (keepalive giảm bớt, xem A.4) | Không |
 | RAM cho API | 512 MB | Theo máy (Oracle A1: tới 24 GB) |
 | HTTPS | Tự có | Caddy tự lấy chứng chỉ khi có tên miền |
-| Dùng khi | Cần chạy nhanh | Bản chính thức cho BGK (11/12 vẫn phải chạy ổn) |
-
-> **Luật thi (Điều 31.4)**: sau 18:00 03/12/2026 không được sửa code hay deploy lại. Deploy và kiểm tra xong trước giờ đó. Từ 04/12 đến 11/12 chỉ được chạy smoke test (chỉ đọc) để theo dõi.
+| Dùng khi | Cần chạy nhanh | Cần chạy liên tục |
 
 ---
 
@@ -39,7 +37,7 @@ Các file `.env*` (trừ `.env.example`) đã nằm trong `.gitignore`. Đừng 
 | `ADMIN_KEY` | Không | `openssl rand -hex 24` | Gửi trong header `X-Admin-Key` để xem thông tin kỹ thuật trên prod. Nếu đặt thì phải dài ≥ 24 ký tự |
 | `FORWARDED_ALLOW_IPS` | Nên có | Render: `*`; Compose: `*` | Để rate limit thấy IP thật của người dùng sau proxy |
 | `DAILY_BUDGET_USD` | Không | `5` | Vượt thì LLM dừng, app trả template |
-| `RATE_LIMIT_GLOBAL`, `RATE_LIMIT_CHAT` | Không | `120`, `20` | Số request/phút mỗi IP. Giám khảo dùng chung wifi hội trường là chung một IP: đừng đặt thấp hơn. `RATE_LIMIT_CHAT` tính chung chat, quét hóa đơn và quét chuyển khoản |
+| `RATE_LIMIT_GLOBAL`, `RATE_LIMIT_CHAT` | Không | `120`, `20` | Số request/phút mỗi IP. Nhiều người dùng chung wifi là chung một IP: đừng đặt thấp hơn. `RATE_LIMIT_CHAT` tính chung chat, quét hóa đơn và quét chuyển khoản |
 | `MAX_CONCURRENT_CHATS` | Không | Render Free: `1` | Số lượt chat chạy cùng lúc |
 | `KEEPALIVE_ENABLED` | Không | Render Free: `1`; máy ảo: `0` | |
 | `KEEPALIVE_URLS` | Không | URL của web trên Render | API tự ping chính nó qua `RENDER_EXTERNAL_URL` (Render đặt sẵn) |
@@ -215,19 +213,10 @@ Sau đó mở web trên **cả điện thoại và máy tính**:
 - [ ] Đổi sang tiếng Anh, giao diện đổi theo
 - [ ] Tab *Console* của trình duyệt không có lỗi đỏ, không có cảnh báo "Ngày demo lệch"
 
-### File nén mã nguồn để nộp
-
-Sau lần merge cuối (trước 18:00 03/12), trên đúng commit đang deploy:
-
-```bash
-cd backend && python scripts/make_source_zip.py --ref origin/main
-```
-
-Script đóng gói bằng `git archive` (chỉ file git theo dõi, nên `.env`, `kaggle.json`, dữ liệu thô, `*.db`, video không lọt vào), rồi mở file zip ra kiểm tra lần nữa: thấy đường dẫn cấm hoặc chuỗi giống API key thì xóa file và báo lỗi. Kết quả ở `submission/alune_source_<sha>.zip` (không commit).
 
 ---
 
-## 5. Danh sách bảo mật trước khi giao link cho BGK
+## 5. Danh sách bảo mật trước khi chia sẻ link
 
 - [ ] `APP_ENV=prod`, `/docs` trả 404
 - [ ] `ALLOWED_ORIGINS` đúng URL web, không có `*`

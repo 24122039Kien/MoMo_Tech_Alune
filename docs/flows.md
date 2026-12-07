@@ -2,7 +2,7 @@
 
 > Viết 28/11/2026, đối chiếu với code trên `main`, `feat/kien/agent-graph` và `feat/tu/judge-rubric`.
 > Sơ đồ viết bằng Mermaid: GitHub và VS Code (cài "Markdown Preview Mermaid Support") tự vẽ thành hình.
-> Ký hiệu: ✅ đã có code · 🟡 có bản tạm · ⏳ chưa làm. Quyết định và lịch xem [decisions_2811.md](decisions_2811.md); giao diện xem [web/DESIGN.md](../web/DESIGN.md); luật judge xem [judge_rules.md](judge_rules.md).
+> Ký hiệu: ✅ đã có code · 🟡 có bản tạm · ⏳ chưa làm. giao diện xem [web/DESIGN.md](../web/DESIGN.md); luật judge xem [judge_rules.md](judge_rules.md).
 
 **Đọc theo vai:**
 
@@ -255,7 +255,7 @@ flowchart TD
 | `clarify` | Thiếu giá hoặc món hàng: hỏi lại | ✅ session nhớ câu hỏi đang chờ giá (10 phút) |
 | `handoff` | Scam cao, ngoài phạm vi | ✅ có hotline (`policy.yaml`) |
 
-Theo [decisions_2811.md](decisions_2811.md) 2.1: nâng lên tối đa 2 lần sửa, dừng sớm nếu lần sau không giảm lỗi; thêm `meta.exit` và `meta.steps`.
+Nâng lên tối đa 2 lần sửa, dừng sớm nếu lần sau không giảm lỗi; thêm `meta.exit` và `meta.steps`.
 
 ## 8. LLM gateway: chuyển provider khi lỗi
 
@@ -347,7 +347,7 @@ flowchart TD
     DROP --> ACT2
 ```
 
-Trạng thái: 🟡 hiện chỉ có regex trong `DemoToolbox`. Tầng 2 do Tu train (bộ SMS tiếng Việt 2026 + 2017 + tin tự viết theo 6 kịch bản); tầng 1 và 3 do Kiên (KI-08). LLM hỏng thì vẫn còn tầng 1–2.
+Trạng thái: 🟡 hiện chỉ có regex trong `DemoToolbox`. Tầng 2 do Tu train (bộ SMS tiếng Việt 2026 + 2017 + tin tự viết theo 6 kịch bản); tầng 1 và 3 do Kiên. LLM hỏng thì vẫn còn tầng 1–2.
 
 ## 11. Session và persona
 
@@ -373,7 +373,7 @@ sequenceDiagram
     A->>D: xóa session_events của session này
 ```
 
-Trạng thái: ✅ (KI-03: `alune/sessions.py`, `alune/wallet.py`, SQLAlchemy + Alembic). Nhiều giám khảo cùng dùng một persona không ảnh hưởng nhau, vì mỗi session có lớp phủ riêng.
+Trạng thái: ✅ (`alune/sessions.py`, `alune/wallet.py`, SQLAlchemy + Alembic). Nhiều giám khảo cùng dùng một persona không ảnh hưởng nhau, vì mỗi session có lớp phủ riêng.
 
 ## 12. ML: offline (train) và online (chấm)
 

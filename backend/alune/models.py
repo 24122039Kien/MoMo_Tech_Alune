@@ -2,8 +2,8 @@
 Tables of the backend. Changing one means a new Alembic migration (alune/migrations).
 
 Demo data of the personas is never written: what a judge does in a session (transfers,
-piggy deposits, installments) is stored as session_events, the session's own overlay
-(implementation_plan.md 3.6). Reset deletes the overlay; other sessions never see it.
+piggy deposits, installments) is stored as session_events, the session's own overlay.
+Reset deletes the overlay; other sessions never see it.
 """
 
 from datetime import datetime

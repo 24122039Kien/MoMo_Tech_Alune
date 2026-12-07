@@ -2,7 +2,7 @@
 Concurrency utilities: semaphore cho LLM, threadpool cho CPU-bound ML, và
 TTL cache cho demo personas — đây là 3 cơ chế kiểm soát tải cốt lõi.
 
-Triết lý thiết kế (xem Docs/SCALING.md):
+Triết lý thiết kế (xem docs/SCALING.md):
   - Render Free (512MB, 0.1 vCPU shared): semaphore=1, workers=1 — app vẫn sống.
   - Render Starter ($7, 512MB, 0.5 vCPU): semaphore=3, workers=1.
   - Render Standard ($25, 2GB, 1 vCPU): semaphore=5, workers=2.

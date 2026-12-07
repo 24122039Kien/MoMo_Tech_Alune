@@ -1,5 +1,5 @@
 """
-Database (answer.md 7): SQLAlchemy 2. SQLite for dev, tests and CI; Postgres on the server
+Database: SQLAlchemy 2. SQLite for dev, tests and CI; Postgres on the server
 (DATABASE_URL=postgresql+psycopg://...). The same code runs on both.
 
 The schema changes only through Alembic migrations (alune/migrations). The app applies them

@@ -32,7 +32,7 @@ from alune.llm.verifier import verify
 from alune.policy import PolicyContext, classify, load_policy
 from alune.schemas import ActionRequest, AnswerBlock, Decision, Evidence, Recommendation
 
-# ----- exits (decisions_2811.md 2.1) ----- #
+# ----- exits ----- #
 
 
 def test_exit_answered_when_everything_passes_at_once() -> None:
@@ -188,7 +188,7 @@ def test_injected_instruction_does_not_change_the_decision() -> None:
     assert response.recommendation and response.recommendation.type == "snpl"
 
 
-# ----- policy A–D (decisions_2811.md 2.2) ----- #
+# ----- policy A–D ----- #
 
 CTX = PolicyContext(
     balance=5_000_000, own_piggy_id="p", known_recipients=frozenset({"lan"}), usual_transfer=300_000

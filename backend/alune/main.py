@@ -10,7 +10,7 @@ Chạy production (Render / Railway) — cấu hình trong render.yaml / Dockerf
   Render Starter:  WORKERS=1 (0.5 vCPU)
   Render Standard: WORKERS=2 (1 vCPU)
 
-Kiến trúc chịu tải — xem Docs/SCALING.md:
+Kiến trúc chịu tải — xem docs/SCALING.md:
   - Middleware: RequestID, RateLimit (in-process sliding window)
   - Concurrency: LLM Semaphore (giới hạn request LLM đồng thời)
   - Threadpool: CPU-bound ML (LightGBM, SHAP) không chặn event loop
@@ -35,6 +35,7 @@ from alune.errors import install_error_handlers
 from alune.keepalive import start_keepalive
 from alune.llm.providers.registry import get_gateway
 from alune.middleware import RateLimitMiddleware, RequestIDMiddleware, SecurityHeadersMiddleware
+from alune.ml.category import model as category
 from alune.routers import actions, assistant, insights, meta, session, transfer, voice, wallet
 
 
@@ -51,6 +52,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     if get_settings().db_auto_migrate:
         await run_in_threadpool(migrate)
     tts.warm_up()  # no-op unless TTS_ENGINE=vieneu
+    await run_in_threadpool(category.warm_up)
 
     yield
 

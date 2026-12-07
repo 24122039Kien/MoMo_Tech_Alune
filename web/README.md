@@ -1,6 +1,6 @@
 # web: Frontend Alune
 
-Next.js (App Router) + TypeScript + Tailwind CSS. Owner: Tài.
+Next.js (App Router) + TypeScript + Tailwind CSS.
 
 ## Chạy local
 

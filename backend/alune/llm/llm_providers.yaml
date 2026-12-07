@@ -1,4 +1,4 @@
-# Providers and roles of the LLM gateway (implementation_plan.md 13.5).
+# Providers and roles of the LLM gateway.
 # NO KEYS HERE: each provider names the environment variables that hold its keys.
 # A provider with no key set is skipped. Every role must end with `template`.
 # Override one role without editing this file: LLM_ROLE_COMPOSER=openai:<model>,template

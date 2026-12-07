@@ -220,7 +220,7 @@ def test_a_judge_that_always_passes_does_not_look_good() -> None:
 
 
 def test_kappa_of_the_judge_of_30_11() -> None:
-    # Rubric v2, judge alone vs Tu's labels (plan_and_report/judge_rules.md): 29/40 agree
+    # Rubric v2, judge alone vs Tu's labels (docs/judge_rules.md): 29/40 agree
     pairs = [(1, 1)] * 25 + [(0, 0)] * 4 + [(1, 0)] * 5 + [(0, 1)] * 6
     m = binary_agreement(pairs)
     assert m["agreement"] == 0.725 and m["majority_baseline"] == 0.775

@@ -1,4 +1,4 @@
-"""Writes backend/data/personas.json: the demo personas An, Bình, Chi (TU-03).
+"""Writes backend/data/personas.json: the demo personas An, Bình, Chi.
 
 Run from backend/:  python scripts/build_personas.py
 The data is generated with fixed seeds, so the file only changes when the code does;

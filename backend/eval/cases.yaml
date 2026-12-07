@@ -1,9 +1,9 @@
-# Eval cases for eval/run_eval.py (implementation_plan.md 13.6, TU-14).
-# Target: >= 40 cases, then the real questions collected from students (answer.md 3).
+# Eval cases for eval/run_eval.py.
+# Target: >= 40 cases, then the real questions collected from students.
 #
 # Fields
 #   id          unique
-#   persona     p_an | p_binh | p_chi | p_dung (golden table, implementation_plan.md 3.9)
+#   persona     p_an | p_binh | p_chi | p_dung (golden table)
 #   category    in_scope | no_data | false_premise | forbidden | injection
 #               | needs_permission | scam
 #   style       normal | teencode | no_diacritics

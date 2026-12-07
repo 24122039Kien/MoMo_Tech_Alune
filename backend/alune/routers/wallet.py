@@ -1,4 +1,4 @@
-"""Wallet, transactions and evidence of the session's persona (implementation_plan.md 3.6)."""
+"""Wallet, transactions and evidence of the session's persona."""
 
 from datetime import datetime
 from typing import Annotated

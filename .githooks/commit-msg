@@ -1,5 +1,5 @@
 #!/bin/sh
-# Kiểm tra commit message theo plan_and_report/branch_git.md và rule.md.
+# Kiểm tra commit message (quy ước trong .claude/rules/git-conventions.md).
 # Cài một lần cho mỗi bản clone: git config core.hooksPath .githooks
 msg_file="$1"
 subject=$(grep -v '^#' "$msg_file" | sed -n '/[^[:space:]]/{p;q;}')
@@ -7,7 +7,6 @@ subject=$(grep -v '^#' "$msg_file" | sed -n '/[^[:space:]]/{p;q;}')
 fail() {
   printf '✋ Commit bị chặn: %s\n' "$1" >&2
   printf '   Dòng tiêu đề: "%s"\n' "$subject" >&2
-  printf '   Xem plan_and_report/rule.md mục 2.\n' >&2
   exit 1
 }
 

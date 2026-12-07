@@ -1,6 +1,5 @@
 """
-Evidence Verifier: the hard gate between the composer and the user (implementation_plan.md
-13.1, KI-07). Deterministic code, no LLM.
+Evidence Verifier: the hard gate between the composer and the user. Deterministic code, no LLM.
 
 A block of the answer is a claim when it holds a number or cites evidence. It is grounded
 when every evidence id it cites exists and every number in its text (amounts, percentages,
@@ -11,7 +10,7 @@ Also checked, for the whole answer:
 - the recommendation agrees with the decision computed by code (and with Scam Guard);
 - the text never says an action with money was done: the assistant only proposes.
 
-This is the first version written with the agent graph (KI-06b). KI-07 adds more number
+This is the first version written with the agent graph. Later work may add more number
 formats and the logging of the grounding rate.
 """
 

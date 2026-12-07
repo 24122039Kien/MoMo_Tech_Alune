@@ -4,7 +4,7 @@
 |---|---|
 | Phạm vi | Toàn bộ repo: web, backend, AI, Scam Guard, ML, dữ liệu, kiểm thử, CI, triển khai |
 | Đối chiếu với | `main` @ `02eabd5` (01/12/2026) |
-| Người đọc | Thành viên nhóm, người bảo trì sau này, giám khảo, công cụ AI viết code |
+| Người đọc | Thành viên nhóm, người bảo trì sau này, công cụ AI viết code |
 | Cập nhật khi | Thêm hoặc bỏ một module, đổi luật ở mục 3, sửa một mục trong sổ nợ kỹ thuật (mục 16) |
 
 Tài liệu mô tả **code đang có**. Chỗ nào ghi **(đích)** là quy ước muốn đạt mà code chưa theo hết; mọi chỗ lệch được ghi trong mục 16.
@@ -36,7 +36,7 @@ Tài liệu mô tả **code đang có**. Chỗ nào ghi **(đích)** là quy ư�
 Alune là trợ lý tài chính cho sinh viên trong một ví điện tử **demo**. Nó trả lời câu hỏi về tiền của chính người dùng, xét một khoản mua có nên trả góp không, cảnh báo tin nhắn lừa đảo, và **đề xuất** hành động có tiền để người dùng tự xác nhận. Tiền và giao dịch đều là dữ liệu mô phỏng.
 
 ```text
-  Người dùng (sinh viên, giám khảo)
+  Người dùng (sinh viên)
         │ trình duyệt
         ▼
   ┌─────────────┐   HTTPS + bearer token   ┌──────────────────┐      ┌───────────────────────┐
@@ -63,10 +63,7 @@ Hệ thống **không** kết nối ngân hàng, không chuyển tiền thật, 
 | `backend/fixtures/`, `backend/knowledge/` | Đang trống (`.gitkeep`) | Không | |
 | `web/` | Ứng dụng Next.js | Có | Tài |
 | `notebooks/` | Huấn luyện mô hình tín dụng và phân loại tin lừa đảo; chạy trên Kaggle | Không | Tú |
-| `plan_and_report/` | Kế hoạch, quyết định, flow, luật judge, kết quả mô hình, quy ước git | Không | Cả nhóm |
-| `Docs/` | Tài liệu tham khảo và báo cáo tiến độ, chỉ đọc | Không | |
-| `Design/` | Ghi chú tham khảo thiết kế (NerdWallet, Revolut) | Không | Tài |
-| `submission/` | Nơi đặt hồ sơ nộp bài (đang trống) | Không | Cả nhóm |
+| `docs/` | Flow, luật judge, kết quả mô hình, ghi chú chịu tải | Không | |
 | `.github/` | CI, kiểm tra bảo mật phụ thuộc, smoke test chạy tay, mẫu PR | | Kiên |
 | `.githooks/` | Chặn push lên `main`, kiểm tên nhánh và commit message | | |
 | `dev.py` | Chạy backend và web cùng lúc, tự chọn cổng trống | | |
@@ -296,14 +293,14 @@ Ghi đè một role bằng `LLM_ROLE_<ROLE>=...`. Bảng giá trong cùng file d
 | 2. LLM | `scam/llm.py` | Đọc các tin còn lại; chỉ được nâng mức rủi ro |
 | 3. Mô hình nhỏ | `scam/classifier.py` | Khi không LLM nào trả lời, được nâng mức thấp lên trung bình |
 
-Lắp ráp ở `scam/guard.py`. Kết quả luôn kèm tín hiệu trích nguyên văn từ tin nhắn và evidence. Tài khoản "bị cộng đồng báo cáo" là danh sách giả trong `policy.yaml`. Số liệu đánh giá: [plan_and_report/model_results/SCAM_GUARD.md](plan_and_report/model_results/SCAM_GUARD.md).
+Lắp ráp ở `scam/guard.py`. Kết quả luôn kèm tín hiệu trích nguyên văn từ tin nhắn và evidence. Tài khoản "bị cộng đồng báo cáo" là danh sách giả trong `policy.yaml`. Số liệu đánh giá: [docs/model_results/SCAM_GUARD.md](docs/model_results/SCAM_GUARD.md).
 
 ## 9. ML: từ notebook tới API
 
 ```text
 notebooks/ (Kaggle) ──huấn luyện──> artifacts (LightGBM 5 fold, calibrator, danh sách feature)
         │                                   │ copy tay vào backend/alune/ml/artifacts/<bộ dữ liệu>/
-        └──> plan_and_report/model_results/ (báo cáo, metric, hình)
+        └──> docs/model_results/ (báo cáo, metric, hình)
                                             ▼
      ml/features/core.py ──> ml/scoring/credit.py ──> ml/toolbox.py (MLToolbox) ──> tool của agent
                              (artifacts/taiwan + 3 điều kiện chính sách ──> bậc T0 / T1)
@@ -311,7 +308,7 @@ notebooks/ (Kaggle) ──huấn luyện──> artifacts (LightGBM 5 fold, cali
 
 - Backend gọi ML qua giao diện `Toolbox` (`llm/tools.py`). `ML_IMPL=stub` dùng `DemoToolbox`, `ML_IMPL=real` dùng `MLToolbox`; prod bắt buộc `real` (R11). `decide` và `plan_purchase` nằm ở `credit_plan.py`, dùng chung cho hai chế độ.
 - **Model đang chạy là model Taiwan** (hành vi trả hóa đơn). Bậc do luật quyết định: đủ ba điều kiện cho vay có trách nhiệm và xác suất trễ hạn không quá 22,1%.
-- **Model Alfa không chạy trong app**: 16 feature của nó chỉ đo nhịp giao dịch nên ba persona ra gần cùng một xác suất. `ml/features/portable.py` và `ml/artifacts/alfa/` được giữ để đo lại khi có dữ liệu ví thật. Lý do và giới hạn: [plan_and_report/model_results/ML_IN_APP.md](plan_and_report/model_results/ML_IN_APP.md).
+- **Model Alfa không chạy trong app**: 16 feature của nó chỉ đo nhịp giao dịch nên ba persona ra gần cùng một xác suất. `ml/features/portable.py` và `ml/artifacts/alfa/` được giữ để đo lại khi có dữ liệu ví thật. Lý do và giới hạn: [docs/model_results/ML_IN_APP.md](docs/model_results/ML_IN_APP.md).
 - `ml/datagen/personas.py` và `scripts/build_personas.py` sinh `data/personas.json`.
 - Mỗi lần chạy notebook được ghi trong `notebooks/KAGGLE_RUNS.md`.
 - Hiện **không có** bước tự động kiểm artifact khớp với notebook đã tạo ra nó (D12).
@@ -436,7 +433,7 @@ Giới hạn đã biết: tài khoản tự tạo và mật khẩu của nó ch�
 
 **Log**: một dòng mỗi sự kiện, JSON khi prod, kèm request id. Mã lỗi người dùng thấy (`#a1b2c3d4`) dẫn tới mọi dòng log của request đó. LangSmith bật bằng `LANGSMITH_TRACING`.
 
-**Giới hạn tải**: rate limit, ngân sách LLM và cache đều **nằm trong bộ nhớ của một process**. Chạy nhiều worker hoặc nhiều instance thì mỗi process có giới hạn riêng, tức tổng giới hạn nhân lên. Vì vậy mặc định `WORKERS=1`. Muốn mở rộng ngang cần chuyển các bộ đếm này ra Redis hoặc database. Chi tiết: [Docs/SCALING.md](Docs/SCALING.md).
+**Giới hạn tải**: rate limit, ngân sách LLM và cache đều **nằm trong bộ nhớ của một process**. Chạy nhiều worker hoặc nhiều instance thì mỗi process có giới hạn riêng, tức tổng giới hạn nhân lên. Vì vậy mặc định `WORKERS=1`. Muốn mở rộng ngang cần chuyển các bộ đếm này ra Redis hoặc database. Chi tiết: [docs/SCALING.md](docs/SCALING.md).
 
 **Sức khỏe**: `GET /api/health` trả version, `ml_impl` và `demo_today`; Docker `HEALTHCHECK` và CI dùng nó. `keepalive.py` chỉ cần cho gói miễn phí của Render.
 
@@ -451,7 +448,7 @@ Giới hạn đã biết: tài khoản tự tạo và mật khẩu của nó ch�
 
 ### 14.2 Eval agent
 
-`backend/eval/`: `cases.yaml` (47 case) chạy qua `/api/chat` thật hoặc trong process (`run_inprocess.py`), chấm bằng code (đúng loại khuyến nghị, grounding, đường đi tool, fallback, độ trễ) và LLM judge. Có so sánh hai lần chạy, đo đồng thuận judge với người chấm (Cohen's kappa) và kiểm định McNemar. Luật judge: [plan_and_report/judge_rules.md](plan_and_report/judge_rules.md). Các script `scam_*` đo riêng Scam Guard. Báo cáo ghi vào `eval/reports/`.
+`backend/eval/`: `cases.yaml` (47 case) chạy qua `/api/chat` thật hoặc trong process (`run_inprocess.py`), chấm bằng code (đúng loại khuyến nghị, grounding, đường đi tool, fallback, độ trễ) và LLM judge. Có so sánh hai lần chạy, đo đồng thuận judge với người chấm (Cohen's kappa) và kiểm định McNemar. Luật judge: [docs/judge_rules.md](docs/judge_rules.md). Các script `scam_*` đo riêng Scam Guard. Báo cáo ghi vào `eval/reports/`.
 
 ### 14.3 CI (`.github/workflows/`)
 
@@ -463,7 +460,6 @@ Giới hạn đã biết: tài khoản tự tạo và mật khẩu của nó ch�
 | `security.yml` | PR đổi file lock phụ thuộc, hoặc chạy tay | `pip-audit`, `npm audit` |
 | `smoke-test.yml` | Chạy tay | Luồng demo trên URL đã deploy |
 
-Git hook (`git config core.hooksPath .githooks`): chặn push thẳng lên `main`, kiểm tên nhánh `<type>/<member>/<feature>` và commit message. Quy ước đầy đủ: [plan_and_report/rule.md](plan_and_report/rule.md).
 
 **Chưa có**: kiểm chiều phụ thuộc giữa các lớp (mục 5.1 và 11.3), đo coverage. Cho tới khi có, người review tự soát.
 
@@ -482,7 +478,7 @@ Git hook (`git config core.hooksPath .githooks`): chặn push thẳng lên `main
 | Biến môi trường | `config.py` và `.env.example` |
 | File dữ liệu đi kèm package | Khai báo trong `pyproject.toml` |
 | Màn hình | Route trong `web/app/(app)/`, phần ruột theo mục 11.3 |
-| Mô hình mới | Notebook trong `notebooks/`, kết quả vào `plan_and_report/model_results/`, artifact vào `ml/artifacts/` |
+| Mô hình mới | Notebook trong `notebooks/`, kết quả vào `docs/model_results/`, artifact vào `ml/artifacts/` |
 
 Đồng bộ hợp đồng API sau khi sửa `schemas.py` hoặc thêm endpoint (commit cả hai file sinh ra, CI báo lỗi nếu lệch):
 
@@ -512,9 +508,8 @@ Mức: **Cao** ảnh hưởng người dùng hoặc an toàn; **Vừa** gây l�
 | D13 | Cấu hình deploy (Render, Docker web, Compose) chưa vào `main` | Cao | **Đã xử lý 02/12**: `render.yaml`, `docker-compose.prod.yml`, `Caddyfile`, `web/Dockerfile`, `DEPLOY.md` vào `main` |
 | D14 | Hướng dẫn cho công cụ AI (`CLAUDE.md`, `.claude/`) bị gitignore; mỗi người một bản | Thấp | Thống nhất một bản và commit, hoặc dựa vào tài liệu này |
 | D15 | Hàm quá phức tạp: `gateway.chat` (86 câu lệnh), `composer.template_blocks`, `verifier.verify`, `policy.classify`, `scam/rules.fold` | Thấp | **Đã xử lý 02/12**: tách `gateway.chat`, `policy.classify`, `rules.fold`, `composer.template_blocks` (mỗi loại khối một hàm), `verifier.verify` (`_block_problems`, `_number_problems`, `_recommendation_problems`) |
-| D16 | Tài liệu lệch code: `ml/service.py` nhắc `service_stub.py` không tồn tại; `main.py` dẫn `docs/SCALING.md` trong khi file ở `Docs/`; luật trong `composer.md` đánh số lộn xộn | Thấp | **Một phần 02/12**: `ml/service.py` đã bỏ, đường dẫn `Docs/SCALING.md` đã sửa; còn số thứ tự luật trong `composer.md` |
+| D16 | Tài liệu lệch code: `ml/service.py` nhắc `service_stub.py` không tồn tại; `main.py` dẫn `docs/SCALING.md` trong khi file ở `Docs/`; luật trong `composer.md` đánh số lộn xộn | Thấp | **Một phần 02/12**: `ml/service.py` đã bỏ, đường dẫn `docs/SCALING.md` đã sửa; còn số thứ tự luật trong `composer.md` |
 | D17 | Rate limit, ngân sách LLM, cache nằm trong bộ nhớ process | Thấp (với demo) | Chỉ cần xử lý khi chạy nhiều worker |
-| D18 | `README.md` vẫn ghi trạng thái "baseline" | Vừa | Viết lại trước khi nộp |
 | D19 | Danh sách điều hướng khai báo ở nhiều nơi: `TABS` và `MORE_LINKS` trong `TabBar.tsx`, trang `/more`, mảng `also` quyết định tab nào sáng | Thấp | **Đã xử lý 02/12**: `web/lib/routes.ts` |
 | D20 | `MLService` (`ml/service.py`) không được dùng, trong khi `ml/__init__.py` ghi backend chỉ gọi ML qua nó; `MLToolbox` kế thừa `DemoToolbox` nên chế độ thật phụ thuộc code demo | Vừa | **Đã xử lý 02/12**: bỏ `ml/service.py`; phần chung ở `credit_plan.py` |
 | D21 | `active_week_ratio` trong `portable.py` đếm cặp (năm, tuần), notebook đếm số tuần; lệch ở 84/2.000 ví ngẫu nhiên. Test hiện chỉ so 6/16 feature trên dữ liệu đều | Thấp (app không dùng feature này) | Đếm theo số tuần; thêm test so trực tiếp với hàm của notebook |
@@ -524,12 +519,9 @@ Mức: **Cao** ảnh hưởng người dùng hoặc an toàn; **Vừa** gây l�
 | Tài liệu | Nội dung |
 |---|---|
 | [README.md](README.md) | Cài đặt và chạy local |
-| [plan_and_report/flows.md](plan_and_report/flows.md) | Sơ đồ flow và kịch bản kiểm thử |
-| [plan_and_report/decisions_2811.md](plan_and_report/decisions_2811.md) | Quyết định kỹ thuật và phạm vi |
-| [plan_and_report/judge_rules.md](plan_and_report/judge_rules.md) | Luật và ngưỡng của LLM judge |
-| [plan_and_report/backlog.md](plan_and_report/backlog.md) | Việc để sau và việc không làm, kèm lý do |
-| [plan_and_report/rule.md](plan_and_report/rule.md) | Quy ước git và làm việc nhóm |
-| [plan_and_report/model_results/](plan_and_report/model_results/ML_IN_APP.md) | Kết quả mô hình và cách dùng trong app |
+| [docs/flows.md](docs/flows.md) | Sơ đồ flow và kịch bản kiểm thử |
+| [docs/judge_rules.md](docs/judge_rules.md) | Luật và ngưỡng của LLM judge |
+| [docs/model_results/](docs/model_results/ML_IN_APP.md) | Kết quả mô hình và cách dùng trong app |
 | [backend/data/PERSONAS.md](backend/data/PERSONAS.md) | Ba persona demo |
 | [web/DESIGN.md](web/DESIGN.md) | Hệ thiết kế giao diện |
 | [web/AGENTS.md](web/AGENTS.md) | Lưu ý cho công cụ AI khi sửa web |

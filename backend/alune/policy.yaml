@@ -1,4 +1,4 @@
-# Mức tự chủ A–D của hành động có tiền (decisions_2811.md 2.2, flows.md mục 9).
+# Mức tự chủ A–D của hành động có tiền (flows.md mục 9).
 # Code xếp mức theo file này, lúc tạo VÀ lúc xác nhận. Đổi ngưỡng ở đây, không sửa code.
 version: 1
 

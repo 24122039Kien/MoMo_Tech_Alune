@@ -1,7 +1,7 @@
 """
-Scam Guard (KI-08): one pasted message in, a ScamResult with its evidence out.
+Scam Guard: one pasted message in, a ScamResult with its evidence out.
 
-Three tiers (plan_and_report/model_results/SCAM_GUARD.md):
+Three tiers (docs/model_results/SCAM_GUARD.md):
 1. rules (rules.py): precise, explainable, work offline. A high alert from them is final
    and costs no LLM call;
 2. the LLM (llm.py) reads every other message and may RAISE the risk, never lower it;

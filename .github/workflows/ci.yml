@@ -50,6 +50,8 @@ jobs:
         env:
           TEST_DATABASE_URL: postgresql+psycopg://alune:alune@localhost:5432/alune_test
         run: pytest -q
+      - name: Quality gate for the category model
+        run: python -m mlops.gate
       - name: OpenAPI contract in sync with web/lib/openapi.json
         run: |
           python scripts/export_openapi.py

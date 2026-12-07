@@ -12,7 +12,7 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   branch=${remote_ref#refs/heads/}
 
   if [ "$branch" = "main" ]; then
-    echo "✋ Không push thẳng lên main. Hãy mở Pull Request (rule.md mục 3)." >&2
+    echo "✋ Không push thẳng lên main. Hãy mở Pull Request." >&2
     status=1
     continue
   fi

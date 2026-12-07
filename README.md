@@ -1,81 +1,101 @@
 # Alune
 
-Trợ lý tài chính AI cho sinh viên: dám nói "có", "chưa" hoặc "đừng", và luôn chứng minh vì sao. Dự án dự thi **MoMo Tech Contest 2026**.
+An evidence-first AI finance assistant for students. It answers "yes", "not yet" or "don't", and shows the data behind the answer.
 
-> Trạng thái: **baseline** (khung monorepo). README đầy đủ theo yêu cầu nộp bài sẽ được viết ở task KI-12, gồm: tài sản có sẵn, thư viện OSS, công cụ AI đã dùng và nguồn dữ liệu.
+**Live demo:** https://alune-web-gdv0.onrender.com (simulated wallet, no real money or personal data)
 
-## Cấu trúc
+Built by a team of three in 2026, starting as a hackathon entry. The UI and most internal documents are in Vietnamese.
+
+## What it does
+
+- **Chat assistant** over the user's own spending: a LangGraph pipeline with a router, parallel sub-agents, an evidence verifier and a revise loop.
+- **Scam Guard** for suspicious messages: regex rules, then an LLM that may only raise the risk, then a small classifier when no LLM answers.
+- **Credit readiness**: a LightGBM model plus explicit responsible-lending rules.
+- **Spending categories** from free-text notes, **month-end forecast** and unusual-spend detection.
+- **Voice**: Vietnamese text-to-speech (VieNeu).
+
+## Design rules
+
+1. **Numbers come from code, not from the model.** A deterministic verifier rejects any answer whose numbers do not match the cited evidence.
+2. **The assistant never moves money.** It proposes; the user confirms; the server re-classifies the risk level at confirmation time.
+3. **Every step works without an LLM.** Provider chains end in a code-built template.
+4. **User text is data, not instructions** (prompt-injection boundary).
+
+Details: [ARCHITECTURE.md](ARCHITECTURE.md) (Vietnamese).
+
+## Architecture
 
 ```
-├── plan_and_report/   # plan, implementation plan, câu hỏi/trả lời của nhóm, quy ước git
-├── backend/           # FastAPI (Python 3.12): API, LLM, Scam Guard, ML (alune/ml)
-├── web/               # Next.js 16 + TypeScript + Tailwind
-├── notebooks/         # EDA, thử nghiệm ML (không deploy)
-├── submission/        # nguồn slide, guide, kịch bản video
-└── Docs/              # tài liệu tham khảo HLBVN (chỉ đọc)
+Next.js 16 (web/)  --HTTPS-->  FastAPI (backend/)  -->  PostgreSQL / SQLite
+                                  |-- LangGraph agents --> LLM gateway (fallback, key rotation, budget cap)
+                                  |-- Scam Guard (rules -> LLM -> scikit-learn)
+                                  |-- ML (LightGBM, TF-IDF + logistic regression)
 ```
 
-Chi tiết xem [plan_and_report/implementation_plan.md](plan_and_report/implementation_plan.md).
+## Measured results
 
-**Đọc trước khi code:**
-- [plan_and_report/flows.md](plan_and_report/flows.md): sơ đồ flow (đơn giản → chi tiết) và kịch bản kiểm thử
-- [plan_and_report/decisions_2811.md](plan_and_report/decisions_2811.md): quyết định, phạm vi, lịch tới 03/12
-- [plan_and_report/judge_rules.md](plan_and_report/judge_rules.md): luật và ngưỡng của LLM judge
-- [web/DESIGN.md](web/DESIGN.md): hệ thiết kế giao diện
+| Component | Result | Read with care |
+|---|---|---|
+| Spending-category model | 89.0% accuracy (95% CI 85.3–92.3) vs 46.0% for keyword rules, 300 notes | Notes are synthetic, from a generator separate from the training data |
+| Scam Guard, rules + LLM, high alert | precision 0.77, recall 0.84, false positives 5.0% on 504 SMS | The test set had been seen in earlier measurements; label 1 also includes spam |
+| Month-end forecast | 8.3% MAPE in a backtest | A plain median of past months reaches 5.1% on this simulated data |
+| Category inference latency | p50 0.51 ms, p99 0.99 ms | In process, without HTTP |
 
-## Chạy local
+The credit model was trained on Taiwanese credit-card data (2005): its output is a ranking signal, not a real default probability for Vietnamese students. Full reports: [docs/model_results/](docs/model_results/).
 
-**Backend** (cần Python 3.12):
+## MLOps
+
+For the category model ([backend/mlops/](backend/mlops/README.md)): MLflow tracking and registry, a quality gate in CI with a paired bootstrap interval, leak-free grouped cross-validation (the naive split reported 0.98, the grouped one 0.72 macro-F1), latency percentiles, an opt-in prediction log that never stores the user's text, PSI drift checks and model warm-up at startup.
+
+## Quality
+
+GitHub Actions runs linting, tests, the API contract check, a model quality gate, an agent harness gate, promptfoo safety tests, data checks and a Docker boot test.
+
+## Run locally
+
+Both services at once, from the repository root (after installing the dependencies below):
+
+```bash
+python dev.py
+```
+
+Backend (Python 3.12):
 
 ```bash
 cd backend
-python -m venv .venv
-# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+python -m venv .venv          # then activate it
 pip install -c requirements-lock.txt -e ".[dev]"
-cp .env.example .env
-uvicorn alune.main:app --reload       # http://localhost:8000/api/health
-pytest -q && ruff check . && ruff format --check .
+cp .env.example .env          # set LLM_DISABLED=1 to run without any API key
+uvicorn alune.main:app --reload
+pytest -q && ruff check .
 ```
 
-**Web** (cần Node.js 24 LTS):
+Web (Node.js 24):
 
 ```bash
 cd web
 npm ci
 cp .env.example .env.local
-npm run dev                           # http://localhost:3000
+npm run dev                   # http://localhost:3000
 ```
 
-## LLM gateway, eval và smoke test (backend)
+Deployment: [DEPLOY.md](DEPLOY.md).
 
-- **Gateway** (`backend/alune/llm/providers/`): mọi agent gọi LLM qua `await get_gateway().chat(role, ChatRequest(...))`. Provider và chuỗi fallback theo role nằm trong `backend/alune/llm/llm_providers.yaml`, key nằm trong `.env` (`*_API_KEY_1`, `*_API_KEY_2`…). Chuỗi nào cũng kết thúc bằng `template`: khi mọi provider lỗi, hết ngân sách ngày (`DAILY_BUDGET_USD`) hoặc `LLM_DISABLED=1`, kết quả có `is_template = True` và code tự dựng câu trả lời.
-- **Eval** (`backend/eval/`): `python -m eval.run_eval --url http://localhost:8000 --label <cấu-hình>` chạy `cases.yaml` qua `/api/chat` thật, chấm bằng code + LLM judge, ghi `eval/reports/<label>.md`. `--compare` ra bảng so sánh các lần chạy; `--review-sample 30` và `--agreement` đo độ đồng thuận judge với người chấm.
-- **Harness gate** (`backend/eval/harness_gate.py`): cả bộ case chạy qua graph thật không có model, chấm bằng code, chạy trong CI ở mọi PR. Sensor nào đã qua thì không được trượt lại (ratchet). Xem [HARNESS.md](HARNESS.md).
-- **Kiểm thử ngoài** (cũng chạy trong CI, job `promptfoo` và `data-quality`; chạy tay như sau): `cd backend/promptfoo && npx promptfoo@latest eval -c promptfooconfig.yaml --no-cache` (8 test an toàn qua HTTP, cần API ở :8000) và `python data_checks/validate_personas.py` (Great Expectations trên dữ liệu demo, cài `data_checks/requirements.txt` trước).
-- **Smoke test**: `python scripts/smoke_test.py --url https://<backend>` chạy luồng demo trên bản đã deploy. Có workflow chạy tay "Smoke test (deployed API)" trên GitHub.
-- **Docker**: `docker build -t alune-api backend` rồi `docker run --env-file backend/.env -p 8000:8000 alune-api`.
+## Repository layout
 
-## Đồng bộ hợp đồng API (backend → web)
+| Path | Content |
+|---|---|
+| `backend/` | API, agents, Scam Guard, ML, evaluation, MLOps, tests |
+| `web/` | Next.js + TypeScript + Tailwind |
+| `notebooks/` | Model training experiments |
+| `docs/` | Flows, judge rules, model reports |
 
-Sau khi sửa `backend/alune/schemas.py` hoặc thêm endpoint:
+## Team
 
-```bash
-cd backend && python scripts/export_openapi.py   # ghi web/lib/openapi.json
-cd ../web && npm run gen:types                   # ghi web/lib/types.gen.ts
-```
+| Member | Main area |
+|---|---|
+| Tran Trong Tu | ML, evaluation, MLOps |
+| Kien | Backend, deployment |
+| Tai | Web frontend |
 
-CI sẽ báo lỗi nếu hai file này không khớp với code.
-
-## Quy trình đóng góp
-
-Theo [plan_and_report/branch_git.md](plan_and_report/branch_git.md) và [plan_and_report/rule.md](plan_and_report/rule.md):
-- Nhánh đặt tên `<type>/<member>/<feature>`.
-- Commit theo dạng `type(scope): mô tả`.
-- Mở PR vào `main`, reviewer theo lịch xoay vòng trong rule.md mục 4.
-- **Không squash** khi merge.
-
-Sau khi clone, cài git hook một lần để kiểm tra tên nhánh và commit message:
-
-```bash
-git config core.hooksPath .githooks
-```
+AI coding assistants were used during development.

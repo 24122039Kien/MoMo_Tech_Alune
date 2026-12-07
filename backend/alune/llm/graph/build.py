@@ -1,6 +1,5 @@
 r"""
-The agent graph of one chat turn, built with LangGraph (implementation_plan.md 13.2,
-answer.md 2, decisions_2811.md 2.1):
+The agent graph of one chat turn, built with LangGraph:
 
     START -> router --Send--> subagent (credit | plan | scam, IN PARALLEL) -> compose
           -> check -> revise -> check -> ... -> finalize -> END
@@ -71,7 +70,7 @@ COMPOSER_RESERVE_S = 6.0
 # question the router could not place). The verifier still blocks any number or claim of
 # money, because there is no evidence for it. "forbidden" keeps its fixed words.
 CHATTY_INTENTS = ("greeting", "other")
-# Revisions of the composer after the verifier or the judge objects (decisions_2811.md 2.1)
+# Revisions of the composer after the verifier or the judge objects
 MAX_REVISIONS = 2
 
 T = TypeVar("T")
@@ -124,7 +123,7 @@ class GraphState(TypedDict, total=False):
 
 
 # Supersteps of one turn: router, agents, compose, check, 2 x (revise, check), finalize = 9.
-# The graph cannot loop on its own; this is only the last safety net (answer.md 2).
+# The graph cannot loop on its own; this is only the last safety net.
 RECURSION_LIMIT = 12
 
 
@@ -528,7 +527,7 @@ class Orchestrator:
 
 
 def _exit(state: TurnState, composed: _Composed) -> ChatExit:
-    """The exit of the turn (decisions_2811.md 2.1), the most important first."""
+    """The exit of the turn, the most important first."""
     route_ = state.route
     scam = state.results.scam
     if (route_ is not None and route_.intent == "forbidden") or (scam and scam.risk == "high"):

@@ -49,7 +49,7 @@ class TooManyRequests(AluneError):
 
 
 class ServiceBusy(AluneError):
-    """MAX_CONCURRENT_CHATS reached (implementation_plan.md 13.4)."""
+    """MAX_CONCURRENT_CHATS reached."""
 
     status_code = 503
     code = "busy"

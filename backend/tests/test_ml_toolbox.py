@@ -112,7 +112,7 @@ def test_what_if_climbs_one_tier_at_a_time(toolbox):
     assert toolbox.what_if("u_an", "T2").data[0].resulting_tier == "T2"
 
 
-# The numbers the app shows and the team quotes (plan_and_report/model_results/ML_IN_APP.md).
+# The numbers the app shows and the team quotes (docs/model_results/ML_IN_APP.md).
 # A change of artifact, feature, calibrator or persona data moves them: update the report and
 # the slides together with this table.
 GOLDEN = {
