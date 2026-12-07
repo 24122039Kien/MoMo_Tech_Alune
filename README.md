@@ -4,7 +4,7 @@ An evidence-first AI finance assistant for students. It answers "yes", "not yet"
 
 **Live demo:** https://alune-web-gdv0.onrender.com (simulated wallet, no real money or personal data)
 
-Built by a team of three in 2026, starting as an entry for the MoMo Tech Contest. The UI and most internal documents are in Vietnamese.
+Built by a team of three in 2026, starting as a hackathon entry. The UI and most internal documents are in Vietnamese.
 
 ## What it does
 

@@ -4,7 +4,7 @@
 |---|---|
 | Phạm vi | Toàn bộ repo: web, backend, AI, Scam Guard, ML, dữ liệu, kiểm thử, CI, triển khai |
 | Đối chiếu với | `main` @ `02eabd5` (01/12/2026) |
-| Người đọc | Thành viên nhóm, người bảo trì sau này, giám khảo, công cụ AI viết code |
+| Người đọc | Thành viên nhóm, người bảo trì sau này, công cụ AI viết code |
 | Cập nhật khi | Thêm hoặc bỏ một module, đổi luật ở mục 3, sửa một mục trong sổ nợ kỹ thuật (mục 16) |
 
 Tài liệu mô tả **code đang có**. Chỗ nào ghi **(đích)** là quy ước muốn đạt mà code chưa theo hết; mọi chỗ lệch được ghi trong mục 16.
@@ -36,7 +36,7 @@ Tài liệu mô tả **code đang có**. Chỗ nào ghi **(đích)** là quy ư�
 Alune là trợ lý tài chính cho sinh viên trong một ví điện tử **demo**. Nó trả lời câu hỏi về tiền của chính người dùng, xét một khoản mua có nên trả góp không, cảnh báo tin nhắn lừa đảo, và **đề xuất** hành động có tiền để người dùng tự xác nhận. Tiền và giao dịch đều là dữ liệu mô phỏng.
 
 ```text
-  Người dùng (sinh viên, giám khảo)
+  Người dùng (sinh viên)
         │ trình duyệt
         ▼
   ┌─────────────┐   HTTPS + bearer token   ┌──────────────────┐      ┌───────────────────────┐
@@ -63,10 +63,8 @@ Hệ thống **không** kết nối ngân hàng, không chuyển tiền thật, 
 | `backend/fixtures/`, `backend/knowledge/` | Đang trống (`.gitkeep`) | Không | |
 | `web/` | Ứng dụng Next.js | Có | Tài |
 | `notebooks/` | Huấn luyện mô hình tín dụng và phân loại tin lừa đảo; chạy trên Kaggle | Không | Tú |
-| `plan_and_report/` | Kế hoạch, quyết định, flow, luật judge, kết quả mô hình, quy ước git | Không | Cả nhóm |
-| `Docs/` | Tài liệu tham khảo và báo cáo tiến độ, chỉ đọc | Không | |
-| `Design/` | Ghi chú tham khảo thiết kế (NerdWallet, Revolut) | Không | Tài |
-| `submission/` | Nơi đặt hồ sơ nộp bài (đang trống) | Không | Cả nhóm |
+| `plan_and_report/` | Quyết định, flow, luật judge, kết quả mô hình | Không | Cả nhóm |
+| `Docs/` | Ghi chú chịu tải (`SCALING.md`) | Không | |
 | `.github/` | CI, kiểm tra bảo mật phụ thuộc, smoke test chạy tay, mẫu PR | | Kiên |
 | `.githooks/` | Chặn push lên `main`, kiểm tên nhánh và commit message | | |
 | `dev.py` | Chạy backend và web cùng lúc, tự chọn cổng trống | | |
@@ -463,7 +461,6 @@ Giới hạn đã biết: tài khoản tự tạo và mật khẩu của nó ch�
 | `security.yml` | PR đổi file lock phụ thuộc, hoặc chạy tay | `pip-audit`, `npm audit` |
 | `smoke-test.yml` | Chạy tay | Luồng demo trên URL đã deploy |
 
-Git hook (`git config core.hooksPath .githooks`): chặn push thẳng lên `main`, kiểm tên nhánh `<type>/<member>/<feature>` và commit message. Quy ước đầy đủ: [plan_and_report/rule.md](plan_and_report/rule.md).
 
 **Chưa có**: kiểm chiều phụ thuộc giữa các lớp (mục 5.1 và 11.3), đo coverage. Cho tới khi có, người review tự soát.
 
@@ -514,7 +511,6 @@ Mức: **Cao** ảnh hưởng người dùng hoặc an toàn; **Vừa** gây l�
 | D15 | Hàm quá phức tạp: `gateway.chat` (86 câu lệnh), `composer.template_blocks`, `verifier.verify`, `policy.classify`, `scam/rules.fold` | Thấp | **Đã xử lý 02/12**: tách `gateway.chat`, `policy.classify`, `rules.fold`, `composer.template_blocks` (mỗi loại khối một hàm), `verifier.verify` (`_block_problems`, `_number_problems`, `_recommendation_problems`) |
 | D16 | Tài liệu lệch code: `ml/service.py` nhắc `service_stub.py` không tồn tại; `main.py` dẫn `docs/SCALING.md` trong khi file ở `Docs/`; luật trong `composer.md` đánh số lộn xộn | Thấp | **Một phần 02/12**: `ml/service.py` đã bỏ, đường dẫn `Docs/SCALING.md` đã sửa; còn số thứ tự luật trong `composer.md` |
 | D17 | Rate limit, ngân sách LLM, cache nằm trong bộ nhớ process | Thấp (với demo) | Chỉ cần xử lý khi chạy nhiều worker |
-| D18 | `README.md` vẫn ghi trạng thái "baseline" | Vừa | Viết lại trước khi nộp |
 | D19 | Danh sách điều hướng khai báo ở nhiều nơi: `TABS` và `MORE_LINKS` trong `TabBar.tsx`, trang `/more`, mảng `also` quyết định tab nào sáng | Thấp | **Đã xử lý 02/12**: `web/lib/routes.ts` |
 | D20 | `MLService` (`ml/service.py`) không được dùng, trong khi `ml/__init__.py` ghi backend chỉ gọi ML qua nó; `MLToolbox` kế thừa `DemoToolbox` nên chế độ thật phụ thuộc code demo | Vừa | **Đã xử lý 02/12**: bỏ `ml/service.py`; phần chung ở `credit_plan.py` |
 | D21 | `active_week_ratio` trong `portable.py` đếm cặp (năm, tuần), notebook đếm số tuần; lệch ở 84/2.000 ví ngẫu nhiên. Test hiện chỉ so 6/16 feature trên dữ liệu đều | Thấp (app không dùng feature này) | Đếm theo số tuần; thêm test so trực tiếp với hàm của notebook |
@@ -528,7 +524,6 @@ Mức: **Cao** ảnh hưởng người dùng hoặc an toàn; **Vừa** gây l�
 | [plan_and_report/decisions_2811.md](plan_and_report/decisions_2811.md) | Quyết định kỹ thuật và phạm vi |
 | [plan_and_report/judge_rules.md](plan_and_report/judge_rules.md) | Luật và ngưỡng của LLM judge |
 | [plan_and_report/backlog.md](plan_and_report/backlog.md) | Việc để sau và việc không làm, kèm lý do |
-| [plan_and_report/rule.md](plan_and_report/rule.md) | Quy ước git và làm việc nhóm |
 | [plan_and_report/model_results/](plan_and_report/model_results/ML_IN_APP.md) | Kết quả mô hình và cách dùng trong app |
 | [backend/data/PERSONAS.md](backend/data/PERSONAS.md) | Ba persona demo |
 | [web/DESIGN.md](web/DESIGN.md) | Hệ thiết kế giao diện |

@@ -58,8 +58,6 @@ desktop.ini
 # Kaggle run outputs downloaded by notebooks/kaggle_push.py
 notebooks/_runs/
 
-# The source zip to submit (backend/scripts/make_source_zip.py): built, never committed
-submission/*.zip
 
 # SQLite side files
 *.db-shm
