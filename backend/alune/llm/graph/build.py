@@ -14,7 +14,8 @@ Nodes:
 - check: the Evidence Verifier (code), then the judge if JUDGE_ONLINE and it passed.
 - revise: the composer again with the problems; conditional edges stop after 2 revisions,
   or as soon as a revision does not reduce the number of problems.
-- finalize: chooses the answer (revised, grounded, partial or template), the exit, cards.
+- finalize: chooses the answer (revised, grounded, partial or template), the exit, cards
+  (those rules are in answer.py).
 
 Bounds (13.4): `max_tool_rounds` and `subagent_timeout_s` per agent; `turn_deadline_s` for
 the whole turn (router, agents, composer and judge are cut at it); a counter for the
@@ -30,9 +31,8 @@ import asyncio
 import logging
 import operator
 import time
-import uuid
 from collections.abc import Coroutine, Hashable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from functools import lru_cache, partial
 from typing import Annotated, Any, Literal, TypedDict, TypeVar
 
@@ -42,23 +42,25 @@ from langgraph.types import Send
 
 from alune.errors import AluneError
 from alune.llm.agents.base import LLM, run_agent
-from alune.llm.agents.composer import attach_plan, compose, recommend, template_blocks
+from alune.llm.agents.composer import attach_plan, compose, recommend
 from alune.llm.agents.router import route, rules_route
 from alune.llm.agents.subagents import AGENTS, SINGLE, AgentSpec, agent_task
-from alune.llm.graph.state import Finding, Route, TurnState
+from alune.llm.graph.answer import (
+    Composed,
+    TurnOutcome,
+    build_outcome,
+    settle,
+    template_answer,
+)
+from alune.llm.graph.state import Finding, TurnState
 from alune.llm.judge import MINOR, judge, judge_failures, judge_prompt
 from alune.llm.prompts import load_prompt
-from alune.llm.tools import Toolbox, ToolResults, ToolRunner
+from alune.llm.tools import Toolbox, ToolRunner
 from alune.llm.verifier import VerifyReport, verify
-from alune.policy import load_policy
 from alune.scam import guard
 from alune.schemas import (
     AnswerBlock,
-    Card,
-    ChatExit,
-    ChatMeta,
     ChatResponse,
-    ChatStep,
     Recommendation,
 )
 
@@ -86,25 +88,6 @@ class GraphConfig:
     judge_online: bool = False
 
 
-@dataclass
-class TurnOutcome:
-    """The response, plus what the API needs to propose an action (alune/actions.py)."""
-
-    response: ChatResponse
-    route: Route
-    results: ToolResults
-
-
-@dataclass
-class _Composed:
-    blocks: list[AnswerBlock]
-    report: VerifyReport
-    revisions: int = 0
-    fallback: bool = False
-    partial: bool = False
-    problems: list[str] = field(default_factory=list)
-
-
 # Turn data shared by the nodes. TurnState and ToolResults are mutable objects the nodes
 # update in place (no checkpointer: nothing is serialised); `findings` is merged from the
 # parallel sub-agents by its reducer.
@@ -116,9 +99,9 @@ class GraphState(TypedDict, total=False):
     findings: Annotated[list[Finding], operator.add]
     recommendation: Recommendation | None
     blocks: list[AnswerBlock] | None
-    attempts: list[_Composed]
+    attempts: list[Composed]
     revisions: int
-    composed: _Composed | None  # decided without the verifier loop (template)
+    composed: Composed | None  # decided without the verifier loop (template)
     outcome: TurnOutcome
 
 
@@ -213,8 +196,8 @@ class Orchestrator:
             turn.route = turn.route or rules_route(message)
             recommendation = recommend(turn.results)
             attach_plan(turn, recommendation)
-            composed = self._template(turn, recommendation)
-            return self._outcome(turn, recommendation, composed, conversation_id)
+            composed = template_answer(turn, recommendation)
+            return build_outcome(turn, recommendation, composed, conversation_id, self.config.mode)
         return final["outcome"]
 
     # ----- the graph ----- #
@@ -296,13 +279,13 @@ class Orchestrator:
             and (turn.route.intent not in CHATTY_INTENTS or turn.route.third_party)
         ):  # forbidden, someone else's data: always the same safe words
             return {"recommendation": recommendation,
-                    "composed": self._template(turn, recommendation)}  # fmt: skip
+                    "composed": template_answer(turn, recommendation)}  # fmt: skip
         started = time.monotonic()
         blocks = await self._bounded(compose(self.llm, turn, recommendation), turn, keep_s=0.3)
         turn.mark("composer", started, "ok" if blocks else "template")
         if not blocks:
             return {"recommendation": recommendation,
-                    "composed": self._template(turn, recommendation)}  # fmt: skip
+                    "composed": template_answer(turn, recommendation)}  # fmt: skip
         return {"recommendation": recommendation, "blocks": blocks}
 
     def _after_compose(self, state: GraphState) -> str:
@@ -312,7 +295,7 @@ class Orchestrator:
         report, problems = await self._problems(
             state["turn"], state["blocks"], state["recommendation"]
         )
-        attempt = _Composed(state["blocks"], report, state["revisions"], problems=problems)
+        attempt = Composed(state["blocks"], report, state["revisions"], problems=problems)
         return {"attempts": [*state["attempts"], attempt]}
 
     def _after_check(self, state: GraphState) -> str:
@@ -343,95 +326,13 @@ class Orchestrator:
     async def _node_finalize(self, state: GraphState) -> dict[str, Any]:
         turn = state["turn"]
         recommendation = state["recommendation"]
-        composed = state.get("composed") or self._settle(
+        composed = state.get("composed") or settle(
             turn, recommendation, state["attempts"], state["revisions"]
         )
-        return {
-            "outcome": self._outcome(turn, recommendation, composed, state.get("conversation_id"))
-        }
-
-    # ----- choosing and shaping the answer ----- #
-
-    def _template(
-        self, turn: TurnState, recommendation: Recommendation | None, revisions: int = 0
-    ) -> _Composed:
-        r = turn.results
-        blocks = template_blocks(turn, recommendation)
-        report = verify(blocks, r.evidence, recommendation, r.decision, r.scam)
-        return _Composed(blocks, report, revisions, fallback=True)
-
-    def _settle(
-        self,
-        turn: TurnState,
-        recommendation: Recommendation | None,
-        attempts: list[_Composed],
-        revisions: int,
-    ) -> _Composed:
-        """
-        The answer once the revisions are over. The last attempt if it passed everything;
-        else a grounded answer only the judge objected to (the latest); else the blocks
-        that passed the verifier (exit "partial"); else the template.
-        """
-        if attempts and not attempts[-1].problems:
-            return attempts[-1]
-        for attempt in reversed(attempts):
-            if attempt.report.ok:
-                attempt.revisions = revisions
-                return attempt
-        r = turn.results
-        if attempts:
-            best = min(reversed(attempts), key=lambda a: len(a.report.problems))
-            kept = best.report.kept_blocks()
-            if kept:
-                kept_report = verify(kept, r.evidence, recommendation, r.decision, r.scam)
-                return _Composed(kept, kept_report, revisions, partial=True)
-        return self._template(turn, recommendation, revisions)
-
-    def _outcome(
-        self,
-        turn: TurnState,
-        recommendation: Recommendation | None,
-        composed: _Composed,
-        conversation_id: str | None,
-    ) -> TurnOutcome:
-        assert turn.route is not None
-        exit_ = _exit(turn, composed)
-        blocks = composed.blocks
-        scam = turn.results.scam
-        if scam is not None and scam.risk == "high":  # handoff: always the safe way out
-            hotline = HOTLINE_EN if turn.language == "en" else load_policy().hotline_vi
-            blocks = [*blocks, AnswerBlock(text=hotline)]
-        response = ChatResponse(
-            conversation_id=conversation_id or f"c_{uuid.uuid4().hex[:12]}",
-            answer_blocks=blocks,
-            recommendation=recommendation,
-            alternatives=turn.results.options,
-            plan=turn.results.plan,
-            cards=_cards(turn),
-            evidence=turn.results.evidence,
-            meta=ChatMeta(
-                claims_total=composed.report.claims_total,
-                claims_grounded=composed.report.claims_grounded,
-                regenerated=composed.revisions > 0,
-                fallback=composed.fallback,
-                tools_called=turn.results.tools_called,
-                latency_ms=turn.elapsed_ms(),
-                exit=exit_,
-                revisions=composed.revisions,
-                steps=[
-                    ChatStep(name=s.name, status=s.status, start_ms=s.start_ms, end_ms=s.end_ms)
-                    for s in turn.steps
-                ],
-            ),
-        )
-        logger.info(
-            "agent_turn mode=%s intent=%s agents=%s exit=%s timeline=%s latency_ms=%d "
-            "grounded=%d/%d revisions=%d fallback=%s",
-            self.config.mode, turn.route.intent, ",".join(turn.route.agents) or "-", exit_,
-            turn.timeline(), response.meta.latency_ms, composed.report.claims_grounded,
-            composed.report.claims_total, composed.revisions, composed.fallback,
-        )  # fmt: skip
-        return TurnOutcome(response, turn.route, turn.results)
+        conversation_id = state.get("conversation_id")
+        mode = self.config.mode
+        outcome = build_outcome(turn, recommendation, composed, conversation_id, mode)
+        return {"outcome": outcome}
 
     # ----- step 2: one sub-agent ----- #
 
@@ -524,54 +425,6 @@ class Orchestrator:
             return []
         issues = [f"không có căn cứ: {claim}" for claim in verdict.unsupported_claims]
         return [*failures, *issues, f"giám khảo: {verdict.explanation}"]
-
-
-def _exit(state: TurnState, composed: _Composed) -> ChatExit:
-    """The exit of the turn, the most important first."""
-    route_ = state.route
-    scam = state.results.scam
-    if (route_ is not None and route_.intent == "forbidden") or (scam and scam.risk == "high"):
-        return "handoff"
-    if route_ is not None and route_.need_amount:
-        return "clarify"
-    if composed.fallback:
-        return "template"
-    if composed.partial:
-        return "partial"
-    if composed.revisions:
-        return "revised"
-    return "answered"
-
-
-def _cards(state: TurnState) -> list[Card]:
-    r = state.results
-    cards: list[Card] = []
-    if r.scam is not None:
-        cards.append(Card(type="scam_alert", data=r.scam.model_dump(mode="json")))
-    if r.credit is not None:
-        cards.append(Card(type="credit_readiness", data=r.credit.model_dump(mode="json")))
-    if r.decision is not None and r.options:
-        cards.append(
-            Card(
-                type="plan_compare",
-                data={
-                    "decision": r.decision.model_dump(mode="json"),
-                    "options": [o.model_dump(mode="json") for o in r.options],
-                },
-            )
-        )
-    if r.what_if:
-        cards.append(
-            Card(type="what_if", data={"paths": [p.model_dump(mode="json") for p in r.what_if]})
-        )
-    return cards
-
-
-# alune/policy.yaml hotline_vi, for the English app
-HOTLINE_EN = (
-    "If you suspect a scam, call your wallet's or bank's official hotline right away and "
-    "report it to the police (113)."
-)
 
 
 def build_toolbox(ml_impl: str) -> Toolbox:
