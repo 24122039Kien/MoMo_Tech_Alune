@@ -60,3 +60,15 @@ notebooks/_runs/
 
 # The source zip to submit (backend/scripts/make_source_zip.py): built, never committed
 submission/*.zip
+
+# SQLite side files
+*.db-shm
+*.db-wal
+
+# Personal study notes (not part of the project)
+learning/
+
+# MLflow local
+backend/.venv-mlops/
+backend/mlops/mlflow.db
+backend/mlops/mlartifacts/
