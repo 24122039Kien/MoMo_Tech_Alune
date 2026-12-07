@@ -33,7 +33,7 @@ out/
 next-env.d.ts
 npm-debug.log*
 
-# ===== Dữ liệu (dataset thô tải bằng script, không commit; xem plan_and_report/answer.md mục 1) =====
+# ===== Dữ liệu (dataset thô tải bằng script, không commit) =====
 backend/data/raw/
 backend/data/interim/
 backend/data/processed/
@@ -71,3 +71,6 @@ backend/.venv-mlops/
 backend/mlops/mlflow.db
 backend/mlops/mlartifacts/
 backend/data/*.jsonl
+
+# Ghi chú học tập, chỉ giữ trên máy
+notes/

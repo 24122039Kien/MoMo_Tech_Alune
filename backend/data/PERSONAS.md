@@ -35,6 +35,6 @@ Các con số trong bảng được **kiểm tra tự động** trong `tests/tes
 - Hóa đơn điện thoại (80.000–120.000đ) và điện nước (150.000–280.000đ) mỗi tháng.
 - Số lần giao dịch mỗi tháng (khoảng 18 lần ăn uống, 6 lần đi lại, 3 lần giải trí, 3 lần mua sắm) và giờ giao dịch.
 - Thói quen nạp heo đất.
-- Các chỉ số của kịch bản demo (bảng 3.9 trong implementation_plan.md): An đủ điều kiện, Bình có 2/6 tháng chi nhiều hơn thu và 1 hóa đơn trễ, Chi không có hóa đơn trễ.
+- Các chỉ số của kịch bản demo: An đủ điều kiện, Bình có 2/6 tháng chi nhiều hơn thu và 1 hóa đơn trễ, Chi không có hóa đơn trễ.
 
 Nên nói thẳng điều này khi thuyết trình: *persona được dựng để minh họa kịch bản, mức tiền được neo theo khảo sát công khai; con số đánh giá model đến từ dữ liệu thật.*

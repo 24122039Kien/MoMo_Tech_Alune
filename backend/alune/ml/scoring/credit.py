@@ -1,8 +1,8 @@
 """
-Credit readiness from a wallet history (TU-05..07): the Taiwan bill-repayment model, the
+Credit readiness from a wallet history: the Taiwan bill-repayment model, the
 scorecard, and the tier policy. Code decides the tier; the LLM only explains it.
 
-Why the Taiwan model and not the Alfa one (plan_and_report/model_results/ML_IN_APP.md):
+Why the Taiwan model and not the Alfa one (docs/model_results/ML_IN_APP.md):
 the Alfa portable model reads only the rhythm of transactions and gives the three demo
 personas the same probability, while the Taiwan model reads bill repayment, which is
 what separates them. Both are trained far from Vietnamese students; the probability is

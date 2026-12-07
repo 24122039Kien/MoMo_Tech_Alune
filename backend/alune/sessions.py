@@ -1,5 +1,5 @@
 """
-Sessions by persona (flows.md 11, KI-03). A judge picks a persona and gets a bearer token;
+Sessions by persona (flows.md 11). A judge picks a persona and gets a bearer token;
 every other endpoint takes the user from that token, never from the client.
 
 The token is random and shown once; only its sha256 is stored. A session lives 2 hours.

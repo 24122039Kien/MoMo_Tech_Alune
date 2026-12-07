@@ -1,5 +1,5 @@
 """
-The agent graph (KI-06b) with a scripted model: golden personas, parallel sub-agents,
+The agent graph with a scripted model: golden personas, parallel sub-agents,
 bounds (timeouts, tool rounds, busy), the verifier gate and its one retry.
 No network: the model is a fake that answers by operation.
 """
@@ -85,7 +85,7 @@ def block_ids(response: ChatResponse) -> set[str]:
     return {i for b in response.answer_blocks for i in b.evidence_ids}
 
 
-# ----- golden personas (implementation_plan.md 3.9), without any model ----- #
+# ----- golden personas, without any model ----- #
 
 
 def test_an_gets_a_3_month_installment() -> None:
@@ -305,7 +305,7 @@ def test_single_mode_has_no_router_and_one_agent() -> None:
 
 
 def test_online_judge_objection_is_revised_and_the_grounded_answer_kept() -> None:
-    # decisions_2811.md 2.1: the revision is judged again; same number of problems -> stop
+    # The revision is judged again; same number of problems -> stop
     composer = composer_says([RIGHT], [PROSE, RIGHT])
 
     def script(role: str, request: ChatRequest) -> ChatResult:

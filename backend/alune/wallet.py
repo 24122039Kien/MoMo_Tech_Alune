@@ -1,7 +1,7 @@
 """
 The wallet a session sees: the persona's original data plus the session's own overlay
 (session_events). Original data is never changed, so judges using the same persona at
-the same time do not see each other's actions (implementation_plan.md 3.6, flows.md 11).
+the same time do not see each other's actions (flows.md 11).
 """
 
 import re

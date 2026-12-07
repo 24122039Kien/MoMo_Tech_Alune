@@ -1,5 +1,5 @@
 """
-Text helpers shared by the Evidence Verifier (KI-07) and the eval harness.
+Text helpers shared by the Evidence Verifier and the eval harness.
 
 `normalise` and `fold_vi` live in alune/domain/text.py so lower layers can use them too.
 """

@@ -55,7 +55,7 @@ train = pd.read_csv(f"{BASE}/train.csv", encoding="utf-8-sig")
 test = pd.read_csv(f"{BASE}/test.csv", encoding="utf-8-sig")
 assert list(train.columns) == ["message", "label"] and list(test.columns) == ["message", "label"]
 train, test = train.dropna(), test.dropna()
-# EDA (plan_and_report/model_results/EDA.md): 547 messages are exact copies; duplicates in
+# EDA (docs/model_results/EDA.md): 547 messages are exact copies; duplicates in
 # the training folds make CV optimistic, so keep one copy of each training message
 before = len(train)
 train = train.drop_duplicates(subset="message").reset_index(drop=True)

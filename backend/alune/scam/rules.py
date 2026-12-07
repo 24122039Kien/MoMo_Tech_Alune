@@ -1,5 +1,5 @@
 """
-Scam Guard tier 1: rules (KI-08). Fast, free, explainable, and still there when the LLM
+Scam Guard tier 1: rules. Fast, free, explainable, and still there when the LLM
 is down. The rules themselves are data in rules.yaml; this module folds the text, runs
 them, combines them and keeps every quote verbatim.
 

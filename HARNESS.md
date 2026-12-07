@@ -19,7 +19,7 @@ Tài liệu này dùng khung của OpenAI và Martin Fowler (xem cuối trang):
 | Giới hạn vòng lặp | Guide, computational | `llm/graph/build.py` (`GraphConfig`) | Tối đa 4 vòng tool mỗi agent, 10 s mỗi agent, 25 s mỗi lượt, sửa tối đa 2 lần (`MAX_REVISIONS`), `recursion_limit`, 10 lượt chat đồng thời |
 | Ngân sách tiền | Guide, computational | `llm/providers/registry.py` | `DAILY_BUDGET_USD`; hết ngân sách thì về template |
 | Evidence Verifier | Sensor, computational | `llm/verifier.py` | Chặn mọi con số không khớp evidence, mọi khuyến nghị trái quyết định của code hoặc Scam Guard, mọi câu nói "đã chuyển tiền" |
-| LLM judge online | Sensor, inferential | `llm/judge.py`, `JUDGE_ONLINE=1` | Tùy chọn; chấm câu trả lời theo `plan_and_report/judge_rules.md` |
+| LLM judge online | Sensor, inferential | `llm/judge.py`, `JUDGE_ONLINE=1` | Tùy chọn; chấm câu trả lời theo `docs/judge_rules.md` |
 | Thang thoát 6 lối ra | Khôi phục | `meta.exit` | `answered`, `revised`, `partial`, `clarify`, `template`, `handoff`: mọi lượt đều kết thúc có kiểm soát |
 | Template khi model sập | Khôi phục | mọi node | `LLM_DISABLED=1` hoặc mọi provider lỗi thì code tự viết câu trả lời |
 | Mức tự chủ A–D + PIN | Staged autonomy | `policy.yaml`, `actions.py`, `pin.py` | Assistant chỉ đề xuất; mức xếp lại lúc xác nhận; D chặn hẳn |

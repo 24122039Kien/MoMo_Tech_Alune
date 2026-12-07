@@ -1,6 +1,6 @@
 """
-The assistant: chat (the agent graph), credit, plan and Scam Guard (implementation_plan.md
-3.6, flows.md 4 and 10). The user is always the one of the session, never a client header.
+The assistant: chat (the agent graph), credit, plan and Scam Guard (flows.md 4 and 10).
+The user is always the one of the session, never a client header.
 """
 
 import time

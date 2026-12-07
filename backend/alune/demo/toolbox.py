@@ -1,5 +1,5 @@
 """
-DEMO TOOLBOX: fixed numbers for the golden personas (implementation_plan.md 3.9), used when
+DEMO TOOLBOX: fixed numbers for the golden personas, used when
 ML_IMPL=stub and by the agent graph's tests.
 
 Only the borrower's numbers, the scoring and the what-if paths are demo here. The decision,

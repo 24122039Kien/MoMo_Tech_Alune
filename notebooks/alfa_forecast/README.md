@@ -51,7 +51,7 @@ So sánh trên 120 lần dự báo của 3 persona (cùng tháng, cùng ngày c�
 cd backend; python scripts/eval_forecast.py --impl lgbm --report
 ```
 
-Kết quả ở `plan_and_report/model_results/INSIGHTS_backtest_lgbm.md`. Chỉ đặt
+Kết quả ở `docs/model_results/INSIGHTS_backtest_lgbm.md`. Chỉ đặt
 `FORECAST_IMPL=lgbm` khi model **không tệ hơn** stats trên cả độ phủ khoảng lẫn MAPE (xem
 mục rủi ro trong `REPORT.md` của lần chạy). Artifact lỗi hoặc thiếu file thì app tự quay về
 stats và trường `forecast.model` ghi `stats/1 (thay lgbm: ...)`.

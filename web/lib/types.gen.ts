@@ -788,7 +788,7 @@ export interface components {
         };
         /**
          * ChatStep
-         * @description Một bước của graph, cho bảng "Cách Alune hoạt động" (decisions_2811.md 2.2).
+         * @description Một bước của graph, cho bảng "Cách Alune hoạt động".
          */
         ChatStep: {
             /** Name */

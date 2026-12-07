@@ -1,5 +1,5 @@
 """
-The demo personas An, Bình and Chi (implementation_plan.md 3.9, TU-03): 9 months of wallet
+The demo personas An, Bình and Chi: 9 months of wallet
 history ending on the simulated today 2026-11-30.
 
 Each persona is described by a few facts (income pattern, bills, spending style, piggy

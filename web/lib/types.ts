@@ -1,5 +1,5 @@
 /**
- * Kiểu dữ liệu giao diện, mô phỏng hợp đồng ở mục 3 của implementation_plan.
+ * Kiểu dữ liệu giao diện, mô phỏng hợp đồng trong backend/alune/schemas.py.
  * Khi backend có endpoint thật, thay bằng type sinh tự động từ `types.gen.ts`
  * (`components["schemas"]["..."]`) và xóa file này.
  */

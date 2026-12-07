@@ -41,7 +41,7 @@ Next.js 16 (web/)  --HTTPS-->  FastAPI (backend/)  -->  PostgreSQL / SQLite
 | Month-end forecast | 8.3% MAPE in a backtest | A plain median of past months reaches 5.1% on this simulated data |
 | Category inference latency | p50 0.51 ms, p99 0.99 ms | In process, without HTTP |
 
-The credit model was trained on Taiwanese credit-card data (2005): its output is a ranking signal, not a real default probability for Vietnamese students. Full reports: [plan_and_report/model_results/](plan_and_report/model_results/).
+The credit model was trained on Taiwanese credit-card data (2005): its output is a ranking signal, not a real default probability for Vietnamese students. Full reports: [docs/model_results/](docs/model_results/).
 
 ## MLOps
 
@@ -88,7 +88,7 @@ Deployment: [DEPLOY.md](DEPLOY.md).
 | `backend/` | API, agents, Scam Guard, ML, evaluation, MLOps, tests |
 | `web/` | Next.js + TypeScript + Tailwind |
 | `notebooks/` | Model training experiments |
-| `plan_and_report/` | Decisions, flows and model reports |
+| `docs/` | Flows, judge rules, model reports |
 
 ## Team
 

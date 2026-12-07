@@ -1,7 +1,7 @@
 # ruff: noqa: E501 (the Vietnamese prompt and the Markdown report tables are long lines on purpose)
 """
 How well does an LLM catch scam messages, compared with the small model of the notebook
-`scam_sms_classic`? Same test sets, same metrics (plan_and_report/model_results/EDA.md 4).
+`scam_sms_classic`? Same test sets, same metrics (docs/model_results/EDA.md 4).
 
 Test sets
 - sms_clean: official test split of the Vietnamese SMS scam dataset (CC BY 4.0), without
@@ -42,9 +42,7 @@ HERE = Path(__file__).resolve().parent
 SETS_FILE = HERE / "scam_sets.json"
 CACHE_FILE = HERE / ".cache" / "scam_llm.json"
 REPORTS = HERE / "reports"
-NOTEBOOK_RESULTS = (
-    HERE.parents[1] / "plan_and_report" / "model_results" / "run2_scam_classic" / "metrics.json"
-)
+NOTEBOOK_RESULTS = HERE.parents[1] / "docs" / "model_results" / "run2_scam_classic" / "metrics.json"
 DATA = "https://raw.githubusercontent.com/trannguyenthaituan251209/vietnamese_sms_dataset/main"
 # ----- data ----- #
 

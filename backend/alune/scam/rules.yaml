@@ -1,4 +1,4 @@
-# Scam Guard tier 1: rules (KI-08). Read by alune/scam/rules.py.
+# Scam Guard tier 1: rules. Read by alune/scam/rules.py.
 #
 # Ideas taken from open-source spam and phishing engines (only the ideas, no rule text):
 # - Sublime rules (MIT): one rule = data with a name, a reason, a severity, examples;

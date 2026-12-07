@@ -1,5 +1,5 @@
 """
-Actions with money (decisions_2811.md 2.2, flows.md 9): propose, confirm, cancel, undo.
+Actions with money (flows.md 9): propose, confirm, cancel, undo.
 
 - The assistant only proposes (origin "assistant"): nothing runs until the user confirms.
 - An action the user starts at level A runs at once and can be undone for 10 seconds.

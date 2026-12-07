@@ -1,4 +1,4 @@
-"""Actions with money, levels A–D (decisions_2811.md 2.2, flows.md 9)."""
+"""Actions with money, levels A–D (flows.md 9)."""
 
 from fastapi import APIRouter
 

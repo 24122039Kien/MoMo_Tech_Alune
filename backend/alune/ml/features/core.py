@@ -1,6 +1,6 @@
 """
 Core behaviour features computed from a wallet history, each with the transactions that
-make it (tx_ids), so every number the assistant says can be traced back (TU-04).
+make it (tx_ids), so every number the assistant says can be traced back.
 
 These are the six features the agent graph already uses. The other features of
 plan.md 4.2 are added next to them, with the same shape.

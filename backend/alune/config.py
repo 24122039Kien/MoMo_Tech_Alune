@@ -41,7 +41,7 @@ class Settings(BaseSettings):
     forecast_url: str = ""
     forecast_timeout_s: float = 2.0
 
-    # LLM gateway (implementation_plan.md 13.5). Provider và chuỗi fallback theo role nằm
+    # LLM gateway. Provider và chuỗi fallback theo role nằm
     # trong alune/llm/llm_providers.yaml; key nằm trong env (*_API_KEY_1, *_API_KEY_2...).
     llm_providers_file: str = ""  # trống = alune/llm/llm_providers.yaml
     llm_disabled: bool = False  # true: mọi role trả template, không gọi mạng

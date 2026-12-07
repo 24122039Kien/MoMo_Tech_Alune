@@ -1,4 +1,4 @@
-"""HỢP ĐỒNG CHUNG giữa ML, Backend và Frontend (implementation_plan.md mục 3).
+"""HỢP ĐỒNG CHUNG giữa ML, Backend và Frontend.
 
 Quy tắc:
 - Tiền luôn là số nguyên VND (`Money`). Không dùng float cho tiền.
@@ -384,7 +384,7 @@ class CreditResponse(CreditResult):
     what_if_next: list[WhatIfPath] = Field(default_factory=list)
 
 
-# ---------- Hành động có tiền, mức A–D (decisions_2811.md 2.2, flows.md mục 9) ----------
+# ---------- Hành động có tiền, mức A–D (flows.md mục 9) ----------
 ActionType = Literal["transfer", "installment", "piggy_deposit", "piggy_withdraw", "piggy_create"]
 ActionLevel = Literal["A", "B", "C", "D"]
 ActionStatus = Literal["pending", "done", "cancelled", "expired", "blocked", "undone"]
@@ -476,7 +476,7 @@ ChatExit = Literal["answered", "revised", "partial", "clarify", "template", "han
 
 
 class ChatStep(Model):
-    """Một bước của graph, cho bảng "Cách Alune hoạt động" (decisions_2811.md 2.2)."""
+    """Một bước của graph, cho bảng "Cách Alune hoạt động"."""
 
     name: str
     status: str
@@ -493,7 +493,7 @@ class ChatMeta(Model):
     fallback: bool = False
     tools_called: list[str] = Field(default_factory=list)
     latency_ms: int = Field(default=0, json_schema_extra={"default": 0})
-    exit: ChatExit = "answered"  # lối ra của thang thoát (decisions_2811.md 2.1)
+    exit: ChatExit = "answered"  # lối ra của thang thoát
     revisions: int = 0  # số lần composer phải sửa (tối đa 2)
     steps: list[ChatStep] = Field(default_factory=list)
 

@@ -179,7 +179,7 @@ def test_forecast_impl_picks_the_implementation(monkeypatch) -> None:
 
 
 def test_persona_backtest_numbers_under_stats_are_unchanged() -> None:
-    """The figures of plan_and_report/model_results/INSIGHTS_backtest.md."""
+    """The figures of docs/model_results/INSIGHTS_backtest.md."""
     result = backtest()
     assert result["n"] == 120
     assert round(100 * result["coverage"]) == 79
