@@ -2,7 +2,7 @@
 
 An evidence-first AI finance assistant for students. It answers "yes", "not yet" or "don't", and shows the data behind the answer.
 
-**Live demo:** https://alune-web-gdv0.onrender.com (simulated wallet, no real money or personal data)
+**Live demo:** https://alune-web-gdv0.onrender.com (simulated wallet, no real money or personal data). It runs on a free plan that sleeps when idle, so the first load can take about a minute.
 
 Built by a team of three in 2026, starting as a hackathon entry. The UI and most internal documents are in Vietnamese.
 
@@ -12,7 +12,7 @@ Built by a team of three in 2026, starting as a hackathon entry. The UI and most
 - **Scam Guard** for suspicious messages: regex rules, then an LLM that may only raise the risk, then a small classifier when no LLM answers.
 - **Credit readiness**: a LightGBM model plus explicit responsible-lending rules.
 - **Spending categories** from free-text notes, **month-end forecast** and unusual-spend detection.
-- **Voice**: Vietnamese text-to-speech (VieNeu).
+- **Voice**: Vietnamese text-to-speech with VieNeu (needs about 700 MB of RAM; the free demo uses the browser's voice).
 
 ## Design rules
 
