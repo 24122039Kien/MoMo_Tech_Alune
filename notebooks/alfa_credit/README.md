@@ -4,10 +4,12 @@ Data: [mllab/alfa_ct](https://huggingface.co/datasets/mllab/alfa_ct): card trans
 
 | Notebook | Runs on | What it trains | Main output |
 |---|---|---|---|
-| `alfa_lgbm.ipynb` | CPU | Logistic regression and LightGBM on about 118 features per application. A second model on the **portable** features only (timing, frequency, regularity: what Alune can compute from a wallet) | `alune_alfa_output.zip` |
+| `alfa_lgbm.ipynb` | CPU | Logistic regression and LightGBM on 157 features per application. A second model on the **portable** features only (timing, frequency, regularity: what Alune can compute from a wallet) | `alune_alfa_output.zip` |
 | `alfa_sequence.ipynb` | GPU T4 ×2 | BiGRU and Transformer on the last 256 transactions, 3 seeds each queued over the 2 GPUs, early stopping, ensemble | `alune_alfa_sequence_output.zip` |
 
 Both use the same train/test split (app_ids sorted, stratified, seed 42), so their test metrics are comparable. The two notebooks do not depend on each other and can run at the same time.
+
+The feature step also exists as a PySpark job, checked against the numpy version: see [SPARK.md](SPARK.md).
 
 ## Run on Kaggle
 
