@@ -25,11 +25,53 @@ Details: [ARCHITECTURE.md](ARCHITECTURE.md) (Vietnamese).
 
 ## Architecture
 
+```mermaid
+flowchart TB
+    web["Web app<br/>Next.js 16"]
+    web -->|"HTTPS + session token"| api
+    subgraph backend ["Backend: FastAPI"]
+        api["API routes"]
+        api --> agents["Chat agents<br/>LangGraph"]
+        api --> scam["Scam Guard"]
+        api --> ml["ML models<br/>credit, categories"]
+        agents --> gateway["LLM gateway<br/>fallback, budget cap"]
+        scam --> gateway
+    end
+    api --> db[("PostgreSQL<br/>SQLite in dev")]
+    gateway --> llm["LLM provider"]
+    gateway -.->|"no model answers"| template["Code-built fallback"]
+    classDef fallback stroke-dasharray:5 5
+    class template fallback
 ```
-Next.js 16 (web/)  --HTTPS-->  FastAPI (backend/)  -->  PostgreSQL / SQLite
-                                  |-- LangGraph agents --> LLM gateway (fallback, key rotation, budget cap)
-                                  |-- Scam Guard (rules -> LLM -> scikit-learn)
-                                  |-- ML (LightGBM, TF-IDF + logistic regression)
+
+### One chat turn
+
+```mermaid
+flowchart TB
+    q(["User message"]) --> router["Router<br/>code rules + LLM"]
+    router -->|"agents needed"| agents["Sub-agents in parallel<br/>credit, plan, scam"]
+    router -->|"none needed"| decide
+    agents --> decide["Code picks the recommendation"]
+    decide --> compose["Composer writes the answer"]
+    compose -->|"LLM draft"| check{"Evidence verifier"}
+    compose -.->|"code template"| done
+    check -->|"problems"| revise["Revise<br/>at most 2 times"]
+    revise --> check
+    check -->|"passes"| done(["Answer"])
+    check -.->|"gives up: keep verified<br/>parts, else template"| done
+    revise -.->|"no draft"| done
+```
+
+### Scam Guard
+
+```mermaid
+flowchart TB
+    msg(["Pasted message"]) --> rules["1. Regex rules"]
+    rules -->|"high risk: final"| out(["Risk level + quoted signals"])
+    rules -->|"otherwise"| llm{"2. LLM answers?"}
+    llm -->|"yes: may only raise the risk"| out
+    llm -.->|"no"| small["3. Small classifier<br/>may raise low to medium"]
+    small -.-> out
 ```
 
 ## Measured results
@@ -45,11 +87,33 @@ The credit model was trained on Taiwanese credit-card data (2005): its output is
 
 ## MLOps
 
-For the category model ([backend/mlops/](backend/mlops/README.md)): MLflow tracking and registry, a quality gate in CI with a paired bootstrap interval, leak-free grouped cross-validation (the naive split reported 0.98, the grouped one 0.72 macro-F1), latency percentiles, an opt-in prediction log that never stores the user's text, PSI drift checks and model warm-up at startup.
+The category model ([backend/mlops/](backend/mlops/README.md)):
 
-## Quality
+```mermaid
+flowchart TB
+    notes[("Training notes")]
+    notes -->|"experiments, by hand"| track["Grouped cross-validation<br/>MLflow tracking + registry"]
+    notes -->|"training script"| file["Committed model file"]
+    file --> gate{"CI gate: retrain and<br/>compare on 300 eval notes"}
+    file --> app["App: load and warm up"]
+    app -.->|"opt-in"| log["Prediction log<br/>no user text"]
+    log -.-> drift["PSI drift check<br/>run by hand"]
+```
 
-GitHub Actions runs linting, tests, the API contract check, a model quality gate, an agent harness gate, promptfoo safety tests, data checks and a Docker boot test.
+The app does not load from the MLflow registry yet; it loads the committed model file. Cross-validation is grouped to avoid leakage: the naive split reported 0.98 macro-F1, the grouped one 0.72.
+
+Separately, the Alfa credit experiments rebuild their feature step in [PySpark](notebooks/alfa_credit/SPARK.md) (local mode), checked against the numpy version. They are not used by the app.
+
+## Quality and delivery
+
+```mermaid
+flowchart TB
+    pr(["Pull request"]) --> jobs["GitHub Actions, 5 parallel jobs<br/><br/>Backend: lint, tests on Postgres, model gate, API contract<br/>Web: lint, types, tests, build<br/>Docker: boot and health check<br/>Data checks<br/>promptfoo safety tests"]
+    jobs --> main["Merge to main"]
+    main --> render["Render auto-deploys<br/>API and web"]
+```
+
+The backend tests include an agent harness gate: every eval case runs through the real graph without a model.
 
 ## Run locally
 
