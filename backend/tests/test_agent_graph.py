@@ -367,6 +367,21 @@ def test_verifier_respects_the_rounding_the_writer_used(sentence: str, grounded:
     assert report.ok is grounded
 
 
+@pytest.mark.parametrize(
+    ("sentence", "grounded"),
+    [
+        ("Bạn chi 1,5 triệu", True),
+        ("Bạn chi 2 triệu", False),  # rounded, but a third more than the truth
+        ("Bạn chi 1 triệu", False),
+        ("Bạn chi hai triệu", False),
+        ("Bạn chi 1 triệu rưỡi", True),
+    ],
+)
+def test_verifier_refuses_a_rounding_far_from_the_truth(sentence: str, grounded: bool) -> None:
+    food = Evidence(evidence_id="e", kind="feature", label_vi="Chi ăn uống", value=1_500_000)
+    assert verify([AnswerBlock(text=sentence, evidence_ids=["e"])], {"e": food}).ok is grounded
+
+
 def test_verifier_needs_evidence_for_numbers_and_known_ids() -> None:
     assert not verify([AnswerBlock(text="Mỗi tháng 600.000đ", evidence_ids=[])], EV).ok
     assert not verify([AnswerBlock(text="Ổn", evidence_ids=["nope"])], EV).ok

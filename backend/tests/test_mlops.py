@@ -1,4 +1,8 @@
+import pytest
+
 from alune.ml.category.model import LOG_ENV, _model, classify, warm_up
+from alune.ml.category.text import clean
+from mlops import common, gate
 from mlops.common import bootstrap_difference, groups
 from mlops.drift import from_log, psi
 from mlops.gate import passes
@@ -14,6 +18,18 @@ def test_gate_allows_noise_and_blocks_a_worse_model():
     assert passes(0.88, 0.89)
     assert passes(0.95, 0.89)
     assert not passes(0.87, 0.89)
+
+
+def test_gate_blocks_a_text_change_that_hurts_the_shipped_model(monkeypatch):
+    """The candidate is judged on the same damaged notes, so comparing the two is not enough."""
+    monkeypatch.setattr("sys.argv", ["gate"])
+    with pytest.raises(SystemExit) as result:
+        gate.main()
+    assert result.value.code == 0
+    monkeypatch.setattr(common, "clean", lambda note: clean(note).replace("d", ""))
+    with pytest.raises(SystemExit) as result:
+        gate.main()
+    assert result.value.code == 1
 
 
 def test_percentile():
