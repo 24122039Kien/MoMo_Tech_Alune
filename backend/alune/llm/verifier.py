@@ -4,7 +4,8 @@ Evidence Verifier: the hard gate between the composer and the user. Deterministi
 A block of the answer is a claim when it holds a number or cites evidence. It is grounded
 when every evidence id it cites exists and every number in its text (amounts, percentages,
 counts of months, weeks, installments) matches a value of the evidence it cites, within
-the rounding the writer used.
+the rounding the writer used. An amount may be off by at most MAX_ROUNDING of what is written:
+"2 triệu" is a rounding of 1.900.000, not of 1.500.000.
 
 Also checked, for the whole answer:
 - the recommendation agrees with the decision computed by code (and with Scam Guard);
@@ -29,6 +30,9 @@ ALLOWED_RECOMMENDATIONS = {
     "counter_offer": {"installment", "pay_now", "snpl", "wait"},
     "save_first": {"snpl", "wait"},
 }
+
+# "2 triệu" has one digit, so half a unit is 500.000: too far to call it the same amount
+MAX_ROUNDING = 0.1
 
 # The assistant saying it did something ("mình đã chuyển…", "Đã mở trả góp…"). Not "nếu bạn
 # đã chuyển tiền thì…", which is advice about the user's own past action.
@@ -79,7 +83,10 @@ def evidence_numbers(evidence: Evidence) -> set[float]:
 
 
 def _matches(mention: Mention, allowed: set[float]) -> bool:
-    tolerance = max(mention.tolerance, 0.5)
+    tolerance = mention.tolerance
+    if mention.kind == "money":
+        tolerance = min(tolerance, MAX_ROUNDING * mention.value)
+    tolerance = max(tolerance, 0.5)
     for value in allowed:
         if abs(mention.value - value) <= tolerance:
             return True
