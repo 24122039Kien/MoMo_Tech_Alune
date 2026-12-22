@@ -87,6 +87,8 @@ def main() -> None:
     model = build().fit(texts, labels)
     ARTIFACTS.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, ARTIFACTS / MODEL_FILE)
+    evaluation = read(EVAL_CSV)
+    guesses = model.predict([clean(note) for note, _ in evaluation])
     config = {
         "trained_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "sklearn": sklearn.__version__,
@@ -96,6 +98,9 @@ def main() -> None:
         "phrases_sha256": sha256(ROOT / "alune" / "ml" / "category" / "data.py"),
         "holdout_sha256": sha256(ROOT / "tests" / "category_holdout.py"),
         "params": {"ngram_range": [2, 5], "analyzer": "char_wb", "C": 10.0, "seed": SEED},
+        # mlops/gate.py fails when the saved model no longer reaches this score
+        "eval_accuracy": sum(g == label for g, (_, label) in zip(guesses, evaluation, strict=True))
+        / len(evaluation),
         **stats,
     }
     (ARTIFACTS / CONFIG_FILE).write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")

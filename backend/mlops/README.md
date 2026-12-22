@@ -8,7 +8,7 @@ Model: TF-IDF + Logistic Regression (`alune/ml/category/`). Phần này không �
 |---|---|---|
 | `python -m mlops.track` | Train 4 cấu hình, log vào MLflow, đăng ký model, gắn alias `champion` | mlflow |
 | `mlflow ui --backend-store-uri sqlite:///mlops/mlflow.db` | Xem và so sánh các run | mlflow |
-| `python -m mlops.gate [--config words]` | Model mới có được thay model đang dùng không (exit 1 nếu không) | scikit-learn |
+| `python -m mlops.gate [--config words]` | Model mới có được thay model đang dùng không, và model đang dùng còn đạt điểm lúc train không (exit 1 nếu không) | scikit-learn |
 | `python -m mlops.latency` | p50 / p95 / p99 mỗi lần phân loại | scikit-learn |
 | `python -m mlops.drift` | PSI trên đầu ra của model, dữ liệu lệch là mô phỏng | scikit-learn |
 

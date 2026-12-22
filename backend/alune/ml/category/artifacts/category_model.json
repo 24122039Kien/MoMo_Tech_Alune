@@ -25,6 +25,7 @@
     "C": 10.0,
     "seed": 0
   },
+  "eval_accuracy": 0.89,
   "rows_read": 9010,
   "unique_texts": 4918,
   "dropped_as_in_eval": 104,
